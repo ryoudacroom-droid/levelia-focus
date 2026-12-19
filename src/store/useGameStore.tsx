@@ -13,10 +13,12 @@ import {
 import {
   applyStudyHubStars,
   checkAndLockDailyTasksStreak,
+  clampFocusMinutes,
   completePomodoroSession,
   createEmptyDailyLog,
   createId,
   createInitialGameState,
+  DEFAULT_FOCUS_MINUTES,
   equipItem,
   formatDateKey,
   getEffectiveNow,
@@ -230,10 +232,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const completePomodoro = useCallback(
-    (focusedMinutes: number = 25) => {
+    (focusedMinutes: number = DEFAULT_FOCUS_MINUTES) => {
+      const safeMinutes = clampFocusMinutes(focusedMinutes);
       const now = Date.now();
       setState((prev) => {
-        const result = completePomodoroSession(prev, focusedMinutes, now);
+        const result = completePomodoroSession(prev, safeMinutes, now);
         const note = [
           result.streakAwarded ? "🔥 Pomodoro Streak +1" : null,
           `${result.newBankedMinutes}/10 mins banked`,
@@ -241,7 +244,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
           .filter(Boolean)
           .join(" • ");
         queueMicrotask(() => {
-          notifyExpSummary("Pomodoro Complete", result.summary, note);
+          notifyExpSummary(
+            `Pomodoro Complete (${safeMinutes}m)`,
+            result.summary,
+            note
+          );
         });
         return result.state;
       });

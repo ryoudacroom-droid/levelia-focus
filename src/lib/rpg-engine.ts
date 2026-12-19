@@ -25,6 +25,24 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const MILESTONE_LEVELS = new Set<number>([25, 50, 75, 100]);
 
+export const MIN_FOCUS_MINUTES = 10;
+export const MAX_FOCUS_MINUTES = 120;
+export const DEFAULT_FOCUS_MINUTES = 25;
+
+export const MIN_BREAK_MINUTES = 5;
+export const MAX_BREAK_MINUTES = 60;
+export const DEFAULT_BREAK_MINUTES = 5;
+
+export function clampFocusMinutes(minutes: number): number {
+  if (!Number.isFinite(minutes)) return DEFAULT_FOCUS_MINUTES;
+  return Math.min(MAX_FOCUS_MINUTES, Math.max(MIN_FOCUS_MINUTES, Math.floor(minutes)));
+}
+
+export function clampBreakMinutes(minutes: number): number {
+  if (!Number.isFinite(minutes)) return DEFAULT_BREAK_MINUTES;
+  return Math.min(MAX_BREAK_MINUTES, Math.max(MIN_BREAK_MINUTES, Math.floor(minutes)));
+}
+
 export const STUDY_STAR_EXP: Record<number, number> = {
   0: 0,
   1: 10,
@@ -374,7 +392,7 @@ export function awardGeneralExp(
 
 export function completePomodoroSession(
   inputState: GameState,
-  focusedMinutes: number = 25,
+  focusedMinutes: number = DEFAULT_FOCUS_MINUTES,
   realNow: number = Date.now()
 ): {
   state: GameState;
@@ -388,14 +406,14 @@ export function completePomodoroSession(
   const todayKey = formatDateKey(effectiveNow);
   const todayLog = getOrCreateDailyLog(state, todayKey);
 
-  const safeMinutes = Math.max(1, Math.floor(focusedMinutes));
+  const safeMinutes = clampFocusMinutes(focusedMinutes);
   const totalMinutes = state.bankedMinutes + safeMinutes;
   const studyExpRequested = Math.floor(totalMinutes / 10);
   const newBankedMinutes = totalMinutes % 10;
 
   let streakAwarded = false;
   let nextPomodoroStreak = state.streaks.pomodoro;
-  if (!todayLog.pomodoroStreakDone && safeMinutes >= 25) {
+  if (!todayLog.pomodoroStreakDone && safeMinutes >= MIN_FOCUS_MINUTES) {
     streakAwarded = true;
     nextPomodoroStreak = recordStreakCompletion(state.streaks.pomodoro, todayKey);
   }

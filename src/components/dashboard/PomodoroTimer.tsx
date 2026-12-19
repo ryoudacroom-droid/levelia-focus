@@ -4,19 +4,83 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Coffee,
   Flame,
+  Lock,
+  Minus,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   Timer,
   Volume2,
   VolumeX,
 } from "lucide-react";
+import {
+  clampBreakMinutes,
+  clampFocusMinutes,
+  DEFAULT_BREAK_MINUTES,
+  DEFAULT_FOCUS_MINUTES,
+  MAX_BREAK_MINUTES,
+  MAX_FOCUS_MINUTES,
+  MIN_BREAK_MINUTES,
+  MIN_FOCUS_MINUTES,
+} from "@/lib/rpg-engine";
 import { useGameStore } from "@/store/useGameStore";
 
 type TimerMode = "focus" | "break";
 
-const FOCUS_DURATION_SEC = 25 * 60;
-const BREAK_DURATION_SEC = 5 * 60;
+const POMODORO_PREFS_KEY = "study_os_pomodoro_prefs_v1";
+const FOCUS_PRESETS = [15, 25, 50, 90] as const;
+const BREAK_PRESETS = [5, 10, 15, 30] as const;
+
+interface PomodoroPrefs {
+  focusMinutes: number;
+  breakMinutes: number;
+}
+
+function loadPomodoroPrefs(): PomodoroPrefs {
+  if (typeof window === "undefined") {
+    return {
+      focusMinutes: DEFAULT_FOCUS_MINUTES,
+      breakMinutes: DEFAULT_BREAK_MINUTES,
+    };
+  }
+  try {
+    const raw = window.localStorage.getItem(POMODORO_PREFS_KEY);
+    if (!raw) {
+      return {
+        focusMinutes: DEFAULT_FOCUS_MINUTES,
+        breakMinutes: DEFAULT_BREAK_MINUTES,
+      };
+    }
+    const parsed = JSON.parse(raw) as Partial<PomodoroPrefs>;
+    return {
+      focusMinutes: clampFocusMinutes(
+        typeof parsed.focusMinutes === "number"
+          ? parsed.focusMinutes
+          : DEFAULT_FOCUS_MINUTES
+      ),
+      breakMinutes: clampBreakMinutes(
+        typeof parsed.breakMinutes === "number"
+          ? parsed.breakMinutes
+          : DEFAULT_BREAK_MINUTES
+      ),
+    };
+  } catch {
+    return {
+      focusMinutes: DEFAULT_FOCUS_MINUTES,
+      breakMinutes: DEFAULT_BREAK_MINUTES,
+    };
+  }
+}
+
+function savePomodoroPrefs(prefs: PomodoroPrefs) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(POMODORO_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage errors gracefully
+  }
+}
 
 function formatTimer(seconds: number): string {
   const clamped = Math.max(0, Math.ceil(seconds));
@@ -63,13 +127,42 @@ export function PomodoroTimer() {
   const { state, todayLog, completePomodoro } = useGameStore();
 
   const [mode, setMode] = useState<TimerMode>("focus");
-  const [totalSeconds, setTotalSeconds] = useState(FOCUS_DURATION_SEC);
-  const [remainingSeconds, setRemainingSeconds] = useState(FOCUS_DURATION_SEC);
+  const [focusMinutes, setFocusMinutes] = useState(DEFAULT_FOCUS_MINUTES);
+  const [breakMinutes, setBreakMinutes] = useState(DEFAULT_BREAK_MINUTES);
+  const [prefsHydrated, setPrefsHydrated] = useState(false);
+
+  const [totalSeconds, setTotalSeconds] = useState(DEFAULT_FOCUS_MINUTES * 60);
+  const [remainingSeconds, setRemainingSeconds] = useState(
+    DEFAULT_FOCUS_MINUTES * 60
+  );
   const [isRunning, setIsRunning] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [durationDraft, setDurationDraft] = useState<string | null>(null);
 
   const targetEndRef = useRef<number | null>(null);
   const completedGuardRef = useRef(false);
+  const activeSessionMinutesRef = useRef<number>(DEFAULT_FOCUS_MINUTES);
+
+  // Hydrate saved duration preferences from localStorage on client mount
+  useEffect(() => {
+    queueMicrotask(() => {
+      const saved = loadPomodoroPrefs();
+      setFocusMinutes(saved.focusMinutes);
+      setBreakMinutes(saved.breakMinutes);
+      setTotalSeconds(saved.focusMinutes * 60);
+      setRemainingSeconds(saved.focusMinutes * 60);
+      activeSessionMinutesRef.current = saved.focusMinutes;
+      setPrefsHydrated(true);
+    });
+  }, []);
+
+  // Persist user's preferred Focus and Break durations
+  useEffect(() => {
+    if (!prefsHydrated) return;
+    savePomodoroPrefs({ focusMinutes, breakMinutes });
+  }, [prefsHydrated, focusMinutes, breakMinutes]);
+
+  const isSessionLocked = isRunning || remainingSeconds < totalSeconds;
 
   const handleTimerComplete = useCallback(
     (finishedMode: TimerMode) => {
@@ -81,16 +174,21 @@ export function PomodoroTimer() {
       if (soundEnabled) playChime();
 
       if (finishedMode === "focus") {
-        completePomodoro(25);
-        setTotalSeconds(FOCUS_DURATION_SEC);
-        setRemainingSeconds(FOCUS_DURATION_SEC);
+        const completedMins = clampFocusMinutes(activeSessionMinutesRef.current);
+        completePomodoro(completedMins);
+        const resetSec = focusMinutes * 60;
+        setTotalSeconds(resetSec);
+        setRemainingSeconds(resetSec);
+        activeSessionMinutesRef.current = focusMinutes;
       } else {
         setMode("focus");
-        setTotalSeconds(FOCUS_DURATION_SEC);
-        setRemainingSeconds(FOCUS_DURATION_SEC);
+        const resetSec = focusMinutes * 60;
+        setTotalSeconds(resetSec);
+        setRemainingSeconds(resetSec);
+        activeSessionMinutesRef.current = focusMinutes;
       }
     },
-    [completePomodoro, soundEnabled]
+    [completePomodoro, focusMinutes, soundEnabled]
   );
 
   // Accurate timestamp-based countdown (no drift in background tabs)
@@ -112,14 +210,37 @@ export function PomodoroTimer() {
   }, [isRunning, mode, handleTimerComplete]);
 
   const switchMode = (nextMode: TimerMode) => {
-    const duration =
-      nextMode === "focus" ? FOCUS_DURATION_SEC : BREAK_DURATION_SEC;
+    const mins = nextMode === "focus" ? focusMinutes : breakMinutes;
+    const duration = mins * 60;
     setIsRunning(false);
     targetEndRef.current = null;
     completedGuardRef.current = false;
     setMode(nextMode);
     setTotalSeconds(duration);
     setRemainingSeconds(duration);
+    if (nextMode === "focus") {
+      activeSessionMinutesRef.current = focusMinutes;
+    }
+  };
+
+  const applyDuration = (targetMode: TimerMode, rawMinutes: number) => {
+    if (isSessionLocked) return;
+    if (targetMode === "focus") {
+      const clamped = clampFocusMinutes(rawMinutes);
+      setFocusMinutes(clamped);
+      if (mode === "focus") {
+        setTotalSeconds(clamped * 60);
+        setRemainingSeconds(clamped * 60);
+        activeSessionMinutesRef.current = clamped;
+      }
+    } else {
+      const clamped = clampBreakMinutes(rawMinutes);
+      setBreakMinutes(clamped);
+      if (mode === "break") {
+        setTotalSeconds(clamped * 60);
+        setRemainingSeconds(clamped * 60);
+      }
+    }
   };
 
   const handleStartPause = () => {
@@ -132,6 +253,10 @@ export function PomodoroTimer() {
       setIsRunning(false);
     } else {
       completedGuardRef.current = false;
+      const isFreshStart = remainingSeconds >= totalSeconds - 0.1;
+      if (mode === "focus" && isFreshStart) {
+        activeSessionMinutesRef.current = focusMinutes;
+      }
       const nextSeconds =
         remainingSeconds <= 0.1 ? totalSeconds : remainingSeconds;
       setRemainingSeconds(nextSeconds);
@@ -141,13 +266,24 @@ export function PomodoroTimer() {
   };
 
   const handleReset = () => {
-    const duration = mode === "focus" ? FOCUS_DURATION_SEC : BREAK_DURATION_SEC;
+    const duration = (mode === "focus" ? focusMinutes : breakMinutes) * 60;
     setIsRunning(false);
     targetEndRef.current = null;
     completedGuardRef.current = false;
     setTotalSeconds(duration);
     setRemainingSeconds(duration);
+    if (mode === "focus") {
+      activeSessionMinutesRef.current = focusMinutes;
+    }
   };
+
+  const currentMins = mode === "focus" ? focusMinutes : breakMinutes;
+  const minMins = mode === "focus" ? MIN_FOCUS_MINUTES : MIN_BREAK_MINUTES;
+  const maxMins = mode === "focus" ? MAX_FOCUS_MINUTES : MAX_BREAK_MINUTES;
+  const presets = mode === "focus" ? FOCUS_PRESETS : BREAK_PRESETS;
+
+  const previewStudyExp = Math.floor(focusMinutes / 10);
+  const previewRemainder = focusMinutes % 10;
 
   const progress =
     totalSeconds > 0
@@ -183,7 +319,7 @@ export function PomodoroTimer() {
             </h2>
             <p className="text-xs text-slate-400">
               {mode === "focus"
-                ? "+1 Gen EXP / 10 mins • First 25m locks +10 Streak EXP"
+                ? "+1 Gen EXP / 10 mins • First focus (≥10m) locks +10 Streak EXP"
                 : "Short recharge before your next quest block"}
             </p>
           </div>
@@ -200,7 +336,7 @@ export function PomodoroTimer() {
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              Focus 25m
+              Focus {focusMinutes}m
             </button>
             <button
               type="button"
@@ -211,7 +347,7 @@ export function PomodoroTimer() {
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              Break 5m
+              Break {breakMinutes}m
             </button>
           </div>
           <button
@@ -235,7 +371,7 @@ export function PomodoroTimer() {
       </div>
 
       {/* Circular Countdown Hero */}
-      <div className="my-6 flex flex-col items-center justify-center">
+      <div className="my-5 flex flex-col items-center justify-center">
         <div className="relative flex h-60 w-60 items-center justify-center sm:h-64 sm:w-64">
           <svg
             className="h-full w-full -rotate-90"
@@ -281,20 +417,22 @@ export function PomodoroTimer() {
               {formatTimer(remainingSeconds)}
             </span>
             <span className="mt-1.5 text-xs text-slate-400">
-              {todayLog.pomodoroStreakDone ? (
+              {mode === "break" ? (
+                "No EXP • Auto-returns to Focus"
+              ) : todayLog.pomodoroStreakDone ? (
                 <span className="inline-flex items-center gap-1 text-orange-300">
                   <Flame className="h-3.5 w-3.5" />
                   Daily streak secured
                 </span>
               ) : (
-                "1st 25m awards +10 Streak EXP"
+                "1st focus (≥10m) locks +10 Streak EXP"
               )}
             </span>
           </div>
         </div>
 
         {/* Controls */}
-        <div className="mt-6 flex items-center gap-3">
+        <div className="mt-5 flex items-center gap-3">
           <button
             type="button"
             onClick={handleStartPause}
@@ -327,6 +465,138 @@ export function PomodoroTimer() {
             <RotateCcw className="h-4 w-4" />
             Reset
           </button>
+        </div>
+      </div>
+
+      {/* Customizable Duration Controls (Anti-Cheat Locked Mid-Session) */}
+      <div
+        className={`mb-4 rounded-xl border p-4 transition ${
+          isSessionLocked
+            ? "border-amber-500/35 bg-slate-950/45"
+            : "border-slate-700/60 bg-slate-950/60"
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+              {mode === "focus" ? "Focus Duration" : "Break Duration"}
+            </span>
+            <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+              {minMins}–{maxMins}m
+            </span>
+          </div>
+
+          {isSessionLocked ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+              <Lock className="h-3 w-3" />
+              Locked mid-session • Reset to edit
+            </span>
+          ) : mode === "focus" ? (
+            <span className="font-mono text-[11px] text-sky-300">
+              {focusMinutes}m → +{previewStudyExp} Study EXP
+              {previewRemainder > 0 ? ` • ${previewRemainder}m banked` : ""}
+            </span>
+          ) : (
+            <span className="font-mono text-[11px] text-emerald-300">
+              Recharge timer
+            </span>
+          )}
+        </div>
+
+        {/* Preset Pills */}
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {presets.map((preset) => {
+            const active = currentMins === preset;
+            return (
+              <button
+                key={preset}
+                type="button"
+                disabled={isSessionLocked}
+                onClick={() => applyDuration(mode, preset)}
+                className={`rounded-lg border px-3 py-1.5 font-mono text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                  active
+                    ? mode === "focus"
+                      ? "border-sky-400/65 bg-sky-500/20 text-sky-200 shadow-[0_0_12px_-4px_rgba(56,189,248,0.55)]"
+                      : "border-emerald-400/65 bg-emerald-500/20 text-emerald-200 shadow-[0_0_12px_-4px_rgba(52,211,153,0.55)]"
+                    : "border-slate-700/80 bg-slate-900/70 text-slate-400 hover:border-slate-500 hover:text-slate-200"
+                }`}
+              >
+                {preset}m
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Range Slider + Stepper Input */}
+        <div className="mt-3.5 flex items-center gap-3">
+          <input
+            type="range"
+            min={minMins}
+            max={maxMins}
+            step={1}
+            value={currentMins}
+            disabled={isSessionLocked}
+            onChange={(e) => applyDuration(mode, Number(e.target.value))}
+            aria-label={
+              mode === "focus"
+                ? "Adjust focus duration in minutes"
+                : "Adjust break duration in minutes"
+            }
+            className={`h-2 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45 ${
+              mode === "focus" ? "accent-sky-400" : "accent-emerald-400"
+            }`}
+          />
+
+          <div className="flex shrink-0 items-center rounded-lg border border-slate-700/80 bg-slate-900/90 p-0.5">
+            <button
+              type="button"
+              disabled={isSessionLocked || currentMins <= minMins}
+              onClick={() => applyDuration(mode, currentMins - 5)}
+              aria-label="Decrease duration by 5 minutes"
+              className="rounded-md p-1.5 text-slate-300 transition hover:bg-slate-800 hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+            <input
+              type="number"
+              min={minMins}
+              max={maxMins}
+              value={durationDraft ?? String(currentMins)}
+              disabled={isSessionLocked}
+              onFocus={() => setDurationDraft(String(currentMins))}
+              onChange={(e) => {
+                setDurationDraft(e.target.value);
+              }}
+              onBlur={() => {
+                if (durationDraft !== null) {
+                  const parsed = Number(durationDraft);
+                  if (Number.isFinite(parsed) && durationDraft.trim() !== "") {
+                    applyDuration(mode, parsed);
+                  }
+                }
+                setDurationDraft(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  (e.target as HTMLInputElement).blur();
+                } else if (e.key === "Escape") {
+                  setDurationDraft(null);
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
+              aria-label="Custom duration in minutes"
+              className="w-12 bg-transparent text-center font-mono text-xs font-bold text-slate-100 outline-none disabled:opacity-50"
+            />
+            <button
+              type="button"
+              disabled={isSessionLocked || currentMins >= maxMins}
+              onClick={() => applyDuration(mode, currentMins + 5)}
+              aria-label="Increase duration by 5 minutes"
+              className="rounded-md p-1.5 text-slate-300 transition hover:bg-slate-800 hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 
