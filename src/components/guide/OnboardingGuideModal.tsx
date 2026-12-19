@@ -850,13 +850,13 @@ export function OnboardingGuideModal({
                   <div className="rounded-lg border border-sky-400/35 bg-sky-950/20 px-3 py-2 sm:col-span-2">
                     <span className="font-bold text-sky-200">
                       {isAr
-                        ? "تطوّر ألقاب الصناديق (5 أطوار حتى 100 نسخة)"
-                        : "5-Tier Crate Title Evolution (Up to 100 Copies)"}
+                        ? "تطوّر جميع عناصر الصناديق (5 أطوار حتى 100 نسخة + فائض EXP)"
+                        : "5-Tier Crate Cosmetic Evolution (All 3 Categories · Up to 100)"}
                     </span>
                     <p className="mt-1 text-slate-300">
                       {isAr
-                        ? "كل نسخة مكررة ترفع عداد اللقب عبر 5 أطوار (I: 1–9 • II: 10–24 • III: 25–50 • IV: 51–99 • V MAX: 100). عند 100/100 يحصل كل لقب — حتى Common — على هالة نابضة وبريق كامل، وتتحول النسخ الإضافية إلى EXP!"
-                        : "Duplicate Title pulls evolve every rarity across 5 visual tiers (I: 1–9 • II: 10–24 • III: 25–50 • IV: 51–99 • V MAX: 100). At 100/100 every title — even Common — unlocks an Awakened pulsing aura & shimmer, and extra pulls convert into bonus EXP!"}
+                        ? "الألقاب وإطارات الصورة وألوان الاسم تتطور جميعها عبر 5 أطوار (I: 1–9 • II: 10–24 • III: 25–50 • IV: 51–99 • V MAX: 100) مع هالة نابضة بلون الندرة في الطور V. بعد 100/100 تتحول النسخ المكررة تلقائياً إلى EXP: Common +1 • Rare +2 • Epic +3 • Legendary +5."
+                        : "Titles, Avatar Frames, and Name Colors ALL evolve across 5 tiers (I: 1–9 · II: 10–24 · III: 25–50 · IV: 51–99 · V MAX: 100) unlocking an Awakened rarity-matched pulsing aura at Tier V. Duplicates past 100/100 convert into Overflow EXP: Common +1 · Rare +2 · Epic +3 · Legendary +5."}
                     </p>
                   </div>
                   <div className="rounded-lg border border-slate-500/40 bg-slate-900/70 px-3 py-2 sm:col-span-2">

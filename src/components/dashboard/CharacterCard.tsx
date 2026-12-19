@@ -13,10 +13,11 @@ import {
   ShieldCheck,
   Star,
   Trophy,
-  User,
   X,
   Zap,
 } from "lucide-react";
+import { AvatarFrame } from "@/components/AvatarFrame";
+import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
 import {
   PRIORITY_HASHTAG_REGEX,
@@ -91,10 +92,16 @@ export function CharacterCard() {
     state.equipped.frameId,
     accountBadges.top3Finishes
   );
+  const frameCount = state.equipped.frameId
+    ? getItemCopyCount(state, state.equipped.frameId)
+    : 1;
   const nameColorItem = resolveCatalogItem(
     state.equipped.nameColorId,
     accountBadges.top3Finishes
   );
+  const nameColorCount = state.equipped.nameColorId
+    ? getItemCopyCount(state, state.equipped.nameColorId)
+    : 1;
   const boostAura = getBoostAuraStyle(state.general.boost);
 
   const countdown = getSeasonCountdown(
@@ -169,23 +176,14 @@ export function CharacterCard() {
       <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex items-center gap-4">
           {/* Avatar + Frame + Boost Aura */}
-          <div className="relative shrink-0">
-            <div
-              className={`flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 sm:h-20 sm:w-20 ${
-                frameItem?.ringClass ?? "border-2 border-slate-500"
-              } ${boostAura.avatarGlowClass}`}
-            >
-              <User className="h-8 w-8 text-slate-200 sm:h-9 sm:w-9" />
-            </div>
-            {state.general.boost > 0 && (
-              <span
-                title={t.character.prestigeBoostTitle(toRoman(state.general.boost))}
-                className="absolute -end-1.5 -bottom-1.5 flex h-6 min-w-6 items-center justify-center rounded-full border border-amber-300/80 bg-slate-950 px-1.5 font-mono text-[10px] font-bold text-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.5)]"
-              >
-                {toRoman(state.general.boost)}
-              </span>
-            )}
-          </div>
+          <AvatarFrame
+            item={frameItem}
+            count={frameCount}
+            size="md"
+            boost={state.general.boost}
+            boostTitle={t.character.prestigeBoostTitle(toRoman(state.general.boost))}
+            avatarGlowClass={boostAura.avatarGlowClass}
+          />
 
           {/* Identity */}
           <div className="min-w-0">
@@ -235,9 +233,11 @@ export function CharacterCard() {
                     title={t.character.editUsernameTitle}
                   >
                     <h1
-                      className={`truncate text-xl font-extrabold tracking-tight sm:text-2xl ${
-                        nameColorItem?.previewClass ?? "text-slate-100"
-                      }`}
+                      dir="ltr"
+                      className={`truncate text-xl font-extrabold tracking-tight sm:text-2xl ${getNameColorClass(
+                        nameColorItem,
+                        nameColorCount
+                      )}`}
                     >
                       {state.profile.username}
                     </h1>

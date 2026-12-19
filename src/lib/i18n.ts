@@ -455,7 +455,19 @@ export interface Translations {
     reachedBadge: string;
     lockedTierBadge: string;
     lockedOpenCratesBtn: string;
+    overflowRuleTitle: string;
+    overflowRuleDesc: (exp: number, rarityLabel: string) => string;
     crateRoadmap: Array<{
+      tier: 1 | 2 | 3 | 4 | 5;
+      req: string;
+      desc: string;
+    }>;
+    crateFrameRoadmap: Array<{
+      tier: 1 | 2 | 3 | 4 | 5;
+      req: string;
+      desc: string;
+    }>;
+    crateNameColorRoadmap: Array<{
       tier: 1 | 2 | 3 | 4 | 5;
       req: string;
       desc: string;
@@ -767,7 +779,7 @@ export const I18N: Record<Language, Translations> = {
       tierUpBanner: (tier) =>
         `TIER ${["I", "II", "III", "IV", "V"][Math.max(0, Math.min(4, tier - 1))]} UNLOCKED!`,
       awakenedMaxBanner: "AWAKENED! TIER V MAX (100/100)",
-      overflowExpNote: (exp) => `100/100 MAX • +${exp} Bonus Gen EXP`,
+      overflowExpNote: (exp) => `MAX (100/100) · +${exp} Overflow EXP`,
       top3TiersHint: "1–9 • 10–24 • 25–50 • 51–100 • 100+",
     },
     leaderboard: {
@@ -991,7 +1003,7 @@ export const I18N: Record<Language, Translations> = {
       studyHubStreakNote: "⭐ Daily Stars Streak +1",
       upgradedToStarsNote: (stars) => `Upgraded to ${stars}/5 Stars`,
       tierUpTitle: (name, tier) =>
-        `Title Evolved! ${name} → Tier ${["I", "II", "III", "IV", "V"][Math.max(0, Math.min(4, tier - 1))]}`,
+        `Cosmetic Evolved! ${name} → Tier ${["I", "II", "III", "IV", "V"][Math.max(0, Math.min(4, tier - 1))]}`,
       tierUpDesc: (count, max) =>
         `Reached ${count}/${max} copies — new visual tier unlocked!`,
       awakenedTitle: (name) => `AWAKENED! ${name} Hit Tier V MAX!`,
@@ -1020,6 +1032,9 @@ export const I18N: Record<Language, Translations> = {
       reachedBadge: "Reached",
       lockedTierBadge: "Locked",
       lockedOpenCratesBtn: "Locked · Open Crates to Unlock",
+      overflowRuleTitle: "Overflow Duplicate EXP (100+ MAX)",
+      overflowRuleDesc: (exp, rarityLabel) =>
+        `Once at 100/100 MAX, every extra ${rarityLabel} duplicate converts into +${exp} General EXP.`,
       crateRoadmap: [
         {
           tier: 1,
@@ -1045,6 +1060,60 @@ export const I18N: Record<Language, Translations> = {
           tier: 5,
           req: "100 copies (MAX)",
           desc: "Awakened rarity-matched pulsing aura, holographic sweep & V ★.",
+        },
+      ],
+      crateFrameRoadmap: [
+        {
+          tier: 1,
+          req: "1–9 copies",
+          desc: "Clean base rarity ring with zero glow.",
+        },
+        {
+          tier: 2,
+          req: "10–24 copies",
+          desc: "Forged metallic border with subtle sheen & II corner badge.",
+        },
+        {
+          tier: 3,
+          req: "25–50 copies",
+          desc: "Multi-stop rarity gradient ring, inner highlight & static glow.",
+        },
+        {
+          tier: 4,
+          req: "51–99 copies",
+          desc: "Double-ring prestige foil border, light sweep & strong halo.",
+        },
+        {
+          tier: 5,
+          req: "100 copies (MAX)",
+          desc: "Awakened dual-layer pulsing aura, continuous shimmer & V ★.",
+        },
+      ],
+      crateNameColorRoadmap: [
+        {
+          tier: 1,
+          req: "1–9 copies",
+          desc: "Clean base rarity username color.",
+        },
+        {
+          tier: 2,
+          req: "10–24 copies",
+          desc: "Crisp two-tone metallic gradient text.",
+        },
+        {
+          tier: 3,
+          req: "25–50 copies",
+          desc: "Rich multi-stop gradient text with static rarity glow.",
+        },
+        {
+          tier: 4,
+          req: "51–99 copies",
+          desc: "Animated light-sweep shimmer across your name & stronger halo.",
+        },
+        {
+          tier: 5,
+          req: "100 copies (MAX)",
+          desc: "Awakened animated gradient with pulsing rarity aura text-glow.",
         },
       ],
       top3Roadmap: [
@@ -1371,7 +1440,7 @@ export const I18N: Record<Language, Translations> = {
       tierUpBanner: (tier) =>
         `ترقية! تم فتح الطور ${["I", "II", "III", "IV", "V"][Math.max(0, Math.min(4, tier - 1))]}!`,
       awakenedMaxBanner: "AWAKENED! الطور V MAX (100/100)",
-      overflowExpNote: (exp) => `100/100 MAX • +${exp} Gen EXP إضافية`,
+      overflowExpNote: (exp) => `MAX (100/100) · +${exp} فائض EXP`,
       top3TiersHint: "1–9 • 10–24 • 25–50 • 51–100 • 100+",
     },
     leaderboard: {
@@ -1587,7 +1656,7 @@ export const I18N: Record<Language, Translations> = {
       studyHubStreakNote: "⭐ ستريك النجوم +1",
       upgradedToStarsNote: (stars) => `تمت الترقية إلى ${stars}/5 نجوم`,
       tierUpTitle: (name, tier) =>
-        `تطوّر اللقب! ${name} ← الطور ${["I", "II", "III", "IV", "V"][Math.max(0, Math.min(4, tier - 1))]}`,
+        `تطوّر العنصر! ${name} ← الطور ${["I", "II", "III", "IV", "V"][Math.max(0, Math.min(4, tier - 1))]}`,
       tierUpDesc: (count, max) =>
         `وصلت إلى ${count}/${max} نسخة — تم فتح مظهر جديد!`,
       awakenedTitle: (name) => `AWAKENED! وصل ${name} إلى الطور V MAX!`,
@@ -1615,6 +1684,9 @@ export const I18N: Record<Language, Translations> = {
       reachedBadge: "تم الوصول",
       lockedTierBadge: "مقفل",
       lockedOpenCratesBtn: "مقفل · افتح الصناديق للفتح",
+      overflowRuleTitle: "خبرة الفائض بعد 100/100 (MAX)",
+      overflowRuleDesc: (exp, rarityLabel) =>
+        `عند وصول العنصر إلى 100/100، تتحوّل كل نسخة ${rarityLabel} مكررة إضافية إلى +${exp} General EXP.`,
       crateRoadmap: [
         {
           tier: 1,
@@ -1640,6 +1712,60 @@ export const I18N: Record<Language, Translations> = {
           tier: 5,
           req: "100 نسخة (MAX)",
           desc: "هالة نابضة مزدوجة بلون الندرة + بريق مستمر + شارة V ★.",
+        },
+      ],
+      crateFrameRoadmap: [
+        {
+          tier: 1,
+          req: "1–9 نسخ",
+          desc: "حلقة أساسية نظيفة بلون الندرة بدون توهج.",
+        },
+        {
+          tier: 2,
+          req: "10–24 نسخة",
+          desc: "إطار معدني مصقول ولمعة خفيفة مع شارة II بالزاوية.",
+        },
+        {
+          tier: 3,
+          req: "25–50 نسخة",
+          desc: "حلقة بتدرج ندرة غني وإضاءة داخلية وتوهج ثابت.",
+        },
+        {
+          tier: 4,
+          req: "51–99 نسخة",
+          desc: "إطار فخم مزدوج مع وميض ضوئي متحرك وهالة قوية.",
+        },
+        {
+          tier: 5,
+          req: "100 نسخة (MAX)",
+          desc: "الهيئة المتيقظة بهالة نابضة مزدوجة وبريق مستمر وشارة V ★.",
+        },
+      ],
+      crateNameColorRoadmap: [
+        {
+          tier: 1,
+          req: "1–9 نسخ",
+          desc: "لون اسم أساسي نظيف حسب الندرة.",
+        },
+        {
+          tier: 2,
+          req: "10–24 نسخة",
+          desc: "تدرج معدني ثنائي حاد لاسم المستخدم.",
+        },
+        {
+          tier: 3,
+          req: "25–50 نسخة",
+          desc: "تدرج غني متعدد الألوان مع توهج ندرة ثابت.",
+        },
+        {
+          tier: 4,
+          req: "51–99 نسخة",
+          desc: "وميض ضوئي متحرك يعبر الاسم مع هالة أقوى.",
+        },
+        {
+          tier: 5,
+          req: "100 نسخة (MAX)",
+          desc: "تدرج متحرك مضيء مع هالة نصية نابضة بلون الندرة.",
         },
       ],
       top3Roadmap: [

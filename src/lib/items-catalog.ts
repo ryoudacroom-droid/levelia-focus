@@ -792,11 +792,11 @@ export function getItemById(id: string | null | undefined): CatalogItem | undefi
 }
 
 /**
- * Parses an optionally encoded title id (e.g. "title-night-owl::c42") used
- * to transport evolved crate title copy counts on public leaderboard rows
- * without requiring a database schema change.
+ * Parses an optionally encoded crate cosmetic id (e.g. "title-night-owl::c42",
+ * "frame-frost::c100", "color-cyan-pulse::c25") used to transport evolved copy
+ * counts on public leaderboard rows without requiring a database schema change.
  */
-export function parseEncodedTitleId(rawId: string | null | undefined): {
+export function parseEncodedCosmeticId(rawId: string | null | undefined): {
   baseId: string | null;
   encodedCount: number;
 } {
@@ -810,16 +810,19 @@ export function parseEncodedTitleId(rawId: string | null | undefined): {
   return { baseId: baseId || null, encodedCount };
 }
 
-export function encodeTitleIdWithCount(
-  titleId: string | null | undefined,
+export function encodeCosmeticIdWithCount(
+  itemId: string | null | undefined,
   count: number
 ): string | null {
-  if (!titleId) return null;
-  const item = getItemById(titleId);
-  if (!item || item.exclusive || item.slot !== "title") return titleId;
+  if (!itemId) return null;
+  const item = getItemById(itemId);
+  if (!item || item.exclusive) return itemId;
   const safeCount = Math.min(100, Math.max(1, Math.floor(count)));
-  return safeCount > 1 ? `${titleId}::c${safeCount}` : titleId;
+  return safeCount > 1 ? `${itemId}::c${safeCount}` : itemId;
 }
+
+export const parseEncodedTitleId = parseEncodedCosmeticId;
+export const encodeTitleIdWithCount = encodeCosmeticIdWithCount;
 
 /**
  * Resolves a catalog item including dynamic Top 3 tier evolution and optional
@@ -829,7 +832,7 @@ export function resolveCatalogItem(
   id: string | null | undefined,
   top3Finishes: number = 0
 ): CatalogItem | undefined {
-  const { baseId } = parseEncodedTitleId(id);
+  const { baseId } = parseEncodedCosmeticId(id);
   const base = getItemById(baseId);
   if (!base) return undefined;
   if (base.exclusiveGroup !== "top3") return base;

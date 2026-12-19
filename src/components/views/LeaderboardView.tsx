@@ -14,13 +14,14 @@ import {
   Shield,
   ShieldCheck,
   Trophy,
-  User,
   Zap,
 } from "lucide-react";
+import { AvatarFrame } from "@/components/AvatarFrame";
+import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
 import {
   formatTop3CountLabel,
-  parseEncodedTitleId,
+  parseEncodedCosmeticId,
   resolveCatalogItem,
 } from "@/lib/items-catalog";
 import { toRoman } from "@/lib/rarity";
@@ -47,7 +48,9 @@ interface BoardRow {
   titleId: string | null;
   titleCount: number;
   frameId: string | null;
+  frameCount: number;
   nameColorId: string | null;
+  nameColorCount: number;
   role: UserRole;
   isPromoter: boolean;
   isFirstTrial: boolean;
@@ -95,6 +98,12 @@ export function LeaderboardView() {
   const userEquippedTitleCount = state.equipped.titleId
     ? getItemCopyCount(state, state.equipped.titleId)
     : 1;
+  const userEquippedFrameCount = state.equipped.frameId
+    ? getItemCopyCount(state, state.equipped.frameId)
+    : 1;
+  const userEquippedNameColorCount = state.equipped.nameColorId
+    ? getItemCopyCount(state, state.equipped.nameColorId)
+    : 1;
 
   const isShowingLive = canUseLive && liveRows !== null && !liveError;
 
@@ -102,7 +111,9 @@ export function LeaderboardView() {
     if (isShowingLive && liveRows) {
       return liveRows.map((p) => {
         const isCurrentUser = Boolean(user && p.id === user.id);
-        const parsed = parseEncodedTitleId(p.equipped_title);
+        const parsedTitle = parseEncodedCosmeticId(p.equipped_title);
+        const parsedFrame = parseEncodedCosmeticId(p.equipped_frame);
+        const parsedColor = parseEncodedCosmeticId(p.equipped_name_color);
         return {
           id: p.id,
           isUser: isCurrentUser,
@@ -112,12 +123,18 @@ export function LeaderboardView() {
           generalExp: p.general_exp,
           seasonLevel: p.season_level,
           seasonExp: p.season_exp,
-          titleId: parsed.baseId,
+          titleId: parsedTitle.baseId,
           titleCount: isCurrentUser
-            ? Math.max(parsed.encodedCount, userEquippedTitleCount)
-            : parsed.encodedCount,
-          frameId: p.equipped_frame,
-          nameColorId: p.equipped_name_color,
+            ? Math.max(parsedTitle.encodedCount, userEquippedTitleCount)
+            : parsedTitle.encodedCount,
+          frameId: parsedFrame.baseId,
+          frameCount: isCurrentUser
+            ? Math.max(parsedFrame.encodedCount, userEquippedFrameCount)
+            : parsedFrame.encodedCount,
+          nameColorId: parsedColor.baseId,
+          nameColorCount: isCurrentUser
+            ? Math.max(parsedColor.encodedCount, userEquippedNameColorCount)
+            : parsedColor.encodedCount,
           role: p.role ?? "user",
           isPromoter: Boolean(p.is_promoter),
           isFirstTrial: Boolean(p.is_first_trial),
@@ -138,7 +155,9 @@ export function LeaderboardView() {
       titleId: state.equipped.titleId,
       titleCount: userEquippedTitleCount,
       frameId: state.equipped.frameId,
+      frameCount: userEquippedFrameCount,
       nameColorId: state.equipped.nameColorId,
+      nameColorCount: userEquippedNameColorCount,
       role: accountBadges.role,
       isPromoter: accountBadges.isPromoter,
       isFirstTrial: accountBadges.isFirstTrial,
@@ -158,7 +177,9 @@ export function LeaderboardView() {
       titleId: r.titleId,
       titleCount: 1,
       frameId: r.frameId,
+      frameCount: 1,
       nameColorId: r.nameColorId,
+      nameColorCount: 1,
       role: "user" as const,
       isPromoter: false,
       isFirstTrial: false,
@@ -197,6 +218,8 @@ export function LeaderboardView() {
     accountBadges.top3Finishes,
     userPomodoroStreak,
     userEquippedTitleCount,
+    userEquippedFrameCount,
+    userEquippedNameColorCount,
     tab,
   ]);
 
@@ -393,19 +416,19 @@ export function LeaderboardView() {
 
                   {/* Player Identity */}
                   <div className="col-span-7 flex min-w-0 items-center gap-3 sm:col-span-6">
-                    <div
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 ${
-                        frameItem?.ringClass ?? "border-2 border-slate-600"
-                      }`}
-                    >
-                      <User className="h-5 w-5 text-slate-200" />
-                    </div>
+                    <AvatarFrame
+                      item={frameItem}
+                      count={row.frameCount}
+                      size="sm"
+                    />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className={`truncate text-sm font-extrabold sm:text-[15px] ${
-                            colorItem?.previewClass ?? "text-slate-100"
-                          }`}
+                          dir="ltr"
+                          className={`truncate text-sm font-extrabold sm:text-[15px] ${getNameColorClass(
+                            colorItem,
+                            row.nameColorCount
+                          )}`}
                         >
                           {row.username}
                         </span>

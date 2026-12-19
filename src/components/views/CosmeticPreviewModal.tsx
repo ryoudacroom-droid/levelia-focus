@@ -8,19 +8,21 @@ import {
   Eye,
   Lock,
   Sparkles,
-  User,
   X,
 } from "lucide-react";
+import { AvatarFrame } from "@/components/AvatarFrame";
+import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
 import {
   formatTop3CountLabel,
   getTop3Tier,
   resolveCatalogItem,
 } from "@/lib/items-catalog";
-import { getBoostAuraStyle, RARITY_CONFIG, toRoman } from "@/lib/rarity";
+import { getBoostAuraStyle, RARITY_CONFIG } from "@/lib/rarity";
 import {
   getCosmeticEvolutionProgress,
   getCosmeticEvolutionTier,
+  getOverflowDuplicateExp,
   MAX_ITEM_STACK,
 } from "@/lib/rpg-engine";
 import { useLanguage } from "@/store/useLanguageStore";
@@ -54,7 +56,9 @@ interface CosmeticPreviewModalProps {
   equippedTitle: CatalogItem | undefined;
   equippedTitleCount: number;
   equippedFrame: CatalogItem | undefined;
+  equippedFrameCount: number;
   equippedNameColor: CatalogItem | undefined;
+  equippedNameColorCount: number;
   onEquip: (itemId: string | null) => void;
   onClose: () => void;
 }
@@ -71,19 +75,21 @@ export function CosmeticPreviewModal({
   equippedTitle,
   equippedTitleCount,
   equippedFrame,
+  equippedFrameCount,
   equippedNameColor,
+  equippedNameColorCount,
   onEquip,
   onClose,
 }: CosmeticPreviewModalProps) {
   const { dir, t } = useLanguage();
   const ci = t.cosmeticInspector;
 
-  const isCrateTitle = !item.exclusive && item.slot === "title";
+  const isCrateCosmetic = !item.exclusive;
   const isTop3Item = item.exclusiveGroup === "top3";
   const isFirstTrial = item.exclusiveGroup === "firstTrial";
-  const isMultiTier = isCrateTitle || isTop3Item;
+  const isMultiTier = isCrateCosmetic || isTop3Item;
 
-  const actualEarnedTier: EvolutionTier | 0 = isCrateTitle
+  const actualEarnedTier: EvolutionTier | 0 = isCrateCosmetic
     ? isUnlocked
       ? getCosmeticEvolutionTier(copyCount)
       : 0
@@ -143,11 +149,17 @@ export function CosmeticPreviewModal({
       ? 100
       : Math.min(100, Math.round((top3Finishes / 101) * 100));
 
-  const roadmapRows = isCrateTitle
-    ? ci.crateRoadmap
+  const roadmapRows = isCrateCosmetic
+    ? item.slot === "frame"
+      ? ci.crateFrameRoadmap
+      : item.slot === "nameColor"
+      ? ci.crateNameColorRoadmap
+      : ci.crateRoadmap
     : isTop3Item
     ? ci.top3Roadmap
     : [];
+
+  const overflowExp = getOverflowDuplicateExp(item.rarity);
 
   if (typeof document === "undefined") return null;
 
@@ -241,27 +253,30 @@ export function CosmeticPreviewModal({
             <div
               className={`flex flex-col items-center justify-center gap-4 rounded-xl border border-white/10 bg-slate-950/70 px-4 py-6 sm:flex-row sm:justify-start ${boostAura.cardAuraClass}`}
             >
-              <div className="relative shrink-0">
-                <div
-                  className={`flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 transition-all duration-300 ${
-                    previewFrame?.ringClass ?? "border-2 border-slate-500"
-                  }`}
-                >
-                  <User className="h-9 w-9 text-slate-100" />
-                </div>
-                {boost > 0 && (
-                  <span className="absolute -end-1.5 -bottom-1.5 flex h-6 min-w-6 items-center justify-center rounded-full border border-amber-300/80 bg-slate-950 px-1.5 font-mono text-[10px] font-bold text-amber-300">
-                    {toRoman(boost)}
-                  </span>
-                )}
-              </div>
+              <AvatarFrame
+                item={previewFrame}
+                count={item.slot === "frame" && isCrateCosmetic ? copyCount : equippedFrameCount}
+                tierOverride={
+                  item.slot === "frame" && isCrateCosmetic
+                    ? selectedTier
+                    : undefined
+                }
+                size="lg"
+                boost={boost}
+              />
 
               <div className="min-w-0 text-center sm:text-start">
                 <p
                   dir="ltr"
-                  className={`truncate text-2xl font-extrabold tracking-tight transition-all duration-300 ${
-                    previewNameColor?.previewClass ?? "text-slate-100"
-                  }`}
+                  className={`truncate text-2xl font-extrabold tracking-tight transition-all duration-300 ${getNameColorClass(
+                    previewNameColor,
+                    item.slot === "nameColor" && isCrateCosmetic
+                      ? copyCount
+                      : equippedNameColorCount,
+                    item.slot === "nameColor" && isCrateCosmetic
+                      ? selectedTier
+                      : undefined
+                  )}`}
                 >
                   {username}
                 </p>
@@ -270,12 +285,12 @@ export function CosmeticPreviewModal({
                     <TitleBadge
                       item={previewTitle}
                       count={
-                        item.slot === "title" && isCrateTitle
+                        item.slot === "title" && isCrateCosmetic
                           ? copyCount
                           : equippedTitleCount
                       }
                       tierOverride={
-                        item.slot === "title" && isCrateTitle
+                        item.slot === "title" && isCrateCosmetic
                           ? selectedTier
                           : undefined
                       }
@@ -302,7 +317,7 @@ export function CosmeticPreviewModal({
                   {ci.previewTierHeading}
                 </span>
                 <span dir="ltr" className="font-mono text-[11px] font-semibold text-sky-300">
-                  {isCrateTitle
+                  {isCrateCosmetic
                     ? ci.yourCopies(copyCount, MAX_ITEM_STACK)
                     : ci.yourTop3Finishes(formatTop3CountLabel(top3Finishes))}
                 </span>
@@ -348,7 +363,7 @@ export function CosmeticPreviewModal({
                       : "bg-gradient-to-r from-sky-500 to-cyan-300"
                   }`}
                   style={{
-                    width: `${isCrateTitle ? crateEvo.progressPct : top3ProgressPct}%`,
+                    width: `${isCrateCosmetic ? crateEvo.progressPct : top3ProgressPct}%`,
                   }}
                 />
               </div>
@@ -427,6 +442,27 @@ export function CosmeticPreviewModal({
                     </button>
                   );
                 })}
+                {isCrateCosmetic && (
+                  <div className="flex items-start justify-between gap-3 bg-amber-950/20 px-4 py-3 text-xs">
+                    <div>
+                      <p className="font-bold text-amber-200">
+                        {ci.overflowRuleTitle}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-amber-100/75">
+                        {ci.overflowRuleDesc(
+                          overflowExp,
+                          t.seasonCrates.rarities[item.rarity]
+                        )}
+                      </p>
+                    </div>
+                    <span
+                      dir="ltr"
+                      className="shrink-0 rounded-full border border-amber-400/55 bg-amber-500/20 px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-amber-200"
+                    >
+                      +{overflowExp} EXP
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           ) : (

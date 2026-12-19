@@ -21,6 +21,8 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { AvatarFrame } from "@/components/AvatarFrame";
+import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
 import { CosmeticPreviewModal } from "@/components/views/CosmeticPreviewModal";
 import {
@@ -129,14 +131,23 @@ export function SeasonCratesView() {
     state.equipped.titleId,
     accountBadges.top3Finishes
   );
+  const equippedTitleCount = state.equipped.titleId
+    ? getItemCopyCount(state, state.equipped.titleId)
+    : 1;
   const equippedFrame = resolveCatalogItem(
     state.equipped.frameId,
     accountBadges.top3Finishes
   );
+  const equippedFrameCount = state.equipped.frameId
+    ? getItemCopyCount(state, state.equipped.frameId)
+    : 1;
   const equippedNameColor = resolveCatalogItem(
     state.equipped.nameColorId,
     accountBadges.top3Finishes
   );
+  const equippedNameColorCount = state.equipped.nameColorId
+    ? getItemCopyCount(state, state.equipped.nameColorId)
+    : 1;
   const boostAura = getBoostAuraStyle(state.general.boost);
 
   // Crate Wardrobe shows strictly crate-eligible items (exclusive trios live in their own section below)
@@ -388,13 +399,29 @@ export function SeasonCratesView() {
                       className="px-4 py-1.5 text-base"
                     />
                   </div>
+                ) : recentDrop.item.slot === "frame" ? (
+                  <div className="mt-3 flex items-center gap-3">
+                    <AvatarFrame
+                      item={recentDrop.item}
+                      count={recentDrop.newCount ?? getItemCopyCount(state, recentDrop.item.id)}
+                      size="md"
+                    />
+                    <h3
+                      dir="ltr"
+                      className={`text-2xl font-extrabold ${
+                        RARITY_CONFIG[recentDrop.item.rarity].textClass
+                      }`}
+                    >
+                      {recentDrop.item.name}
+                    </h3>
+                  </div>
                 ) : (
                   <h3
-                    className={`mt-2 text-2xl font-extrabold ${
-                      recentDrop.item.slot === "nameColor"
-                        ? recentDrop.item.previewClass
-                        : RARITY_CONFIG[recentDrop.item.rarity].textClass
-                    }`}
+                    dir="ltr"
+                    className={`mt-2 text-2xl font-extrabold ${getNameColorClass(
+                      recentDrop.item,
+                      recentDrop.newCount ?? getItemCopyCount(state, recentDrop.item.id)
+                    )}`}
                   >
                     {recentDrop.item.name}
                   </h3>
@@ -835,19 +862,19 @@ export function SeasonCratesView() {
           <div
             className={`flex items-center gap-3 rounded-xl border bg-slate-950/75 px-4 py-2.5 ${boostAura.cardAuraClass}`}
           >
-            <div
-              className={`flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 ${
-                equippedFrame?.ringClass ?? "border-2 border-slate-500"
-              }`}
-            >
-              <User className="h-5 w-5 text-slate-200" />
-            </div>
+            <AvatarFrame
+              item={equippedFrame}
+              count={equippedFrameCount}
+              size="sm"
+            />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span
-                  className={`truncate text-sm font-extrabold ${
-                    equippedNameColor?.previewClass ?? "text-slate-100"
-                  }`}
+                  dir="ltr"
+                  className={`truncate text-sm font-extrabold ${getNameColorClass(
+                    equippedNameColor,
+                    equippedNameColorCount
+                  )}`}
                 >
                   {state.profile.username}
                 </span>
@@ -861,11 +888,7 @@ export function SeasonCratesView() {
                 <div className="mt-1">
                   <TitleBadge
                     item={equippedTitle}
-                    count={
-                      state.equipped.titleId
-                        ? getItemCopyCount(state, state.equipped.titleId)
-                        : 1
-                    }
+                    count={equippedTitleCount}
                     size="sm"
                   />
                 </div>
@@ -936,26 +959,20 @@ export function SeasonCratesView() {
                     </span>
                     <div className="flex items-center gap-1.5">
                       {owned ? (
-                        isTitle ? (
-                          <span
-                            dir="ltr"
-                            className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
-                              evo.tier === 5
-                                ? "border border-amber-300/70 bg-amber-500/20 text-amber-100"
-                                : evo.tier >= 3
-                                ? "border border-sky-400/50 bg-sky-500/15 text-sky-200"
-                                : "bg-slate-800/80 text-slate-300"
-                            }`}
-                          >
-                            {evo.tier === 5
-                              ? t.seasonCrates.maxTierBadge
-                              : t.seasonCrates.tierLabel(evo.tier)}
-                          </span>
-                        ) : copyCount > 1 ? (
-                          <span dir="ltr" className="rounded bg-slate-800/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                            ×{copyCount}
-                          </span>
-                        ) : null
+                        <span
+                          dir="ltr"
+                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                            evo.tier === 5
+                              ? "border border-amber-300/70 bg-amber-500/20 text-amber-100"
+                              : evo.tier >= 3
+                              ? "border border-sky-400/50 bg-sky-500/15 text-sky-200"
+                              : "bg-slate-800/80 text-slate-300"
+                          }`}
+                        >
+                          {evo.tier === 5
+                            ? t.seasonCrates.maxTierBadge
+                            : t.seasonCrates.tierLabel(evo.tier)}
+                        </span>
                       ) : (
                         <Lock className="h-3.5 w-3.5 text-slate-500" />
                       )}
@@ -976,13 +993,11 @@ export function SeasonCratesView() {
 
                   <div className="mt-3 flex items-center gap-3">
                     {item.slot === "frame" && (
-                      <div
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 ${
-                          item.ringClass ?? "border-2 border-slate-600"
-                        }`}
-                      >
-                        <User className="h-5 w-5 text-slate-300" />
-                      </div>
+                      <AvatarFrame
+                        item={item}
+                        count={owned ? copyCount : 1}
+                        size="sm"
+                      />
                     )}
                     <div className="min-w-0 flex-1">
                       {isTitle ? (
@@ -998,7 +1013,7 @@ export function SeasonCratesView() {
                           dir="ltr"
                           className={`truncate text-sm font-extrabold text-start ${
                             item.slot === "nameColor"
-                              ? item.previewClass
+                              ? getNameColorClass(item, owned ? copyCount : 1)
                               : rarityMeta.textClass
                           }`}
                         >
@@ -1011,8 +1026,8 @@ export function SeasonCratesView() {
                     </div>
                   </div>
 
-                  {/* Title Evolution Counter & Progress Bar */}
-                  {owned && isTitle && (
+                  {/* Evolution Counter & Progress Bar (ALL 3 crate categories) */}
+                  {owned && (
                     <div className="mt-3 space-y-1 rounded-lg border border-slate-800/90 bg-slate-950/60 px-2.5 py-2">
                       <div className="flex items-center justify-between font-mono text-[10px]">
                         <span className="text-slate-400">
@@ -1106,13 +1121,11 @@ export function SeasonCratesView() {
             username={state.profile.username}
             boost={state.general.boost}
             equippedTitle={equippedTitle}
-            equippedTitleCount={
-              state.equipped.titleId
-                ? getItemCopyCount(state, state.equipped.titleId)
-                : 1
-            }
+            equippedTitleCount={equippedTitleCount}
             equippedFrame={equippedFrame}
+            equippedFrameCount={equippedFrameCount}
             equippedNameColor={equippedNameColor}
+            equippedNameColorCount={equippedNameColorCount}
             onEquip={(id) => equipCosmetic(id, inspectedItem.slot)}
             onClose={() => setInspectedItemId(null)}
           />

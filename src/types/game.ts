@@ -1,5 +1,7 @@
 export type Rarity = "common" | "rare" | "epic" | "legendary";
 
+export type ItemRarity = Rarity;
+
 export type EvolutionTier = 1 | 2 | 3 | 4 | 5;
 
 export type ItemSlot = "title" | "frame" | "nameColor";

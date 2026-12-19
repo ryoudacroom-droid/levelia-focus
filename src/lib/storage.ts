@@ -1,4 +1,4 @@
-import { encodeTitleIdWithCount } from "./items-catalog";
+import { encodeCosmeticIdWithCount } from "./items-catalog";
 import { createInitialGameState, getItemCopyCount } from "./rpg-engine";
 import { getCurrentWeekSeasonId, supabase } from "./supabase";
 import type { GameState, UserRole } from "@/types/game";
@@ -418,14 +418,24 @@ export async function saveCloudSnapshot(
     season_level: gameState.season.level,
     season_exp: gameState.season.exp,
     season_id: getCurrentWeekSeasonId(),
-    equipped_title: encodeTitleIdWithCount(
+    equipped_title: encodeCosmeticIdWithCount(
       gameState.equipped.titleId,
       gameState.equipped.titleId
         ? getItemCopyCount(gameState, gameState.equipped.titleId)
         : 0
     ),
-    equipped_frame: gameState.equipped.frameId,
-    equipped_name_color: gameState.equipped.nameColorId,
+    equipped_frame: encodeCosmeticIdWithCount(
+      gameState.equipped.frameId,
+      gameState.equipped.frameId
+        ? getItemCopyCount(gameState, gameState.equipped.frameId)
+        : 0
+    ),
+    equipped_name_color: encodeCosmeticIdWithCount(
+      gameState.equipped.nameColorId,
+      gameState.equipped.nameColorId
+        ? getItemCopyCount(gameState, gameState.equipped.nameColorId)
+        : 0
+    ),
   };
 
   let { data: upsertedProfile, error: profileError } = await supabase

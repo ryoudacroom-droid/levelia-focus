@@ -16,6 +16,7 @@ import type {
   EvolutionTier,
   ExpGrantSummary,
   GameState,
+  ItemRarity,
   ItemSlot,
   Rarity,
   StreakState,
@@ -35,15 +36,19 @@ export const MILESTONE_LEVELS = new Set<number>([25, 50, 75, 100]);
 
 export const MAX_ITEM_STACK = 100;
 
-export const OVERFLOW_DUPLICATE_EXP: Record<Rarity, number> = {
-  common: 2,
-  rare: 4,
-  epic: 7,
-  legendary: 12,
+export const OVERFLOW_DUPLICATE_EXP: Record<ItemRarity, number> = {
+  common: 1,
+  rare: 2,
+  epic: 3,
+  legendary: 5,
 };
 
+export function getOverflowDuplicateExp(rarity: ItemRarity): number {
+  return OVERFLOW_DUPLICATE_EXP[rarity];
+}
+
 /**
- * Exact 5-Tier Cosmetic Evolution curve for crate Titles (capped at 100 copies):
+ * Exact 5-Tier Cosmetic Evolution curve for ALL crate cosmetics (capped at 100 copies):
  * Tier I: 1–9 | Tier II: 10–24 | Tier III: 25–50 | Tier IV: 51–99 | Tier V: 100
  */
 export function getCosmeticEvolutionTier(count: number): EvolutionTier {
@@ -1025,7 +1030,7 @@ export function openCrate(
     : Math.min(MAX_ITEM_STACK, previousCount + 1);
   const newTier = getCosmeticEvolutionTier(newCount);
   const tierUpgraded =
-    item.slot === "title" &&
+    !item.exclusive &&
     previousTier !== null &&
     newTier > previousTier;
   const effectiveNow = getEffectiveNow(state, realNow);
@@ -1049,7 +1054,7 @@ export function openCrate(
 
   let overflowBonusExp = 0;
   if (isMaxOverflow) {
-    const bonusRequested = OVERFLOW_DUPLICATE_EXP[item.rarity];
+    const bonusRequested = getOverflowDuplicateExp(item.rarity);
     const awarded = awardGeneralExp(nextState, bonusRequested, realNow);
     nextState = awarded.state;
     overflowBonusExp = awarded.summary.grantedGeneralExp;

@@ -631,3 +631,354 @@ body {
   filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.85));
   animation: prismatic-shift 3.4s linear infinite;
 }
+
+/* ============================================================================
+   5-Tier Crate Avatar Frame Evolution (Common / Rare / Epic / Legendary)
+   ============================================================================ */
+
+/* Tier I (1–9): Clean matte base rarity border, zero glow */
+.evo-frame-t1-common {
+  border: 2px solid rgba(100, 116, 139, 0.65);
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.7);
+}
+.evo-frame-t1-rare {
+  border: 2px solid rgba(56, 189, 248, 0.58);
+  box-shadow: inset 0 0 0 1px rgba(12, 74, 110, 0.45);
+}
+.evo-frame-t1-epic {
+  border: 2px solid rgba(192, 132, 252, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(88, 28, 135, 0.45);
+}
+.evo-frame-t1-legendary {
+  border: 2px solid rgba(251, 191, 36, 0.65);
+  box-shadow: inset 0 0 0 1px rgba(120, 53, 15, 0.48);
+}
+
+/* Tier II (10–24): Forged metallic border + subtle inner satin sheen */
+.evo-frame-t2-common {
+  border: 2px solid #cbd5e1;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 0 10px rgba(203, 213, 225, 0.16);
+}
+.evo-frame-t2-rare {
+  border: 2px solid #7dd3fc;
+  box-shadow:
+    inset 0 1px 0 rgba(224, 242, 254, 0.48),
+    inset 0 0 10px rgba(56, 189, 248, 0.22);
+}
+.evo-frame-t2-epic {
+  border: 2px solid #d8b4fe;
+  box-shadow:
+    inset 0 1px 0 rgba(243, 232, 255, 0.45),
+    inset 0 0 10px rgba(168, 85, 247, 0.25);
+}
+.evo-frame-t2-legendary {
+  border: 2px solid #fde047;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 249, 195, 0.52),
+    inset 0 0 12px rgba(251, 191, 36, 0.28);
+}
+
+/* Tier III (25–50): Multi-stop rarity gradient border ring + inner bevel + static outer glow */
+.evo-frame-t3-common {
+  border: 2.5px solid transparent;
+  background-image:
+    linear-gradient(145deg, #1e293b 0%, #0f172a 55%, #020617 100%),
+    linear-gradient(135deg, #f8fafc 0%, #94a3b8 45%, #475569 75%, #e2e8f0 100%);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 0 18px -2px rgba(203, 213, 225, 0.62);
+}
+.evo-frame-t3-rare {
+  border: 2.5px solid transparent;
+  background-image:
+    linear-gradient(145deg, #0c233a 0%, #0a1628 55%, #020617 100%),
+    linear-gradient(135deg, #bae6fd 0%, #06b6d4 45%, #0284c7 75%, #7dd3fc 100%);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(224, 242, 254, 0.5),
+    0 0 20px -2px rgba(56, 189, 248, 0.72);
+}
+.evo-frame-t3-epic {
+  border: 2.5px solid transparent;
+  background-image:
+    linear-gradient(145deg, #24103e 0%, #120921 55%, #020617 100%),
+    linear-gradient(135deg, #f5d0fe 0%, #c026d3 45%, #7e22ce 75%, #d8b4fe 100%);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(250, 232, 255, 0.5),
+    0 0 20px -2px rgba(168, 85, 247, 0.76);
+}
+.evo-frame-t3-legendary {
+  border: 2.5px solid transparent;
+  background-image:
+    linear-gradient(145deg, #331906 0%, #1a0f08 55%, #020617 100%),
+    linear-gradient(135deg, #fef9c3 0%, #f59e0b 45%, #b45309 75%, #fde047 100%);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 249, 195, 0.58),
+    0 0 22px -2px rgba(251, 191, 36, 0.82);
+}
+
+/* Tier IV (51–99): Double-ring prestige foil border + light-sweep shimmer + strong halo */
+.evo-frame-t4-common {
+  border: 2.5px solid #f1f5f9;
+  box-shadow:
+    inset 0 0 0 2px rgba(226, 232, 240, 0.35),
+    0 0 0 2px rgba(148, 163, 184, 0.55),
+    0 0 22px 0 rgba(226, 232, 240, 0.72),
+    0 0 38px -4px rgba(148, 163, 184, 0.6);
+}
+.evo-frame-t4-rare {
+  border: 2.5px solid #bae6fd;
+  box-shadow:
+    inset 0 0 0 2px rgba(56, 189, 248, 0.42),
+    0 0 0 2px rgba(6, 182, 212, 0.65),
+    0 0 24px 0 rgba(56, 189, 248, 0.82),
+    0 0 40px -4px rgba(6, 182, 212, 0.65);
+}
+.evo-frame-t4-epic {
+  border: 2.5px solid #f5d0fe;
+  box-shadow:
+    inset 0 0 0 2px rgba(192, 132, 252, 0.45),
+    0 0 0 2px rgba(217, 70, 239, 0.65),
+    0 0 24px 0 rgba(168, 85, 247, 0.84),
+    0 0 42px -4px rgba(217, 70, 239, 0.68);
+}
+.evo-frame-t4-legendary {
+  border: 2.5px solid #fef08a;
+  box-shadow:
+    inset 0 0 0 2px rgba(251, 191, 36, 0.5),
+    0 0 0 2px rgba(245, 158, 11, 0.72),
+    0 0 26px 1px rgba(251, 191, 36, 0.88),
+    0 0 44px -4px rgba(245, 158, 11, 0.74);
+}
+
+/* Tier V (100/100 MAX): Awakened Form — animated gradient border + breathing pulsing aura + shimmer */
+.evo-frame-t5-common {
+  border: 2.5px solid transparent;
+  background-image:
+    linear-gradient(145deg, #334155 0%, #0f172a 55%, #1e293b 100%),
+    linear-gradient(120deg, #94a3b8, #f8fafc, #cbd5e1, #ffffff, #94a3b8);
+  background-size: 100% 100%, 260% 100%;
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  animation: aura-v-common-pulse 2.4s ease-in-out infinite, prismatic-shift 4.4s linear infinite;
+}
+.evo-frame-t5-rare {
+  border: 2.5px solid transparent;
+  background-image:
+    linear-gradient(145deg, #0c4a6e 0%, #07192d 55%, #082f49 100%),
+    linear-gradient(120deg, #06b6d4, #bae6fd, #38bdf8, #ffffff, #06b6d4);
+  background-size: 100% 100%, 260% 100%;
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  animation: aura-v-rare-pulse 2.3s ease-in-out infinite, prismatic-shift 4.1s linear infinite;
+}
+.evo-frame-t5-epic {
+  border: 2.5px solid transparent;
+  background-image:
+    linear-gradient(145deg, #4c1d95 0%, #17092b 55%, #2e1065 100%),
+    linear-gradient(120deg, #a855f7, #e9d5ff, #d946ef, #ffffff, #a855f7);
+  background-size: 100% 100%, 260% 100%;
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  animation: aura-v-epic-pulse 2.3s ease-in-out infinite, prismatic-shift 3.9s linear infinite;
+}
+.evo-frame-t5-legendary {
+  border: 2.5px solid transparent;
+  background-image:
+    linear-gradient(145deg, #78350f 0%, #1f1106 55%, #451a03 100%),
+    linear-gradient(120deg, #f59e0b, #fef08a, #fbbf24, #ffffff, #f59e0b);
+  background-size: 100% 100%, 260% 100%;
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  animation: aura-v-legendary-pulse 2.1s ease-in-out infinite, prismatic-shift 3.5s linear infinite;
+}
+
+/* ============================================================================
+   5-Tier Crate Name Color Evolution (Common / Rare / Epic / Legendary)
+   ============================================================================ */
+
+@keyframes evo-name-sweep {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 260% 50%;
+  }
+}
+
+@keyframes text-aura-v-common-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 6px rgba(248, 250, 252, 0.65)) drop-shadow(0 0 14px rgba(203, 213, 225, 0.45));
+  }
+  50% {
+    filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.96)) drop-shadow(0 0 22px rgba(148, 163, 184, 0.78));
+  }
+}
+
+@keyframes text-aura-v-rare-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.72)) drop-shadow(0 0 16px rgba(6, 182, 212, 0.52));
+  }
+  50% {
+    filter: drop-shadow(0 0 11px rgba(186, 230, 253, 0.98)) drop-shadow(0 0 24px rgba(6, 182, 212, 0.85));
+  }
+}
+
+@keyframes text-aura-v-epic-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 7px rgba(168, 85, 247, 0.75)) drop-shadow(0 0 16px rgba(217, 70, 239, 0.55));
+  }
+  50% {
+    filter: drop-shadow(0 0 12px rgba(245, 208, 254, 0.98)) drop-shadow(0 0 26px rgba(217, 70, 239, 0.88));
+  }
+}
+
+@keyframes text-aura-v-legendary-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.8)) drop-shadow(0 0 18px rgba(245, 158, 11, 0.6));
+  }
+  50% {
+    filter: drop-shadow(0 0 13px rgba(254, 249, 195, 1)) drop-shadow(0 0 28px rgba(245, 158, 11, 0.92));
+  }
+}
+
+/* Tier II (10–24): Crisp two-tone metallic gradient text */
+.evo-name-t2-common {
+  background-image: linear-gradient(90deg, #e2e8f0, #94a3b8, #f1f5f9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.evo-name-t2-rare {
+  background-image: linear-gradient(90deg, #bae6fd, #38bdf8, #e0f2fe);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.evo-name-t2-epic {
+  background-image: linear-gradient(90deg, #f3e8ff, #c084fc, #e9d5ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.evo-name-t2-legendary {
+  background-image: linear-gradient(90deg, #fef3c7, #fbbf24, #fde68a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Tier III (25–50): Rich multi-stop rarity gradient text + static rarity glow */
+.evo-name-t3-common {
+  background-image: linear-gradient(90deg, #f8fafc, #94a3b8, #e2e8f0, #cbd5e1);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 7px rgba(203, 213, 225, 0.52));
+}
+.evo-name-t3-rare {
+  background-image: linear-gradient(90deg, #e0f2fe, #06b6d4, #38bdf8, #bae6fd);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.65));
+}
+.evo-name-t3-epic {
+  background-image: linear-gradient(90deg, #faf5ff, #d946ef, #a855f7, #e9d5ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 8px rgba(192, 132, 252, 0.7));
+}
+.evo-name-t3-legendary {
+  background-image: linear-gradient(90deg, #fefce8, #f59e0b, #fbbf24, #fef08a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 9px rgba(251, 191, 36, 0.75));
+}
+
+/* Tier IV (51–99): Animated specular light-sweep gradient + stronger rarity halo */
+.evo-name-t4-common {
+  background-image: linear-gradient(100deg, #94a3b8 0%, #e2e8f0 32%, #ffffff 50%, #cbd5e1 68%, #94a3b8 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 9px rgba(226, 232, 240, 0.68));
+  animation: evo-name-sweep 3.2s linear infinite;
+}
+.evo-name-t4-rare {
+  background-image: linear-gradient(100deg, #0284c7 0%, #38bdf8 30%, #f0f9ff 50%, #22d3ee 70%, #0284c7 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.8));
+  animation: evo-name-sweep 3s linear infinite;
+}
+.evo-name-t4-epic {
+  background-image: linear-gradient(100deg, #7e22ce 0%, #c084fc 30%, #fdf4ff 50%, #e879f9 70%, #7e22ce 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 10px rgba(192, 132, 252, 0.82));
+  animation: evo-name-sweep 2.9s linear infinite;
+}
+.evo-name-t4-legendary {
+  background-image: linear-gradient(100deg, #b45309 0%, #fbbf24 30%, #fffbeb 50%, #fde047 70%, #b45309 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 11px rgba(251, 191, 36, 0.86));
+  animation: evo-name-sweep 2.7s linear infinite;
+}
+
+/* Tier V (100/100 MAX): Awakened Form — luminous animated gradient + pulsing rarity aura text-glow */
+.evo-name-t5-common {
+  background-image: linear-gradient(90deg, #94a3b8, #f8fafc, #ffffff, #cbd5e1, #94a3b8);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: prismatic-shift 3.8s linear infinite, text-aura-v-common-pulse 2.4s ease-in-out infinite;
+}
+.evo-name-t5-rare {
+  background-image: linear-gradient(90deg, #06b6d4, #bae6fd, #ffffff, #38bdf8, #06b6d4);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: prismatic-shift 3.5s linear infinite, text-aura-v-rare-pulse 2.3s ease-in-out infinite;
+}
+.evo-name-t5-epic {
+  background-image: linear-gradient(90deg, #a855f7, #e9d5ff, #ffffff, #d946ef, #a855f7);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: prismatic-shift 3.3s linear infinite, text-aura-v-epic-pulse 2.3s ease-in-out infinite;
+}
+.evo-name-t5-legendary {
+  background-image: linear-gradient(90deg, #f59e0b, #fef08a, #ffffff, #fbbf24, #f59e0b);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: prismatic-shift 3s linear infinite, text-aura-v-legendary-pulse 2.1s ease-in-out infinite;
+}
