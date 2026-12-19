@@ -24,16 +24,42 @@ import {
   DAILY_GENERAL_EXP_CAP,
   EXP_PER_LEVEL,
   getSeasonCountdown,
+  getTodoStarStatus,
   MAX_LEVEL,
+  STUDY_STAR_EXP,
 } from "@/lib/rpg-engine";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 
+function StarSlotIcon({ fill }: { fill: "full" | "half" | "empty" }) {
+  if (fill === "full") {
+    return (
+      <Star className="h-4 w-4 fill-amber-300 text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
+    );
+  }
+  if (fill === "half") {
+    return (
+      <span className="relative inline-flex h-4 w-4">
+        <Star className="h-4 w-4 text-slate-600" />
+        <span className="absolute inset-0 overflow-hidden" style={{ width: "50%" }}>
+          <Star className="h-4 w-4 fill-amber-300 text-amber-300" />
+        </span>
+      </span>
+    );
+  }
+  return <Star className="h-4 w-4 text-slate-700" />;
+}
+
 export function CharacterCard() {
-  const { state, effectiveNow, todayLog, setUsername } = useGameStore();
+  const { state, effectiveNow, todayLog, todayTasks, setUsername } =
+    useGameStore();
   const { accountBadges } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState("");
+
+  const bankedHalfStar: 0 | 0.5 = state.bankedHalfStar === 0.5 ? 0.5 : 0;
+  const starStatus = getTodoStarStatus(todayTasks, bankedHalfStar);
+  const rewardedStarExp = STUDY_STAR_EXP[todayLog.studyStars] ?? 0;
 
   const titleItem = resolveCatalogItem(
     state.equipped.titleId,
@@ -99,7 +125,7 @@ export function CharacterCard() {
     },
     {
       id: "studyHub",
-      label: "Study Hub",
+      label: "Daily Stars",
       current: state.streaks.studyHub.current,
       best: state.streaks.studyHub.best,
       doneToday: todayLog.studyStreakDone,
@@ -420,6 +446,45 @@ export function CharacterCard() {
               ? "Cap hit — minutes & streaks still log."
               : `${DAILY_GENERAL_EXP_CAP - todayLog.generalExpEarned} Gen EXP left today`}
           </p>
+        </div>
+      </div>
+
+      {/* Daily To-Do 0-5★ Star Meter (Supports Half-Stars & Banking) */}
+      <div className="mt-3.5 flex flex-col gap-2.5 rounded-xl border border-amber-400/25 bg-slate-950/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1" aria-label={`Daily stars ${starStatus.combinedStars} out of 5`}>
+            {[1, 2, 3, 4, 5].map((idx) => {
+              const fill: "full" | "half" | "empty" =
+                starStatus.combinedStars >= idx
+                  ? "full"
+                  : starStatus.combinedStars >= idx - 0.5
+                  ? "half"
+                  : "empty";
+              return <StarSlotIcon key={idx} fill={fill} />;
+            })}
+          </div>
+          <span className="font-mono text-sm font-bold text-amber-200">
+            {starStatus.combinedStars} / 5★
+          </span>
+          {(bankedHalfStar === 0.5 ||
+            starStatus.pendingCarryoverHalfStar === 0.5) && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+              +0.5★ Banked
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <span className="font-mono text-slate-400">
+            Rewarded:{" "}
+            <strong className="text-amber-300">{todayLog.studyStars}★</strong>{" "}
+            (+{rewardedStarExp} Gen EXP)
+          </span>
+          {starStatus.totalTasks < 3 && (
+            <span className="text-slate-500">
+              • Add 3+ tasks for 5★ max
+            </span>
+          )}
         </div>
       </div>
     </section>

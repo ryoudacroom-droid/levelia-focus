@@ -145,7 +145,7 @@ export function StreakHistoryView() {
               {totals.totalStars}
             </p>
             <p className="text-[11px] text-slate-500">
-              Best Study: {state.streaks.studyHub.best}d
+              Best Stars: {state.streaks.studyHub.best}d
             </p>
           </div>
         </div>

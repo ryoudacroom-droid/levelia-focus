@@ -12,11 +12,13 @@ import type {
   Crate,
   CrateDropResult,
   DailyLog,
+  DailyTask,
   ExpGrantSummary,
   GameState,
   ItemSlot,
   Rarity,
   StreakState,
+  TaskCompletionStatus,
 } from "@/types/game";
 
 export const EXP_PER_LEVEL = 10;
@@ -55,6 +57,93 @@ export const STUDY_STAR_EXP: Record<number, number> = {
   4: 18,
   5: 20,
 };
+
+const TODO_STAR_WEIGHTS: Record<number, number[]> = {
+  1: [1],
+  2: [1, 2],
+  3: [1, 2, 2],
+  4: [1, 1, 1, 2],
+  5: [1, 1, 1, 1, 1],
+  6: [1, 1, 0.5, 0.5, 1, 1],
+  7: [1, 0.5, 0.5, 0.5, 0.5, 1, 1],
+  8: [1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1],
+  9: [1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+};
+
+/**
+ * Pure Daily To-Do raw star calculator (steps of 0.5, capped at 5.0).
+ */
+export function calculateTodoRawStars(
+  totalTasks: number,
+  completedTasks: number
+): number {
+  const total = Math.max(0, Math.floor(totalTasks));
+  const done = Math.min(total, Math.max(0, Math.floor(completedTasks)));
+  if (total === 0 || done === 0) return 0;
+
+  if (total >= 10) {
+    return Math.min(5, Math.floor((done * 10) / total) * 0.5);
+  }
+
+  const weights = TODO_STAR_WEIGHTS[total];
+  if (!weights) return 0;
+  let sum = 0;
+  for (let i = 0; i < done; i += 1) {
+    sum += weights[i] ?? 0;
+  }
+  // Normalize to clean 0.5 increments
+  return Math.min(5, Math.round(sum * 2) / 2);
+}
+
+export function getTodoStarStatus(
+  tasks: DailyTask[],
+  bankedHalfStar: 0 | 0.5 = 0
+): {
+  totalTasks: number;
+  completedTasks: number;
+  rawStars: number;
+  combinedStars: number;
+  unclampedCombined: number;
+  effectiveWholeStars: 0 | 1 | 2 | 3 | 4 | 5;
+  pendingCarryoverHalfStar: 0 | 0.5;
+  maxPossibleRawStars: number;
+} {
+  const totalTasks = tasks.length;
+  const completedTasks = tasks.filter((t) => t.completed).length;
+  const rawStars = calculateTodoRawStars(totalTasks, completedTasks);
+  const maxPossibleRawStars = calculateTodoRawStars(totalTasks, totalTasks);
+  const safeBanked: 0 | 0.5 = bankedHalfStar === 0.5 ? 0.5 : 0;
+  const unclampedCombined = Math.round((safeBanked + rawStars) * 2) / 2;
+  const combinedStars = Math.min(5, unclampedCombined);
+  const effectiveWholeStars = Math.min(
+    5,
+    Math.floor(unclampedCombined)
+  ) as 0 | 1 | 2 | 3 | 4 | 5;
+  const pendingCarryoverHalfStar: 0 | 0.5 =
+    Math.round(unclampedCombined * 2) % 2 === 1 ? 0.5 : 0;
+
+  return {
+    totalTasks,
+    completedTasks,
+    rawStars,
+    combinedStars,
+    unclampedCombined,
+    effectiveWholeStars,
+    pendingCarryoverHalfStar,
+    maxPossibleRawStars,
+  };
+}
+
+export function getTaskCompletionStatus(
+  completedSessions: number,
+  estimatedSessions: number
+): TaskCompletionStatus {
+  const done = Math.max(0, Math.floor(completedSessions));
+  const est = Math.max(1, Math.floor(estimatedSessions));
+  if (done < est) return "early";
+  if (done === est) return "on-target";
+  return "overtime";
+}
 
 let uidCounter = 0;
 export function createId(prefix: string): string {
@@ -97,6 +186,7 @@ export function createEmptyDailyLog(date: string): DailyLog {
     tasksStreakDone: false,
     studyStars: 0,
     studyStreakDone: false,
+    todoRawStars: 0,
   };
 }
 
@@ -157,6 +247,8 @@ export function createInitialGameState(now: number = Date.now()): GameState {
       startTimestamp: now,
     },
     bankedMinutes: 0,
+    bankedHalfStar: 0,
+    halfStarRolloverDate: todayKey,
     streaks: {
       pomodoro: { current: 0, best: 0, lastCompletedDate: null },
       tasks: { current: 0, best: 0, lastCompletedDate: null },
@@ -228,7 +320,22 @@ export function syncSeasonAndStreaks(
 
   const hasTodayLog = Boolean(state.dailyHistory[todayKey]);
 
-  if (!seasonReset && !streaksChanged && hasTodayLog) {
+  // Half-star rollover when calendar date advances
+  const currentBanked: 0 | 0.5 = state.bankedHalfStar === 0.5 ? 0.5 : 0;
+  let nextBankedHalfStar: 0 | 0.5 = currentBanked;
+  let nextRolloverDate: string = state.halfStarRolloverDate ?? todayKey;
+  let halfStarChanged = state.bankedHalfStar === undefined || !state.halfStarRolloverDate;
+
+  if (state.halfStarRolloverDate && state.halfStarRolloverDate !== todayKey) {
+    const prevRaw =
+      state.dailyHistory[state.halfStarRolloverDate]?.todoRawStars ?? 0;
+    const prevCombined = Math.round((currentBanked + prevRaw) * 2) / 2;
+    nextBankedHalfStar = Math.round(prevCombined * 2) % 2 === 1 ? 0.5 : 0;
+    nextRolloverDate = todayKey;
+    halfStarChanged = true;
+  }
+
+  if (!seasonReset && !streaksChanged && hasTodayLog && !halfStarChanged) {
     return { state, seasonReset: false };
   }
 
@@ -237,6 +344,8 @@ export function syncSeasonAndStreaks(
     state: {
       ...state,
       season: nextSeason,
+      bankedHalfStar: nextBankedHalfStar,
+      halfStarRolloverDate: nextRolloverDate,
       streaks: streaksChanged
         ? {
             pomodoro: {
@@ -397,13 +506,15 @@ export function awardGeneralExp(
 export function completePomodoroSession(
   inputState: GameState,
   focusedMinutes: number = DEFAULT_FOCUS_MINUTES,
-  realNow: number = Date.now()
+  realNow: number = Date.now(),
+  linkedTaskId: string | null = null
 ): {
   state: GameState;
   summary: ExpGrantSummary;
   streakAwarded: boolean;
   studyExpRequested: number;
   newBankedMinutes: number;
+  incrementedTaskTitle: string | null;
 } {
   const { state } = syncSeasonAndStreaks(inputState, realNow);
   const effectiveNow = getEffectiveNow(state, realNow);
@@ -425,9 +536,31 @@ export function completePomodoroSession(
   const streakExpRequested = streakAwarded ? 10 : 0;
   const totalRequested = streakExpRequested + studyExpRequested;
 
+  // Increment linked To-Do task's completedSessions (never force-locked at estimate)
+  let incrementedTaskTitle: string | null = null;
+  let nextTasksByDate = state.tasksByDate;
+  if (linkedTaskId) {
+    const existingTasks = state.tasksByDate[todayKey] ?? [];
+    const targetExists = existingTasks.some((t) => t.id === linkedTaskId);
+    if (targetExists) {
+      nextTasksByDate = {
+        ...state.tasksByDate,
+        [todayKey]: existingTasks.map((t) => {
+          if (t.id !== linkedTaskId) return t;
+          incrementedTaskTitle = t.title;
+          return {
+            ...t,
+            completedSessions: (t.completedSessions ?? 0) + 1,
+          };
+        }),
+      };
+    }
+  }
+
   const preAwardState: GameState = {
     ...state,
     bankedMinutes: newBankedMinutes,
+    tasksByDate: nextTasksByDate,
     streaks: {
       ...state.streaks,
       pomodoro: nextPomodoroStreak,
@@ -455,6 +588,7 @@ export function completePomodoroSession(
     streakAwarded,
     studyExpRequested,
     newBankedMinutes,
+    incrementedTaskTitle,
   };
 }
 
@@ -559,6 +693,70 @@ export function applyStudyHubStars(
     summary,
     deltaRequested,
     streakAwarded,
+  };
+}
+
+/**
+ * Computes today's Daily To-Do raw stars + banked half-star carryover,
+ * writes today's todoRawStars, and upgrades rewarded whole stars strictly
+ * monotonically (anti-cheat: never double-grants or revokes earned EXP).
+ */
+export function syncTodoStarsForToday(
+  inputState: GameState,
+  realNow: number = Date.now()
+): {
+  state: GameState;
+  summary: ExpGrantSummary | null;
+  newStarTier: number;
+  streakAwarded: boolean;
+  rawStars: number;
+  combinedStars: number;
+} {
+  const { state } = syncSeasonAndStreaks(inputState, realNow);
+  const effectiveNow = getEffectiveNow(state, realNow);
+  const todayKey = formatDateKey(effectiveNow);
+  const todayLog = getOrCreateDailyLog(state, todayKey);
+  const todayTasks = state.tasksByDate[todayKey] ?? [];
+
+  const status = getTodoStarStatus(todayTasks, state.bankedHalfStar ?? 0);
+
+  const stateWithRaw: GameState = {
+    ...state,
+    dailyHistory: {
+      ...state.dailyHistory,
+      [todayKey]: {
+        ...todayLog,
+        todoRawStars: status.rawStars,
+      },
+    },
+  };
+
+  if (
+    status.effectiveWholeStars > todayLog.studyStars &&
+    status.effectiveWholeStars >= 1
+  ) {
+    const res = applyStudyHubStars(
+      stateWithRaw,
+      status.effectiveWholeStars as 1 | 2 | 3 | 4 | 5,
+      realNow
+    );
+    return {
+      state: res.state,
+      summary: res.summary,
+      newStarTier: status.effectiveWholeStars,
+      streakAwarded: res.streakAwarded,
+      rawStars: status.rawStars,
+      combinedStars: status.combinedStars,
+    };
+  }
+
+  return {
+    state: stateWithRaw,
+    summary: null,
+    newStarTier: todayLog.studyStars,
+    streakAwarded: false,
+    rawStars: status.rawStars,
+    combinedStars: status.combinedStars,
   };
 }
 

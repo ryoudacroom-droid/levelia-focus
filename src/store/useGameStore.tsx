@@ -22,9 +22,11 @@ import {
   equipItem,
   formatDateKey,
   getEffectiveNow,
+  getTaskCompletionStatus,
   openAllCrates,
   openCrate,
   syncSeasonAndStreaks,
+  syncTodoStarsForToday,
 } from "@/lib/rpg-engine";
 import { toRoman } from "@/lib/rarity";
 import { loadOrCreateInitialState, localStorageAdapter } from "@/lib/storage";
@@ -46,13 +48,18 @@ interface GameContextValue {
   todayKey: string;
   todayLog: DailyLog;
   todayTasks: DailyTask[];
+  activeTaskId: string | null;
+  setActiveTaskId: (taskId: string | null) => void;
   toasts: ToastMessage[];
   pushToast: (toast: Omit<ToastMessage, "id">, durationMs?: number) => void;
   dismissToast: (id: string) => void;
   hydrateFromCloud: (cloudState: GameState) => GameState;
   setUsername: (name: string) => void;
-  completePomodoro: (focusedMinutes?: number) => void;
-  addTask: (title: string) => void;
+  completePomodoro: (
+    focusedMinutes?: number,
+    linkedTaskId?: string | null
+  ) => void;
+  addTask: (title: string, estimatedSessions?: number) => void;
   toggleTask: (taskId: string) => void;
   deleteTask: (taskId: string) => void;
   setStudyStars: (stars: 1 | 2 | 3 | 4 | 5) => void;
@@ -71,6 +78,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [isHydrated, setIsHydrated] = useState(false);
   const [realNow, setRealNow] = useState<number>(0);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const stateRef = useRef<GameState>(state);
   useEffect(() => {
     stateRef.current = state;
@@ -234,12 +242,25 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const completePomodoro = useCallback(
-    (focusedMinutes: number = DEFAULT_FOCUS_MINUTES) => {
+    (
+      focusedMinutes: number = DEFAULT_FOCUS_MINUTES,
+      linkedTaskId?: string | null
+    ) => {
       const safeMinutes = clampFocusMinutes(focusedMinutes);
+      const targetTaskId =
+        linkedTaskId !== undefined ? linkedTaskId : activeTaskId;
       const now = Date.now();
       setState((prev) => {
-        const result = completePomodoroSession(prev, safeMinutes, now);
+        const result = completePomodoroSession(
+          prev,
+          safeMinutes,
+          now,
+          targetTaskId
+        );
         const note = [
+          result.incrementedTaskTitle
+            ? `Linked: ${result.incrementedTaskTitle} (+1 session)`
+            : null,
           result.streakAwarded ? "🔥 Pomodoro Streak +1" : null,
           `${result.newBankedMinutes}/10 mins banked`,
         ]
@@ -255,12 +276,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
         return result.state;
       });
     },
-    [notifyExpSummary]
+    [activeTaskId, notifyExpSummary]
   );
 
-  const addTask = useCallback((title: string) => {
+  const addTask = useCallback((title: string, estimatedSessions: number = 1) => {
     const trimmed = title.trim();
     if (!trimmed) return;
+    const safeEst = Math.min(
+      20,
+      Math.max(1, Number.isFinite(estimatedSessions) ? Math.floor(estimatedSessions) : 1)
+    );
     const now = Date.now();
     setState((prev) => {
       const effectiveNow = getEffectiveNow(prev, now);
@@ -271,27 +296,43 @@ export function GameProvider({ children }: { children: ReactNode }) {
         title: trimmed.slice(0, 120),
         completed: false,
         createdAt: effectiveNow,
+        estimatedSessions: safeEst,
+        completedSessions: 0,
+        completionStatus: null,
       };
-      return {
+      const withTask: GameState = {
         ...prev,
         tasksByDate: {
           ...prev.tasksByDate,
           [todayKey]: [...existing, newTask],
         },
       };
+      return syncTodoStarsForToday(withTask, now).state;
     });
   }, []);
 
   const toggleTask = useCallback(
     (taskId: string) => {
       const now = Date.now();
+      let completedNow = false;
       setState((prev) => {
         const effectiveNow = getEffectiveNow(prev, now);
         const todayKey = formatDateKey(effectiveNow);
         const existing = prev.tasksByDate[todayKey] ?? [];
-        const updatedTasks = existing.map((task) =>
-          task.id === taskId ? { ...task, completed: !task.completed } : task
-        );
+        const updatedTasks = existing.map((task) => {
+          if (task.id !== taskId) return task;
+          const nextCompleted = !task.completed;
+          completedNow = nextCompleted;
+          const est = task.estimatedSessions ?? 1;
+          const done = task.completedSessions ?? 0;
+          return {
+            ...task,
+            completed: nextCompleted,
+            completionStatus: nextCompleted
+              ? getTaskCompletionStatus(done, est)
+              : null,
+          };
+        });
         const updatedState: GameState = {
           ...prev,
           tasksByDate: {
@@ -309,8 +350,23 @@ export function GameProvider({ children }: { children: ReactNode }) {
             );
           });
         }
-        return streakResult.state;
+        const starResult = syncTodoStarsForToday(streakResult.state, now);
+        if (starResult.summary) {
+          queueMicrotask(() => {
+            notifyExpSummary(
+              `Daily Stars ${starResult.newStarTier}★ Unlocked!`,
+              starResult.summary!,
+              starResult.streakAwarded
+                ? "⭐ Daily Stars Streak +1"
+                : `To-Do Stars upgraded to ${starResult.newStarTier}/5★`
+            );
+          });
+        }
+        return starResult.state;
       });
+      if (completedNow) {
+        setActiveTaskId((cur) => (cur === taskId ? null : cur));
+      }
     },
     [notifyExpSummary]
   );
@@ -318,6 +374,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const deleteTask = useCallback(
     (taskId: string) => {
       const now = Date.now();
+      setActiveTaskId((cur) => (cur === taskId ? null : cur));
       setState((prev) => {
         const effectiveNow = getEffectiveNow(prev, now);
         const todayKey = formatDateKey(effectiveNow);
@@ -340,7 +397,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
             );
           });
         }
-        return streakResult.state;
+        const starResult = syncTodoStarsForToday(streakResult.state, now);
+        if (starResult.summary) {
+          queueMicrotask(() => {
+            notifyExpSummary(
+              `Daily Stars ${starResult.newStarTier}★ Unlocked!`,
+              starResult.summary!,
+              starResult.streakAwarded
+                ? "⭐ Daily Stars Streak +1"
+                : `To-Do Stars upgraded to ${starResult.newStarTier}/5★`
+            );
+          });
+        }
+        return starResult.state;
       });
     },
     [notifyExpSummary]
@@ -418,6 +487,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       todayKey,
       todayLog,
       todayTasks,
+      activeTaskId,
+      setActiveTaskId,
       toasts,
       pushToast,
       dismissToast,
@@ -439,6 +510,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       todayKey,
       todayLog,
       todayTasks,
+      activeTaskId,
       toasts,
       pushToast,
       dismissToast,

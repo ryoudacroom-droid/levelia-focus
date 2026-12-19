@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Coffee,
   Flame,
+  Link2,
   Lock,
   Minus,
   Pause,
@@ -124,7 +125,18 @@ function playChime() {
 }
 
 export function PomodoroTimer() {
-  const { state, todayLog, completePomodoro } = useGameStore();
+  const {
+    state,
+    todayLog,
+    todayTasks,
+    activeTaskId,
+    setActiveTaskId,
+    completePomodoro,
+  } = useGameStore();
+
+  const incompleteTasks = todayTasks.filter((t) => !t.completed);
+  const activeTask =
+    incompleteTasks.find((t) => t.id === activeTaskId) ?? null;
 
   const [mode, setMode] = useState<TimerMode>("focus");
   const [focusMinutes, setFocusMinutes] = useState(DEFAULT_FOCUS_MINUTES);
@@ -175,7 +187,7 @@ export function PomodoroTimer() {
 
       if (finishedMode === "focus") {
         const completedMins = clampFocusMinutes(activeSessionMinutesRef.current);
-        completePomodoro(completedMins);
+        completePomodoro(completedMins, activeTaskId);
         const resetSec = focusMinutes * 60;
         setTotalSeconds(resetSec);
         setRemainingSeconds(resetSec);
@@ -188,7 +200,7 @@ export function PomodoroTimer() {
         activeSessionMinutesRef.current = focusMinutes;
       }
     },
-    [completePomodoro, focusMinutes, soundEnabled]
+    [activeTaskId, completePomodoro, focusMinutes, soundEnabled]
   );
 
   // Accurate timestamp-based countdown (no drift in background tabs)
@@ -368,6 +380,55 @@ export function PomodoroTimer() {
             )}
           </button>
         </div>
+      </div>
+
+      {/* Active Linked Task Selector */}
+      <div className="mt-4 rounded-xl border border-slate-700/60 bg-slate-950/60 p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label
+            htmlFor="pomodoro-active-task"
+            className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300"
+          >
+            <Link2 className="h-3.5 w-3.5 text-sky-400" />
+            Linked To-Do Task
+          </label>
+          {activeTask && (
+            <span
+              className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${
+                (activeTask.completedSessions ?? 0) >
+                (activeTask.estimatedSessions ?? 1)
+                  ? "border-amber-400/50 bg-amber-500/15 text-amber-200"
+                  : "border-sky-400/45 bg-sky-500/15 text-sky-200"
+              }`}
+            >
+              {activeTask.completedSessions ?? 0}/
+              {activeTask.estimatedSessions ?? 1} sessions
+              {(activeTask.completedSessions ?? 0) >
+              (activeTask.estimatedSessions ?? 1)
+                ? " (Overtime)"
+                : ""}
+            </span>
+          )}
+        </div>
+        <select
+          id="pomodoro-active-task"
+          value={activeTask?.id ?? ""}
+          onChange={(e) => setActiveTaskId(e.target.value || null)}
+          className="mt-2 w-full rounded-lg border border-slate-700/80 bg-slate-900/90 px-3 py-2 text-xs font-medium text-slate-100 outline-none transition focus:border-sky-400"
+        >
+          <option value="">Free Focus (No linked task)</option>
+          {incompleteTasks.map((task) => {
+            const done = task.completedSessions ?? 0;
+            const est = task.estimatedSessions ?? 1;
+            const remaining = Math.max(0, est - done);
+            return (
+              <option key={task.id} value={task.id}>
+                {task.title} • {done}/{est} sessions (
+                {done > est ? "overtime" : `${remaining} left`})
+              </option>
+            );
+          })}
+        </select>
       </div>
 
       {/* Circular Countdown Hero */}

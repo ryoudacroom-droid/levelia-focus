@@ -66,8 +66,7 @@ interface StudyHubContextValue {
 const StudyHubContext = createContext<StudyHubContextValue | null>(null);
 
 export function StudyHubProvider({ children }: { children: ReactNode }) {
-  const { todayKey, todayLog, effectiveNow, setStudyStars, pushToast } =
-    useGameStore();
+  const { todayKey, todayLog, effectiveNow, pushToast } = useGameStore();
 
   const [hubState, setHubState] = useState<StudyHubState>(() =>
     createInitialStudyHubState(0)
@@ -75,17 +74,12 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
   const [isHubHydrated, setIsHubHydrated] = useState(false);
 
   const hubRef = useRef<StudyHubState>(hubState);
-  const starsRef = useRef<number>(todayLog.studyStars);
   const todayKeyRef = useRef<string>(todayKey);
   const effectiveNowRef = useRef<number>(effectiveNow);
 
   useEffect(() => {
     hubRef.current = hubState;
   }, [hubState]);
-
-  useEffect(() => {
-    starsRef.current = todayLog.studyStars;
-  }, [todayLog.studyStars]);
 
   useEffect(() => {
     todayKeyRef.current = todayKey;
@@ -121,20 +115,6 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
     studyHubStorageAdapter.save(cloudHub);
     setHubState(cloudHub);
   }, []);
-
-  const syncStarsFromFiles = useCallback(
-    (nextFiles: StudyFileRecord[]) => {
-      const key = todayKeyRef.current;
-      if (!key) return;
-      const progress = calculateTodayStudyProgress(nextFiles, key);
-      const nextStars = progress.computedStars;
-      if (nextStars !== 0 && nextStars > starsRef.current) {
-        starsRef.current = nextStars;
-        setStudyStars(nextStars);
-      }
-    },
-    [setStudyStars]
-  );
 
   const createFolder = useCallback(
     (section: StudySection, name: string): StudyFolder | null => {
@@ -331,9 +311,6 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
         ...hubRef.current,
         files: nextFiles,
       });
-      if (becameToday) {
-        syncStarsFromFiles(nextFiles);
-      }
       if (title) {
         pushToast({
           title: becameToday
@@ -344,7 +321,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [commitHubState, pushToast, syncStarsFromFiles]
+    [commitHubState, pushToast]
   );
 
   const answerMcqQuestion = useCallback(
@@ -376,9 +353,8 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
         ...hubRef.current,
         files: nextFiles,
       });
-      syncStarsFromFiles(nextFiles);
     },
-    [commitHubState, syncStarsFromFiles]
+    [commitHubState]
   );
 
   const resetMcqAttempts = useCallback(
@@ -441,10 +417,9 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
           },
           2800
         );
-        syncStarsFromFiles(nextFiles);
       }
     },
-    [commitHubState, pushToast, syncStarsFromFiles]
+    [commitHubState, pushToast]
   );
 
   const loadSamplePack = useCallback(() => {
@@ -541,15 +516,15 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
       files: nextFiles,
     });
 
-    pushToast({
-      title:
-        addedCount > 0
-          ? "Sample Today's Pack Loaded!"
-          : "Sample Pack Re-Targeted to Today",
-      description:
-        "Part 1 now has 4 MCQs + 3 Study Pages (7 items) toward today's 5★ meter.",
-      tone: "info",
-    });
+      pushToast({
+        title:
+          addedCount > 0
+            ? "Sample Today's Pack Loaded!"
+            : "Sample Pack Re-Targeted to Today",
+        description:
+          "Part 1 now has 4 MCQs + 3 Study Pages (optional study workspace).",
+        tone: "info",
+      });
   }, [commitHubState, pushToast]);
 
   const todayProgress = useMemo<TodayStudyProgress>(

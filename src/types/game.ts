@@ -53,11 +53,16 @@ export interface CrateDropResult {
   isDuplicate: boolean;
 }
 
+export type TaskCompletionStatus = "early" | "on-target" | "overtime" | null;
+
 export interface DailyTask {
   id: string;
   title: string;
   completed: boolean;
   createdAt: number;
+  estimatedSessions?: number;
+  completedSessions?: number;
+  completionStatus?: TaskCompletionStatus;
 }
 
 export interface StreakState {
@@ -76,6 +81,7 @@ export interface DailyLog {
   tasksStreakDone: boolean;
   studyStars: number;
   studyStreakDone: boolean;
+  todoRawStars?: number;
 }
 
 export interface InventoryEntry {
@@ -104,6 +110,8 @@ export interface GameState {
     startTimestamp: number;
   };
   bankedMinutes: number;
+  bankedHalfStar?: 0 | 0.5;
+  halfStarRolloverDate?: string | null;
   streaks: {
     pomodoro: StreakState;
     tasks: StreakState;

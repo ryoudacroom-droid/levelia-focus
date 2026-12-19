@@ -15,7 +15,6 @@ import {
   Pencil,
   Plus,
   Sparkles,
-  Star,
   Trash2,
   Upload,
   X,
@@ -23,7 +22,6 @@ import {
 import { ImportPromptModal } from "@/components/study/ImportPromptModal";
 import { McqViewer } from "@/components/study/McqViewer";
 import { StudyMaterialViewer } from "@/components/study/StudyMaterialViewer";
-import { STUDY_STAR_EXP } from "@/lib/rpg-engine";
 import { useGameStore } from "@/store/useGameStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
 import type { NavView } from "@/types/game";
@@ -33,22 +31,13 @@ interface StudyHubViewProps {
   onNavigate?: (view: NavView) => void;
 }
 
-const STAR_TIERS: Array<{ star: 1 | 2 | 3 | 4 | 5; range: string }> = [
-  { star: 1, range: "1–24%" },
-  { star: 2, range: "25–49%" },
-  { star: 3, range: "50–74%" },
-  { star: 4, range: "75–99%" },
-  { star: 5, range: "100%" },
-];
-
 export function StudyHubView({ onNavigate }: StudyHubViewProps) {
   void onNavigate;
-  const { state, todayKey } = useGameStore();
+  const { todayKey } = useGameStore();
   const {
     hubState,
     isHubHydrated,
     todayProgress,
-    earnedTodayStars,
     createFolder,
     renameFolder,
     deleteFolder,
@@ -110,9 +99,6 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
     if (!activeFileId) return null;
     return hubState.files.find((f) => f.id === activeFileId) ?? null;
   }, [hubState.files, activeFileId]);
-
-  const displayStars = Math.max(earnedTodayStars, todayProgress.computedStars);
-  const earnedExp = STUDY_STAR_EXP[earnedTodayStars] ?? 0;
 
   const folderNameMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -176,30 +162,28 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
 
   return (
     <div className="space-y-5 animate-float-in">
-      {/* Top Progress & Live 0-5 Stars Card */}
+      {/* Top Progress Card (Optional Built-In Study Workspace) */}
       <section className="rpg-panel relative overflow-hidden rounded-2xl p-5 sm:p-6">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-amber-400/10 blur-3xl" />
+        <div className="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-sky-400/10 blur-3xl" />
 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-500/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-300">
                 <Sparkles className="h-3.5 w-3.5" />
-                Study Hub • Live Sync
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900/80 px-2.5 py-1 font-mono text-[11px] text-slate-300">
-                <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
-                Streak: {state.streaks.studyHub.current}d
+                Optional Study Workspace
               </span>
             </div>
             <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-slate-100 sm:text-3xl">
               Study Hub
             </h1>
             <p className="mt-1 max-w-xl text-xs text-slate-400 sm:text-sm">
-              Complete MCQs and Study Pages assigned to{" "}
-              <strong className="text-amber-200">Today&apos;s Target</strong> (
-              <span className="font-mono">{todayKey || "----"}</span>) to earn
-              0–5★ automatically toward your 100/day General EXP cap.
+              Your optional built-in MCQ &amp; Study Material workspace. Daily
+              Stars (0–5★) and Star EXP are now earned from your{" "}
+              <strong className="text-amber-200">
+                Pomodoro-Linked To-Do List
+              </strong>{" "}
+              on the Dashboard.
             </p>
           </div>
 
@@ -215,8 +199,8 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
           </div>
         </div>
 
-        {/* Today's Completion Bar + 5-Star Meter */}
-        <div className="mt-5 rounded-2xl border border-amber-400/30 bg-slate-950/70 p-4 sm:p-5">
+        {/* Today's Optional Study Progress Bar */}
+        <div className="mt-5 rounded-2xl border border-slate-700/60 bg-slate-950/70 p-4 sm:p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
@@ -238,10 +222,6 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
             </div>
 
             <div className="flex items-center gap-3 font-mono">
-              <span className="text-xs text-amber-200">
-                Earned: <strong>+{earnedExp} Gen</strong>{" "}
-                <span className="text-purple-300">(+{earnedExp * 2} SZN)</span>
-              </span>
               <span className="rounded-lg border border-sky-400/40 bg-sky-500/10 px-2 py-0.5 text-sm font-extrabold text-sky-300">
                 {todayProgress.percent}%
               </span>
@@ -250,47 +230,9 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
 
           <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-800/90">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-sky-500 via-purple-400 to-amber-300 transition-all duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-sky-500 via-purple-400 to-emerald-400 transition-all duration-500"
               style={{ width: `${todayProgress.percent}%` }}
             />
-          </div>
-
-          {/* 5 Glowing Star Tiers */}
-          <div className="mt-4 grid grid-cols-5 gap-2 sm:gap-3">
-            {STAR_TIERS.map(({ star, range }) => {
-              const earned = earnedTodayStars >= star;
-              const projected = !earned && displayStars >= star;
-              return (
-                <div
-                  key={star}
-                  className={`flex flex-col items-center justify-center rounded-xl border px-1.5 py-2.5 text-center transition-all sm:px-3 ${
-                    earned
-                      ? "border-amber-400/70 bg-amber-500/15 shadow-[0_0_20px_-6px_rgba(251,191,36,0.6)]"
-                      : projected
-                      ? "border-amber-400/40 bg-amber-500/5"
-                      : "border-slate-800 bg-slate-900/55"
-                  }`}
-                >
-                  <Star
-                    className={`h-5 w-5 sm:h-6 sm:w-6 ${
-                      earned
-                        ? "fill-amber-300 text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.7)]"
-                        : "text-slate-600"
-                    }`}
-                  />
-                  <span
-                    className={`mt-1 font-mono text-[11px] font-bold sm:text-xs ${
-                      earned ? "text-amber-200" : "text-slate-400"
-                    }`}
-                  >
-                    {star}★ +{STUDY_STAR_EXP[star]}
-                  </span>
-                  <span className="hidden font-mono text-[9px] text-slate-500 sm:inline">
-                    {range}
-                  </span>
-                </div>
-              );
-            })}
           </div>
         </div>
       </section>
@@ -552,7 +494,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
             </h3>
             <p className="mt-1 max-w-md text-xs text-slate-400">
               {sectionFiles.length === 0
-                ? "Load the Sample Today's Pack to test the full 0★ → 5★ flow immediately, or copy an AI Adjust Prompt to convert your own PDF."
+                ? "Load the Sample Today's Pack to preview the MCQ & Notes viewers, or copy an AI Adjust Prompt to convert your own PDF."
                 : "Switch back to 'All' or import a new pack into this folder."}
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2.5">
