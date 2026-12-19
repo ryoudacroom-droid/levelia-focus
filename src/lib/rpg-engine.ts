@@ -96,12 +96,59 @@ export function calculateTodoRawStars(
   return Math.min(5, Math.round(sum * 2) / 2);
 }
 
+export function calculateDailyTasksRawStars(tasks: DailyTask[]): {
+  rawStars: number;
+  maxPossibleStars: number;
+  coreCount: number;
+  isIfFreeOnlyDay: boolean;
+} {
+  if (tasks.length === 0) {
+    return {
+      rawStars: 0,
+      maxPossibleStars: 0,
+      coreCount: 0,
+      isIfFreeOnlyDay: false,
+    };
+  }
+
+  const coreTasks: DailyTask[] = [];
+  const ifFreeTasks: DailyTask[] = [];
+  for (const task of tasks) {
+    if (getTaskPriority(task) === "eliminate") {
+      ifFreeTasks.push(task);
+    } else {
+      coreTasks.push(task);
+    }
+  }
+
+  if (coreTasks.length > 0) {
+    const completedCoreCount = coreTasks.filter((t) => t.completed).length;
+    return {
+      rawStars: calculateTodoRawStars(coreTasks.length, completedCoreCount),
+      maxPossibleStars: calculateTodoRawStars(coreTasks.length, coreTasks.length),
+      coreCount: coreTasks.length,
+      isIfFreeOnlyDay: false,
+    };
+  }
+
+  // #IfFree-only day: capped at 1★ max regardless of task count
+  const completedIfFreeCount = ifFreeTasks.filter((t) => t.completed).length;
+  return {
+    rawStars: completedIfFreeCount >= 1 ? 1 : 0,
+    maxPossibleStars: 1,
+    coreCount: 0,
+    isIfFreeOnlyDay: true,
+  };
+}
+
 export function getTodoStarStatus(
   tasks: DailyTask[],
   bankedHalfStar: 0 | 0.5 = 0
 ): {
   totalTasks: number;
   completedTasks: number;
+  coreCount: number;
+  isIfFreeOnlyDay: boolean;
   rawStars: number;
   combinedStars: number;
   unclampedCombined: number;
@@ -111,8 +158,9 @@ export function getTodoStarStatus(
 } {
   const totalTasks = tasks.length;
   const completedTasks = tasks.filter((t) => t.completed).length;
-  const rawStars = calculateTodoRawStars(totalTasks, completedTasks);
-  const maxPossibleRawStars = calculateTodoRawStars(totalTasks, totalTasks);
+  const rawInfo = calculateDailyTasksRawStars(tasks);
+  const rawStars = rawInfo.rawStars;
+  const maxPossibleRawStars = rawInfo.maxPossibleStars;
   const safeBanked: 0 | 0.5 = bankedHalfStar === 0.5 ? 0.5 : 0;
   const unclampedCombined = Math.round((safeBanked + rawStars) * 2) / 2;
   const combinedStars = Math.min(5, unclampedCombined);
@@ -126,6 +174,8 @@ export function getTodoStarStatus(
   return {
     totalTasks,
     completedTasks,
+    coreCount: rawInfo.coreCount,
+    isIfFreeOnlyDay: rawInfo.isIfFreeOnlyDay,
     rawStars,
     combinedStars,
     unclampedCombined,

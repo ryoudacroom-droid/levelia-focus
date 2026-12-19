@@ -14,7 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import {
-  calculateTodoRawStars,
+  calculateDailyTasksRawStars,
   getTaskPriority,
   NEXT_TASK_PRIORITY,
 } from "@/lib/rpg-engine";
@@ -224,7 +224,11 @@ function TaskItemRow({
           <button
             type="button"
             onClick={onCyclePriority}
-            title={`Switch priority to ${nextMeta.label} (${nextMeta.hashtag})`}
+            title={
+              priority === "eliminate"
+                ? `No ★ with core tasks · Max 1★ alone — Click to switch to ${nextMeta.label} (${nextMeta.hashtag})`
+                : `Switch priority to ${nextMeta.label} (${nextMeta.hashtag})`
+            }
             aria-label={`Priority ${meta.label}. Click to switch to ${nextMeta.label}.`}
             className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold transition ${meta.badge}`}
           >
@@ -333,7 +337,8 @@ export function DailyTasks({
   const totalCount = todayTasks.length;
   const progressPct =
     totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
-  const maxStarsForToday = calculateTodoRawStars(totalCount, totalCount);
+  const { maxPossibleStars, coreCount, isIfFreeOnlyDay } =
+    calculateDailyTasksRawStars(todayTasks);
 
   const tasksByPriority: Record<TaskPriority, DailyTask[]> = {
     do: [],
@@ -465,7 +470,7 @@ export function DailyTasks({
             </span>
           ) : totalCount === 0 ? (
             <span className="text-slate-500">
-              Add 3+ tasks to unlock up to 5★ today
+              Add 3+ core tasks (#DoNow / #DoNext / #Quick) to unlock up to 5★ today
             </span>
           ) : (
             <span className="text-slate-400">
@@ -475,14 +480,26 @@ export function DailyTasks({
           <span className="font-mono text-slate-500">{progressPct}%</span>
         </div>
 
-        {totalCount > 0 && totalCount < 3 && (
-          <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+        {isIfFreeOnlyDay ? (
+          <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-slate-600/45 bg-slate-800/45 px-2.5 py-1.5 text-[11px] text-slate-300">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-slate-400" />
             <span>
-              Add 3+ tasks to unlock up to 5★ today (current max:{" "}
-              <strong className="font-mono">{maxStarsForToday}★</strong>)
+              If Free-only day · Max <strong className="font-mono">1★</strong>{" "}
+              (add #DoNow / #DoNext / #Quick tasks to unlock up to 5★)
             </span>
           </div>
+        ) : (
+          coreCount > 0 &&
+          coreCount < 3 && (
+            <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+              <span>
+                Add 3+ core tasks (#DoNow / #DoNext / #Quick) to unlock up to
+                5★ today (current max:{" "}
+                <strong className="font-mono">{maxPossibleStars}★</strong>)
+              </span>
+            </div>
+          )
         )}
       </div>
 
@@ -519,7 +536,11 @@ export function DailyTasks({
                 type="button"
                 onClick={() => setSelectedPriority(key)}
                 aria-pressed={active}
-                title={`${meta.quadrant}: ${meta.subtitle}`}
+                title={
+                  key === "eliminate"
+                    ? `${meta.quadrant}: ${meta.subtitle} — No ★ with core tasks · Max 1★ alone`
+                    : `${meta.quadrant}: ${meta.subtitle}`
+                }
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold transition ${
                   active ? meta.pillActive : meta.pillIdle
                 }`}
@@ -642,6 +663,11 @@ export function DailyTasks({
                     <p className="mt-0.5 text-[11px] text-slate-400">
                       {meta.subtitle}
                     </p>
+                    {key === "eliminate" && (
+                      <p className="mt-0.5 text-[10px] font-medium text-slate-500">
+                        No ★ with core tasks · Max 1★ alone
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">

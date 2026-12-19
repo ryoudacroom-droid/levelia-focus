@@ -480,11 +480,19 @@ export function CharacterCard() {
             <strong className="text-amber-300">{todayLog.studyStars}★</strong>{" "}
             (+{rewardedStarExp} Gen EXP)
           </span>
-          {starStatus.totalTasks < 3 && (
-            <span className="text-slate-500">
-              • Add 3+ tasks for 5★ max
+          {starStatus.isIfFreeOnlyDay ? (
+            <span className="text-slate-400">
+              • If Free-only day · Max 1★ (add #DoNow / #DoNext / #Quick tasks to unlock up to 5★)
             </span>
-          )}
+          ) : starStatus.coreCount > 0 && starStatus.coreCount < 3 ? (
+            <span className="text-slate-500">
+              • Add 3+ core tasks (#DoNow / #DoNext / #Quick) to unlock up to 5★ today (current max: {starStatus.maxPossibleRawStars}★)
+            </span>
+          ) : starStatus.totalTasks === 0 ? (
+            <span className="text-slate-500">
+              • Add 3+ core tasks (#DoNow / #DoNext / #Quick) to unlock up to 5★ today
+            </span>
+          ) : null}
         </div>
       </div>
     </section>

@@ -338,7 +338,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const todayKey = formatDateKey(effectiveNow);
         const existing = prev.tasksByDate[todayKey] ?? [];
         if (!existing.some((task) => task.id === taskId)) return prev;
-        return {
+        const updatedState: GameState = {
           ...prev,
           tasksByDate: {
             ...prev.tasksByDate,
@@ -347,9 +347,22 @@ export function GameProvider({ children }: { children: ReactNode }) {
             ),
           },
         };
+        const starResult = syncTodoStarsForToday(updatedState, now);
+        if (starResult.summary) {
+          queueMicrotask(() => {
+            notifyExpSummary(
+              `Daily Stars ${starResult.newStarTier}★ Unlocked!`,
+              starResult.summary!,
+              starResult.streakAwarded
+                ? "⭐ Daily Stars Streak +1"
+                : `To-Do Stars upgraded to ${starResult.newStarTier}/5★`
+            );
+          });
+        }
+        return starResult.state;
       });
     },
-    []
+    [notifyExpSummary]
   );
 
   const toggleTask = useCallback(
