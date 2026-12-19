@@ -75,9 +75,9 @@ const PRIORITY_CONFIG: Record<TaskPriority, PriorityMeta> = {
   schedule: {
     key: "schedule",
     quadrant: "Q2",
-    label: "Schedule",
+    label: "Do Next",
     subtitle: "Important, Not Urgent",
-    hashtag: "#Schedule",
+    hashtag: "#DoNext",
     pillIdle:
       "border-cyan-500/30 bg-cyan-500/5 text-cyan-300/80 hover:border-cyan-400/60 hover:bg-cyan-500/15",
     pillActive:
@@ -95,9 +95,9 @@ const PRIORITY_CONFIG: Record<TaskPriority, PriorityMeta> = {
   delegate: {
     key: "delegate",
     quadrant: "Q3",
-    label: "Delegate",
-    subtitle: "Urgent, Not Important",
-    hashtag: "#Delegate",
+    label: "Quick",
+    subtitle: "Urgent, Less Important",
+    hashtag: "#Quick",
     pillIdle:
       "border-amber-500/30 bg-amber-500/5 text-amber-300/80 hover:border-amber-400/60 hover:bg-amber-500/15",
     pillActive:
@@ -115,9 +115,9 @@ const PRIORITY_CONFIG: Record<TaskPriority, PriorityMeta> = {
   eliminate: {
     key: "eliminate",
     quadrant: "Q4",
-    label: "Eliminate",
-    subtitle: "Neither",
-    hashtag: "#Eliminate",
+    label: "If Free",
+    subtitle: "Optional / Low Priority",
+    hashtag: "#IfFree",
     pillIdle:
       "border-slate-600/40 bg-slate-800/40 text-slate-300/80 hover:border-slate-400/60 hover:bg-slate-700/50",
     pillActive:
