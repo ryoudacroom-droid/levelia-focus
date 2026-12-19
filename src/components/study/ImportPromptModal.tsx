@@ -2,12 +2,14 @@
 
 import {
   useDeferredValue,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type ChangeEvent,
   type DragEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertCircle,
   BookOpen,
@@ -90,7 +92,16 @@ export function ImportPromptModal({
     ? selectedFolderId
     : matchingFolders[0]?.id ?? "";
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
+  if (!isOpen || typeof document === "undefined") return null;
 
   const loadFile = (file: File) => {
     const reader = new FileReader();
@@ -166,9 +177,9 @@ export function ImportPromptModal({
     }
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Import or Adjust Prompt"
@@ -176,7 +187,7 @@ export function ImportPromptModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="rpg-panel animate-float-in flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-700/90 shadow-2xl">
+      <div className="rpg-panel animate-float-in flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-700/90 shadow-2xl">
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-slate-800/90 px-5 py-4">
           <div className="flex items-center gap-2.5">
@@ -545,6 +556,7 @@ export function ImportPromptModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

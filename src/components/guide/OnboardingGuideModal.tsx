@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   BookOpen,
   ChevronLeft,
@@ -121,6 +122,8 @@ export function OnboardingGuideModal({
 
   useEffect(() => {
     if (mode === "closed") return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (mode === "tour") {
@@ -134,10 +137,13 @@ export function OnboardingGuideModal({
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [mode, onClose]);
 
-  if (mode === "closed") return null;
+  if (mode === "closed" || typeof document === "undefined") return null;
 
   const PrevIcon = isAr ? ChevronRight : ChevronLeft;
   const NextIcon = isAr ? ChevronLeft : ChevronRight;
@@ -291,9 +297,9 @@ export function OnboardingGuideModal({
     const isFirst = step === 0;
     const isLast = step === tourSlides.length - 1;
 
-    return (
+    return createPortal(
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md"
+        className="fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-label={isAr ? "جولة الترحيب في Levelia Focus" : "Levelia Focus Welcome Tour"}
@@ -301,7 +307,7 @@ export function OnboardingGuideModal({
         onClick={handleClose}
       >
         <div
-          className="rpg-panel animate-float-in relative flex w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-sky-400/35 shadow-[0_0_60px_-15px_rgba(56,189,248,0.45)]"
+          className="rpg-panel animate-float-in relative flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-sky-400/35 shadow-[0_0_60px_-15px_rgba(56,189,248,0.45)]"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/70 to-transparent" />
@@ -332,7 +338,7 @@ export function OnboardingGuideModal({
           </div>
 
           {/* Slide Body */}
-          <div className="px-6 py-6">
+          <div className="flex-1 overflow-y-auto px-6 py-6">
             <div className={`mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border ${slide.accent}`}>
               <SlideIcon className="h-6 w-6" />
             </div>
@@ -428,14 +434,15 @@ export function OnboardingGuideModal({
             </div>
           </div>
         </div>
-      </div>
+      </div>,
+      document.body
     );
   }
 
   // mode === "guide"
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md sm:p-5"
+      className="fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={isAr ? "دليل استخدام Levelia Focus" : "How Levelia Focus Works"}
@@ -443,7 +450,7 @@ export function OnboardingGuideModal({
       onClick={handleClose}
     >
       <div
-        className="rpg-panel animate-float-in relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-sky-400/35 shadow-[0_0_60px_-15px_rgba(56,189,248,0.45)]"
+        className="rpg-panel animate-float-in relative flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-sky-400/35 shadow-[0_0_60px_-15px_rgba(56,189,248,0.45)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/70 to-transparent" />
@@ -970,6 +977,7 @@ export function OnboardingGuideModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

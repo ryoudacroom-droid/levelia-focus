@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertCircle,
   Cloud,
@@ -44,7 +45,16 @@ export function AuthModal() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  if (!isAuthModalOpen) return null;
+  useEffect(() => {
+    if (!isAuthModalOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isAuthModalOpen]);
+
+  if (!isAuthModalOpen || typeof document === "undefined") return null;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -65,15 +75,15 @@ export function AuthModal() {
     }
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Levelia Focus Account"
       dir={dir}
     >
-      <div className="rpg-panel animate-float-in relative w-full max-w-md overflow-hidden rounded-2xl border border-sky-400/35 shadow-[0_0_60px_-15px_rgba(56,189,248,0.45)]">
+      <div className="rpg-panel animate-float-in relative flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-sky-400/35 shadow-[0_0_60px_-15px_rgba(56,189,248,0.45)]">
         {/* Glow strip */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/70 to-transparent" />
 
@@ -139,7 +149,7 @@ export function AuthModal() {
         </div>
 
         {/* Form Body */}
-        <div className="px-6 pt-5 pb-6">
+        <div className="flex-1 overflow-y-auto px-6 pt-5 pb-6">
           {!isSupabaseConfigured ? (
             <div className="rounded-xl border border-amber-400/45 bg-amber-500/10 p-4 text-xs text-amber-200">
               <p className="font-bold">{t.auth.envMissingTitle}</p>
@@ -254,6 +264,7 @@ export function AuthModal() {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

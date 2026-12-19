@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Check,
   Crown,
@@ -98,11 +99,16 @@ export function CosmeticPreviewModal({
   const [selectedTier, setSelectedTier] = useState<EvolutionTier>(initialTier);
 
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [onClose]);
 
   const previewTop3Count = isTop3Item
@@ -143,9 +149,11 @@ export function CosmeticPreviewModal({
     ? ci.top3Roadmap
     : [];
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md sm:p-5"
+      className="fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={ci.modalTitle}
@@ -153,7 +161,7 @@ export function CosmeticPreviewModal({
       onClick={onClose}
     >
       <div
-        className="rpg-panel animate-float-in relative flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-sky-400/40 shadow-[0_0_60px_-15px_rgba(56,189,248,0.45)]"
+        className="rpg-panel animate-float-in relative flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-sky-400/40 shadow-[0_0_60px_-15px_rgba(56,189,248,0.45)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/70 to-transparent" />
@@ -483,6 +491,7 @@ export function CosmeticPreviewModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
