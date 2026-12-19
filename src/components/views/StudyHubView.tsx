@@ -206,14 +206,6 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={loadSamplePack}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/10 px-3.5 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/20"
-            >
-              <PackagePlus className="h-4 w-4" />
-              Load Sample Today&apos;s Pack
-            </button>
-            <button
-              type="button"
               onClick={() => openModal("import")}
               className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 px-4 py-2 text-xs font-bold text-slate-950 shadow-[0_0_20px_-4px_rgba(56,189,248,0.6)] transition hover:from-sky-300 hover:to-cyan-200"
             >

@@ -12,7 +12,6 @@ import {
 } from "react";
 import {
   applyStudyHubStars,
-  awardGeneralExp,
   checkAndLockDailyTasksStreak,
   completePomodoroSession,
   createEmptyDailyLog,
@@ -23,15 +22,10 @@ import {
   getEffectiveNow,
   openAllCrates,
   openCrate,
-  simulateNextDay,
   syncSeasonAndStreaks,
 } from "@/lib/rpg-engine";
 import { toRoman } from "@/lib/rarity";
-import {
-  clearAllStorage,
-  loadOrCreateInitialState,
-  localStorageAdapter,
-} from "@/lib/storage";
+import { loadOrCreateInitialState, localStorageAdapter } from "@/lib/storage";
 import type {
   CrateDropResult,
   DailyLog,
@@ -52,8 +46,7 @@ interface GameContextValue {
   toasts: ToastMessage[];
   pushToast: (toast: Omit<ToastMessage, "id">, durationMs?: number) => void;
   dismissToast: (id: string) => void;
-  resetVersion: number;
-  hydrateFromCloud: (cloudState: GameState) => void;
+  hydrateFromCloud: (cloudState: GameState) => GameState;
   setUsername: (name: string) => void;
   completePomodoro: (focusedMinutes?: number) => void;
   addTask: (title: string) => void;
@@ -63,9 +56,6 @@ interface GameContextValue {
   openSingleCrate: (crateId?: string) => CrateDropResult | null;
   openAllUnopenedCrates: () => CrateDropResult[];
   equipCosmetic: (itemId: string | null, slot: ItemSlot) => void;
-  advanceDayDev: () => void;
-  devGrantBonusExp: (amount: number) => void;
-  resetAllData: () => void;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -77,7 +67,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [isHydrated, setIsHydrated] = useState(false);
   const [realNow, setRealNow] = useState<number>(0);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [resetVersion, setResetVersion] = useState(0);
   const stateRef = useRef<GameState>(state);
   useEffect(() => {
     stateRef.current = state;
@@ -222,12 +211,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [pushToast]
   );
 
-  const hydrateFromCloud = useCallback((cloudState: GameState) => {
+  const hydrateFromCloud = useCallback((cloudState: GameState): GameState => {
     const now = Date.now();
     const { state: synced } = syncSeasonAndStreaks(cloudState, now);
     stateRef.current = synced;
     localStorageAdapter.save(synced);
     setState(synced);
+    return synced;
   }, []);
 
   const setUsername = useCallback((name: string) => {
@@ -356,7 +346,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           queueMicrotask(() => {
             pushToast({
               title: `Already at ${stars}★ or higher today`,
-              description: "Use 'Simulate Next Day' in Dev Mode to reset today's stars.",
+              description: "Daily Study Hub stars reset automatically tomorrow.",
               tone: "info",
             });
           });
@@ -397,57 +387,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setState((prev) => equipItem(prev, itemId, slot));
   }, []);
 
-  const advanceDayDev = useCallback(() => {
-    const now = Date.now();
-    setState((prev) => {
-      const { state: next, seasonReset, newDateKey } = simulateNextDay(prev, now);
-      queueMicrotask(() => {
-        pushToast({
-          title: `Advanced to ${newDateKey}`,
-          description: seasonReset
-            ? `Daily Cap reset to 0/100 • Season ${next.season.number} started!`
-            : "Daily Cap reset to 0/100. Streaks are ready for the new day.",
-          tone: "info",
-        });
-      });
-      return next;
-    });
-  }, [pushToast]);
-
-  const devGrantBonusExp = useCallback(
-    (amount: number) => {
-      const now = Date.now();
-      setState((prev) => {
-        const result = awardGeneralExp(prev, amount, now, {
-          bypassDailyCap: true,
-        });
-        queueMicrotask(() => {
-          notifyExpSummary(
-            "Dev Boost",
-            result.summary,
-            "Bypassed daily cap (Dev/Test Mode only)."
-          );
-        });
-        return result.state;
-      });
-    },
-    [notifyExpSummary]
-  );
-
-  const resetAllData = useCallback(() => {
-    const now = Date.now();
-    clearAllStorage();
-    const fresh = createInitialGameState(now);
-    setState(fresh);
-    setRealNow(now);
-    setResetVersion((v) => v + 1);
-    pushToast({
-      title: "Save Data Reset",
-      description: "Started a fresh Level 1 adventure.",
-      tone: "warning",
-    });
-  }, [pushToast]);
-
   const effectiveNow = isHydrated ? getEffectiveNow(state, realNow) : 0;
   const todayKey = isHydrated ? formatDateKey(effectiveNow) : "";
   const todayLog = useMemo(() => {
@@ -470,7 +409,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       toasts,
       pushToast,
       dismissToast,
-      resetVersion,
       hydrateFromCloud,
       setUsername,
       completePomodoro,
@@ -481,9 +419,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openSingleCrate,
       openAllUnopenedCrates,
       equipCosmetic,
-      advanceDayDev,
-      devGrantBonusExp,
-      resetAllData,
     }),
     [
       state,
@@ -495,7 +430,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       toasts,
       pushToast,
       dismissToast,
-      resetVersion,
       hydrateFromCloud,
       setUsername,
       completePomodoro,
@@ -506,9 +440,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openSingleCrate,
       openAllUnopenedCrates,
       equipCosmetic,
-      advanceDayDev,
-      devGrantBonusExp,
-      resetAllData,
     ]
   );
 

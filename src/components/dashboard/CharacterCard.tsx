@@ -26,8 +26,7 @@ import {
 import { useGameStore } from "@/store/useGameStore";
 
 export function CharacterCard() {
-  const { state, effectiveNow, todayLog, todayKey, setUsername } =
-    useGameStore();
+  const { state, effectiveNow, todayLog, setUsername } = useGameStore();
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState("");
 
@@ -204,11 +203,6 @@ export function CharacterCard() {
                 >
                   <Sparkles className="h-3 w-3" />
                   {titleItem.name}
-                </span>
-              )}
-              {state.dev.simulatedDayOffset > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] text-amber-300">
-                  Day +{state.dev.simulatedDayOffset} ({todayKey})
                 </span>
               )}
             </div>

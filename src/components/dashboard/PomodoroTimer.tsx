@@ -2,26 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ChevronDown,
-  ChevronUp,
   Coffee,
-  FastForward,
   Flame,
-  PackagePlus,
   Pause,
   Play,
   RotateCcw,
-  Star,
   Timer,
-  Trash2,
   Volume2,
   VolumeX,
-  Wrench,
-  Zap,
 } from "lucide-react";
-import { STUDY_STAR_EXP } from "@/lib/rpg-engine";
 import { useGameStore } from "@/store/useGameStore";
-import { useStudyHub } from "@/store/useStudyHubStore";
 
 type TimerMode = "focus" | "break";
 
@@ -70,26 +60,13 @@ function playChime() {
 }
 
 export function PomodoroTimer() {
-  const {
-    state,
-    todayLog,
-    todayKey,
-    completePomodoro,
-    setStudyStars,
-    advanceDayDev,
-    devGrantBonusExp,
-    resetAllData,
-  } = useGameStore();
-  const { loadSamplePack } = useStudyHub();
+  const { state, todayLog, completePomodoro } = useGameStore();
 
   const [mode, setMode] = useState<TimerMode>("focus");
   const [totalSeconds, setTotalSeconds] = useState(FOCUS_DURATION_SEC);
   const [remainingSeconds, setRemainingSeconds] = useState(FOCUS_DURATION_SEC);
   const [isRunning, setIsRunning] = useState(false);
-  const [isDevTimerActive, setIsDevTimerActive] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [devOpen, setDevOpen] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
 
   const targetEndRef = useRef<number | null>(null);
   const completedGuardRef = useRef(false);
@@ -100,7 +77,6 @@ export function PomodoroTimer() {
       completedGuardRef.current = true;
       setIsRunning(false);
       targetEndRef.current = null;
-      setIsDevTimerActive(false);
 
       if (soundEnabled) playChime();
 
@@ -139,7 +115,6 @@ export function PomodoroTimer() {
     const duration =
       nextMode === "focus" ? FOCUS_DURATION_SEC : BREAK_DURATION_SEC;
     setIsRunning(false);
-    setIsDevTimerActive(false);
     targetEndRef.current = null;
     completedGuardRef.current = false;
     setMode(nextMode);
@@ -168,21 +143,10 @@ export function PomodoroTimer() {
   const handleReset = () => {
     const duration = mode === "focus" ? FOCUS_DURATION_SEC : BREAK_DURATION_SEC;
     setIsRunning(false);
-    setIsDevTimerActive(false);
     targetEndRef.current = null;
     completedGuardRef.current = false;
     setTotalSeconds(duration);
     setRemainingSeconds(duration);
-  };
-
-  const startFiveSecondTest = () => {
-    completedGuardRef.current = false;
-    setMode("focus");
-    setIsDevTimerActive(true);
-    setTotalSeconds(5);
-    setRemainingSeconds(5);
-    targetEndRef.current = Date.now() + 5000;
-    setIsRunning(true);
   };
 
   const progress =
@@ -193,12 +157,7 @@ export function PomodoroTimer() {
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference * (1 - progress);
 
-  const ringColor =
-    mode === "focus"
-      ? isDevTimerActive
-        ? "#fbbf24"
-        : "#38bdf8"
-      : "#34d399";
+  const ringColor = mode === "focus" ? "#38bdf8" : "#34d399";
 
   return (
     <section className="rpg-panel relative flex flex-col overflow-hidden rounded-2xl p-5 sm:p-6">
@@ -258,7 +217,11 @@ export function PomodoroTimer() {
           <button
             type="button"
             onClick={() => setSoundEnabled((v) => !v)}
-            title={soundEnabled ? "Mute completion chime" : "Enable completion chime"}
+            title={
+              soundEnabled
+                ? "Mute completion chime"
+                : "Enable completion chime"
+            }
             aria-label={soundEnabled ? "Mute chime" : "Enable chime"}
             className="rounded-xl border border-slate-700/70 bg-slate-950/60 p-2 text-slate-400 transition hover:border-slate-500 hover:text-slate-200"
           >
@@ -307,18 +270,12 @@ export function PomodoroTimer() {
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
             <span
               className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest ${
-                isDevTimerActive
-                  ? "bg-amber-500/20 text-amber-300"
-                  : mode === "focus"
+                mode === "focus"
                   ? "bg-sky-500/15 text-sky-300"
                   : "bg-emerald-500/15 text-emerald-300"
               }`}
             >
-              {isDevTimerActive
-                ? "5s Dev Test"
-                : mode === "focus"
-                ? "Deep Focus"
-                : "Rest Mode"}
+              {mode === "focus" ? "Deep Focus" : "Rest Mode"}
             </span>
             <span className="mt-2 font-mono text-5xl font-bold tracking-tight text-slate-50 sm:text-[54px]">
               {formatTimer(remainingSeconds)}
@@ -409,141 +366,6 @@ export function PomodoroTimer() {
             );
           })}
         </div>
-      </div>
-
-      {/* Collapsible Dev / Test Mode Bar */}
-      <div className="mt-4 overflow-hidden rounded-xl border border-dashed border-slate-700/80 bg-slate-950/45">
-        <button
-          type="button"
-          onClick={() => setDevOpen((v) => !v)}
-          className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-slate-400 transition hover:text-amber-300"
-        >
-          <span className="flex items-center gap-2">
-            <Wrench className="h-3.5 w-3.5" />
-            Dev / Test Mode
-            <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-normal text-slate-400">
-              {todayKey}
-            </span>
-          </span>
-          {devOpen ? (
-            <ChevronUp className="h-4 w-4" />
-          ) : (
-            <ChevronDown className="h-4 w-4" />
-          )}
-        </button>
-
-        {devOpen && (
-          <div className="space-y-3 border-t border-slate-800/90 p-4">
-            {/* Quick Action Buttons */}
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={startFiveSecondTest}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/20"
-              >
-                <Timer className="h-3.5 w-3.5" />
-                5s Pomodoro (25m reward)
-              </button>
-
-              <button
-                type="button"
-                onClick={advanceDayDev}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/20"
-              >
-                <FastForward className="h-3.5 w-3.5" />
-                Simulate Next Day (+1d)
-              </button>
-
-              <button
-                type="button"
-                onClick={() => devGrantBonusExp(250)}
-                title="Tests Golden Milestone Crates & Boost I prestige without waiting 10 days"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/40 bg-purple-500/10 px-3 py-1.5 text-xs font-semibold text-purple-200 transition hover:bg-purple-500/20"
-              >
-                <Zap className="h-3.5 w-3.5" />
-                +250 Gen EXP (Bypass Cap)
-              </button>
-
-              <button
-                type="button"
-                onClick={loadSamplePack}
-                title="Populates Part 1 in Study Hub with 4 sample MCQs and 3 sample Study pages"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
-              >
-                <PackagePlus className="h-3.5 w-3.5" />
-                Load Sample Today&apos;s Pack
-              </button>
-            </div>
-
-            {/* Study Hub Star Simulation */}
-            <div>
-              <p className="mb-1.5 text-[11px] font-medium text-slate-400">
-                Simulate Study Hub Star Reward (Today: {todayLog.studyStars}/5★)
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {([1, 2, 3, 4, 5] as const).map((star) => {
-                  const unlocked = todayLog.studyStars >= star;
-                  return (
-                    <button
-                      key={star}
-                      type="button"
-                      onClick={() => setStudyStars(star)}
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-mono text-xs font-semibold transition ${
-                        unlocked
-                          ? "border-amber-400/60 bg-amber-500/20 text-amber-200"
-                          : "border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400/50 hover:text-amber-200"
-                      }`}
-                    >
-                      <Star
-                        className={`h-3 w-3 ${
-                          unlocked ? "fill-amber-300 text-amber-300" : ""
-                        }`}
-                      />
-                      {star}★ (+{STUDY_STAR_EXP[star]})
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Reset Save */}
-            <div className="flex items-center justify-between border-t border-slate-800/80 pt-2.5">
-              <span className="text-[11px] text-slate-500">
-                All actions persist in localStorage.
-              </span>
-              {confirmReset ? (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      resetAllData();
-                      setConfirmReset(false);
-                    }}
-                    className="rounded-lg bg-rose-500/20 px-2.5 py-1 text-xs font-semibold text-rose-300 ring-1 ring-rose-500/50 hover:bg-rose-500/30"
-                  >
-                    Confirm Reset
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(false)}
-                    className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs text-slate-400 hover:text-slate-200"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(true)}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 transition hover:bg-rose-500/10 hover:text-rose-300"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Reset Save
-                </button>
-              )}
-            </div>
-          </div>
-        )}
       </div>
     </section>
   );

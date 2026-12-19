@@ -66,14 +66,8 @@ interface StudyHubContextValue {
 const StudyHubContext = createContext<StudyHubContextValue | null>(null);
 
 export function StudyHubProvider({ children }: { children: ReactNode }) {
-  const {
-    todayKey,
-    todayLog,
-    effectiveNow,
-    setStudyStars,
-    pushToast,
-    resetVersion,
-  } = useGameStore();
+  const { todayKey, todayLog, effectiveNow, setStudyStars, pushToast } =
+    useGameStore();
 
   const [hubState, setHubState] = useState<StudyHubState>(() =>
     createInitialStudyHubState(0)
@@ -81,7 +75,6 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
   const [isHubHydrated, setIsHubHydrated] = useState(false);
 
   const hubRef = useRef<StudyHubState>(hubState);
-  const lastResetRef = useRef<number>(resetVersion);
   const starsRef = useRef<number>(todayLog.studyStars);
   const todayKeyRef = useRef<string>(todayKey);
   const effectiveNowRef = useRef<number>(effectiveNow);
@@ -111,17 +104,6 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
       setIsHubHydrated(true);
     });
   }, []);
-
-  // Reset Study Hub cleanly when GameStore triggers full Reset Save
-  useEffect(() => {
-    if (resetVersion === lastResetRef.current) return;
-    lastResetRef.current = resetVersion;
-    queueMicrotask(() => {
-      const fresh = createInitialStudyHubState(Date.now());
-      hubRef.current = fresh;
-      setHubState(fresh);
-    });
-  }, [resetVersion]);
 
   // Persist changes to localStorage after hydration
   useEffect(() => {

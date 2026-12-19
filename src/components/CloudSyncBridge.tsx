@@ -91,14 +91,16 @@ export function CloudSyncBridge() {
       }
 
       if (cloud.exists) {
-        const nextGame = cloud.gameState ?? stateRef.current;
+        let nextGame = stateRef.current;
         const nextHub = cloud.studyHubState ?? hubRef.current;
 
         if (cloud.gameState) {
-          hydrateFromCloud(cloud.gameState);
+          nextGame = hydrateFromCloud(cloud.gameState);
+          stateRef.current = nextGame;
         }
         if (cloud.studyHubState) {
           hydrateHubFromCloud(cloud.studyHubState);
+          hubRef.current = cloud.studyHubState;
         }
 
         lastSyncedSignatureRef.current = JSON.stringify({
