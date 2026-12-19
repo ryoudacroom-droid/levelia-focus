@@ -7,15 +7,18 @@ import {
   Clock,
   Crown,
   Flame,
+  Megaphone,
   Pencil,
   Shield,
+  ShieldCheck,
   Sparkles,
   Star,
+  Trophy,
   User,
   X,
   Zap,
 } from "lucide-react";
-import { getItemById } from "@/lib/items-catalog";
+import { resolveCatalogItem } from "@/lib/items-catalog";
 import { getBoostAuraStyle, RARITY_CONFIG, toRoman } from "@/lib/rarity";
 import {
   DAILY_GENERAL_EXP_CAP,
@@ -23,16 +26,27 @@ import {
   getSeasonCountdown,
   MAX_LEVEL,
 } from "@/lib/rpg-engine";
+import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 
 export function CharacterCard() {
   const { state, effectiveNow, todayLog, setUsername } = useGameStore();
+  const { accountBadges } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState("");
 
-  const titleItem = getItemById(state.equipped.titleId);
-  const frameItem = getItemById(state.equipped.frameId);
-  const nameColorItem = getItemById(state.equipped.nameColorId);
+  const titleItem = resolveCatalogItem(
+    state.equipped.titleId,
+    accountBadges.top3Finishes
+  );
+  const frameItem = resolveCatalogItem(
+    state.equipped.frameId,
+    accountBadges.top3Finishes
+  );
+  const nameColorItem = resolveCatalogItem(
+    state.equipped.nameColorId,
+    accountBadges.top3Finishes
+  );
   const boostAura = getBoostAuraStyle(state.general.boost);
 
   const countdown = getSeasonCountdown(
@@ -203,6 +217,30 @@ export function CharacterCard() {
                 >
                   <Sparkles className="h-3 w-3" />
                   {titleItem.name}
+                </span>
+              )}
+              {accountBadges.role === "owner" && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/70 bg-rose-500/20 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200">
+                  <Crown className="h-3 w-3 text-amber-300" />
+                  Owner
+                </span>
+              )}
+              {accountBadges.role === "admin" && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/60 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-200">
+                  <ShieldCheck className="h-3 w-3" />
+                  Admin
+                </span>
+              )}
+              {accountBadges.isPromoter && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-fuchsia-400/60 bg-fuchsia-500/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-fuchsia-200">
+                  <Megaphone className="h-3 w-3" />
+                  Promoter
+                </span>
+              )}
+              {accountBadges.top3Finishes > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/60 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+                  <Trophy className="h-3 w-3" />
+                  Top 3 ×{accountBadges.top3Finishes}
                 </span>
               )}
             </div>

@@ -28,6 +28,7 @@ import {
 } from "@/lib/rpg-engine";
 import { toRoman } from "@/lib/rarity";
 import { loadOrCreateInitialState, localStorageAdapter } from "@/lib/storage";
+import { useAuth } from "@/store/useAuthStore";
 import type {
   CrateDropResult,
   DailyLog,
@@ -63,6 +64,7 @@ interface GameContextValue {
 const GameContext = createContext<GameContextValue | null>(null);
 
 export function GameProvider({ children }: { children: ReactNode }) {
+  const { accountBadges } = useAuth();
   const [state, setState] = useState<GameState>(() =>
     createInitialGameState(0)
   );
@@ -390,9 +392,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return result.drops;
   }, []);
 
-  const equipCosmetic = useCallback((itemId: string | null, slot: ItemSlot) => {
-    setState((prev) => equipItem(prev, itemId, slot));
-  }, []);
+  const equipCosmetic = useCallback(
+    (itemId: string | null, slot: ItemSlot) => {
+      setState((prev) => equipItem(prev, itemId, slot, accountBadges));
+    },
+    [accountBadges]
+  );
 
   const effectiveNow = isHydrated ? getEffectiveNow(state, realNow) : 0;
   const todayKey = isHydrated ? formatDateKey(effectiveNow) : "";

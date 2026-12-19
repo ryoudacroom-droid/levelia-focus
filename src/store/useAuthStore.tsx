@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import type { User } from "@supabase/supabase-js";
+import { DEFAULT_ACCOUNT_BADGES } from "@/lib/items-catalog";
 import { getGuestPreference, setGuestPreference } from "@/lib/storage";
 import {
   extractUsernameFromUser,
@@ -19,6 +20,7 @@ import {
   validatePassword,
   validateUsername,
 } from "@/lib/supabase";
+import type { AccountBadges } from "@/types/game";
 
 export type AuthMode = "loading" | "authenticated" | "guest";
 export type SyncStatus = "local" | "loading" | "syncing" | "synced" | "error";
@@ -36,6 +38,8 @@ interface AuthContextValue {
   syncError: string | null;
   lastSyncedAt: number | null;
   manualSyncNonce: number;
+  cloudReloadNonce: number;
+  accountBadges: AccountBadges;
   isSupabaseConfigured: boolean;
   isAuthModalOpen: boolean;
   authModalTab: "signin" | "signup";
@@ -46,8 +50,10 @@ interface AuthContextValue {
   openAuthModal: (tab?: "signin" | "signup") => void;
   closeAuthModal: () => void;
   setSyncState: (status: SyncStatus, error?: string | null) => void;
+  setAccountBadges: (badges: AccountBadges) => void;
   markSyncedNow: () => void;
   triggerManualSync: () => void;
+  triggerCloudReload: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -63,6 +69,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [manualSyncNonce, setManualSyncNonce] = useState(0);
+  const [cloudReloadNonce, setCloudReloadNonce] = useState(0);
+  const [accountBadges, setAccountBadgesState] = useState<AccountBadges>(
+    DEFAULT_ACCOUNT_BADGES
+  );
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState<"signin" | "signup">(
     "signin"
@@ -225,6 +235,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSyncStatus("local");
     setSyncError(null);
     setLastSyncedAt(null);
+    setAccountBadgesState(DEFAULT_ACCOUNT_BADGES);
     setGuestPreference(true);
   }, []);
 
@@ -252,6 +263,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const setAccountBadges = useCallback((badges: AccountBadges) => {
+    setAccountBadgesState((prev) => {
+      if (
+        prev.role === badges.role &&
+        prev.isPromoter === badges.isPromoter &&
+        prev.top3Finishes === badges.top3Finishes &&
+        prev.resetNonce === badges.resetNonce
+      ) {
+        return prev;
+      }
+      return badges;
+    });
+  }, []);
+
   const markSyncedNow = useCallback(() => {
     setSyncStatus("synced");
     setSyncError(null);
@@ -260,6 +285,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const triggerManualSync = useCallback(() => {
     setManualSyncNonce((n) => n + 1);
+  }, []);
+
+  const triggerCloudReload = useCallback(() => {
+    setCloudReloadNonce((n) => n + 1);
   }, []);
 
   const authUsername = useMemo(() => extractUsernameFromUser(user), [user]);
@@ -273,6 +302,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       syncError,
       lastSyncedAt,
       manualSyncNonce,
+      cloudReloadNonce,
+      accountBadges,
       isSupabaseConfigured,
       isAuthModalOpen,
       authModalTab,
@@ -283,8 +314,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       openAuthModal,
       closeAuthModal,
       setSyncState,
+      setAccountBadges,
       markSyncedNow,
       triggerManualSync,
+      triggerCloudReload,
     }),
     [
       user,
@@ -294,6 +327,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       syncError,
       lastSyncedAt,
       manualSyncNonce,
+      cloudReloadNonce,
+      accountBadges,
       isAuthModalOpen,
       authModalTab,
       signIn,
@@ -303,8 +338,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       openAuthModal,
       closeAuthModal,
       setSyncState,
+      setAccountBadges,
       markSyncedNow,
       triggerManualSync,
+      triggerCloudReload,
     ]
   );
 

@@ -1,10 +1,47 @@
-import type { CatalogItem, ItemSlot } from "@/types/game";
+import type {
+  AccountBadges,
+  CatalogItem,
+  ExclusiveGroup,
+  InventoryEntry,
+  ItemSlot,
+  Rarity,
+} from "@/types/game";
 
 export const STARTER_ITEM_IDS = {
   titleId: "title-novice",
   frameId: "frame-iron",
   nameColorId: "color-silver",
 } as const;
+
+export const EXCLUSIVE_ITEM_IDS = {
+  owner: {
+    titleId: "ex-owner-title",
+    frameId: "ex-owner-frame",
+    nameColorId: "ex-owner-color",
+  },
+  admin: {
+    titleId: "ex-admin-title",
+    frameId: "ex-admin-frame",
+    nameColorId: "ex-admin-color",
+  },
+  promoter: {
+    titleId: "ex-promoter-title",
+    frameId: "ex-promoter-frame",
+    nameColorId: "ex-promoter-color",
+  },
+  top3: {
+    titleId: "ex-top3-title",
+    frameId: "ex-top3-frame",
+    nameColorId: "ex-top3-color",
+  },
+} as const;
+
+export const DEFAULT_ACCOUNT_BADGES: AccountBadges = {
+  role: "user",
+  isPromoter: false,
+  top3Finishes: 0,
+  resetNonce: 0,
+};
 
 export const ITEMS_CATALOG: CatalogItem[] = [
   // ======================== TITLES (12) ========================
@@ -347,6 +384,320 @@ export const ITEMS_CATALOG: CatalogItem[] = [
     previewClass:
       "bg-gradient-to-r from-amber-200 via-rose-300 to-sky-300 bg-clip-text text-transparent",
   },
+
+  // ======================== EXCLUSIVE TRIOS (12 — NEVER IN CRATES) ========================
+  // 1. Owner Trio (Royal Crimson & Gold Animated Aura)
+  {
+    id: "ex-owner-title",
+    name: "Grand Architect",
+    slot: "title",
+    rarity: "legendary",
+    description: "Forger of Chronicle OS and sovereign of the arena.",
+    previewClass: "text-amber-200",
+    badgeClass:
+      "bg-gradient-to-r from-rose-600/35 via-amber-500/25 to-rose-600/35 text-amber-100 border border-amber-300/80 aura-owner-pulse",
+    exclusive: true,
+    exclusiveGroup: "owner",
+    unlockCondition: "Exclusive to the Site Owner",
+  },
+  {
+    id: "ex-owner-frame",
+    name: "Sovereign Halo",
+    slot: "frame",
+    rarity: "legendary",
+    description: "Pulsing royal crimson and forged gold halo.",
+    previewClass: "border-rose-400",
+    ringClass:
+      "border-2 border-amber-300 ring-4 ring-rose-500/60 aura-owner-pulse",
+    exclusive: true,
+    exclusiveGroup: "owner",
+    unlockCondition: "Exclusive to the Site Owner",
+  },
+  {
+    id: "ex-owner-color",
+    name: "Imperial Gold-Crimson",
+    slot: "nameColor",
+    rarity: "legendary",
+    description: "Molten royal gold bleeding into imperial crimson.",
+    previewClass:
+      "bg-gradient-to-r from-amber-200 via-rose-400 to-amber-300 bg-clip-text text-transparent",
+    exclusive: true,
+    exclusiveGroup: "owner",
+    unlockCondition: "Exclusive to the Site Owner",
+  },
+
+  // 2. Admin Trio (Electric Cyan & Obsidian)
+  {
+    id: "ex-admin-title",
+    name: "System Warden",
+    slot: "title",
+    rarity: "epic",
+    description: "Trusted guardian maintaining balance across Chronicle OS.",
+    previewClass: "text-cyan-200",
+    badgeClass:
+      "bg-gradient-to-r from-slate-950 via-cyan-950/90 to-slate-950 text-cyan-200 border border-cyan-400/75 shadow-[0_0_20px_-4px_rgba(34,211,238,0.65)]",
+    exclusive: true,
+    exclusiveGroup: "admin",
+    unlockCondition: "Be an Admin",
+  },
+  {
+    id: "ex-admin-frame",
+    name: "Aegis Circuit",
+    slot: "frame",
+    rarity: "epic",
+    description: "Obsidian shield frame etched with electric cyan circuits.",
+    previewClass: "border-cyan-400",
+    ringClass:
+      "border-2 border-cyan-300 ring-3 ring-slate-900 shadow-[0_0_26px_0px_rgba(34,211,238,0.7)]",
+    exclusive: true,
+    exclusiveGroup: "admin",
+    unlockCondition: "Be an Admin",
+  },
+  {
+    id: "ex-admin-color",
+    name: "Warden Cyan",
+    slot: "nameColor",
+    rarity: "epic",
+    description: "Sharp electric cyan and icy silver gradient.",
+    previewClass:
+      "bg-gradient-to-r from-cyan-200 via-sky-300 to-teal-300 bg-clip-text text-transparent",
+    exclusive: true,
+    exclusiveGroup: "admin",
+    unlockCondition: "Be an Admin",
+  },
+
+  // 3. Promoter Trio (Neon Magenta & Gold Spotlight)
+  {
+    id: "ex-promoter-title",
+    name: "Chronicle Ambassador",
+    slot: "title",
+    rarity: "epic",
+    description: "Spreads the Chronicle OS banner across the realm.",
+    previewClass: "text-fuchsia-200",
+    badgeClass:
+      "bg-gradient-to-r from-fuchsia-600/30 via-pink-500/20 to-amber-500/25 text-fuchsia-100 border border-fuchsia-400/75 shadow-[0_0_20px_-4px_rgba(232,121,249,0.65)]",
+    exclusive: true,
+    exclusiveGroup: "promoter",
+    unlockCondition: "Official Site Promoter",
+  },
+  {
+    id: "ex-promoter-frame",
+    name: "Spotlight Crest",
+    slot: "frame",
+    rarity: "epic",
+    description: "Radiant neon magenta and gold spotlight aura.",
+    previewClass: "border-fuchsia-400",
+    ringClass:
+      "border-2 border-fuchsia-300 ring-3 ring-amber-400/45 shadow-[0_0_28px_0px_rgba(232,121,249,0.72)]",
+    exclusive: true,
+    exclusiveGroup: "promoter",
+    unlockCondition: "Official Site Promoter",
+  },
+  {
+    id: "ex-promoter-color",
+    name: "Radiant Magenta",
+    slot: "nameColor",
+    rarity: "epic",
+    description: "Spotlight magenta shifting into bright gold.",
+    previewClass:
+      "bg-gradient-to-r from-fuchsia-300 via-pink-300 to-amber-200 bg-clip-text text-transparent",
+    exclusive: true,
+    exclusiveGroup: "promoter",
+    unlockCondition: "Official Site Promoter",
+  },
+
+  // 4. Evolving Top 3 Season Trio (Evolves Tiers I-IV based on top3_finishes)
+  {
+    id: "ex-top3-title",
+    name: "Season Victor I",
+    slot: "title",
+    rarity: "legendary",
+    description: "Evolves automatically as you collect Weekly Top 3 finishes.",
+    previewClass: "text-amber-300",
+    badgeClass:
+      "bg-gradient-to-r from-amber-700/35 to-yellow-600/25 text-amber-200 border border-amber-400/70 shadow-[0_0_18px_-4px_rgba(245,158,11,0.6)]",
+    exclusive: true,
+    exclusiveGroup: "top3",
+    unlockCondition:
+      "Finish Top 3 in a Weekly Season — Evolves with each Top 3 finish",
+  },
+  {
+    id: "ex-top3-frame",
+    name: "Champion Crest I",
+    slot: "frame",
+    rarity: "legendary",
+    description: "An evolving crown frame that intensifies with every Top 3 finish.",
+    previewClass: "border-amber-400",
+    ringClass:
+      "border-2 border-amber-400 ring-3 ring-orange-500/45 shadow-[0_0_24px_0px_rgba(245,158,11,0.65)]",
+    exclusive: true,
+    exclusiveGroup: "top3",
+    unlockCondition:
+      "Finish Top 3 in a Weekly Season — Evolves with each Top 3 finish",
+  },
+  {
+    id: "ex-top3-color",
+    name: "Victor Bronze-Gold",
+    slot: "nameColor",
+    rarity: "legendary",
+    description: "Dynamic champion ink evolving from Bronze-Gold to Prismatic Mythic.",
+    previewClass:
+      "bg-gradient-to-r from-orange-300 via-amber-300 to-yellow-200 bg-clip-text text-transparent",
+    exclusive: true,
+    exclusiveGroup: "top3",
+    unlockCondition:
+      "Finish Top 3 in a Weekly Season — Evolves with each Top 3 finish",
+  },
+];
+
+export interface Top3TierInfo {
+  tier: 1 | 2 | 3 | 4;
+  tierLabel: string;
+  rangeLabel: string;
+  nextThreshold: number | null;
+  progressPct: number;
+  titleName: string;
+  titleBadgeClass: string;
+  frameName: string;
+  frameRingClass: string;
+  colorName: string;
+  colorPreviewClass: string;
+  cardBorderClass: string;
+}
+
+export function getTop3TierInfo(top3Finishes: number): Top3TierInfo {
+  const count = Math.max(0, Math.floor(top3Finishes));
+  if (count >= 10) {
+    return {
+      tier: 4,
+      tierLabel: "Tier IV • Mythic",
+      rangeLabel: "10+ finishes",
+      nextThreshold: null,
+      progressPct: 100,
+      titleName: "Eternal Apex IV",
+      titleBadgeClass:
+        "badge-prismatic-mythic text-white border border-sky-300/80 aura-prismatic-mythic",
+      frameName: "Prismatic Mythic Halo",
+      frameRingClass:
+        "border-2 border-white/90 ring-4 ring-purple-400/60 aura-prismatic-mythic",
+      colorName: "Prismatic Mythic",
+      colorPreviewClass: "text-prismatic-mythic",
+      cardBorderClass: "border-sky-300/75 aura-prismatic-mythic",
+    };
+  }
+  if (count >= 5) {
+    return {
+      tier: 3,
+      tierLabel: "Tier III • Plasma",
+      rangeLabel: "5–9 finishes",
+      nextThreshold: 10,
+      progressPct: Math.round(((count - 5) / 5) * 100),
+      titleName: "Season Sovereign III",
+      titleBadgeClass:
+        "bg-gradient-to-r from-violet-600/35 via-fuchsia-500/30 to-indigo-500/30 text-fuchsia-100 border border-purple-300/80 shadow-[0_0_22px_-3px_rgba(168,85,247,0.75)]",
+      frameName: "Plasma Sovereign Ring",
+      frameRingClass:
+        "border-2 border-purple-300 ring-4 ring-fuchsia-500/50 shadow-[0_0_30px_2px_rgba(168,85,247,0.75)]",
+      colorName: "Imperial Plasma Violet",
+      colorPreviewClass:
+        "bg-gradient-to-r from-violet-200 via-fuchsia-300 to-purple-300 bg-clip-text text-transparent",
+      cardBorderClass:
+        "border-purple-400/70 shadow-[0_0_28px_-8px_rgba(168,85,247,0.65)]",
+    };
+  }
+  if (count >= 3) {
+    return {
+      tier: 2,
+      tierLabel: "Tier II • Sapphire",
+      rangeLabel: "3–4 finishes",
+      nextThreshold: 5,
+      progressPct: Math.round(((count - 3) / 2) * 100),
+      titleName: "Season Vanguard II",
+      titleBadgeClass:
+        "bg-gradient-to-r from-sky-600/30 via-blue-500/25 to-cyan-500/25 text-sky-100 border border-sky-300/80 shadow-[0_0_20px_-4px_rgba(56,189,248,0.7)]",
+      frameName: "Sapphire Vanguard Halo",
+      frameRingClass:
+        "border-2 border-sky-300 ring-3 ring-blue-500/50 shadow-[0_0_26px_0px_rgba(56,189,248,0.72)]",
+      colorName: "Radiant Sapphire",
+      colorPreviewClass:
+        "bg-gradient-to-r from-sky-200 via-cyan-300 to-blue-400 bg-clip-text text-transparent",
+      cardBorderClass:
+        "border-sky-400/65 shadow-[0_0_24px_-8px_rgba(56,189,248,0.6)]",
+    };
+  }
+  return {
+    tier: 1,
+    tierLabel: "Tier I • Champion",
+    rangeLabel: "1–2 finishes",
+    nextThreshold: 3,
+    progressPct: Math.min(100, Math.round((count / 3) * 100)),
+    titleName: "Season Victor I",
+    titleBadgeClass:
+      "bg-gradient-to-r from-amber-700/35 to-yellow-600/25 text-amber-200 border border-amber-400/75 shadow-[0_0_18px_-4px_rgba(245,158,11,0.65)]",
+    frameName: "Champion Bronze-Gold",
+    frameRingClass:
+      "border-2 border-amber-400 ring-3 ring-orange-500/45 shadow-[0_0_24px_0px_rgba(245,158,11,0.65)]",
+    colorName: "Bronze-Gold Champion",
+    colorPreviewClass:
+      "bg-gradient-to-r from-orange-300 via-amber-300 to-yellow-200 bg-clip-text text-transparent",
+    cardBorderClass:
+      "border-amber-400/60 shadow-[0_0_22px_-8px_rgba(245,158,11,0.55)]",
+  };
+}
+
+export interface ExclusiveTrioMeta {
+  group: ExclusiveGroup;
+  name: string;
+  tagline: string;
+  unlockCondition: string;
+  titleId: string;
+  frameId: string;
+  nameColorId: string;
+  accentBorderClass: string;
+  accentBgClass: string;
+}
+
+export const EXCLUSIVE_TRIOS: ExclusiveTrioMeta[] = [
+  {
+    group: "owner",
+    name: "Owner Trio",
+    tagline: "Royal crimson & forged gold animated prestige aura.",
+    unlockCondition: "Exclusive to the Site Owner",
+    ...EXCLUSIVE_ITEM_IDS.owner,
+    accentBorderClass: "border-rose-400/65 aura-owner-pulse",
+    accentBgClass: "bg-gradient-to-br from-rose-950/45 via-slate-950/90 to-amber-950/35",
+  },
+  {
+    group: "admin",
+    name: "Admin Trio",
+    tagline: "Electric cyan & obsidian moderator identity suite.",
+    unlockCondition: "Be an Admin",
+    ...EXCLUSIVE_ITEM_IDS.admin,
+    accentBorderClass:
+      "border-cyan-400/60 shadow-[0_0_24px_-8px_rgba(34,211,238,0.55)]",
+    accentBgClass: "bg-gradient-to-br from-cyan-950/35 via-slate-950/90 to-slate-900/90",
+  },
+  {
+    group: "promoter",
+    name: "Promoter Trio",
+    tagline: "Neon magenta & gold spotlight aesthetic for ambassadors.",
+    unlockCondition: "Official Site Promoter",
+    ...EXCLUSIVE_ITEM_IDS.promoter,
+    accentBorderClass:
+      "border-fuchsia-400/60 shadow-[0_0_24px_-8px_rgba(232,121,249,0.55)]",
+    accentBgClass: "bg-gradient-to-br from-fuchsia-950/35 via-slate-950/90 to-amber-950/25",
+  },
+  {
+    group: "top3",
+    name: "Evolving Top 3 Season Trio",
+    tagline: "Evolving champion cosmetics across 4 mythic tiers.",
+    unlockCondition:
+      "Finish Top 3 in a Weekly Season — Evolves with each Top 3 finish",
+    ...EXCLUSIVE_ITEM_IDS.top3,
+    accentBorderClass:
+      "border-amber-400/60 shadow-[0_0_24px_-8px_rgba(251,191,36,0.55)]",
+    accentBgClass: "bg-gradient-to-br from-amber-950/30 via-slate-950/90 to-purple-950/25",
+  },
 ];
 
 const ITEM_MAP = new Map<string, CatalogItem>(
@@ -358,6 +709,58 @@ export function getItemById(id: string | null | undefined): CatalogItem | undefi
   return ITEM_MAP.get(id);
 }
 
+/**
+ * Resolves a catalog item including dynamic Top 3 tier evolution.
+ */
+export function resolveCatalogItem(
+  id: string | null | undefined,
+  top3Finishes: number = 0
+): CatalogItem | undefined {
+  const base = getItemById(id);
+  if (!base) return undefined;
+  if (base.exclusiveGroup !== "top3") return base;
+
+  const tier = getTop3TierInfo(top3Finishes);
+  if (base.slot === "title") {
+    return { ...base, name: tier.titleName, badgeClass: tier.titleBadgeClass };
+  }
+  if (base.slot === "frame") {
+    return { ...base, name: tier.frameName, ringClass: tier.frameRingClass };
+  }
+  return { ...base, name: tier.colorName, previewClass: tier.colorPreviewClass };
+}
+
+export function isExclusiveGroupUnlocked(
+  group: ExclusiveGroup,
+  badges: AccountBadges
+): boolean {
+  if (group === "owner") return badges.role === "owner";
+  if (group === "admin") return badges.role === "admin";
+  if (group === "promoter") return badges.isPromoter;
+  if (group === "top3") return badges.top3Finishes >= 1;
+  return false;
+}
+
+export function isItemUnlocked(
+  item: CatalogItem,
+  inventory: Record<string, InventoryEntry>,
+  badges: AccountBadges = DEFAULT_ACCOUNT_BADGES
+): boolean {
+  if (item.exclusive && item.exclusiveGroup) {
+    return isExclusiveGroupUnlocked(item.exclusiveGroup, badges);
+  }
+  return Boolean(inventory[item.id]);
+}
+
 export function getItemsBySlot(slot: ItemSlot): CatalogItem[] {
   return ITEMS_CATALOG.filter((item) => item.slot === slot);
+}
+
+/** Strictly crate-eligible items (excludes all 4 Exclusive Trios) */
+export function getCrateItemsBySlot(slot: ItemSlot): CatalogItem[] {
+  return ITEMS_CATALOG.filter((item) => !item.exclusive && item.slot === slot);
+}
+
+export function getCrateDropPool(rarity: Rarity): CatalogItem[] {
+  return ITEMS_CATALOG.filter((item) => !item.exclusive && item.rarity === rarity);
 }

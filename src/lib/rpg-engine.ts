@@ -1,10 +1,14 @@
 import {
+  DEFAULT_ACCOUNT_BADGES,
+  getCrateDropPool,
+  getItemById,
+  isItemUnlocked,
   ITEMS_CATALOG,
   STARTER_ITEM_IDS,
-  getItemById,
 } from "./items-catalog";
 import { RARITY_CONFIG } from "./rarity";
 import type {
+  AccountBadges,
   Crate,
   CrateDropResult,
   DailyLog,
@@ -599,14 +603,15 @@ export function openCrate(
   ];
 
   const rarity = rollCrateRarity(crate.type, rng);
-  const pool = ITEMS_CATALOG.filter((item) => item.rarity === rarity);
+  // Strictly exclude all exclusive/prestige cosmetics from crate drops
+  const pool = getCrateDropPool(rarity);
   const unownedPool = pool.filter((item) => !state.inventory[item.id]);
   const pickFrom = unownedPool.length > 0 ? unownedPool : pool;
   const chosenIndex = Math.min(
     pickFrom.length - 1,
     Math.floor(rng() * pickFrom.length)
   );
-  const item = pickFrom[chosenIndex] ?? ITEMS_CATALOG[0];
+  const item = pickFrom[chosenIndex] ?? ITEMS_CATALOG.find((i) => !i.exclusive)!;
 
   const existing = state.inventory[item.id];
   const isDuplicate = Boolean(existing);
@@ -656,11 +661,16 @@ export function openAllCrates(
 export function equipItem(
   state: GameState,
   itemId: string | null,
-  slot: ItemSlot
+  slot: ItemSlot,
+  badges: AccountBadges = DEFAULT_ACCOUNT_BADGES
 ): GameState {
   if (itemId !== null) {
     const item = getItemById(itemId);
-    if (!item || item.slot !== slot || !state.inventory[itemId]) {
+    if (
+      !item ||
+      item.slot !== slot ||
+      !isItemUnlocked(item, state.inventory, badges)
+    ) {
       return state;
     }
   }

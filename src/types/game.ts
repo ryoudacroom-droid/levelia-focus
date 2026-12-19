@@ -2,12 +2,24 @@ export type Rarity = "common" | "rare" | "epic" | "legendary";
 
 export type ItemSlot = "title" | "frame" | "nameColor";
 
+export type UserRole = "owner" | "admin" | "user";
+
+export type ExclusiveGroup = "owner" | "admin" | "promoter" | "top3";
+
+export interface AccountBadges {
+  role: UserRole;
+  isPromoter: boolean;
+  top3Finishes: number;
+  resetNonce: number;
+}
+
 export type NavView =
   | "dashboard"
   | "study-hub"
   | "season-crates"
   | "leaderboard"
-  | "streak-history";
+  | "streak-history"
+  | "owner-panel";
 
 export interface CatalogItem {
   id: string;
@@ -21,6 +33,10 @@ export interface CatalogItem {
   badgeClass?: string;
   /** Optional avatar frame ring/glow styling */
   ringClass?: string;
+  /** Exclusive items NEVER drop from Normal or Golden Season Crates */
+  exclusive?: boolean;
+  exclusiveGroup?: ExclusiveGroup;
+  unlockCondition?: string;
 }
 
 export interface Crate {

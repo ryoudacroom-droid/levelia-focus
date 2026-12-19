@@ -21,6 +21,7 @@ import { AuthModal } from "@/components/auth/AuthModal";
 import { ToastStack } from "@/components/ToastStack";
 import { DashboardView } from "@/components/views/DashboardView";
 import { LeaderboardView } from "@/components/views/LeaderboardView";
+import { OwnerPanelView } from "@/components/views/OwnerPanelView";
 import { SeasonCratesView } from "@/components/views/SeasonCratesView";
 import { StreakHistoryView } from "@/components/views/StreakHistoryView";
 import { StudyHubView } from "@/components/views/StudyHubView";
@@ -76,10 +77,24 @@ export function AppShell() {
     authUsername,
     syncStatus,
     syncError,
+    accountBadges,
     openAuthModal,
     signOut,
     triggerManualSync,
   } = useAuth();
+
+  const isOwner = mode === "authenticated" && accountBadges.role === "owner";
+  const visibleNavItems = isOwner
+    ? [
+        ...NAV_ITEMS,
+        {
+          id: "owner-panel" as NavView,
+          label: "Owner Panel",
+          shortLabel: "Owner",
+          Icon: Crown,
+        },
+      ]
+    : NAV_ITEMS;
 
   const crateCount = state.unopenedCrates.length;
 
@@ -143,7 +158,7 @@ export function AppShell() {
 
         {/* Navigation Links */}
         <nav className="flex-1 space-y-1.5 p-3" aria-label="Primary navigation">
-          {NAV_ITEMS.map(({ id, label, Icon }) => {
+          {visibleNavItems.map(({ id, label, Icon }) => {
             const active = activeView === id;
             const showCrateBadge = id === "season-crates" && crateCount > 0;
             return (
@@ -343,6 +358,7 @@ export function AppShell() {
               {activeView === "season-crates" && <SeasonCratesView />}
               {activeView === "leaderboard" && <LeaderboardView />}
               {activeView === "streak-history" && <StreakHistoryView />}
+              {activeView === "owner-panel" && isOwner && <OwnerPanelView />}
             </>
           )}
         </div>
@@ -351,9 +367,11 @@ export function AppShell() {
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-800/90 bg-[#080d1a]/95 px-1 py-1.5 backdrop-blur-xl lg:hidden"
+        className={`fixed inset-x-0 bottom-0 z-30 grid border-t border-slate-800/90 bg-[#080d1a]/95 px-1 py-1.5 backdrop-blur-xl lg:hidden ${
+          isOwner ? "grid-cols-6" : "grid-cols-5"
+        }`}
       >
-        {NAV_ITEMS.map(({ id, shortLabel, Icon }) => {
+        {visibleNavItems.map(({ id, shortLabel, Icon }) => {
           const active = activeView === id;
           const showCrateBadge = id === "season-crates" && crateCount > 0;
           return (

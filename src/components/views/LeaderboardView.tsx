@@ -9,19 +9,22 @@ import {
   Loader2,
   LogIn,
   Medal,
+  Megaphone,
   RefreshCw,
   Shield,
+  ShieldCheck,
   Trophy,
   User,
   Zap,
 } from "lucide-react";
-import { getItemById } from "@/lib/items-catalog";
+import { resolveCatalogItem } from "@/lib/items-catalog";
 import { RARITY_CONFIG, toRoman } from "@/lib/rarity";
 import { SAMPLE_RIVALS } from "@/lib/sample-rivals";
 import { fetchLiveLeaderboard, type CloudProfileRow } from "@/lib/storage";
 import { getCurrentWeekSeasonId } from "@/lib/supabase";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
+import type { UserRole } from "@/types/game";
 
 type BoardTab = "season" | "all-time";
 
@@ -37,12 +40,15 @@ interface BoardRow {
   titleId: string | null;
   frameId: string | null;
   nameColorId: string | null;
+  role: UserRole;
+  isPromoter: boolean;
+  top3Finishes: number;
   pomodoroStreak?: number;
 }
 
 export function LeaderboardView() {
   const { state } = useGameStore();
-  const { user, mode, isSupabaseConfigured, lastSyncedAt, openAuthModal } =
+  const { user, mode, isSupabaseConfigured, lastSyncedAt, accountBadges, openAuthModal } =
     useAuth();
 
   const [tab, setTab] = useState<BoardTab>("season");
@@ -93,6 +99,9 @@ export function LeaderboardView() {
         titleId: p.equipped_title,
         frameId: p.equipped_frame,
         nameColorId: p.equipped_name_color,
+        role: p.role ?? "user",
+        isPromoter: Boolean(p.is_promoter),
+        top3Finishes: typeof p.top3_finishes === "number" ? p.top3_finishes : 0,
       }));
     }
 
@@ -108,6 +117,9 @@ export function LeaderboardView() {
       titleId: state.equipped.titleId,
       frameId: state.equipped.frameId,
       nameColorId: state.equipped.nameColorId,
+      role: accountBadges.role,
+      isPromoter: accountBadges.isPromoter,
+      top3Finishes: accountBadges.top3Finishes,
       pomodoroStreak: userPomodoroStreak,
     };
 
@@ -123,6 +135,9 @@ export function LeaderboardView() {
       titleId: r.titleId,
       frameId: r.frameId,
       nameColorId: r.nameColorId,
+      role: "user" as const,
+      isPromoter: false,
+      top3Finishes: 0,
       pomodoroStreak: r.pomodoroStreak,
     }));
 
@@ -151,6 +166,9 @@ export function LeaderboardView() {
     state.equipped.titleId,
     state.equipped.frameId,
     state.equipped.nameColorId,
+    accountBadges.role,
+    accountBadges.isPromoter,
+    accountBadges.top3Finishes,
     userPomodoroStreak,
     tab,
   ]);
@@ -306,9 +324,9 @@ export function LeaderboardView() {
           <div className="divide-y divide-slate-800/70">
             {rows.map((row, idx) => {
               const rank = idx + 1;
-              const titleItem = getItemById(row.titleId);
-              const frameItem = getItemById(row.frameId);
-              const colorItem = getItemById(row.nameColorId);
+              const titleItem = resolveCatalogItem(row.titleId, row.top3Finishes);
+              const frameItem = resolveCatalogItem(row.frameId, row.top3Finishes);
+              const colorItem = resolveCatalogItem(row.nameColorId, row.top3Finishes);
 
               const rankBadge =
                 rank === 1 ? (
@@ -364,6 +382,30 @@ export function LeaderboardView() {
                         {row.isUser && (
                           <span className="rounded bg-sky-400 px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase text-slate-950">
                             You
+                          </span>
+                        )}
+                        {row.role === "owner" && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full border border-rose-400/70 bg-rose-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-amber-200">
+                            <Crown className="h-2.5 w-2.5 text-amber-300" />
+                            Owner
+                          </span>
+                        )}
+                        {row.role === "admin" && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full border border-cyan-400/60 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-cyan-200">
+                            <ShieldCheck className="h-2.5 w-2.5" />
+                            Admin
+                          </span>
+                        )}
+                        {row.isPromoter && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full border border-fuchsia-400/60 bg-fuchsia-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-fuchsia-200">
+                            <Megaphone className="h-2.5 w-2.5" />
+                            Promoter
+                          </span>
+                        )}
+                        {row.top3Finishes > 0 && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full border border-amber-400/60 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-200">
+                            <Trophy className="h-2.5 w-2.5" />
+                            ×{row.top3Finishes}
                           </span>
                         )}
                         {row.boost > 0 && (

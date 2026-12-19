@@ -1,0 +1,518 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Crown,
+  Loader2,
+  Megaphone,
+  Minus,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Trophy,
+  User,
+} from "lucide-react";
+import { getTop3TierInfo } from "@/lib/items-catalog";
+import {
+  fetchAllProfilesForOwner,
+  fetchAwardedSeasons,
+  rpcOwnerAwardSeasonTop3,
+  rpcOwnerResetUser,
+  rpcOwnerSetUserBadges,
+  type AwardedSeasonRow,
+  type CloudProfileRow,
+} from "@/lib/storage";
+import { getCurrentWeekSeasonId } from "@/lib/supabase";
+import { useAuth } from "@/store/useAuthStore";
+import { useGameStore } from "@/store/useGameStore";
+import type { UserRole } from "@/types/game";
+
+export function OwnerPanelView() {
+  const { user, accountBadges, triggerCloudReload } = useAuth();
+  const { pushToast } = useGameStore();
+
+  const [profiles, setProfiles] = useState<CloudProfileRow[]>([]);
+  const [awardedSeasons, setAwardedSeasons] = useState<AwardedSeasonRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmAward, setConfirmAward] = useState(false);
+  const [awarding, setAwarding] = useState(false);
+  const [confirmResetId, setConfirmResetId] = useState<string | null>(null);
+
+  const currentSeasonId = useMemo(() => getCurrentWeekSeasonId(), []);
+  const currentSeasonAlreadyAwarded = awardedSeasons.some(
+    (s) => s.season_id === currentSeasonId
+  );
+
+  const isOwner = accountBadges.role === "owner";
+
+  const loadData = useCallback(async () => {
+    if (!isOwner) return;
+    setLoading(true);
+    setError(null);
+    const [pRes, aRes] = await Promise.all([
+      fetchAllProfilesForOwner(),
+      fetchAwardedSeasons(),
+    ]);
+    if (pRes.error) {
+      setError(pRes.error);
+    } else {
+      setProfiles(pRes.rows);
+    }
+    if (!aRes.error) {
+      setAwardedSeasons(aRes.rows);
+    }
+    setLoading(false);
+  }, [isOwner]);
+
+  useEffect(() => {
+    if (!isOwner) return;
+    queueMicrotask(() => {
+      void loadData();
+    });
+  }, [isOwner, loadData]);
+
+  const filteredProfiles = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return profiles;
+    return profiles.filter((p) => p.username.toLowerCase().includes(q));
+  }, [profiles, search]);
+
+  if (!isOwner) {
+    return (
+      <section className="rpg-panel flex flex-col items-center justify-center rounded-2xl p-10 text-center">
+        <ShieldAlert className="h-10 w-10 text-rose-400" />
+        <h1 className="mt-3 text-xl font-extrabold text-slate-100">
+          Owner Access Required
+        </h1>
+        <p className="mt-1 max-w-md text-xs text-slate-400">
+          This command center is strictly restricted to the Site Owner.
+        </p>
+      </section>
+    );
+  }
+
+  const updateBadges = async (
+    row: CloudProfileRow,
+    nextRole: UserRole,
+    nextPromoter: boolean,
+    nextTop3: number
+  ) => {
+    setBusyId(row.id);
+    const res = await rpcOwnerSetUserBadges(
+      row.id,
+      nextRole,
+      nextPromoter,
+      Math.max(0, nextTop3)
+    );
+    setBusyId(null);
+
+    if (res.error || !res.profile) {
+      pushToast({
+        title: "Badge Update Failed",
+        description: res.error ?? "Could not update user badges.",
+        tone: "warning",
+      });
+      return;
+    }
+
+    setProfiles((prev) =>
+      prev.map((p) => (p.id === row.id ? res.profile! : p))
+    );
+    if (user && row.id === user.id) {
+      triggerCloudReload();
+    }
+    pushToast({
+      title: `Updated ${row.username}`,
+      description: `Role: ${res.profile.role} • Promoter: ${
+        res.profile.is_promoter ? "Yes" : "No"
+      } • Top 3: ${res.profile.top3_finishes}`,
+      tone: "info",
+    });
+  };
+
+  const handleAwardTop3 = async () => {
+    setAwarding(true);
+    const res = await rpcOwnerAwardSeasonTop3(currentSeasonId);
+    setAwarding(false);
+    setConfirmAward(false);
+
+    if (res.error || !res.data) {
+      pushToast({
+        title: "Season Award Failed",
+        description: res.error ?? "Could not crown Top 3.",
+        tone: "warning",
+      });
+      return;
+    }
+
+    const names = res.data.winners
+      .map((w) => `#${w.rank} ${w.username}`)
+      .join(", ");
+    pushToast(
+      {
+        title: `Crowned ${res.data.season_id} Top 3!`,
+        description: names,
+        tone: "level",
+      },
+      6000
+    );
+    await loadData();
+    triggerCloudReload();
+  };
+
+  const handleForceReset = async (row: CloudProfileRow) => {
+    setBusyId(row.id);
+    const res = await rpcOwnerResetUser(row.id);
+    setBusyId(null);
+    setConfirmResetId(null);
+
+    if (res.error || !res.data) {
+      pushToast({
+        title: "Reset Failed",
+        description: res.error ?? "Could not reset user.",
+        tone: "warning",
+      });
+      return;
+    }
+
+    pushToast({
+      title: `Force Reset Complete: ${row.username}`,
+      description: `Reset to Lv. 1 / 0 EXP (reset_nonce → ${res.data.reset_nonce}).`,
+      tone: "warning",
+    });
+    await loadData();
+    if (user && row.id === user.id) {
+      triggerCloudReload();
+    }
+  };
+
+  return (
+    <div className="space-y-5 animate-float-in">
+      {/* Header Banner */}
+      <section className="rpg-panel relative overflow-hidden rounded-2xl border border-rose-400/50 p-5 sm:p-6 aura-owner-pulse">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-rose-500/20 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-100">
+              <Crown className="h-3.5 w-3.5 text-amber-300" />
+              Owner Command Center
+            </span>
+            <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-slate-100 sm:text-3xl">
+              Owner Panel
+            </h1>
+            <p className="mt-1 text-xs text-slate-300 sm:text-sm">
+              Manage Admin roles, Promoter badges, Top 3 evolutions, weekly
+              crowning, and server-authoritative resets.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/80 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-sky-400/50 hover:text-sky-200 disabled:opacity-50"
+            >
+              {loading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5" />
+              )}
+              Refresh
+            </button>
+
+            {confirmAward ? (
+              <div className="flex items-center gap-1.5 rounded-xl border border-amber-400/70 bg-amber-500/15 px-3 py-1.5">
+                <span className="text-xs font-semibold text-amber-100">
+                  Crown {currentSeasonId}?
+                </span>
+                <button
+                  type="button"
+                  disabled={awarding}
+                  onClick={() => void handleAwardTop3()}
+                  className="rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-bold text-slate-950 hover:bg-amber-300 disabled:opacity-50"
+                >
+                  {awarding ? "..." : "Confirm"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmAward(false)}
+                  className="rounded-lg bg-slate-800 px-2 py-1 text-xs text-slate-300"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={currentSeasonAlreadyAwarded || loading}
+                onClick={() => setConfirmAward(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-4 py-2 text-xs font-bold text-slate-950 shadow-[0_0_20px_-4px_rgba(251,191,36,0.65)] transition hover:from-amber-300 hover:to-orange-300 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <Trophy className="h-4 w-4" />
+                {currentSeasonAlreadyAwarded
+                  ? `${currentSeasonId} Awarded ✓`
+                  : `Award ${currentSeasonId} Top 3`}
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Search + User Roster */}
+      <section className="rpg-panel overflow-hidden rounded-2xl">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 p-4 sm:px-5">
+          <div className="relative w-full max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search users by username..."
+              className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 py-2 pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400"
+            />
+          </div>
+          <span className="font-mono text-xs text-slate-400">
+            {filteredProfiles.length} registered{" "}
+            {filteredProfiles.length === 1 ? "user" : "users"}
+          </span>
+        </div>
+
+        {error && (
+          <div className="m-4 rounded-xl border border-rose-400/50 bg-rose-500/10 p-3 text-xs text-rose-200">
+            {error}
+          </div>
+        )}
+
+        {loading && profiles.length === 0 ? (
+          <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-400">
+            <Loader2 className="h-5 w-5 animate-spin text-sky-400" />
+            Loading players...
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-800/70">
+            {filteredProfiles.map((row) => {
+              const isBusy = busyId === row.id;
+              const isSelfOwner = user && row.id === user.id;
+              const isAdmin = row.role === "admin";
+              const tierInfo = getTop3TierInfo(row.top3_finishes);
+              const confirmingReset = confirmResetId === row.id;
+
+              return (
+                <div
+                  key={row.id}
+                  className="flex flex-col gap-4 p-4 sm:px-5 lg:flex-row lg:items-center lg:justify-between"
+                >
+                  {/* User Identity */}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200">
+                      <User className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-sm font-extrabold text-slate-100">
+                          {row.username}
+                        </span>
+                        {row.role === "owner" && (
+                          <span className="rounded-full border border-rose-400/60 bg-rose-500/20 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-amber-200">
+                            Owner
+                          </span>
+                        )}
+                        {row.role === "admin" && (
+                          <span className="rounded-full border border-cyan-400/60 bg-cyan-500/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-cyan-200">
+                            Admin
+                          </span>
+                        )}
+                        {row.is_promoter && (
+                          <span className="rounded-full border border-fuchsia-400/60 bg-fuchsia-500/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-fuchsia-200">
+                            Promoter
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 font-mono text-[11px] text-slate-400">
+                        Gen Lv.{row.general_level} ({row.general_exp}/10) • Boost{" "}
+                        {row.boost_count} • SZN Lv.{row.season_level} • nonce{" "}
+                        {row.reset_nonce}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Controls */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* Admin Toggle */}
+                    <button
+                      type="button"
+                      disabled={isBusy || row.role === "owner"}
+                      onClick={() =>
+                        void updateBadges(
+                          row,
+                          isAdmin ? "user" : "admin",
+                          row.is_promoter,
+                          row.top3_finishes
+                        )
+                      }
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                        isAdmin
+                          ? "border-cyan-400/60 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30"
+                          : "border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-400/50 hover:text-cyan-200"
+                      }`}
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      {isAdmin ? "Revoke Admin" : "Grant Admin"}
+                    </button>
+
+                    {/* Promoter Toggle */}
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() =>
+                        void updateBadges(
+                          row,
+                          row.role,
+                          !row.is_promoter,
+                          row.top3_finishes
+                        )
+                      }
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition disabled:opacity-40 ${
+                        row.is_promoter
+                          ? "border-fuchsia-400/60 bg-fuchsia-500/20 text-fuchsia-200 hover:bg-fuchsia-500/30"
+                          : "border-slate-700 bg-slate-900 text-slate-300 hover:border-fuchsia-400/50 hover:text-fuchsia-200"
+                      }`}
+                    >
+                      <Megaphone className="h-3.5 w-3.5" />
+                      {row.is_promoter ? "Promoter ✓" : "Promoter"}
+                    </button>
+
+                    {/* Top 3 Stepper */}
+                    <div className="inline-flex items-center gap-1 rounded-lg border border-amber-400/40 bg-slate-950/80 px-1.5 py-1">
+                      <Trophy className="h-3.5 w-3.5 text-amber-300" />
+                      <button
+                        type="button"
+                        disabled={isBusy || row.top3_finishes <= 0}
+                        onClick={() =>
+                          void updateBadges(
+                            row,
+                            row.role,
+                            row.is_promoter,
+                            row.top3_finishes - 1
+                          )
+                        }
+                        aria-label={`Decrease top 3 finishes for ${row.username}`}
+                        className="rounded p-0.5 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
+                      >
+                        <Minus className="h-3 w-3" />
+                      </button>
+                      <span
+                        title={
+                          row.top3_finishes > 0
+                            ? tierInfo.tierLabel
+                            : "No Top 3 finishes"
+                        }
+                        className="min-w-6 text-center font-mono text-xs font-bold text-amber-200"
+                      >
+                        {row.top3_finishes}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          void updateBadges(
+                            row,
+                            row.role,
+                            row.is_promoter,
+                            row.top3_finishes + 1
+                          )
+                        }
+                        aria-label={`Increase top 3 finishes for ${row.username}`}
+                        className="rounded p-0.5 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
+                      >
+                        <Plus className="h-3 w-3" />
+                      </button>
+                    </div>
+
+                    {/* Force Reset User */}
+                    {confirmingReset ? (
+                      <div className="inline-flex items-center gap-1 rounded-lg border border-rose-500/60 bg-rose-950/50 px-2 py-1">
+                        <span className="text-[10px] font-semibold text-rose-200">
+                          Reset?
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleForceReset(row)}
+                          className="rounded bg-rose-500/35 px-1.5 py-0.5 text-[10px] font-bold text-rose-100 hover:bg-rose-500/55"
+                        >
+                          Yes
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmResetId(null)}
+                          className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300"
+                        >
+                          No
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => setConfirmResetId(row.id)}
+                        title={
+                          isSelfOwner
+                            ? "Resets your progress to Lv. 1 (keeps Owner role)"
+                            : `Force reset ${row.username} to Lv. 1`
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-bold text-rose-200 transition hover:bg-rose-500/20 disabled:opacity-40"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Force Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Awarded Seasons Log */}
+      {awardedSeasons.length > 0 && (
+        <section className="rpg-panel rounded-2xl p-5">
+          <h2 className="text-sm font-bold text-slate-200">
+            Awarded Seasons History
+          </h2>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {awardedSeasons.map((s) => (
+              <div
+                key={s.season_id}
+                className="rounded-xl border border-amber-400/30 bg-slate-950/60 p-3 text-xs"
+              >
+                <p className="font-mono font-bold text-amber-300">
+                  {s.season_id}
+                </p>
+                <ul className="mt-1.5 space-y-1 text-[11px] text-slate-300">
+                  {s.winners.map((w) => (
+                    <li key={w.user_id} className="flex justify-between">
+                      <span>
+                        #{w.rank} {w.username}
+                      </span>
+                      <span className="font-mono text-slate-400">
+                        Lv.{w.season_level} (×{w.new_top3_finishes})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

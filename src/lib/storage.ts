@@ -1,11 +1,12 @@
 import { createInitialGameState } from "./rpg-engine";
 import { getCurrentWeekSeasonId, supabase } from "./supabase";
-import type { GameState } from "@/types/game";
+import type { GameState, UserRole } from "@/types/game";
 import type { StudyHubState } from "@/types/study";
 
 export const STORAGE_KEY = "study_os_state_v1";
 export const STUDY_HUB_STORAGE_KEY = "study_os_hub_v1";
 export const GUEST_MODE_KEY = "study_os_guest_mode_v1";
+export const LAST_RESET_NONCE_KEY = "study_os_reset_nonce_v1";
 
 /**
  * Clean persistence interface keeping localStorage as instant cache & guest
@@ -35,8 +36,30 @@ export interface CloudProfileRow {
   equipped_title: string | null;
   equipped_frame: string | null;
   equipped_name_color: string | null;
+  role: UserRole;
+  is_promoter: boolean;
+  top3_finishes: number;
+  reset_nonce: number;
   updated_at?: string;
 }
+
+export interface AwardedSeasonWinner {
+  rank: number;
+  user_id: string;
+  username: string;
+  season_level: number;
+  season_exp: number;
+  new_top3_finishes: number;
+}
+
+export interface AwardedSeasonRow {
+  season_id: string;
+  winners: AwardedSeasonWinner[];
+  awarded_at: string;
+}
+
+export const PROFILE_SELECT_COLS =
+  "id, username, general_level, general_exp, boost_count, season_level, season_exp, season_id, equipped_title, equipped_frame, equipped_name_color, role, is_promoter, top3_finishes, reset_nonce, updated_at";
 
 export function isValidGameState(value: unknown): value is GameState {
   if (!value || typeof value !== "object") return false;
@@ -105,6 +128,31 @@ export function setGuestPreference(isGuest: boolean) {
     } else {
       window.localStorage.removeItem(GUEST_MODE_KEY);
     }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getLocalResetNonce(userId: string): number {
+  if (typeof window === "undefined" || !userId) return 0;
+  try {
+    const raw = window.localStorage.getItem(LAST_RESET_NONCE_KEY);
+    if (!raw) return 0;
+    const map = JSON.parse(raw) as Record<string, number>;
+    const val = map[userId];
+    return typeof val === "number" && Number.isFinite(val) ? val : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function setLocalResetNonce(userId: string, nonce: number) {
+  if (typeof window === "undefined" || !userId) return;
+  try {
+    const raw = window.localStorage.getItem(LAST_RESET_NONCE_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    map[userId] = Math.max(0, Math.floor(nonce));
+    window.localStorage.setItem(LAST_RESET_NONCE_KEY, JSON.stringify(map));
   } catch {
     // Ignore storage errors
   }
@@ -207,10 +255,32 @@ export function loadOrCreateStudyHubState(
 }
 
 // ============================================================================
-// Supabase Cloud Sync & Live Leaderboard Adapters
+// Supabase Cloud Sync, Badges, Live Leaderboard & Owner RPCs
 // ============================================================================
 
+export async function fetchCloudProfile(userId: string): Promise<{
+  profile: CloudProfileRow | null;
+  error?: string;
+}> {
+  if (!supabase) {
+    return { profile: null, error: "Supabase is not configured." };
+  }
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select(PROFILE_SELECT_COLS)
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (error) {
+    return { profile: null, error: error.message };
+  }
+
+  return { profile: (data as CloudProfileRow | null) ?? null };
+}
+
 export async function fetchCloudSave(userId: string): Promise<{
+  profile: CloudProfileRow | null;
   gameState: GameState | null;
   studyHubState: StudyHubState | null;
   exists: boolean;
@@ -218,6 +288,7 @@ export async function fetchCloudSave(userId: string): Promise<{
 }> {
   if (!supabase) {
     return {
+      profile: null,
       gameState: null,
       studyHubState: null,
       exists: false,
@@ -225,29 +296,55 @@ export async function fetchCloudSave(userId: string): Promise<{
     };
   }
 
-  const { data, error } = await supabase
-    .from("user_saves")
-    .select("game_state, study_hub_state")
-    .eq("user_id", userId)
-    .maybeSingle();
+  const [saveRes, profileRes] = await Promise.all([
+    supabase
+      .from("user_saves")
+      .select("game_state, study_hub_state")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabase
+      .from("profiles")
+      .select(PROFILE_SELECT_COLS)
+      .eq("id", userId)
+      .maybeSingle(),
+  ]);
 
-  if (error) {
+  if (saveRes.error) {
     return {
+      profile: (profileRes.data as CloudProfileRow | null) ?? null,
       gameState: null,
       studyHubState: null,
       exists: false,
-      error: error.message,
+      error: saveRes.error.message,
     };
   }
 
-  if (!data) {
-    return { gameState: null, studyHubState: null, exists: false };
+  if (profileRes.error) {
+    return {
+      profile: null,
+      gameState: null,
+      studyHubState: null,
+      exists: false,
+      error: profileRes.error.message,
+    };
+  }
+
+  if (!saveRes.data) {
+    return {
+      profile: (profileRes.data as CloudProfileRow | null) ?? null,
+      gameState: null,
+      studyHubState: null,
+      exists: false,
+    };
   }
 
   return {
-    gameState: isValidGameState(data.game_state) ? data.game_state : null,
-    studyHubState: isValidStudyHubState(data.study_hub_state)
-      ? data.study_hub_state
+    profile: (profileRes.data as CloudProfileRow | null) ?? null,
+    gameState: isValidGameState(saveRes.data.game_state)
+      ? saveRes.data.game_state
+      : null,
+    studyHubState: isValidStudyHubState(saveRes.data.study_hub_state)
+      ? saveRes.data.study_hub_state
       : null,
     exists: true,
   };
@@ -257,10 +354,38 @@ export async function saveCloudSnapshot(
   userId: string,
   authUsername: string,
   gameState: GameState,
-  studyHubState: StudyHubState
-): Promise<{ ok: boolean; error?: string }> {
+  studyHubState: StudyHubState,
+  expectedResetNonce?: number
+): Promise<{
+  ok: boolean;
+  error?: string;
+  staleResetNonce?: boolean;
+  remoteResetNonce?: number;
+}> {
   if (!supabase) {
     return { ok: false, error: "Supabase is not configured." };
+  }
+
+  // Anti-overwrite guard: never overwrite a server-initiated account reset
+  if (typeof expectedResetNonce === "number") {
+    const { data: remoteProfile } = await supabase
+      .from("profiles")
+      .select("reset_nonce")
+      .eq("id", userId)
+      .maybeSingle();
+
+    const remoteNonce =
+      typeof remoteProfile?.reset_nonce === "number"
+        ? remoteProfile.reset_nonce
+        : 0;
+    if (remoteNonce > expectedResetNonce) {
+      return {
+        ok: false,
+        staleResetNonce: true,
+        remoteResetNonce: remoteNonce,
+        error: "Server account reset detected. Reloading fresh cloud save.",
+      };
+    }
   }
 
   const { error: saveError } = await supabase.from("user_saves").upsert(
@@ -325,10 +450,7 @@ export async function fetchLiveLeaderboard(
     return { rows: [], error: "Supabase is not configured." };
   }
 
-  const selectCols =
-    "id, username, general_level, general_exp, boost_count, season_level, season_exp, season_id, equipped_title, equipped_frame, equipped_name_color, updated_at";
-
-  let query = supabase.from("profiles").select(selectCols);
+  let query = supabase.from("profiles").select(PROFILE_SELECT_COLS);
 
   if (mode === "season") {
     query = query
@@ -350,4 +472,86 @@ export async function fetchLiveLeaderboard(
   }
 
   return { rows: (data as CloudProfileRow[]) ?? [] };
+}
+
+// ============================================================================
+// Owner-Only Management Helpers (Backed by SECURITY DEFINER RPCs)
+// ============================================================================
+
+export async function fetchAllProfilesForOwner(): Promise<{
+  rows: CloudProfileRow[];
+  error?: string;
+}> {
+  if (!supabase) return { rows: [], error: "Supabase is not configured." };
+  const { data, error } = await supabase
+    .from("profiles")
+    .select(PROFILE_SELECT_COLS)
+    .order("username", { ascending: true });
+  if (error) return { rows: [], error: error.message };
+  return { rows: (data as CloudProfileRow[]) ?? [] };
+}
+
+export async function fetchAwardedSeasons(): Promise<{
+  rows: AwardedSeasonRow[];
+  error?: string;
+}> {
+  if (!supabase) return { rows: [], error: "Supabase is not configured." };
+  const { data, error } = await supabase
+    .from("awarded_seasons")
+    .select("season_id, winners, awarded_at")
+    .order("awarded_at", { ascending: false })
+    .limit(12);
+  if (error) return { rows: [], error: error.message };
+  return { rows: (data as AwardedSeasonRow[]) ?? [] };
+}
+
+export async function rpcOwnerSetUserBadges(
+  targetUserId: string,
+  newRole: UserRole,
+  newIsPromoter: boolean,
+  newTop3Finishes: number
+): Promise<{ profile: CloudProfileRow | null; error?: string }> {
+  if (!supabase) return { profile: null, error: "Supabase is not configured." };
+  const { data, error } = await supabase.rpc("owner_set_user_badges", {
+    target_user_id: targetUserId,
+    new_role: newRole,
+    new_is_promoter: newIsPromoter,
+    new_top3_finishes: newTop3Finishes,
+  });
+  if (error) return { profile: null, error: error.message };
+  return { profile: (data as CloudProfileRow) ?? null };
+}
+
+export async function rpcOwnerAwardSeasonTop3(
+  seasonId?: string
+): Promise<{
+  data: { season_id: string; winners: AwardedSeasonWinner[] } | null;
+  error?: string;
+}> {
+  if (!supabase) return { data: null, error: "Supabase is not configured." };
+  const { data, error } = await supabase.rpc(
+    "owner_award_current_season_top3",
+    { p_season_id: seasonId ?? null }
+  );
+  if (error) return { data: null, error: error.message };
+  return {
+    data:
+      (data as { season_id: string; winners: AwardedSeasonWinner[] }) ?? null,
+  };
+}
+
+export async function rpcOwnerResetUser(targetUserId: string): Promise<{
+  data: { user_id: string; username: string; reset_nonce: number } | null;
+  error?: string;
+}> {
+  if (!supabase) return { data: null, error: "Supabase is not configured." };
+  const { data, error } = await supabase.rpc("owner_reset_user", {
+    target_user_id: targetUserId,
+  });
+  if (error) return { data: null, error: error.message };
+  return {
+    data:
+      (data as { user_id: string; username: string; reset_nonce: number }) ??
+      null,
+  };
 }

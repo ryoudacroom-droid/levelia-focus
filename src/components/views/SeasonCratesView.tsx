@@ -7,16 +7,25 @@ import {
   Crown,
   Gift,
   Lock,
+  Megaphone,
   Palette,
   PackageOpen,
   Shield,
+  ShieldCheck,
   Sparkles,
   Tag,
+  Trophy,
   User,
   X,
   Zap,
 } from "lucide-react";
-import { getItemById, getItemsBySlot } from "@/lib/items-catalog";
+import {
+  EXCLUSIVE_TRIOS,
+  getCrateItemsBySlot,
+  getTop3TierInfo,
+  isExclusiveGroupUnlocked,
+  resolveCatalogItem,
+} from "@/lib/items-catalog";
 import {
   getBoostAuraStyle,
   RARITY_CONFIG,
@@ -29,8 +38,9 @@ import {
   MAX_LEVEL,
   MILESTONE_LEVELS,
 } from "@/lib/rpg-engine";
+import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
-import type { CrateDropResult, ItemSlot } from "@/types/game";
+import type { CrateDropResult, ExclusiveGroup, ItemSlot } from "@/types/game";
 
 const SLOT_TABS: Array<{ id: ItemSlot; label: string; Icon: typeof Tag }> = [
   { id: "title", label: "Titles", Icon: Tag },
@@ -40,6 +50,20 @@ const SLOT_TABS: Array<{ id: ItemSlot; label: string; Icon: typeof Tag }> = [
 
 const MILESTONE_LIST = [25, 50, 75, 100];
 
+const TOP3_PREVIEW_TIERS: Array<{ tier: 1 | 2 | 3 | 4; sampleCount: number; label: string }> = [
+  { tier: 1, sampleCount: 1, label: "I (1–2)" },
+  { tier: 2, sampleCount: 3, label: "II (3–4)" },
+  { tier: 3, sampleCount: 5, label: "III (5–9)" },
+  { tier: 4, sampleCount: 10, label: "IV (10+)" },
+];
+
+function getTrioIcon(group: ExclusiveGroup) {
+  if (group === "owner") return Crown;
+  if (group === "admin") return ShieldCheck;
+  if (group === "promoter") return Megaphone;
+  return Trophy;
+}
+
 export function SeasonCratesView() {
   const {
     state,
@@ -48,10 +72,12 @@ export function SeasonCratesView() {
     openAllUnopenedCrates,
     equipCosmetic,
   } = useGameStore();
+  const { accountBadges } = useAuth();
 
   const [activeSlot, setActiveSlot] = useState<ItemSlot>("title");
   const [recentDrop, setRecentDrop] = useState<CrateDropResult | null>(null);
   const [haulDrops, setHaulDrops] = useState<CrateDropResult[] | null>(null);
+  const [top3PreviewCount, setTop3PreviewCount] = useState<number | null>(null);
 
   const countdown = getSeasonCountdown(
     state.season.startTimestamp,
@@ -73,12 +99,22 @@ export function SeasonCratesView() {
     (c) => c.type === "golden"
   ).length;
 
-  const equippedTitle = getItemById(state.equipped.titleId);
-  const equippedFrame = getItemById(state.equipped.frameId);
-  const equippedNameColor = getItemById(state.equipped.nameColorId);
+  const equippedTitle = resolveCatalogItem(
+    state.equipped.titleId,
+    accountBadges.top3Finishes
+  );
+  const equippedFrame = resolveCatalogItem(
+    state.equipped.frameId,
+    accountBadges.top3Finishes
+  );
+  const equippedNameColor = resolveCatalogItem(
+    state.equipped.nameColorId,
+    accountBadges.top3Finishes
+  );
   const boostAura = getBoostAuraStyle(state.general.boost);
 
-  const slotItems = getItemsBySlot(activeSlot).sort((a, b) => {
+  // Crate Wardrobe shows strictly crate-eligible items (exclusive trios live in their own section below)
+  const slotItems = getCrateItemsBySlot(activeSlot).sort((a, b) => {
     const aOwned = state.inventory[a.id] ? 1 : 0;
     const bOwned = state.inventory[b.id] ? 1 : 0;
     if (aOwned !== bOwned) return bOwned - aOwned;
@@ -111,7 +147,17 @@ export function SeasonCratesView() {
     }
   };
 
+  const equipFullTrio = (titleId: string, frameId: string, nameColorId: string) => {
+    equipCosmetic(titleId, "title");
+    equipCosmetic(frameId, "frame");
+    equipCosmetic(nameColorId, "nameColor");
+  };
+
   const totalOwnedCount = Object.keys(state.inventory).length;
+  const userTop3Tier = getTop3TierInfo(accountBadges.top3Finishes);
+  const activePreviewTop3Tier = getTop3TierInfo(
+    top3PreviewCount ?? Math.max(1, accountBadges.top3Finishes)
+  );
 
   return (
     <div className="space-y-5 animate-float-in">
@@ -174,7 +220,6 @@ export function SeasonCratesView() {
               />
             </div>
 
-            {/* Milestone Markers */}
             <div className="mt-3 grid grid-cols-4 gap-2">
               {MILESTONE_LIST.map((lvl) => {
                 const reached = state.season.level >= lvl;
@@ -459,21 +504,237 @@ export function SeasonCratesView() {
               ))}
           </div>
           <span className="font-mono text-amber-300/90">
-            Golden Milestone: 75% Epic • 25% Legendary
+            Golden: 75% Epic • 25% Legendary • Exclusives never drop
           </span>
         </div>
       </section>
 
-      {/* Equipment & Wardrobe */}
+      {/* EXCLUSIVE & PRESTIGE TRIOS (NEVER IN CRATES — VISIBLE TO ALL) */}
+      <section className="rpg-panel rounded-2xl border border-amber-400/35 p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-500/15 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200">
+              <Crown className="h-3.5 w-3.5" />
+              Exclusive &amp; Prestige • Never in Crates
+            </span>
+            <h2 className="mt-2.5 text-lg font-extrabold text-slate-100 sm:text-xl">
+              Exclusive Cosmetic Trios
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Each trio includes a matching Title, Avatar Frame, and Name Color.
+              Locked trios remain visible for everyone to preview.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          {EXCLUSIVE_TRIOS.map((trio) => {
+            const TrioIcon = getTrioIcon(trio.group);
+            const unlocked = isExclusiveGroupUnlocked(trio.group, accountBadges);
+            const isTop3 = trio.group === "top3";
+            const previewCount = isTop3
+              ? top3PreviewCount ?? Math.max(1, accountBadges.top3Finishes)
+              : 0;
+
+            const titleItem = resolveCatalogItem(trio.titleId, previewCount);
+            const frameItem = resolveCatalogItem(trio.frameId, previewCount);
+            const colorItem = resolveCatalogItem(trio.nameColorId, previewCount);
+
+            const titleOn = isEquipped(trio.titleId, "title");
+            const frameOn = isEquipped(trio.frameId, "frame");
+            const colorOn = isEquipped(trio.nameColorId, "nameColor");
+            const fullTrioOn = titleOn && frameOn && colorOn;
+
+            const borderStyle = isTop3
+              ? activePreviewTop3Tier.cardBorderClass
+              : trio.accentBorderClass;
+
+            return (
+              <div
+                key={trio.group}
+                className={`flex flex-col justify-between rounded-2xl border p-4 transition sm:p-5 ${trio.accentBgClass} ${borderStyle}`}
+              >
+                <div>
+                  {/* Trio Header */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/15 bg-slate-950/70 text-slate-100">
+                        <TrioIcon className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-extrabold text-slate-100">
+                          {trio.name}
+                        </h3>
+                        <p className="text-[11px] text-slate-400">
+                          {trio.tagline}
+                        </p>
+                      </div>
+                    </div>
+
+                    {unlocked ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-300">
+                        Unlocked
+                      </span>
+                    ) : (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-600/80 bg-slate-950/80 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-slate-400">
+                        <Lock className="h-3 w-3" />
+                        Locked
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Live Preview Banner */}
+                  <div className="mt-4 flex items-center gap-3.5 rounded-xl border border-white/10 bg-slate-950/75 p-3.5">
+                    <div
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-900 ${
+                        frameItem?.ringClass ?? "border-2 border-slate-600"
+                      }`}
+                    >
+                      <User className="h-6 w-6 text-slate-100" />
+                    </div>
+                    <div className="min-w-0">
+                      <p
+                        className={`truncate text-base font-extrabold ${
+                          colorItem?.previewClass ?? "text-slate-100"
+                        }`}
+                      >
+                        {state.profile.username}
+                      </p>
+                      {titleItem && (
+                        <span
+                          className={`mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                            titleItem.badgeClass ?? ""
+                          }`}
+                        >
+                          <Sparkles className="h-2.5 w-2.5" />
+                          {titleItem.name}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Top 3 Evolution Tier Switcher & Progress */}
+                  {isTop3 && (
+                    <div className="mt-3.5 space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span className="font-semibold text-amber-200">
+                          {accountBadges.top3Finishes > 0
+                            ? `Your Tier: ${userTop3Tier.tierLabel} (${accountBadges.top3Finishes} finishes)`
+                            : `Previewing: ${activePreviewTop3Tier.tierLabel}`}
+                        </span>
+                        {accountBadges.top3Finishes > 0 &&
+                          userTop3Tier.nextThreshold !== null && (
+                            <span className="font-mono text-[10px] text-slate-400">
+                              {accountBadges.top3Finishes}/
+                              {userTop3Tier.nextThreshold} to next tier
+                            </span>
+                          )}
+                      </div>
+
+                      {accountBadges.top3Finishes > 0 && (
+                        <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-amber-400 via-sky-400 to-purple-400 transition-all duration-300"
+                            style={{ width: `${userTop3Tier.progressPct}%` }}
+                          />
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-4 gap-1.5 pt-1">
+                        {TOP3_PREVIEW_TIERS.map((pt) => {
+                          const selected = activePreviewTop3Tier.tier === pt.tier;
+                          return (
+                            <button
+                              key={pt.tier}
+                              type="button"
+                              onClick={() => setTop3PreviewCount(pt.sampleCount)}
+                              className={`rounded-lg border px-1.5 py-1 font-mono text-[9px] font-bold transition ${
+                                selected
+                                  ? "border-amber-300/70 bg-amber-500/20 text-amber-100"
+                                  : "border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-600"
+                              }`}
+                            >
+                              {pt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Trio Pieces Summary */}
+                  <div className="mt-3 grid grid-cols-3 gap-2 text-[10px]">
+                    {[
+                      { label: "Title", item: titleItem, slot: "title" as const, on: titleOn },
+                      { label: "Frame", item: frameItem, slot: "frame" as const, on: frameOn },
+                      { label: "Color", item: colorItem, slot: "nameColor" as const, on: colorOn },
+                    ].map(({ label, item, slot, on }) => (
+                      <button
+                        key={slot}
+                        type="button"
+                        disabled={!unlocked || !item}
+                        onClick={() =>
+                          item && equipCosmetic(on ? null : item.id, slot)
+                        }
+                        className={`rounded-lg border px-2 py-2 text-left transition disabled:cursor-not-allowed ${
+                          unlocked
+                            ? on
+                              ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200"
+                              : "border-slate-700/80 bg-slate-950/70 text-slate-200 hover:border-sky-400/50"
+                            : "border-slate-800/80 bg-slate-950/40 text-slate-500"
+                        }`}
+                      >
+                        <p className="font-mono text-[9px] uppercase opacity-70">
+                          {label} {on ? "✓" : ""}
+                        </p>
+                        <p className="mt-0.5 truncate font-semibold">
+                          {item?.name ?? "—"}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Unlock Condition or Equip Full Trio Button */}
+                <div className="mt-4">
+                  {unlocked ? (
+                    <button
+                      type="button"
+                      disabled={fullTrioOn}
+                      onClick={() =>
+                        equipFullTrio(trio.titleId, trio.frameId, trio.nameColorId)
+                      }
+                      className={`w-full rounded-xl px-4 py-2 text-xs font-bold transition ${
+                        fullTrioOn
+                          ? "border border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
+                          : "bg-slate-100 text-slate-950 hover:bg-white"
+                      }`}
+                    >
+                      {fullTrioOn ? "Full Trio Equipped ✓" : "Equip Full Trio"}
+                    </button>
+                  ) : (
+                    <div className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-950/80 px-3 py-2 text-center text-[11px] font-semibold text-slate-300">
+                      <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                      <span>{trio.unlockCondition}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Standard Crate Equipment & Wardrobe */}
       <section className="rpg-panel rounded-2xl p-5 sm:p-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h2 className="text-base font-bold text-slate-100 sm:text-lg">
-              Character Equipment &amp; Wardrobe
+              Crate Wardrobe
             </h2>
             <p className="text-xs text-slate-400">
-              Equipped cosmetics immediately style your Character Card and
-              Leaderboard row. ({totalOwnedCount} unlocked)
+              Equipped cosmetics immediately style your Character Card and Live
+              Leaderboard row. ({totalOwnedCount} unlocked from crates)
             </p>
           </div>
 
@@ -576,7 +837,6 @@ export function SeasonCratesView() {
                     )}
                   </div>
 
-                  {/* Live slot preview */}
                   <div className="mt-3 flex items-center gap-3">
                     {item.slot === "frame" && (
                       <div
