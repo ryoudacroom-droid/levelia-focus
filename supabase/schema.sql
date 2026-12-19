@@ -123,7 +123,6 @@ language plpgsql
 set search_path = ''
 as $$
 declare
-  v_first_trial_open boolean := false;
 begin
   if current_setting('app.bypass_profile_guard', true) = 'true'
      or current_user in ('postgres', 'service_role', 'supabase_admin') then
@@ -138,11 +137,8 @@ begin
       new.role := 'user';
     end if;
 
-    select coalesce((a.value)::boolean, false) into v_first_trial_open
-    from public.app_settings a
-    where a.key = 'first_trial_open';
-
-    new.is_first_trial := coalesce(v_first_trial_open, false);
+    -- New sign-ups claim First Trial via Rewards Inbox gift instead of silent unlock
+    new.is_first_trial := false;
     new.is_promoter := false;
     new.top3_finishes := 0;
     new.reset_nonce := 0;
@@ -521,3 +517,77 @@ grant execute on function public.owner_set_first_trial_open(boolean) to authenti
 grant execute on function public.owner_set_user_badges(uuid, text, boolean, int, boolean) to authenticated;
 grant execute on function public.owner_award_current_season_top3(text) to authenticated;
 grant execute on function public.owner_reset_user(uuid) to authenticated;
+
+-- 9. Rewards Inbox, Owner-Only Promo Codes & First Trial Inbox Gift
+--    (See supabase/migrations/20261220_rewards_inbox_and_promo_codes.sql for the full migration.)
+create table if not exists public.promo_codes (
+  id uuid primary key default gen_random_uuid(),
+  code text unique not null,
+  title_en text,
+  title_ar text,
+  star1_crates int not null default 0 check (star1_crates >= 0),
+  star2_crates int not null default 0 check (star2_crates >= 0),
+  star3_crates int not null default 0 check (star3_crates >= 0),
+  general_exp_units int not null default 0 check (general_exp_units >= 0),
+  starts_at timestamptz,
+  expires_at timestamptz,
+  max_uses int check (max_uses is null or max_uses > 0),
+  used_count int not null default 0 check (used_count >= 0),
+  is_active boolean not null default true,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  constraint promo_codes_nonempty_code check (length(trim(code)) >= 2),
+  constraint promo_codes_uppercase_code check (code = upper(trim(code))),
+  constraint promo_codes_has_reward check (
+    star1_crates > 0 or star2_crates > 0 or star3_crates > 0 or general_exp_units > 0
+  ),
+  constraint promo_codes_valid_window check (
+    starts_at is null or expires_at is null or expires_at > starts_at
+  )
+);
+
+create table if not exists public.promo_code_redemptions (
+  id uuid primary key default gen_random_uuid(),
+  code_id uuid not null references public.promo_codes(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  redeemed_at timestamptz not null default now(),
+  constraint promo_code_redemptions_unique unique (code_id, user_id)
+);
+
+create table if not exists public.user_inbox (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  source_type text not null check (source_type in ('code', 'gift', 'topup')),
+  gift_key text,
+  title_en text not null,
+  title_ar text not null,
+  body_en text not null,
+  body_ar text not null,
+  reward_payload jsonb not null default '{}'::jsonb,
+  claimed boolean not null default false,
+  claimed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create unique index if not exists idx_user_inbox_unique_gift_key
+  on public.user_inbox (user_id, gift_key)
+  where gift_key is not null;
+
+create index if not exists idx_user_inbox_user_status
+  on public.user_inbox (user_id, claimed asc, created_at desc);
+
+alter table public.promo_codes enable row level security;
+alter table public.promo_code_redemptions enable row level security;
+alter table public.user_inbox enable row level security;
+
+revoke all on table public.promo_codes from public, anon, authenticated;
+revoke all on table public.promo_code_redemptions from public, anon, authenticated;
+revoke all on table public.user_inbox from public, anon, authenticated;
+grant select on table public.user_inbox to authenticated;
+
+drop policy if exists "Users can read own inbox" on public.user_inbox;
+create policy "Users can read own inbox"
+  on public.user_inbox
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);

@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  applyInboxRewardPayload,
   applyStudyHubStars,
   checkAndLockDailyTasksStreak,
   clampFocusMinutes,
@@ -38,6 +39,7 @@ import type {
   DailyTask,
   ExpGrantSummary,
   GameState,
+  InboxRewardPayload,
   ItemSlot,
   TaskPriority,
   ToastMessage,
@@ -73,6 +75,14 @@ interface GameContextValue {
   openSingleCrate: (crateId?: string) => CrateDropResult | null;
   openAllUnopenedCrates: () => CrateDropResult[];
   equipCosmetic: (itemId: string | null, slot: ItemSlot) => void;
+  applyInboxReward: (payload: InboxRewardPayload) => {
+    state: GameState;
+    cratesAdded: number;
+    generalExpGranted: number;
+    boostsGained: number;
+    cosmeticsUnlocked: string[];
+    grantsFirstTrial: boolean;
+  };
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -587,6 +597,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [accountBadges]
   );
 
+  const applyInboxReward = useCallback((payload: InboxRewardPayload) => {
+    const res = applyInboxRewardPayload(stateRef.current, payload, Date.now());
+    stateRef.current = res.state;
+    setState(res.state);
+    return res;
+  }, []);
+
   const effectiveNow = isHydrated ? getEffectiveNow(state, realNow) : 0;
   const todayKey = isHydrated ? formatDateKey(effectiveNow) : "";
   const todayLog = useMemo(() => {
@@ -622,6 +639,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openSingleCrate,
       openAllUnopenedCrates,
       equipCosmetic,
+      applyInboxReward,
     }),
     [
       state,
@@ -645,6 +663,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openSingleCrate,
       openAllUnopenedCrates,
       equipCosmetic,
+      applyInboxReward,
     ]
   );
 

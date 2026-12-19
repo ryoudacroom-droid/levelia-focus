@@ -13,6 +13,7 @@ import {
   Loader2,
   LogIn,
   LogOut,
+  Mail,
   Shield,
   Sparkles,
   Trophy,
@@ -24,6 +25,7 @@ import {
   OnboardingGuideModal,
   type GuideModalMode,
 } from "@/components/guide/OnboardingGuideModal";
+import { InboxModal } from "@/components/inbox/InboxModal";
 import { ToastStack } from "@/components/ToastStack";
 import { DashboardView } from "@/components/views/DashboardView";
 import { LeaderboardView } from "@/components/views/LeaderboardView";
@@ -35,6 +37,7 @@ import { toRoman } from "@/lib/rarity";
 import { DAILY_GENERAL_EXP_CAP } from "@/lib/rpg-engine";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
+import { useInbox } from "@/store/useInboxStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import type { NavView } from "@/types/game";
 
@@ -43,6 +46,7 @@ export function AppShell() {
   const [guideModalMode, setGuideModalMode] = useState<GuideModalMode>("closed");
   const hasCheckedOnboardingRef = useRef(false);
   const { state, isHydrated, todayLog } = useGameStore();
+  const { unclaimedCount, openInbox } = useInbox();
   const { lang, setLang, t } = useLanguage();
   const {
     mode,
@@ -370,6 +374,22 @@ export function AppShell() {
 
           <button
             type="button"
+            onClick={openInbox}
+            aria-label={t.inbox.headerAria}
+            title={t.inbox.headerBtn}
+            className="relative inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-bold text-slate-300 transition hover:border-amber-400/50 hover:text-amber-200"
+          >
+            <Mail className="h-3 w-3 text-amber-300" />
+            <span className="hidden sm:inline">{t.inbox.headerBtn}</span>
+            {unclaimedCount > 0 && (
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 font-mono text-[9px] font-extrabold text-slate-950">
+                {unclaimedCount > 9 ? "9+" : unclaimedCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setGuideModalMode("guide")}
             aria-label={t.nav.openGuideAria}
             title={t.common.guide}
@@ -435,6 +455,20 @@ export function AppShell() {
             </p>
             <div className="flex items-center gap-2">
               {renderLangToggle(false)}
+              <button
+                type="button"
+                onClick={openInbox}
+                aria-label={t.inbox.headerAria}
+                className="relative inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/80 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-amber-400/50 hover:bg-amber-500/10 hover:text-amber-200"
+              >
+                <Mail className="h-3.5 w-3.5 text-amber-300" />
+                {t.inbox.headerBtn}
+                {unclaimedCount > 0 && (
+                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 font-mono text-[9px] font-extrabold text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.7)]">
+                    {unclaimedCount > 9 ? "9+" : unclaimedCount}
+                  </span>
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => setGuideModalMode("guide")}
@@ -503,8 +537,9 @@ export function AppShell() {
         })}
       </nav>
 
-      {/* Global Auth Gate, Guide Modal & Toast Stack */}
+      {/* Global Auth Gate, Inbox Modal, Guide Modal & Toast Stack */}
       <AuthModal />
+      <InboxModal />
       <OnboardingGuideModal
         mode={guideModalMode}
         onClose={() => setGuideModalMode("closed")}

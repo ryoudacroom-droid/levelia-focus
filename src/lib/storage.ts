@@ -1,7 +1,14 @@
 import { encodeCosmeticIdWithCount } from "./items-catalog";
 import { createInitialGameState, getItemCopyCount } from "./rpg-engine";
 import { getCurrentWeekSeasonId, supabase } from "./supabase";
-import type { GameState, UserRole } from "@/types/game";
+import type {
+  GameState,
+  InboxMessage,
+  InboxRewardPayload,
+  PromoCodeRecord,
+  PromoRedeemErrorCode,
+  UserRole,
+} from "@/types/game";
 import type { StudyHubState } from "@/types/study";
 
 export const STORAGE_KEY = "levelia_focus_state_v1";
@@ -172,7 +179,7 @@ export function hasMeaningfulLocalProgress(
     gameState.general.boost > 0 ||
     gameState.season.totalExp > 0 ||
     gameState.bankedMinutes > 0 ||
-    gameState.unopenedCrates.some((c) => c.sourceLevel > 1) ||
+    gameState.unopenedCrates.some((c) => c.sourceLevel !== 1) ||
     hasTasks ||
     studyHubState.files.length > 0 ||
     studyHubState.folders.length > 2
@@ -605,4 +612,210 @@ export async function rpcOwnerResetUser(targetUserId: string): Promise<{
       (data as { user_id: string; username: string; reset_nonce: number }) ??
       null,
   };
+}
+
+// ============================================================================
+// Rewards Inbox & Owner-Only Promo Code RPC Wrappers
+// ============================================================================
+
+export async function fetchUserInbox(userId: string): Promise<{
+  messages: InboxMessage[];
+  error?: string;
+}> {
+  if (!supabase) return { messages: [], error: "Supabase is not configured." };
+  const { data, error } = await supabase
+    .from("user_inbox")
+    .select(
+      "id, user_id, source_type, gift_key, title_en, title_ar, body_en, body_ar, reward_payload, claimed, claimed_at, created_at"
+    )
+    .eq("user_id", userId)
+    .order("claimed", { ascending: true })
+    .order("created_at", { ascending: false });
+  if (error) return { messages: [], error: error.message };
+  return { messages: (data as InboxMessage[]) ?? [] };
+}
+
+export async function rpcSyncFirstTrialInboxGift(
+  hasFirstTrial: boolean,
+  isExistingAccount: boolean
+): Promise<{ ok: boolean; inserted: boolean; error?: string }> {
+  if (!supabase) {
+    return { ok: false, inserted: false, error: "Supabase is not configured." };
+  }
+  const { data, error } = await supabase.rpc("sync_first_trial_inbox_gift", {
+    p_has_first_trial: hasFirstTrial,
+    p_is_existing_account: isExistingAccount,
+  });
+  if (error) return { ok: false, inserted: false, error: error.message };
+  const parsed = data as { ok?: boolean; inserted?: boolean } | null;
+  return { ok: Boolean(parsed?.ok), inserted: Boolean(parsed?.inserted) };
+}
+
+export async function rpcRedeemPromoCode(code: string): Promise<{
+  ok: boolean;
+  message?: InboxMessage;
+  errorCode?: PromoRedeemErrorCode;
+  error?: string;
+}> {
+  if (!supabase) {
+    return { ok: false, error: "Supabase is not configured." };
+  }
+  const { data, error } = await supabase.rpc("redeem_promo_code", {
+    p_code: code,
+  });
+  if (error) return { ok: false, error: error.message };
+  const parsed = data as {
+    ok?: boolean;
+    message?: InboxMessage;
+    error_code?: PromoRedeemErrorCode;
+  } | null;
+  if (!parsed?.ok) {
+    return { ok: false, errorCode: parsed?.error_code ?? "INVALID_CODE" };
+  }
+  return { ok: true, message: parsed.message };
+}
+
+export async function rpcClaimInboxMessage(messageId: string): Promise<{
+  ok: boolean;
+  message?: InboxMessage;
+  rewardPayload?: InboxRewardPayload;
+  grantedFirstTrial?: boolean;
+  errorCode?: string;
+  error?: string;
+}> {
+  if (!supabase) {
+    return { ok: false, error: "Supabase is not configured." };
+  }
+  const { data, error } = await supabase.rpc("claim_inbox_message", {
+    p_message_id: messageId,
+  });
+  if (error) return { ok: false, error: error.message };
+  const parsed = data as {
+    ok?: boolean;
+    message?: InboxMessage;
+    reward_payload?: InboxRewardPayload;
+    granted_first_trial?: boolean;
+    error_code?: string;
+  } | null;
+  if (!parsed?.ok) {
+    return { ok: false, errorCode: parsed?.error_code };
+  }
+  return {
+    ok: true,
+    message: parsed.message,
+    rewardPayload: parsed.reward_payload ?? {},
+    grantedFirstTrial: Boolean(parsed.granted_first_trial),
+  };
+}
+
+export async function rpcClaimAllInboxMessages(): Promise<{
+  ok: boolean;
+  claimedCount: number;
+  messages: InboxMessage[];
+  rewardPayload: InboxRewardPayload;
+  grantedFirstTrial: boolean;
+  error?: string;
+}> {
+  if (!supabase) {
+    return {
+      ok: false,
+      claimedCount: 0,
+      messages: [],
+      rewardPayload: {},
+      grantedFirstTrial: false,
+      error: "Supabase is not configured.",
+    };
+  }
+  const { data, error } = await supabase.rpc("claim_all_inbox_messages");
+  if (error) {
+    return {
+      ok: false,
+      claimedCount: 0,
+      messages: [],
+      rewardPayload: {},
+      grantedFirstTrial: false,
+      error: error.message,
+    };
+  }
+  const parsed = data as {
+    ok?: boolean;
+    claimed_count?: number;
+    messages?: InboxMessage[];
+    reward_payload?: InboxRewardPayload;
+    granted_first_trial?: boolean;
+  } | null;
+  return {
+    ok: Boolean(parsed?.ok),
+    claimedCount: parsed?.claimed_count ?? 0,
+    messages: parsed?.messages ?? [],
+    rewardPayload: parsed?.reward_payload ?? {},
+    grantedFirstTrial: Boolean(parsed?.granted_first_trial),
+  };
+}
+
+export async function rpcOwnerListPromoCodes(): Promise<{
+  codes: PromoCodeRecord[];
+  error?: string;
+}> {
+  if (!supabase) return { codes: [], error: "Supabase is not configured." };
+  const { data, error } = await supabase.rpc("owner_list_promo_codes");
+  if (error) return { codes: [], error: error.message };
+  return { codes: (data as PromoCodeRecord[]) ?? [] };
+}
+
+export interface CreatePromoCodeInput {
+  code: string;
+  titleEn?: string;
+  titleAr?: string;
+  star1Crates: number;
+  star2Crates: number;
+  star3Crates: number;
+  generalExpUnits: number;
+  startsAt?: string | null;
+  expiresAt?: string | null;
+  maxUses?: number | null;
+}
+
+export async function rpcOwnerCreatePromoCode(
+  input: CreatePromoCodeInput
+): Promise<{ record: PromoCodeRecord | null; error?: string }> {
+  if (!supabase) return { record: null, error: "Supabase is not configured." };
+  const { data, error } = await supabase.rpc("owner_create_promo_code", {
+    p_code: input.code,
+    p_title_en: input.titleEn ?? null,
+    p_title_ar: input.titleAr ?? null,
+    p_star1: input.star1Crates,
+    p_star2: input.star2Crates,
+    p_star3: input.star3Crates,
+    p_general_exp_units: input.generalExpUnits,
+    p_starts_at: input.startsAt ?? null,
+    p_expires_at: input.expiresAt ?? null,
+    p_max_uses: input.maxUses ?? null,
+  });
+  if (error) return { record: null, error: error.message };
+  return { record: (data as PromoCodeRecord) ?? null };
+}
+
+export async function rpcOwnerTogglePromoCode(
+  codeId: string,
+  isActive: boolean
+): Promise<{ record: PromoCodeRecord | null; error?: string }> {
+  if (!supabase) return { record: null, error: "Supabase is not configured." };
+  const { data, error } = await supabase.rpc("owner_toggle_promo_code", {
+    p_code_id: codeId,
+    p_is_active: isActive,
+  });
+  if (error) return { record: null, error: error.message };
+  return { record: (data as PromoCodeRecord) ?? null };
+}
+
+export async function rpcOwnerDeletePromoCode(
+  codeId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false, error: "Supabase is not configured." };
+  const { error } = await supabase.rpc("owner_delete_promo_code", {
+    p_code_id: codeId,
+  });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
 }

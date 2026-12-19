@@ -207,3 +207,57 @@ export interface RivalPlayer {
   nameColorId: string;
   pomodoroStreak: number;
 }
+
+export type InboxSourceType = "code" | "gift" | "topup";
+
+export interface InboxRewardPayload {
+  star1Crates?: number;
+  star2Crates?: number;
+  star3Crates?: number;
+  generalExp?: number;
+  unlockCosmeticIds?: string[];
+}
+
+export interface InboxMessage {
+  id: string;
+  user_id: string;
+  source_type: InboxSourceType;
+  gift_key: string | null;
+  title_en: string;
+  title_ar: string;
+  body_en: string;
+  body_ar: string;
+  reward_payload: InboxRewardPayload;
+  claimed: boolean;
+  claimed_at: string | null;
+  created_at: string;
+}
+
+export interface PromoCodeRecord {
+  id: string;
+  code: string;
+  title_en: string | null;
+  title_ar: string | null;
+  star1_crates: number;
+  star2_crates: number;
+  star3_crates: number;
+  general_exp_units: number;
+  starts_at: string | null;
+  expires_at: string | null;
+  max_uses: number | null;
+  used_count: number;
+  is_active: boolean;
+  created_by: string | null;
+  created_at: string;
+}
+
+export type PromoRedeemErrorCode =
+  | "INVALID_CODE"
+  | "INACTIVE"
+  | "NOT_STARTED"
+  | "EXPIRED"
+  | "MAX_USES_REACHED"
+  | "ALREADY_REDEEMED"
+  | "UNAUTHENTICATED";
+
+export type PromoValidationStatus = "OK" | Exclude<PromoRedeemErrorCode, "UNAUTHENTICATED">;

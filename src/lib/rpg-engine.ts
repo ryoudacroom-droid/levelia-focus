@@ -19,8 +19,11 @@ import type {
   EvolutionTier,
   ExpGrantSummary,
   GameState,
+  InboxRewardPayload,
   ItemRarity,
   ItemSlot,
+  PromoCodeRecord,
+  PromoValidationStatus,
   Rarity,
   StreakState,
   TaskCompletionStatus,
@@ -1466,5 +1469,153 @@ export function simulateNextDay(
     state: synced,
     seasonReset,
     newDateKey,
+  };
+}
+
+/**
+ * Pure promo code validator matching server-side `redeem_promo_code` checks
+ * (for deterministic testing and UI status previews).
+ */
+export function validatePromoCodeRules(
+  promo: Pick<
+    PromoCodeRecord,
+    "is_active" | "starts_at" | "expires_at" | "max_uses" | "used_count"
+  > | null,
+  nowMs: number,
+  alreadyRedeemed: boolean = false
+): PromoValidationStatus {
+  if (!promo) return "INVALID_CODE";
+  if (!promo.is_active) return "INACTIVE";
+  if (promo.starts_at) {
+    const startMs = Date.parse(promo.starts_at);
+    if (Number.isFinite(startMs) && startMs > nowMs) return "NOT_STARTED";
+  }
+  if (promo.expires_at) {
+    const endMs = Date.parse(promo.expires_at);
+    if (Number.isFinite(endMs) && endMs < nowMs) return "EXPIRED";
+  }
+  if (alreadyRedeemed) return "ALREADY_REDEEMED";
+  if (
+    typeof promo.max_uses === "number" &&
+    promo.max_uses > 0 &&
+    promo.used_count >= promo.max_uses
+  ) {
+    return "MAX_USES_REACHED";
+  }
+  return "OK";
+}
+
+/**
+ * Applies a claimed Rewards Inbox payload cleanly to GameState:
+ * - Adds 1★ / 2★ / 3★ crates (sourceLevel: 0) to unopenedCrates.
+ * - Credits generalExp STRICTLY to General EXP / General Level ONLY
+ *   (bypasses daily study cap; 0 Season EXP, 0 Season Level, 0 spawned crates).
+ * - Unlocks any non-exclusive cosmetic IDs into inventory & itemCounts without
+ *   removing or downgrading existing items. Exclusive items (e.g. First Trial)
+ *   are granted server-side via profiles.is_first_trial.
+ */
+export function applyInboxRewardPayload(
+  inputState: GameState,
+  payload: InboxRewardPayload,
+  realNow: number = Date.now()
+): {
+  state: GameState;
+  cratesAdded: number;
+  generalExpGranted: number;
+  boostsGained: number;
+  cosmeticsUnlocked: string[];
+  grantsFirstTrial: boolean;
+} {
+  const effectiveNow = getEffectiveNow(inputState, realNow);
+  const s1 = Math.max(0, Math.floor(payload.star1Crates ?? 0));
+  const s2 = Math.max(0, Math.floor(payload.star2Crates ?? 0));
+  const s3 = Math.max(0, Math.floor(payload.star3Crates ?? 0));
+  const genExp = Math.max(0, Math.floor(payload.generalExp ?? 0));
+  const cosmeticIds = Array.isArray(payload.unlockCosmeticIds)
+    ? payload.unlockCosmeticIds
+    : [];
+
+  const newCrates: Crate[] = [];
+  for (let i = 0; i < s1; i += 1) {
+    newCrates.push({
+      id: createId("inbox_s1"),
+      type: "star1",
+      sourceLevel: 0,
+      earnedAt: effectiveNow,
+    });
+  }
+  for (let i = 0; i < s2; i += 1) {
+    newCrates.push({
+      id: createId("inbox_s2"),
+      type: "star2",
+      sourceLevel: 0,
+      earnedAt: effectiveNow,
+    });
+  }
+  for (let i = 0; i < s3; i += 1) {
+    newCrates.push({
+      id: createId("inbox_s3"),
+      type: "star3",
+      sourceLevel: 0,
+      earnedAt: effectiveNow,
+    });
+  }
+
+  let nextInventory = inputState.inventory;
+  let nextItemCounts = inputState.itemCounts ?? {};
+  let invChanged = false;
+  const cosmeticsUnlocked: string[] = [];
+  let grantsFirstTrial = false;
+
+  for (const id of cosmeticIds) {
+    if (id === "ex-first-trial-title" || id === "ex-first-trial-frame" || id === "ex-first-trial-color") {
+      grantsFirstTrial = true;
+      cosmeticsUnlocked.push(id);
+      continue;
+    }
+    const item = getItemById(id);
+    if (!item || item.exclusive) continue;
+    if (!nextInventory[id]) {
+      if (!invChanged) {
+        nextInventory = { ...inputState.inventory };
+        nextItemCounts = { ...(inputState.itemCounts ?? {}) };
+        invChanged = true;
+      }
+      nextInventory[id] = {
+        itemId: id,
+        count: 1,
+        unlockedAt: effectiveNow,
+      };
+      nextItemCounts[id] = Math.max(1, nextItemCounts[id] ?? 0);
+      cosmeticsUnlocked.push(id);
+    }
+  }
+
+  let nextState: GameState = {
+    ...inputState,
+    unopenedCrates:
+      newCrates.length > 0
+        ? [...inputState.unopenedCrates, ...newCrates]
+        : inputState.unopenedCrates,
+    inventory: nextInventory,
+    itemCounts: invChanged ? nextItemCounts : inputState.itemCounts,
+  };
+
+  let generalExpGranted = 0;
+  let boostsGained = 0;
+  if (genExp > 0) {
+    const awarded = awardGeneralExpOnly(nextState, genExp);
+    nextState = awarded.state;
+    generalExpGranted = awarded.grantedGeneralExp;
+    boostsGained = awarded.boostsGained;
+  }
+
+  return {
+    state: nextState,
+    cratesAdded: newCrates.length,
+    generalExpGranted,
+    boostsGained,
+    cosmeticsUnlocked,
+    grantsFirstTrial,
   };
 }

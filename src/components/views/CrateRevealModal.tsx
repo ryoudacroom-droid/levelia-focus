@@ -189,7 +189,9 @@ export function CrateRevealModal({
               {displayedStar}★ {displayedStar === 3 ? sc.jackpotTag : sc.crateTag}
             </span>
             <span className="font-mono text-[11px] text-slate-400">
-              {drop.crate.sourceLevel === 1
+              {drop.crate.sourceLevel === 0
+                ? sc.inboxGiftLabel
+                : drop.crate.sourceLevel === 1
                 ? sc.starterGiftLabel
                 : sc.lvReward(drop.crate.sourceLevel)}
             </span>

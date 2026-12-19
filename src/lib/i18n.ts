@@ -208,6 +208,7 @@ export interface Translations {
     star2Crate: string;
     star3Crate: string;
     starterGiftLabel: string;
+    inboxGiftLabel: string;
     lvReward: (lv: number) => string;
     milestoneFreeLabel: string;
     revealModalTitle: string;
@@ -492,6 +493,92 @@ export interface Translations {
       desc: string;
     }>;
   };
+  inbox: {
+    headerBtn: string;
+    headerAria: string;
+    modalTitle: string;
+    modalSubtitle: string;
+    tabAll: string;
+    tabCode: string;
+    tabGift: string;
+    tabTopup: string;
+    sourceCode: string;
+    sourceGift: string;
+    sourceTopup: string;
+    claimBtn: string;
+    claimAllBtn: (count: number) => string;
+    claimedBadge: string;
+    claiming: string;
+    emptyTitle: string;
+    emptyBody: string;
+    guestTitle: string;
+    guestBody: string;
+    signInBtn: string;
+    firstTrialTrioChip: string;
+    generalExpChip: (exp: number) => string;
+    crateChip: (count: number, star: 1 | 2 | 3) => string;
+    claimedToastTitle: string;
+    claimedAllToastTitle: (count: number) => string;
+    claimedToastDesc: (crates: number, genExp: number, firstTrial: boolean) => string;
+    generalOnlyNote: string;
+  };
+  redeemCode: {
+    title: string;
+    subtitle: string;
+    placeholder: string;
+    redeemBtn: string;
+    redeeming: string;
+    signInRequired: string;
+    successTitle: string;
+    successBody: string;
+    openInboxBtn: string;
+    errors: {
+      INVALID_CODE: string;
+      INACTIVE: string;
+      NOT_STARTED: string;
+      EXPIRED: string;
+      MAX_USES_REACHED: string;
+      ALREADY_REDEEMED: string;
+      UNAUTHENTICATED: string;
+    };
+  };
+  ownerPromoCodes: {
+    tabRoster: string;
+    tabPromoCodes: string;
+    createTitle: string;
+    createSubtitle: string;
+    codeLabel: string;
+    codePlaceholder: string;
+    titleEnLabel: string;
+    titleEnPlaceholder: string;
+    titleArLabel: string;
+    titleArPlaceholder: string;
+    star1Label: string;
+    star2Label: string;
+    star3Label: string;
+    genExpUnitsLabel: string;
+    genExpPreview: (totalExp: number) => string;
+    startsAtLabel: string;
+    expiresAtLabel: string;
+    maxUsesLabel: string;
+    maxUsesPlaceholder: string;
+    createBtn: string;
+    creating: string;
+    listTitle: (count: number) => string;
+    emptyList: string;
+    usesLabel: (used: number, max: number | null) => string;
+    windowAny: string;
+    statusActive: string;
+    statusScheduled: string;
+    statusExpired: string;
+    statusMaxed: string;
+    statusDisabled: string;
+    enableBtn: string;
+    disableBtn: string;
+    deleteBtn: string;
+    confirmDelete: string;
+    rewardRequiredErr: string;
+  };
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -735,6 +822,7 @@ export const I18N: Record<Language, Translations> = {
       star2Crate: "2★ Guaranteed",
       star3Crate: "3★ Jackpot",
       starterGiftLabel: "Lv. 1 Free Gift",
+      inboxGiftLabel: "Inbox Reward",
       lvReward: (lv) => `Lv. ${lv} Reward`,
       milestoneFreeLabel: "Free 1★",
       revealModalTitle: "Crate Opening Reveal",
@@ -1178,6 +1266,98 @@ export const I18N: Record<Language, Translations> = {
         },
       ],
     },
+    inbox: {
+      headerBtn: "Inbox",
+      headerAria: "Open Rewards Inbox",
+      modalTitle: "Rewards Inbox",
+      modalSubtitle: "Claim promo codes, app gifts, and future top-up rewards.",
+      tabAll: "All",
+      tabCode: "Codes",
+      tabGift: "App Gifts",
+      tabTopup: "Top-Up",
+      sourceCode: "Code",
+      sourceGift: "App Gift",
+      sourceTopup: "Top-Up",
+      claimBtn: "Claim",
+      claimAllBtn: (count) => `Claim All (${count})`,
+      claimedBadge: "Claimed ✓",
+      claiming: "Claiming...",
+      emptyTitle: "No messages here yet",
+      emptyBody: "Redeem a promo code or check back for special Levelia Focus gifts.",
+      guestTitle: "Sign in to access your Inbox",
+      guestBody: "Rewards, promo codes, and First Trial gifts are verified per account.",
+      signInBtn: "Sign In",
+      firstTrialTrioChip: "First Trial Trio",
+      generalExpChip: (exp) => `+${exp} General EXP`,
+      crateChip: (count, star) => `${count}× ${star}★ Crate`,
+      claimedToastTitle: "Reward Claimed!",
+      claimedAllToastTitle: (count) => `Claimed ${count} Inbox Rewards!`,
+      claimedToastDesc: (crates, genExp, firstTrial) => {
+        const parts: string[] = [];
+        if (crates > 0) parts.push(`${crates} ${crates === 1 ? "crate" : "crates"}`);
+        if (genExp > 0) parts.push(`+${genExp} General EXP (0 Season EXP)`);
+        if (firstTrial) parts.push("First Trial Trio unlocked!");
+        return parts.join(" • ") || "Saved to your account.";
+      },
+      generalOnlyNote: "General EXP rewards never affect Weekly Season rankings.",
+    },
+    redeemCode: {
+      title: "Redeem Promo Code",
+      subtitle: "Enter a promo code to deliver bonus crates or General EXP directly to your Inbox.",
+      placeholder: "ENTER CODE (e.g. WELCOME2026)",
+      redeemBtn: "Redeem",
+      redeeming: "Checking...",
+      signInRequired: "Please sign in to redeem promo codes.",
+      successTitle: "Code Redeemed! Delivered to Inbox",
+      successBody: "Open your Rewards Inbox to claim your gift.",
+      openInboxBtn: "Open Inbox",
+      errors: {
+        INVALID_CODE: "Invalid code. Please check spelling and try again.",
+        INACTIVE: "This code is currently disabled.",
+        NOT_STARTED: "This code is not active yet.",
+        EXPIRED: "This code has expired.",
+        MAX_USES_REACHED: "This code has reached its redemption limit.",
+        ALREADY_REDEEMED: "You have already redeemed this code.",
+        UNAUTHENTICATED: "Please sign in to redeem promo codes.",
+      },
+    },
+    ownerPromoCodes: {
+      tabRoster: "Player Roster",
+      tabPromoCodes: "Promo Codes",
+      createTitle: "Create Promo Code",
+      createSubtitle: "Owner-only generator. General EXP units multiply by 10 and credit General Level ONLY.",
+      codeLabel: "Code Name",
+      codePlaceholder: "e.g. RAMADAN26",
+      titleEnLabel: "Sponsor / Gift Title (EN)",
+      titleEnPlaceholder: "Optional English label",
+      titleArLabel: "Sponsor / Gift Title (AR)",
+      titleArPlaceholder: "عنوان عربي اختياري",
+      star1Label: "1★ Crates",
+      star2Label: "2★ Crates",
+      star3Label: "3★ Crates",
+      genExpUnitsLabel: "General EXP Units (×10)",
+      genExpPreview: (totalExp) => `= +${totalExp} General EXP (0 Season EXP)`,
+      startsAtLabel: "Starts At (Optional)",
+      expiresAtLabel: "Expires At (Optional)",
+      maxUsesLabel: "Max Uses (Optional)",
+      maxUsesPlaceholder: "Unlimited",
+      createBtn: "Create Code",
+      creating: "Creating...",
+      listTitle: (count) => `All Promo Codes (${count})`,
+      emptyList: "No promo codes created yet.",
+      usesLabel: (used, max) => `${used} / ${max === null ? "∞" : max}`,
+      windowAny: "Always active",
+      statusActive: "Active",
+      statusScheduled: "Scheduled",
+      statusExpired: "Expired",
+      statusMaxed: "Maxed",
+      statusDisabled: "Disabled",
+      enableBtn: "Enable",
+      disableBtn: "Disable",
+      deleteBtn: "Delete",
+      confirmDelete: "Delete?",
+      rewardRequiredErr: "Please add at least 1 crate or 1 General EXP unit (×10).",
+    },
   },
   ar: {
     common: {
@@ -1417,6 +1597,7 @@ export const I18N: Record<Language, Translations> = {
       star2Crate: "2★ مضمون",
       star3Crate: "3★ جاكبوت",
       starterGiftLabel: "هدية Lv. 1 مجانية",
+      inboxGiftLabel: "مكافأة الرسائل",
       lvReward: (lv) => `مكافأة Lv. ${lv}`,
       milestoneFreeLabel: "مجاني 1★",
       revealModalTitle: "فتح الصندوق",
@@ -1849,6 +2030,98 @@ export const I18N: Record<Language, Translations> = {
           desc: "الهيئة السماوية Apex بهالة نابضة مزدوجة وبريق ساحر.",
         },
       ],
+    },
+    inbox: {
+      headerBtn: "الرسائل",
+      headerAria: "فتح صندوق الرسائل والمكافآت",
+      modalTitle: "الرسائل والمكافآت",
+      modalSubtitle: "استلم مكافآت الأكواد وهدايا التطبيق ومكافآت الشحن المستقبلية.",
+      tabAll: "الكل",
+      tabCode: "الأكواد",
+      tabGift: "هدايا التطبيق",
+      tabTopup: "الشحن",
+      sourceCode: "كود",
+      sourceGift: "هدية تطبيق",
+      sourceTopup: "شحن",
+      claimBtn: "استلام",
+      claimAllBtn: (count) => `استلام الكل (${count})`,
+      claimedBadge: "تم الاستلام ✓",
+      claiming: "جاري الاستلام...",
+      emptyTitle: "لا توجد رسائل هنا حالياً",
+      emptyBody: "فعّل كود هدية أو تابع رسائل Levelia Focus للهدايا القادمة.",
+      guestTitle: "سجّل دخولك لفتح صندوق الرسائل",
+      guestBody: "المكافآت والأكواد وهدايا First Trial تُحفظ وتُوثّق لكل حساب.",
+      signInBtn: "تسجيل الدخول",
+      firstTrialTrioChip: "First Trial Trio",
+      generalExpChip: (exp) => `+${exp} General EXP`,
+      crateChip: (count, star) => `${count}× صندوق ${star}★`,
+      claimedToastTitle: "تم استلام المكافأة!",
+      claimedAllToastTitle: (count) => `تم استلام ${count} مكافآت من الرسائل!`,
+      claimedToastDesc: (crates, genExp, firstTrial) => {
+        const parts: string[] = [];
+        if (crates > 0) parts.push(`${crates} صناديق`);
+        if (genExp > 0) parts.push(`+${genExp} General EXP (0 Season EXP)`);
+        if (firstTrial) parts.push("تم فتح طقم First Trial Trio!");
+        return parts.join(" • ") || "تم الحفظ في حسابك.";
+      },
+      generalOnlyNote: "خبرة General EXP من المكافآت لا تؤثر على الترتيب الأسبوعي.",
+    },
+    redeemCode: {
+      title: "تفعيل كود",
+      subtitle: "أدخل كود هدية لإرسال الصناديق أو General EXP مباشرة إلى صندوق الرسائل.",
+      placeholder: "أدخل الكود (مثال: WELCOME2026)",
+      redeemBtn: "تفعيل",
+      redeeming: "جاري التحقق...",
+      signInRequired: "يرجى تسجيل الدخول لتفعيل الأكواد.",
+      successTitle: "تم تفعيل الكود! وصلت هديتك للرسائل",
+      successBody: "افتح صندوق الرسائل لاستلام مكافأتك الآن.",
+      openInboxBtn: "فتح الرسائل",
+      errors: {
+        INVALID_CODE: "الكود غير صحيح. تحقق من الكتابة وحاول مرة أخرى.",
+        INACTIVE: "هذا الكود متوقف حالياً.",
+        NOT_STARTED: "هذا الكود لم يبدأ وقت تفعيله بعد.",
+        EXPIRED: "انتهت صلاحية هذا الكود.",
+        MAX_USES_REACHED: "وصل هذا الكود إلى الحد الأقصى للاستخدام.",
+        ALREADY_REDEEMED: "لقد قمت بتفعيل هذا الكود من قبل.",
+        UNAUTHENTICATED: "يرجى تسجيل الدخول لتفعيل الأكواد.",
+      },
+    },
+    ownerPromoCodes: {
+      tabRoster: "قائمة اللاعبين",
+      tabPromoCodes: "إدارة الأكواد",
+      createTitle: "إنشاء كود هدية جديد",
+      createSubtitle: "خاص بالمالك فقط. كل وحدة General EXP تساوي 10 وتُضاف للمستوى العام فقط.",
+      codeLabel: "اسم الكود",
+      codePlaceholder: "مثال: RAMADAN26",
+      titleEnLabel: "عنوان الراعي / الهدية (EN)",
+      titleEnPlaceholder: "عنوان إنجليزي اختياري",
+      titleArLabel: "عنوان الراعي / الهدية (AR)",
+      titleArPlaceholder: "عنوان عربي اختياري",
+      star1Label: "صناديق 1★",
+      star2Label: "صناديق 2★",
+      star3Label: "صناديق 3★",
+      genExpUnitsLabel: "وحدات General EXP (×10)",
+      genExpPreview: (totalExp) => `= +${totalExp} General EXP (0 Season EXP)`,
+      startsAtLabel: "يبدأ في (اختياري)",
+      expiresAtLabel: "ينتهي في (اختياري)",
+      maxUsesLabel: "الحد الأقصى للاستخدام (اختياري)",
+      maxUsesPlaceholder: "غير محدود",
+      createBtn: "إنشاء الكود",
+      creating: "جاري الإنشاء...",
+      listTitle: (count) => `جميع الأكواد (${count})`,
+      emptyList: "لم يتم إنشاء أي أكواد بعد.",
+      usesLabel: (used, max) => `${used} / ${max === null ? "∞" : max}`,
+      windowAny: "مفعّل دائماً",
+      statusActive: "نشط",
+      statusScheduled: "مجدول",
+      statusExpired: "منتهي",
+      statusMaxed: "مكتمل",
+      statusDisabled: "معطّل",
+      enableBtn: "تفعيل",
+      disableBtn: "تعطيل",
+      deleteBtn: "حذف",
+      confirmDelete: "تأكيد؟",
+      rewardRequiredErr: "أضف صندوقاً واحداً أو وحدة General EXP (×10) على الأقل.",
     },
   },
 };

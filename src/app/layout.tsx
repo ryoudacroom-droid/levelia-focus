@@ -4,6 +4,7 @@ import "./globals.css";
 import { CloudSyncBridge } from "@/components/CloudSyncBridge";
 import { AuthProvider } from "@/store/useAuthStore";
 import { GameProvider } from "@/store/useGameStore";
+import { InboxProvider } from "@/store/useInboxStore";
 import { LanguageProvider } from "@/store/useLanguageStore";
 import { StudyHubProvider } from "@/store/useStudyHubStore";
 
@@ -74,8 +75,10 @@ export default function RootLayout({
           <AuthProvider>
             <GameProvider>
               <StudyHubProvider>
-                <CloudSyncBridge />
-                {children}
+                <InboxProvider>
+                  <CloudSyncBridge />
+                  {children}
+                </InboxProvider>
               </StudyHubProvider>
             </GameProvider>
           </AuthProvider>

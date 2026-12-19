@@ -13,9 +13,11 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Ticket,
   Trophy,
   User,
 } from "lucide-react";
+import { OwnerPromoCodesSection } from "@/components/views/OwnerPromoCodesSection";
 import { formatTop3CountLabel, getTop3TierInfo } from "@/lib/items-catalog";
 import {
   fetchAllProfilesForOwner,
@@ -50,6 +52,7 @@ export function OwnerPanelView() {
   const [confirmResetId, setConfirmResetId] = useState<string | null>(null);
   const [firstTrialOpen, setFirstTrialOpen] = useState<boolean>(true);
   const [togglingFirstTrial, setTogglingFirstTrial] = useState(false);
+  const [ownerTab, setOwnerTab] = useState<"roster" | "promo">("roster");
 
   const currentSeasonId = useMemo(() => getCurrentWeekSeasonId(), []);
   const currentSeasonAlreadyAwarded = awardedSeasons.some(
@@ -299,7 +302,39 @@ export function OwnerPanelView() {
         </div>
       </section>
 
-      {/* First Trial Registration Gift Control Card */}
+      {/* Owner Panel Tab Switcher */}
+      <div className="inline-flex rounded-xl border border-slate-700/80 bg-slate-950/75 p-1">
+        <button
+          type="button"
+          onClick={() => setOwnerTab("roster")}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition ${
+            ownerTab === "roster"
+              ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
+              : "text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          <User className="h-3.5 w-3.5" />
+          {t.ownerPromoCodes.tabRoster}
+        </button>
+        <button
+          type="button"
+          onClick={() => setOwnerTab("promo")}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition ${
+            ownerTab === "promo"
+              ? "bg-purple-500/20 text-purple-200 ring-1 ring-purple-400/50"
+              : "text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          <Ticket className="h-3.5 w-3.5" />
+          {t.ownerPromoCodes.tabPromoCodes}
+        </button>
+      </div>
+
+      {ownerTab === "promo" ? (
+        <OwnerPromoCodesSection />
+      ) : (
+        <>
+          {/* First Trial Registration Gift Control Card */}
       <section className="platinum-pearl-card rounded-2xl border p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -625,6 +660,8 @@ export function OwnerPanelView() {
             ))}
           </div>
         </section>
+      )}
+        </>
       )}
     </div>
   );

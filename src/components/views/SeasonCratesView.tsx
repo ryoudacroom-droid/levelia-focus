@@ -7,7 +7,9 @@ import {
   Crown,
   Eye,
   Gift,
+  Loader2,
   Lock,
+  Mail,
   Megaphone,
   Palette,
   PackageOpen,
@@ -15,6 +17,7 @@ import {
   ShieldCheck,
   Sparkles,
   Tag,
+  Ticket,
   Trophy,
   User,
   X,
@@ -51,6 +54,7 @@ import {
 import { fetchFirstTrialOpen } from "@/lib/storage";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
+import { useInbox } from "@/store/useInboxStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import type { CrateDropResult, ExclusiveGroup, ItemSlot } from "@/types/game";
 
@@ -86,7 +90,8 @@ export function SeasonCratesView() {
     openAllUnopenedCrates,
     equipCosmetic,
   } = useGameStore();
-  const { accountBadges } = useAuth();
+  const { accountBadges, mode, openAuthModal } = useAuth();
+  const { redeemCode, openInbox } = useInbox();
   const { t } = useLanguage();
 
   const slotTabs: Array<{ id: ItemSlot; label: string; Icon: typeof Tag }> = [
@@ -101,6 +106,39 @@ export function SeasonCratesView() {
   const [top3PreviewCount, setTop3PreviewCount] = useState<number | null>(null);
   const [firstTrialOpen, setFirstTrialOpen] = useState<boolean>(true);
   const [inspectedItemId, setInspectedItemId] = useState<string | null>(null);
+  const [promoInput, setPromoInput] = useState("");
+  const [redeeming, setRedeeming] = useState(false);
+  const [redeemFeedback, setRedeemFeedback] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
+  const handleRedeem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (mode !== "authenticated") {
+      setRedeemFeedback({ ok: false, message: t.redeemCode.signInRequired });
+      openAuthModal("signin");
+      return;
+    }
+    const clean = promoInput.trim().toUpperCase();
+    if (!clean) return;
+    setRedeeming(true);
+    setRedeemFeedback(null);
+    const res = await redeemCode(clean);
+    setRedeeming(false);
+    if (res.ok) {
+      setPromoInput("");
+      setRedeemFeedback({
+        ok: true,
+        message: t.redeemCode.successTitle,
+      });
+    } else {
+      const msg = res.errorCode
+        ? t.redeemCode.errors[res.errorCode]
+        : res.error ?? t.redeemCode.errors.INVALID_CODE;
+      setRedeemFeedback({ ok: false, message: msg });
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -300,6 +338,79 @@ export function SeasonCratesView() {
         </div>
       </section>
 
+      {/* Redeem Promo Code Card */}
+      <section className="rpg-panel rounded-2xl border border-purple-500/35 p-5 sm:p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-100">
+              <Ticket className="h-4.5 w-4.5 text-purple-300" />
+              {t.redeemCode.title}
+            </h2>
+            <p className="mt-1 text-xs text-slate-400">
+              {t.redeemCode.subtitle}
+            </p>
+          </div>
+
+          <form
+            onSubmit={(e) => void handleRedeem(e)}
+            className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto lg:min-w-[380px]"
+          >
+            <input
+              type="text"
+              dir="ltr"
+              value={promoInput}
+              onChange={(e) => {
+                setPromoInput(e.target.value.toUpperCase().replace(/\s+/g, ""));
+                if (redeemFeedback) setRedeemFeedback(null);
+              }}
+              placeholder={t.redeemCode.placeholder}
+              className="flex-1 rounded-xl border border-slate-700/80 bg-slate-950/80 px-3.5 py-2.5 font-mono text-xs font-bold uppercase text-slate-100 placeholder:font-sans placeholder:font-normal placeholder:text-slate-500 outline-none transition focus:border-purple-400"
+            />
+            <button
+              type="submit"
+              disabled={redeeming || (mode === "authenticated" && !promoInput.trim())}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-400 to-sky-400 px-5 py-2.5 text-xs font-extrabold text-slate-950 transition hover:from-purple-300 hover:to-sky-300 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {redeeming ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Ticket className="h-3.5 w-3.5" />
+              )}
+              {redeeming ? t.redeemCode.redeeming : t.redeemCode.redeemBtn}
+            </button>
+          </form>
+        </div>
+
+        {redeemFeedback && (
+          <div
+            className={`mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs ${
+              redeemFeedback.ok
+                ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100"
+                : "border-rose-400/50 bg-rose-500/10 text-rose-200"
+            }`}
+          >
+            <div>
+              <p className="font-bold">{redeemFeedback.message}</p>
+              {redeemFeedback.ok && (
+                <p className="mt-0.5 text-[11px] text-emerald-200/85">
+                  {t.redeemCode.successBody}
+                </p>
+              )}
+            </div>
+            {redeemFeedback.ok && (
+              <button
+                type="button"
+                onClick={openInbox}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-400 px-3 py-1.5 text-xs font-extrabold text-slate-950 transition hover:bg-emerald-300"
+              >
+                <Mail className="h-3.5 w-3.5" />
+                {t.redeemCode.openInboxBtn}
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+
       {/* Unopened Crates Queue */}
       <section className="rpg-panel rounded-2xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -477,7 +588,9 @@ export function SeasonCratesView() {
                       : t.seasonCrates.star1Crate}
                   </span>
                   <span className="mt-0.5 font-mono text-[10px] text-slate-400">
-                    {crate.sourceLevel === 1
+                    {crate.sourceLevel === 0
+                      ? t.seasonCrates.inboxGiftLabel
+                      : crate.sourceLevel === 1
                       ? t.seasonCrates.starterGiftLabel
                       : t.seasonCrates.lvReward(crate.sourceLevel)}
                   </span>
