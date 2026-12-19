@@ -30,6 +30,7 @@ import {
 } from "@/lib/rpg-engine";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
 
 function StarSlotIcon({ fill }: { fill: "full" | "half" | "empty" }) {
   if (fill === "full") {
@@ -54,6 +55,7 @@ export function CharacterCard() {
   const { state, effectiveNow, todayLog, todayTasks, setUsername } =
     useGameStore();
   const { accountBadges } = useAuth();
+  const { t } = useLanguage();
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState("");
 
@@ -103,7 +105,7 @@ export function CharacterCard() {
   const streaks = [
     {
       id: "pomodoro",
-      label: "Pomodoro",
+      label: t.character.streakPomodoro,
       current: state.streaks.pomodoro.current,
       best: state.streaks.pomodoro.best,
       doneToday: todayLog.pomodoroStreakDone,
@@ -114,7 +116,7 @@ export function CharacterCard() {
     },
     {
       id: "tasks",
-      label: "Daily Tasks",
+      label: t.character.streakTasks,
       current: state.streaks.tasks.current,
       best: state.streaks.tasks.best,
       doneToday: todayLog.tasksStreakDone,
@@ -125,7 +127,7 @@ export function CharacterCard() {
     },
     {
       id: "studyHub",
-      label: "Daily Stars",
+      label: t.character.streakStars,
       current: state.streaks.studyHub.current,
       best: state.streaks.studyHub.best,
       doneToday: todayLog.studyStreakDone,
@@ -157,8 +159,8 @@ export function CharacterCard() {
             </div>
             {state.general.boost > 0 && (
               <span
-                title={`Prestige Boost ${toRoman(state.general.boost)}`}
-                className="absolute -right-1.5 -bottom-1.5 flex h-6 min-w-6 items-center justify-center rounded-full border border-amber-300/80 bg-slate-950 px-1.5 font-mono text-[10px] font-bold text-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.5)]"
+                title={t.character.prestigeBoostTitle(toRoman(state.general.boost))}
+                className="absolute -end-1.5 -bottom-1.5 flex h-6 min-w-6 items-center justify-center rounded-full border border-amber-300/80 bg-slate-950 px-1.5 font-mono text-[10px] font-bold text-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.5)]"
               >
                 {toRoman(state.general.boost)}
               </span>
@@ -186,11 +188,11 @@ export function CharacterCard() {
                       if (e.key === "Escape") setIsEditing(false);
                     }}
                     className="w-44 rounded-lg border border-sky-400/60 bg-slate-900 px-2.5 py-1 text-lg font-bold text-slate-100 outline-none focus:ring-2 focus:ring-sky-500/40"
-                    aria-label="Edit username"
+                    aria-label={t.character.editUsernameAria}
                   />
                   <button
                     type="submit"
-                    aria-label="Save username"
+                    aria-label={t.character.saveUsernameAria}
                     className="rounded-lg bg-sky-500/20 p-1.5 text-sky-300 transition hover:bg-sky-500/30"
                   >
                     <Check className="h-4 w-4" />
@@ -198,7 +200,7 @@ export function CharacterCard() {
                   <button
                     type="button"
                     onClick={() => setIsEditing(false)}
-                    aria-label="Cancel edit"
+                    aria-label={t.character.cancelEditAria}
                     className="rounded-lg bg-slate-800 p-1.5 text-slate-400 transition hover:text-slate-200"
                   >
                     <X className="h-4 w-4" />
@@ -209,8 +211,8 @@ export function CharacterCard() {
                   <button
                     type="button"
                     onClick={startEdit}
-                    className="group flex items-center gap-2 text-left"
-                    title="Click to edit username"
+                    className="group flex items-center gap-2 text-start"
+                    title={t.character.editUsernameTitle}
                   >
                     <h1
                       className={`truncate text-xl font-extrabold tracking-tight sm:text-2xl ${
@@ -229,7 +231,7 @@ export function CharacterCard() {
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide uppercase ${boostAura.badgeClass}`}
                 >
                   <Crown className="h-3 w-3" />
-                  Boost {toRoman(state.general.boost)}
+                  {t.common.boost} {toRoman(state.general.boost)}
                 </span>
               )}
             </div>
@@ -248,30 +250,30 @@ export function CharacterCard() {
               {accountBadges.role === "owner" && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/70 bg-rose-500/20 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200">
                   <Crown className="h-3 w-3 text-amber-300" />
-                  Owner
+                  {t.common.owner}
                 </span>
               )}
               {accountBadges.role === "admin" && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/60 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-200">
                   <ShieldCheck className="h-3 w-3" />
-                  Admin
+                  {t.common.admin}
                 </span>
               )}
               {accountBadges.isPromoter && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-fuchsia-400/60 bg-fuchsia-500/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-fuchsia-200">
                   <Megaphone className="h-3 w-3" />
-                  Promoter
+                  {t.common.promoter}
                 </span>
               )}
               {accountBadges.top3Finishes > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/60 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
                   <Trophy className="h-3 w-3" />
-                  Top 3 ×{accountBadges.top3Finishes}
+                  {t.character.top3Count(accountBadges.top3Finishes)}
                 </span>
               )}
               {accountBadges.isFirstTrial && (
                 <span className="platinum-pearl-badge inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide">
-                  First Trial
+                  {t.common.firstTrial}
                 </span>
               )}
             </div>
@@ -313,7 +315,7 @@ export function CharacterCard() {
                       : "bg-slate-800/80 text-slate-500"
                   }`}
                 >
-                  {s.doneToday ? "Done" : `Best ${s.best}`}
+                  {s.doneToday ? t.character.done : `${t.character.bestPrefix} ${s.best}`}
                 </span>
               </div>
             );
@@ -329,22 +331,22 @@ export function CharacterCard() {
             <div className="flex items-center gap-1.5">
               <Shield className="h-4 w-4 text-sky-400" />
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                General Level
+                {t.character.generalLevel}
               </span>
             </div>
-            <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
+            <span dir="ltr" className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
               1x EXP
             </span>
           </div>
           <div className="mt-2 flex items-baseline justify-between">
-            <span className="font-mono text-lg font-bold text-slate-100">
+            <span dir="ltr" className="font-mono text-lg font-bold text-slate-100">
               Lv. {state.general.level}
               <span className="text-xs font-normal text-slate-500">
                 {" "}
                 / {MAX_LEVEL}
               </span>
             </span>
-            <span className="font-mono text-xs text-slate-400">
+            <span dir="ltr" className="font-mono text-xs text-slate-400">
               {state.general.exp} / {EXP_PER_LEVEL} EXP
             </span>
           </div>
@@ -355,8 +357,8 @@ export function CharacterCard() {
             />
           </div>
           <p className="mt-1.5 text-[11px] text-slate-500">
-            Lv. 100 resets to Lv. 1 &amp; grants{" "}
-            <span className="text-sky-300">Boost +1</span>
+            {t.character.generalResetHint}{" "}
+            <span dir="ltr" className="text-sky-300">Boost +1</span>
           </p>
         </div>
 
@@ -366,22 +368,22 @@ export function CharacterCard() {
             <div className="flex items-center gap-1.5">
               <Zap className="h-4 w-4 text-purple-400" />
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                Season #{state.season.number}
+                {t.character.seasonPrefix} #{state.season.number}
               </span>
             </div>
-            <span className="rounded bg-purple-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-purple-300">
+            <span dir="ltr" className="rounded bg-purple-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-purple-300">
               2x EXP
             </span>
           </div>
           <div className="mt-2 flex items-baseline justify-between">
-            <span className="font-mono text-lg font-bold text-slate-100">
+            <span dir="ltr" className="font-mono text-lg font-bold text-slate-100">
               Lv. {state.season.level}
               <span className="text-xs font-normal text-slate-500">
                 {" "}
                 / {MAX_LEVEL}
               </span>
             </span>
-            <span className="font-mono text-xs text-slate-400">
+            <span dir="ltr" className="font-mono text-xs text-slate-400">
               {state.season.exp} / {EXP_PER_LEVEL} EXP
             </span>
           </div>
@@ -392,8 +394,13 @@ export function CharacterCard() {
             />
           </div>
           <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] text-purple-300/90">
-            <Clock className="h-3 w-3" />
-            <span>Reset in {countdown.formatted}</span>
+            <Clock className="h-3 w-3 shrink-0" />
+            <span>
+              {t.character.resetIn}{" "}
+              <span dir="ltr" className="inline-block">
+                {countdown.formatted}
+              </span>
+            </span>
           </div>
         </div>
 
@@ -407,7 +414,7 @@ export function CharacterCard() {
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Daily EXP Cap
+              {t.character.dailyExpCap}
             </span>
             <span
               className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
@@ -416,18 +423,18 @@ export function CharacterCard() {
                   : "bg-slate-800 text-slate-400"
               }`}
             >
-              {isDailyCapped ? "MAXED" : "GLOBAL"}
+              {isDailyCapped ? t.character.maxed : t.character.global}
             </span>
           </div>
           <div className="mt-2 flex items-baseline justify-between">
-            <span className="font-mono text-lg font-bold text-slate-100">
+            <span dir="ltr" className="font-mono text-lg font-bold text-slate-100">
               {todayLog.generalExpEarned}
               <span className="text-xs font-normal text-slate-500">
                 {" "}
                 / {DAILY_GENERAL_EXP_CAP}
               </span>
             </span>
-            <span className="font-mono text-xs text-purple-300">
+            <span dir="ltr" className="font-mono text-xs text-purple-300">
               {todayLog.seasonExpEarned} / 200 SZN
             </span>
           </div>
@@ -443,8 +450,8 @@ export function CharacterCard() {
           </div>
           <p className="mt-1.5 text-[11px] text-slate-500">
             {isDailyCapped
-              ? "Cap hit — minutes & streaks still log."
-              : `${DAILY_GENERAL_EXP_CAP - todayLog.generalExpEarned} Gen EXP left today`}
+              ? t.character.capHitHint
+              : t.character.genExpLeft(DAILY_GENERAL_EXP_CAP - todayLog.generalExpEarned)}
           </p>
         </div>
       </div>
@@ -452,7 +459,11 @@ export function CharacterCard() {
       {/* Daily To-Do 0-5★ Star Meter (Supports Half-Stars & Banking) */}
       <div className="mt-3.5 flex flex-col gap-2.5 rounded-xl border border-amber-400/25 bg-slate-950/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1" aria-label={`Daily stars ${starStatus.combinedStars} out of 5`}>
+          <div
+            className="flex items-center gap-1"
+            dir="ltr"
+            aria-label={t.character.starMeterAria(starStatus.combinedStars)}
+          >
             {[1, 2, 3, 4, 5].map((idx) => {
               const fill: "full" | "half" | "empty" =
                 starStatus.combinedStars >= idx
@@ -463,35 +474,31 @@ export function CharacterCard() {
               return <StarSlotIcon key={idx} fill={fill} />;
             })}
           </div>
-          <span className="font-mono text-sm font-bold text-amber-200">
+          <span dir="ltr" className="font-mono text-sm font-bold text-amber-200">
             {starStatus.combinedStars} / 5★
           </span>
           {(bankedHalfStar === 0.5 ||
             starStatus.pendingCarryoverHalfStar === 0.5) && (
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-              +0.5★ Banked
+              {t.character.halfStarBanked}
             </span>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
           <span className="font-mono text-slate-400">
-            Rewarded:{" "}
-            <strong className="text-amber-300">{todayLog.studyStars}★</strong>{" "}
-            (+{rewardedStarExp} Gen EXP)
+            {t.character.rewarded}{" "}
+            <strong dir="ltr" className="text-amber-300">{todayLog.studyStars}★</strong>{" "}
+            <span dir="ltr">(+{rewardedStarExp} Gen EXP)</span>
           </span>
           {starStatus.isIfFreeOnlyDay ? (
-            <span className="text-slate-400">
-              • If Free-only day · Max 1★ (add #DoNow / #DoNext / #Quick tasks to unlock up to 5★)
-            </span>
+            <span className="text-slate-400">{t.character.hintIfFreeOnly}</span>
           ) : starStatus.coreCount > 0 && starStatus.coreCount < 3 ? (
             <span className="text-slate-500">
-              • Add 3+ core tasks (#DoNow / #DoNext / #Quick) to unlock up to 5★ today (current max: {starStatus.maxPossibleRawStars}★)
+              {t.character.hintLessThan3(starStatus.maxPossibleRawStars)}
             </span>
           ) : starStatus.totalTasks === 0 ? (
-            <span className="text-slate-500">
-              • Add 3+ core tasks (#DoNow / #DoNext / #Quick) to unlock up to 5★ today
-            </span>
+            <span className="text-slate-500">{t.character.hintEmpty}</span>
           ) : null}
         </div>
       </div>

@@ -24,6 +24,7 @@ import { fetchLiveLeaderboard, type CloudProfileRow } from "@/lib/storage";
 import { getCurrentWeekSeasonId } from "@/lib/supabase";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
 import type { UserRole } from "@/types/game";
 
 type BoardTab = "season" | "all-time";
@@ -49,6 +50,7 @@ interface BoardRow {
 
 export function LeaderboardView() {
   const { state } = useGameStore();
+  const { t } = useLanguage();
   const { user, mode, isSupabaseConfigured, lastSyncedAt, accountBadges, openAuthModal } =
     useAuth();
 
@@ -190,12 +192,13 @@ export function LeaderboardView() {
             <span>
               {liveError ? (
                 <>
-                  <strong>Demo Mode (Offline / Setup Pending)</strong> — Showing
-                  sample rivals until Supabase tables are reachable.
+                  <strong>{t.leaderboard.demoOfflinePrefix}</strong> —{" "}
+                  {t.leaderboard.demoOfflineBody}
                 </>
               ) : (
                 <>
-                  <strong>Demo Mode</strong> — Sign in to join Live Rankings.
+                  <strong>{t.leaderboard.demoModePrefix}</strong> —{" "}
+                  {t.leaderboard.demoModeBody}
                 </>
               )}
             </span>
@@ -206,8 +209,8 @@ export function LeaderboardView() {
               onClick={() => openAuthModal("signin")}
               className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
             >
-              <LogIn className="h-3.5 w-3.5" />
-              Sign In
+              <LogIn className="h-3.5 w-3.5 rtl:rotate-180" />
+              {t.leaderboard.signIn}
             </button>
           )}
         </div>
@@ -220,26 +223,26 @@ export function LeaderboardView() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-500/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-300">
                 <Trophy className="h-3.5 w-3.5" />
-                Arena Rankings
+                {t.leaderboard.arenaBadge}
               </span>
               {isShowingLive ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
                   <Cloud className="h-3 w-3" />
-                  Live Supabase • {currentSeasonId}
+                  {t.leaderboard.liveSupabase(currentSeasonId)}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-400">
-                  Sample Rivals
+                  {t.leaderboard.sampleRivals}
                 </span>
               )}
             </div>
             <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-slate-100 sm:text-3xl">
-              Leaderboard
+              {t.leaderboard.title}
             </h1>
             <p className="mt-1 text-xs text-slate-400 sm:text-sm">
               {isShowingLive
-                ? "Real-time rankings synced from Supabase profiles."
-                : "Your equipped Title, Avatar Frame, Name Color, and Boost badge reflect live."}
+                ? t.leaderboard.liveSubtitle
+                : t.leaderboard.demoSubtitle}
             </p>
           </div>
 
@@ -256,19 +259,19 @@ export function LeaderboardView() {
                 ) : (
                   <RefreshCw className="h-3.5 w-3.5" />
                 )}
-                Refresh
+                {t.common.refresh}
               </button>
             )}
 
             <div className="rounded-xl border border-amber-400/35 bg-slate-950/70 px-4 py-3 text-center">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Your Rank
+                {t.leaderboard.yourRank}
               </p>
-              <p className="mt-0.5 font-mono text-2xl font-extrabold text-amber-300">
+              <p dir="ltr" className="mt-0.5 font-mono text-2xl font-extrabold text-amber-300">
                 {userRank > 0 ? `#${userRank}` : "—"}
               </p>
               <p className="text-[10px] text-slate-500">
-                of {rows.length} {rows.length === 1 ? "player" : "players"}
+                {t.leaderboard.ofPlayers(rows.length)}
               </p>
             </div>
           </div>
@@ -286,7 +289,7 @@ export function LeaderboardView() {
             }`}
           >
             <Zap className="h-4 w-4" />
-            Weekly Season
+            {t.leaderboard.weeklySeason}
           </button>
           <button
             type="button"
@@ -298,7 +301,7 @@ export function LeaderboardView() {
             }`}
           >
             <Shield className="h-4 w-4" />
-            All-Time General
+            {t.leaderboard.allTimeGeneral}
           </button>
         </div>
       </section>
@@ -306,24 +309,26 @@ export function LeaderboardView() {
       {/* Standings List */}
       <section className="rpg-panel overflow-hidden rounded-2xl">
         <div className="hidden grid-cols-12 border-b border-slate-800/90 bg-slate-950/60 px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:grid">
-          <span className="col-span-1">Rank</span>
-          <span className="col-span-6">Player</span>
+          <span className="col-span-1">{t.leaderboard.colRank}</span>
+          <span className="col-span-6">{t.leaderboard.colPlayer}</span>
           <span className="col-span-2 text-center">
-            {isShowingLive ? "Boost" : "Streak"}
+            {isShowingLive ? t.leaderboard.colBoost : t.leaderboard.colStreak}
           </span>
-          <span className="col-span-3 text-right">
-            {tab === "season" ? "Season Level" : "General Level"}
+          <span className="col-span-3 text-end">
+            {tab === "season"
+              ? t.leaderboard.colSeasonLevel
+              : t.leaderboard.colGeneralLevel}
           </span>
         </div>
 
         {liveLoading && rows.length === 0 ? (
           <div className="flex items-center justify-center gap-2 py-14 text-sm text-slate-400">
             <Loader2 className="h-5 w-5 animate-spin text-sky-400" />
-            Loading live rankings...
+            {t.leaderboard.loadingLive}
           </div>
         ) : rows.length === 0 ? (
           <div className="py-12 text-center text-sm text-slate-400">
-            No players ranked for this season yet. Earn EXP to claim #1!
+            {t.leaderboard.emptySeason}
           </div>
         ) : (
           <div className="divide-y divide-slate-800/70">
@@ -386,41 +391,41 @@ export function LeaderboardView() {
                         </span>
                         {row.isUser && (
                           <span className="rounded bg-sky-400 px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase text-slate-950">
-                            You
+                            {t.common.you}
                           </span>
                         )}
                         {row.role === "owner" && (
                           <span className="inline-flex items-center gap-0.5 rounded-full border border-rose-400/70 bg-rose-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-amber-200">
                             <Crown className="h-2.5 w-2.5 text-amber-300" />
-                            Owner
+                            {t.common.owner}
                           </span>
                         )}
                         {row.role === "admin" && (
                           <span className="inline-flex items-center gap-0.5 rounded-full border border-cyan-400/60 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-cyan-200">
                             <ShieldCheck className="h-2.5 w-2.5" />
-                            Admin
+                            {t.common.admin}
                           </span>
                         )}
                         {row.isPromoter && (
                           <span className="inline-flex items-center gap-0.5 rounded-full border border-fuchsia-400/60 bg-fuchsia-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-fuchsia-200">
                             <Megaphone className="h-2.5 w-2.5" />
-                            Promoter
+                            {t.common.promoter}
                           </span>
                         )}
                         {row.top3Finishes > 0 && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full border border-amber-400/60 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-200">
+                          <span dir="ltr" className="inline-flex items-center gap-0.5 rounded-full border border-amber-400/60 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-200">
                             <Trophy className="h-2.5 w-2.5" />
                             ×{row.top3Finishes}
                           </span>
                         )}
                         {row.isFirstTrial && (
                           <span className="platinum-pearl-badge inline-flex items-center rounded-full px-1.5 py-0.5 font-mono text-[9px] font-semibold">
-                            First Trial
+                            {t.common.firstTrial}
                           </span>
                         )}
                         {row.boost > 0 && (
                           <span className="inline-flex items-center gap-0.5 rounded-full border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-300">
-                            Boost {toRoman(row.boost)}
+                            {t.common.boost} {toRoman(row.boost)}
                           </span>
                         )}
                       </div>
@@ -441,10 +446,12 @@ export function LeaderboardView() {
                   <div className="hidden items-center justify-center gap-1 font-mono text-xs sm:col-span-2 sm:flex">
                     {isShowingLive ? (
                       <span className="text-amber-300">
-                        {row.boost > 0 ? `Boost ${toRoman(row.boost)}` : "Base"}
+                        {row.boost > 0
+                          ? `${t.common.boost} ${toRoman(row.boost)}`
+                          : t.leaderboard.base}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-orange-300">
+                      <span dir="ltr" className="inline-flex items-center gap-1 text-orange-300">
                         <Flame className="h-3.5 w-3.5" />
                         {row.pomodoroStreak ?? 0}d
                       </span>
@@ -452,7 +459,7 @@ export function LeaderboardView() {
                   </div>
 
                   {/* Score / Level */}
-                  <div className="col-span-3 text-right">
+                  <div className="col-span-3 text-end" dir="ltr">
                     {tab === "season" ? (
                       <>
                         <p className="font-mono text-sm font-extrabold text-purple-300 sm:text-base">

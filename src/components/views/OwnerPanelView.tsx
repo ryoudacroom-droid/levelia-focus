@@ -31,11 +31,13 @@ import {
 import { getCurrentWeekSeasonId } from "@/lib/supabase";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
 import type { UserRole } from "@/types/game";
 
 export function OwnerPanelView() {
   const { user, accountBadges, triggerCloudReload } = useAuth();
   const { pushToast } = useGameStore();
+  const { t } = useLanguage();
 
   const [profiles, setProfiles] = useState<CloudProfileRow[]>([]);
   const [awardedSeasons, setAwardedSeasons] = useState<AwardedSeasonRow[]>([]);
@@ -95,10 +97,10 @@ export function OwnerPanelView() {
       <section className="rpg-panel flex flex-col items-center justify-center rounded-2xl p-10 text-center">
         <ShieldAlert className="h-10 w-10 text-rose-400" />
         <h1 className="mt-3 text-xl font-extrabold text-slate-100">
-          Owner Access Required
+          {t.ownerPanel.restrictedTitle}
         </h1>
         <p className="mt-1 max-w-md text-xs text-slate-400">
-          This command center is strictly restricted to the Site Owner.
+          {t.ownerPanel.restrictedBody}
         </p>
       </section>
     );
@@ -234,14 +236,13 @@ export function OwnerPanelView() {
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-rose-500/20 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-100">
               <Crown className="h-3.5 w-3.5 text-amber-300" />
-              Owner Command Center
+              {t.ownerPanel.badge}
             </span>
             <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-slate-100 sm:text-3xl">
-              Owner Panel
+              {t.ownerPanel.title}
             </h1>
             <p className="mt-1 text-xs text-slate-300 sm:text-sm">
-              Manage Admin roles, Promoter badges, Top 3 evolutions, weekly
-              crowning, and server-authoritative resets.
+              {t.ownerPanel.subtitle}
             </p>
           </div>
 
@@ -257,13 +258,13 @@ export function OwnerPanelView() {
               ) : (
                 <RefreshCw className="h-3.5 w-3.5" />
               )}
-              Refresh
+              {t.common.refresh}
             </button>
 
             {confirmAward ? (
               <div className="flex items-center gap-1.5 rounded-xl border border-amber-400/70 bg-amber-500/15 px-3 py-1.5">
                 <span className="text-xs font-semibold text-amber-100">
-                  Crown {currentSeasonId}?
+                  {t.ownerPanel.crownConfirm(currentSeasonId)}
                 </span>
                 <button
                   type="button"
@@ -271,14 +272,14 @@ export function OwnerPanelView() {
                   onClick={() => void handleAwardTop3()}
                   className="rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-bold text-slate-950 hover:bg-amber-300 disabled:opacity-50"
                 >
-                  {awarding ? "..." : "Confirm"}
+                  {awarding ? "..." : t.common.confirm}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmAward(false)}
                   className="rounded-lg bg-slate-800 px-2 py-1 text-xs text-slate-300"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
               </div>
             ) : (
@@ -290,8 +291,8 @@ export function OwnerPanelView() {
               >
                 <Trophy className="h-4 w-4" />
                 {currentSeasonAlreadyAwarded
-                  ? `${currentSeasonId} Awarded ✓`
-                  : `Award ${currentSeasonId} Top 3`}
+                  ? t.ownerPanel.awardedBadge(currentSeasonId)
+                  : t.ownerPanel.awardTop3Btn(currentSeasonId)}
               </button>
             )}
           </div>
@@ -305,7 +306,7 @@ export function OwnerPanelView() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="platinum-pearl-badge inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider">
                 <Award className="h-3 w-3" />
-                First Trial Registration Gift
+                {t.ownerPanel.firstTrialCardTitle}
               </span>
               <span
                 className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
@@ -314,13 +315,13 @@ export function OwnerPanelView() {
                     : "border-rose-500/45 bg-rose-500/15 text-rose-300"
                 }`}
               >
-                {firstTrialOpen ? "OPEN" : "CLOSED"}
+                {firstTrialOpen ? t.common.open : t.common.closed}
               </span>
             </div>
             <p className="mt-2 max-w-2xl text-xs leading-relaxed text-slate-300">
               {firstTrialOpen
-                ? "Every newly registered account automatically receives the calm frosted-platinum First Trial Trio (Title, Frame, Name Color)."
-                : "Event is closed — future sign-ups will no longer receive the First Trial Trio. Existing First Trial members keep it permanently."}
+                ? t.ownerPanel.firstTrialOpenDesc
+                : t.ownerPanel.firstTrialClosedDesc}
             </p>
           </div>
 
@@ -335,10 +336,10 @@ export function OwnerPanelView() {
             }`}
           >
             {togglingFirstTrial
-              ? "Updating..."
+              ? t.ownerPanel.updating
               : firstTrialOpen
-              ? "Close First Trial"
-              : "Reopen First Trial"}
+              ? t.ownerPanel.closeFirstTrial
+              : t.ownerPanel.reopenFirstTrial}
           </button>
         </div>
       </section>
@@ -347,18 +348,17 @@ export function OwnerPanelView() {
       <section className="rpg-panel overflow-hidden rounded-2xl">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 p-4 sm:px-5">
           <div className="relative w-full max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search users by username..."
-              className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 py-2 pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400"
+              placeholder={t.ownerPanel.searchPlaceholder}
+              className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 py-2 ps-9 pe-3 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400"
             />
           </div>
           <span className="font-mono text-xs text-slate-400">
-            {filteredProfiles.length} registered{" "}
-            {filteredProfiles.length === 1 ? "user" : "users"}
+            {t.ownerPanel.registeredUsers(filteredProfiles.length)}
           </span>
         </div>
 
@@ -371,7 +371,7 @@ export function OwnerPanelView() {
         {loading && profiles.length === 0 ? (
           <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-400">
             <Loader2 className="h-5 w-5 animate-spin text-sky-400" />
-            Loading players...
+            {t.ownerPanel.loadingPlayers}
           </div>
         ) : (
           <div className="divide-y divide-slate-800/70">
@@ -399,26 +399,26 @@ export function OwnerPanelView() {
                         </span>
                         {row.role === "owner" && (
                           <span className="rounded-full border border-rose-400/60 bg-rose-500/20 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-amber-200">
-                            Owner
+                            {t.common.owner}
                           </span>
                         )}
                         {row.role === "admin" && (
                           <span className="rounded-full border border-cyan-400/60 bg-cyan-500/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-cyan-200">
-                            Admin
+                            {t.common.admin}
                           </span>
                         )}
                         {row.is_promoter && (
                           <span className="rounded-full border border-fuchsia-400/60 bg-fuchsia-500/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-fuchsia-200">
-                            Promoter
+                            {t.common.promoter}
                           </span>
                         )}
                         {row.is_first_trial && (
                           <span className="platinum-pearl-badge rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold">
-                            First Trial
+                            {t.common.firstTrial}
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 font-mono text-[11px] text-slate-400">
+                      <p dir="ltr" className="mt-0.5 font-mono text-[11px] text-slate-400 text-start">
                         Gen Lv.{row.general_level} ({row.general_exp}/10) • Boost{" "}
                         {row.boost_count} • SZN Lv.{row.season_level} • nonce{" "}
                         {row.reset_nonce}
@@ -447,7 +447,7 @@ export function OwnerPanelView() {
                       }`}
                     >
                       <ShieldCheck className="h-3.5 w-3.5" />
-                      {isAdmin ? "Revoke Admin" : "Grant Admin"}
+                      {isAdmin ? t.ownerPanel.revokeAdmin : t.ownerPanel.grantAdmin}
                     </button>
 
                     {/* Promoter Toggle */}
@@ -470,7 +470,9 @@ export function OwnerPanelView() {
                       }`}
                     >
                       <Megaphone className="h-3.5 w-3.5" />
-                      {row.is_promoter ? "Promoter ✓" : "Promoter"}
+                      {row.is_promoter
+                        ? t.ownerPanel.promoterOn
+                        : t.ownerPanel.promoterOff}
                     </button>
 
                     {/* First Trial Toggle */}
@@ -493,7 +495,9 @@ export function OwnerPanelView() {
                       }`}
                     >
                       <Award className="h-3.5 w-3.5" />
-                      {row.is_first_trial ? "First Trial ✓" : "First Trial"}
+                      {row.is_first_trial
+                        ? t.ownerPanel.firstTrialOn
+                        : t.ownerPanel.firstTrialOff}
                     </button>
 
                     {/* Top 3 Stepper */}
@@ -510,7 +514,7 @@ export function OwnerPanelView() {
                             row.top3_finishes - 1
                           )
                         }
-                        aria-label={`Decrease top 3 finishes for ${row.username}`}
+                        aria-label="-"
                         className="rounded p-0.5 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
                       >
                         <Minus className="h-3 w-3" />
@@ -519,7 +523,7 @@ export function OwnerPanelView() {
                         title={
                           row.top3_finishes > 0
                             ? tierInfo.tierLabel
-                            : "No Top 3 finishes"
+                            : t.ownerPanel.noTop3Finishes
                         }
                         className="min-w-6 text-center font-mono text-xs font-bold text-amber-200"
                       >
@@ -536,7 +540,7 @@ export function OwnerPanelView() {
                             row.top3_finishes + 1
                           )
                         }
-                        aria-label={`Increase top 3 finishes for ${row.username}`}
+                        aria-label="+"
                         className="rounded p-0.5 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
                       >
                         <Plus className="h-3 w-3" />
@@ -547,7 +551,7 @@ export function OwnerPanelView() {
                     {confirmingReset ? (
                       <div className="inline-flex items-center gap-1 rounded-lg border border-rose-500/60 bg-rose-950/50 px-2 py-1">
                         <span className="text-[10px] font-semibold text-rose-200">
-                          Reset?
+                          {t.ownerPanel.resetPrompt}
                         </span>
                         <button
                           type="button"
@@ -555,14 +559,14 @@ export function OwnerPanelView() {
                           onClick={() => void handleForceReset(row)}
                           className="rounded bg-rose-500/35 px-1.5 py-0.5 text-[10px] font-bold text-rose-100 hover:bg-rose-500/55"
                         >
-                          Yes
+                          {t.common.yes}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmResetId(null)}
                           className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300"
                         >
-                          No
+                          {t.common.no}
                         </button>
                       </div>
                     ) : (
@@ -578,7 +582,7 @@ export function OwnerPanelView() {
                         className="inline-flex items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-bold text-rose-200 transition hover:bg-rose-500/20 disabled:opacity-40"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        Force Reset
+                        {t.ownerPanel.forceReset}
                       </button>
                     )}
                   </div>
@@ -593,7 +597,7 @@ export function OwnerPanelView() {
       {awardedSeasons.length > 0 && (
         <section className="rpg-panel rounded-2xl p-5">
           <h2 className="text-sm font-bold text-slate-200">
-            Awarded Seasons History
+            {t.ownerPanel.awardedHistoryTitle}
           </h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {awardedSeasons.map((s) => (

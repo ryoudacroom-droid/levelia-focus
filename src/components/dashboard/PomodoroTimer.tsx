@@ -26,6 +26,7 @@ import {
   MIN_FOCUS_MINUTES,
 } from "@/lib/rpg-engine";
 import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
 
 type TimerMode = "focus" | "break";
 
@@ -133,6 +134,7 @@ export function PomodoroTimer() {
     setActiveTaskId,
     completePomodoro,
   } = useGameStore();
+  const { t } = useLanguage();
 
   const incompleteTasks = todayTasks.filter((t) => !t.completed);
   const activeTask =
@@ -327,12 +329,12 @@ export function PomodoroTimer() {
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-100 sm:text-lg">
-              Pomodoro Arena
+              {t.pomodoro.title}
             </h2>
             <p className="text-xs text-slate-400">
               {mode === "focus"
-                ? "+1 Gen EXP / 10 mins • First focus (≥10m) locks +10 Streak EXP"
-                : "Short recharge before your next quest block"}
+                ? t.pomodoro.subtitleFocus
+                : t.pomodoro.subtitleBreak}
             </p>
           </div>
         </div>
@@ -348,7 +350,7 @@ export function PomodoroTimer() {
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              Focus {focusMinutes}m
+              {t.pomodoro.focusLabel(focusMinutes)}
             </button>
             <button
               type="button"
@@ -359,18 +361,14 @@ export function PomodoroTimer() {
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              Break {breakMinutes}m
+              {t.pomodoro.breakLabel(breakMinutes)}
             </button>
           </div>
           <button
             type="button"
             onClick={() => setSoundEnabled((v) => !v)}
-            title={
-              soundEnabled
-                ? "Mute completion chime"
-                : "Enable completion chime"
-            }
-            aria-label={soundEnabled ? "Mute chime" : "Enable chime"}
+            title={soundEnabled ? t.pomodoro.muteChime : t.pomodoro.enableChime}
+            aria-label={soundEnabled ? t.pomodoro.muteChime : t.pomodoro.enableChime}
             className="rounded-xl border border-slate-700/70 bg-slate-950/60 p-2 text-slate-400 transition hover:border-slate-500 hover:text-slate-200"
           >
             {soundEnabled ? (
@@ -390,7 +388,7 @@ export function PomodoroTimer() {
             className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300"
           >
             <Link2 className="h-3.5 w-3.5 text-sky-400" />
-            Linked To-Do Task
+            {t.pomodoro.linkedTaskLabel}
           </label>
           {activeTask && (
             <span
@@ -401,12 +399,12 @@ export function PomodoroTimer() {
                   : "border-sky-400/45 bg-sky-500/15 text-sky-200"
               }`}
             >
-              {activeTask.completedSessions ?? 0}/
-              {activeTask.estimatedSessions ?? 1} sessions
-              {(activeTask.completedSessions ?? 0) >
-              (activeTask.estimatedSessions ?? 1)
-                ? " (Overtime)"
-                : ""}
+              {t.pomodoro.sessionsBadge(
+                activeTask.completedSessions ?? 0,
+                activeTask.estimatedSessions ?? 1,
+                (activeTask.completedSessions ?? 0) >
+                  (activeTask.estimatedSessions ?? 1)
+              )}
             </span>
           )}
         </div>
@@ -416,15 +414,15 @@ export function PomodoroTimer() {
           onChange={(e) => setActiveTaskId(e.target.value || null)}
           className="mt-2 w-full rounded-lg border border-slate-700/80 bg-slate-900/90 px-3 py-2 text-xs font-medium text-slate-100 outline-none transition focus:border-sky-400"
         >
-          <option value="">Free Focus (No linked task)</option>
+          <option value="">{t.pomodoro.freeFocusOption}</option>
           {incompleteTasks.map((task) => {
             const done = task.completedSessions ?? 0;
             const est = task.estimatedSessions ?? 1;
             const remaining = Math.max(0, est - done);
             return (
               <option key={task.id} value={task.id}>
-                {task.title} • {done}/{est} sessions (
-                {done > est ? "overtime" : `${remaining} left`})
+                {task.title} •{" "}
+                {t.pomodoro.optionSessionsLeft(done, est, remaining, done > est)}
               </option>
             );
           })}
@@ -472,21 +470,24 @@ export function PomodoroTimer() {
                   : "bg-emerald-500/15 text-emerald-300"
               }`}
             >
-              {mode === "focus" ? "Deep Focus" : "Rest Mode"}
+              {mode === "focus" ? t.pomodoro.deepFocus : t.pomodoro.restMode}
             </span>
-            <span className="mt-2 font-mono text-5xl font-bold tracking-tight text-slate-50 sm:text-[54px]">
+            <span
+              dir="ltr"
+              className="mt-2 font-mono text-5xl font-bold tracking-tight text-slate-50 sm:text-[54px]"
+            >
               {formatTimer(remainingSeconds)}
             </span>
             <span className="mt-1.5 text-xs text-slate-400">
               {mode === "break" ? (
-                "No EXP • Auto-returns to Focus"
+                t.pomodoro.breakNoExp
               ) : todayLog.pomodoroStreakDone ? (
                 <span className="inline-flex items-center gap-1 text-orange-300">
                   <Flame className="h-3.5 w-3.5" />
-                  Daily streak secured
+                  {t.pomodoro.dailyStreakSecured}
                 </span>
               ) : (
-                "1st focus (≥10m) locks +10 Streak EXP"
+                t.pomodoro.firstFocusLocks
               )}
             </span>
           </div>
@@ -506,14 +507,14 @@ export function PomodoroTimer() {
             {isRunning ? (
               <>
                 <Pause className="h-4 w-4 fill-current" />
-                Pause
+                {t.pomodoro.pause}
               </>
             ) : (
               <>
                 <Play className="h-4 w-4 fill-current" />
                 {remainingSeconds < totalSeconds && remainingSeconds > 0
-                  ? "Resume"
-                  : "Start"}
+                  ? t.pomodoro.resume
+                  : t.pomodoro.start}
               </>
             )}
           </button>
@@ -524,7 +525,7 @@ export function PomodoroTimer() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/80 px-4 py-3 text-sm font-semibold text-slate-300 transition hover:border-slate-500 hover:text-slate-100"
           >
             <RotateCcw className="h-4 w-4" />
-            Reset
+            {t.pomodoro.reset}
           </button>
         </div>
       </div>
@@ -540,9 +541,9 @@ export function PomodoroTimer() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-              {mode === "focus" ? "Focus Duration" : "Break Duration"}
+              {mode === "focus" ? t.pomodoro.focusDuration : t.pomodoro.breakDuration}
             </span>
-            <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+            <span dir="ltr" className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
               {minMins}–{maxMins}m
             </span>
           </div>
@@ -550,16 +551,15 @@ export function PomodoroTimer() {
           {isSessionLocked ? (
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
               <Lock className="h-3 w-3" />
-              Locked mid-session • Reset to edit
+              {t.pomodoro.lockedMidSession}
             </span>
           ) : mode === "focus" ? (
             <span className="font-mono text-[11px] text-sky-300">
-              {focusMinutes}m → +{previewStudyExp} Study EXP
-              {previewRemainder > 0 ? ` • ${previewRemainder}m banked` : ""}
+              {t.pomodoro.previewExp(focusMinutes, previewStudyExp, previewRemainder)}
             </span>
           ) : (
             <span className="font-mono text-[11px] text-emerald-300">
-              Recharge timer
+              {t.pomodoro.rechargeTimer}
             </span>
           )}
         </div>
@@ -666,19 +666,21 @@ export function PomodoroTimer() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Banked Study Minutes
+              {t.pomodoro.bankedTitle}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              Carries over across sessions toward your next +1 General EXP
+              {t.pomodoro.bankedSubtitle}
             </p>
           </div>
-          <div className="text-right">
+          <div className="text-end">
             <span className="font-mono text-sm font-bold text-sky-300">
-              {state.bankedMinutes}/10 mins banked
+              {t.pomodoro.bankedCounter(state.bankedMinutes)}
             </span>
             <p className="font-mono text-[11px] text-slate-400">
-              Today: {todayLog.focusedMinutes}m ({todayLog.pomodoroSessions}{" "}
-              {todayLog.pomodoroSessions === 1 ? "session" : "sessions"})
+              {t.pomodoro.todaySummary(
+                todayLog.focusedMinutes,
+                todayLog.pomodoroSessions
+              )}
             </p>
           </div>
         </div>

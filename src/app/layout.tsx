@@ -1,14 +1,22 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Cairo, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { CloudSyncBridge } from "@/components/CloudSyncBridge";
 import { AuthProvider } from "@/store/useAuthStore";
 import { GameProvider } from "@/store/useGameStore";
+import { LanguageProvider } from "@/store/useLanguageStore";
 import { StudyHubProvider } from "@/store/useStudyHubStore";
 
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
+  display: "swap",
+});
+
+const cairo = Cairo({
+  variable: "--font-cairo",
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
 
@@ -59,17 +67,19 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${jetbrainsMono.variable} dark`}
+      className={`${inter.variable} ${cairo.variable} ${jetbrainsMono.variable} dark`}
     >
       <body className="min-h-screen bg-[#060913] font-sans text-slate-100 antialiased selection:bg-sky-500/30 selection:text-sky-100">
-        <AuthProvider>
-          <GameProvider>
-            <StudyHubProvider>
-              <CloudSyncBridge />
-              {children}
-            </StudyHubProvider>
-          </GameProvider>
-        </AuthProvider>
+        <LanguageProvider>
+          <AuthProvider>
+            <GameProvider>
+              <StudyHubProvider>
+                <CloudSyncBridge />
+                {children}
+              </StudyHubProvider>
+            </GameProvider>
+          </AuthProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

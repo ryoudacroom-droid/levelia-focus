@@ -19,6 +19,7 @@ import {
   NEXT_TASK_PRIORITY,
 } from "@/lib/rpg-engine";
 import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
 import type {
   DailyTask,
   TaskCompletionStatus,
@@ -27,12 +28,9 @@ import type {
 
 export type TodoViewMode = "list" | "matrix";
 
-interface PriorityMeta {
+interface PriorityStyle {
   key: TaskPriority;
   quadrant: string;
-  label: string;
-  subtitle: string;
-  hashtag: string;
   pillIdle: string;
   pillActive: string;
   badge: string;
@@ -51,13 +49,10 @@ const PRIORITY_ORDER: TaskPriority[] = [
   "eliminate",
 ];
 
-const PRIORITY_CONFIG: Record<TaskPriority, PriorityMeta> = {
+const PRIORITY_STYLES: Record<TaskPriority, PriorityStyle> = {
   do: {
     key: "do",
     quadrant: "Q1",
-    label: "Do Now",
-    subtitle: "Urgent & Important",
-    hashtag: "#DoNow",
     pillIdle:
       "border-rose-500/30 bg-rose-500/5 text-rose-300/80 hover:border-rose-400/60 hover:bg-rose-500/15",
     pillActive:
@@ -75,9 +70,6 @@ const PRIORITY_CONFIG: Record<TaskPriority, PriorityMeta> = {
   schedule: {
     key: "schedule",
     quadrant: "Q2",
-    label: "Do Next",
-    subtitle: "Important, Not Urgent",
-    hashtag: "#DoNext",
     pillIdle:
       "border-cyan-500/30 bg-cyan-500/5 text-cyan-300/80 hover:border-cyan-400/60 hover:bg-cyan-500/15",
     pillActive:
@@ -95,9 +87,6 @@ const PRIORITY_CONFIG: Record<TaskPriority, PriorityMeta> = {
   delegate: {
     key: "delegate",
     quadrant: "Q3",
-    label: "Quick",
-    subtitle: "Urgent, Less Important",
-    hashtag: "#Quick",
     pillIdle:
       "border-amber-500/30 bg-amber-500/5 text-amber-300/80 hover:border-amber-400/60 hover:bg-amber-500/15",
     pillActive:
@@ -115,9 +104,6 @@ const PRIORITY_CONFIG: Record<TaskPriority, PriorityMeta> = {
   eliminate: {
     key: "eliminate",
     quadrant: "Q4",
-    label: "If Free",
-    subtitle: "Optional / Low Priority",
-    hashtag: "#IfFree",
     pillIdle:
       "border-slate-600/40 bg-slate-800/40 text-slate-300/80 hover:border-slate-400/60 hover:bg-slate-700/50",
     pillActive:
@@ -134,21 +120,24 @@ const PRIORITY_CONFIG: Record<TaskPriority, PriorityMeta> = {
   },
 };
 
-function getStatusBadge(status: TaskCompletionStatus | undefined) {
+function getStatusBadge(
+  status: TaskCompletionStatus | undefined,
+  labels: { early: string; overtime: string; onTarget: string }
+) {
   if (status === "early") {
     return {
-      label: "Early",
+      label: labels.early,
       cls: "border-sky-400/50 bg-sky-500/15 text-sky-200",
     };
   }
   if (status === "overtime") {
     return {
-      label: "Overtime",
+      label: labels.overtime,
       cls: "border-amber-400/50 bg-amber-500/15 text-amber-200",
     };
   }
   return {
-    label: "On Target",
+    label: labels.onTarget,
     cls: "border-emerald-400/50 bg-emerald-500/15 text-emerald-200",
   };
 }
@@ -172,13 +161,15 @@ function TaskItemRow({
   onDelete,
   compact = false,
 }: TaskItemRowProps) {
+  const { t } = useLanguage();
   const est = task.estimatedSessions ?? 1;
   const done = task.completedSessions ?? 0;
   const isOvertime = done > est;
-  const badge = getStatusBadge(task.completionStatus);
+  const badge = getStatusBadge(task.completionStatus, t.tasks);
   const priority = getTaskPriority(task);
-  const meta = PRIORITY_CONFIG[priority];
-  const nextMeta = PRIORITY_CONFIG[NEXT_TASK_PRIORITY[priority]];
+  const style = PRIORITY_STYLES[priority];
+  const copy = t.tasks.quadrants[priority];
+  const nextCopy = t.tasks.quadrants[NEXT_TASK_PRIORITY[priority]];
 
   return (
     <div
@@ -195,11 +186,7 @@ function TaskItemRow({
       <button
         type="button"
         onClick={onToggle}
-        aria-label={
-          task.completed
-            ? `Mark "${task.title}" incomplete`
-            : `Complete "${task.title}"`
-        }
+        aria-label={task.title}
         className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
           task.completed
             ? "border-emerald-400 bg-emerald-500 text-slate-950"
@@ -213,7 +200,7 @@ function TaskItemRow({
         <button
           type="button"
           onClick={onToggle}
-          className={`w-full break-words text-left text-sm font-medium transition ${
+          className={`w-full break-words text-start text-sm font-medium transition ${
             task.completed ? "text-slate-400 line-through" : "text-slate-100"
           }`}
         >
@@ -226,13 +213,19 @@ function TaskItemRow({
             onClick={onCyclePriority}
             title={
               priority === "eliminate"
-                ? `No ★ with core tasks · Max 1★ alone — Click to switch to ${nextMeta.label} (${nextMeta.hashtag})`
-                : `Switch priority to ${nextMeta.label} (${nextMeta.hashtag})`
+                ? `${t.tasks.ifFreeRuleShort} — ${t.tasks.switchPriorityTitle(
+                    nextCopy.label,
+                    nextCopy.hashtag
+                  )}`
+                : t.tasks.switchPriorityTitle(nextCopy.label, nextCopy.hashtag)
             }
-            aria-label={`Priority ${meta.label}. Click to switch to ${nextMeta.label}.`}
-            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold transition ${meta.badge}`}
+            aria-label={`${copy.label} — ${t.tasks.switchPriorityTitle(
+              nextCopy.label,
+              nextCopy.hashtag
+            )}`}
+            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold transition ${style.badge}`}
           >
-            {meta.hashtag}
+            {copy.hashtag}
           </button>
 
           {task.completed ? (
@@ -243,7 +236,7 @@ function TaskItemRow({
                 {badge.label}
               </span>
               <span className="font-mono text-[10px] text-slate-400">
-                Done in {done}/{est} {est === 1 ? "session" : "sessions"}
+                {t.tasks.doneIn(done, est)}
               </span>
             </>
           ) : (
@@ -254,8 +247,7 @@ function TaskItemRow({
                   : "border-slate-700/80 bg-slate-950/70 text-slate-400"
               }`}
             >
-              {done}/{est} {est === 1 ? "session" : "sessions"}
-              {isOvertime ? " • Overtime" : ""}
+              {t.tasks.sessionCount(done, est, isOvertime)}
             </span>
           )}
         </div>
@@ -266,11 +258,7 @@ function TaskItemRow({
           <button
             type="button"
             onClick={onLinkToggle}
-            title={
-              isLinked
-                ? "Currently linked to Pomodoro"
-                : "Link this task to Pomodoro"
-            }
+            title={isLinked ? t.tasks.linkedTitle : t.tasks.linkTitle}
             className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition ${
               isLinked
                 ? "border-sky-400/70 bg-sky-400 text-slate-950"
@@ -278,14 +266,14 @@ function TaskItemRow({
             }`}
           >
             <Play className="h-2.5 w-2.5 fill-current" />
-            {isLinked ? "Active" : "Focus"}
+            {isLinked ? t.tasks.activeBtn : t.tasks.focusBtn}
           </button>
         )}
 
         <button
           type="button"
           onClick={onDelete}
-          aria-label={`Delete "${task.title}"`}
+          aria-label={t.common.delete}
           className="rounded-lg p-1.5 text-slate-600 transition hover:bg-rose-500/15 hover:text-rose-300"
         >
           <Trash2 className="h-3.5 w-3.5" />
@@ -314,6 +302,7 @@ export function DailyTasks({
     toggleTask,
     deleteTask,
   } = useGameStore();
+  const { t } = useLanguage();
   const [internalView, setInternalView] = useState<TodoViewMode>("list");
   const [input, setInput] = useState("");
   const [estimatedSessions, setEstimatedSessions] = useState(1);
@@ -333,7 +322,7 @@ export function DailyTasks({
     }
   };
 
-  const completedCount = todayTasks.filter((t) => t.completed).length;
+  const completedCount = todayTasks.filter((task) => task.completed).length;
   const totalCount = todayTasks.length;
   const progressPct =
     totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
@@ -395,11 +384,9 @@ export function DailyTasks({
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-100 sm:text-lg">
-              Daily To-Do List
+              {t.tasks.title}
             </h2>
-            <p className="text-xs text-slate-400">
-              All done (≥1) = +10 Streak EXP • Drives Daily 0–5★ Meter
-            </p>
+            <p className="text-xs text-slate-400">{t.tasks.subtitle}</p>
           </div>
         </div>
 
@@ -407,7 +394,7 @@ export function DailyTasks({
           {/* View Switcher */}
           <div
             role="group"
-            aria-label="To-Do view mode"
+            aria-label={t.tasks.title}
             className="inline-flex items-center rounded-xl border border-slate-700/80 bg-slate-950/70 p-0.5"
           >
             <button
@@ -421,7 +408,7 @@ export function DailyTasks({
               }`}
             >
               <List className="h-3.5 w-3.5" />
-              List
+              {t.tasks.listView}
             </button>
             <button
               type="button"
@@ -434,11 +421,12 @@ export function DailyTasks({
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
-              Matrix
+              {t.tasks.matrixView}
             </button>
           </div>
 
           <span
+            dir="ltr"
             className={`shrink-0 rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold ${
               todayLog.tasksStreakDone
                 ? "border border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
@@ -466,38 +454,31 @@ export function DailyTasks({
           {todayLog.tasksStreakDone ? (
             <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Daily Tasks Streak locked in (+10 Gen EXP)
+              {t.tasks.streakLocked}
             </span>
           ) : totalCount === 0 ? (
-            <span className="text-slate-500">
-              Add 3+ core tasks (#DoNow / #DoNext / #Quick) to unlock up to 5★ today
-            </span>
+            <span className="text-slate-500">{t.tasks.emptyHint}</span>
           ) : (
             <span className="text-slate-400">
-              {totalCount - completedCount} left for +10 Streak EXP
+              {t.tasks.leftForStreak(totalCount - completedCount)}
             </span>
           )}
-          <span className="font-mono text-slate-500">{progressPct}%</span>
+          <span dir="ltr" className="font-mono text-slate-500">
+            {progressPct}%
+          </span>
         </div>
 
         {isIfFreeOnlyDay ? (
           <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-slate-600/45 bg-slate-800/45 px-2.5 py-1.5 text-[11px] text-slate-300">
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-            <span>
-              If Free-only day · Max <strong className="font-mono">1★</strong>{" "}
-              (add #DoNow / #DoNext / #Quick tasks to unlock up to 5★)
-            </span>
+            <span>{t.tasks.ifFreeOnlyHint}</span>
           </div>
         ) : (
           coreCount > 0 &&
           coreCount < 3 && (
             <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
               <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-              <span>
-                Add 3+ core tasks (#DoNow / #DoNext / #Quick) to unlock up to
-                5★ today (current max:{" "}
-                <strong className="font-mono">{maxPossibleStars}★</strong>)
-              </span>
+              <span>{t.tasks.addMoreCoreHint(maxPossibleStars)}</span>
             </div>
           )
         )}
@@ -511,24 +492,25 @@ export function DailyTasks({
             value={input}
             maxLength={120}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Add a daily task..."
+            placeholder={t.tasks.addPlaceholder}
             className="min-w-0 flex-1 rounded-xl border border-slate-700/80 bg-slate-950/70 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 outline-none transition focus:border-sky-400/70 focus:ring-2 focus:ring-sky-500/20"
           />
           <button
             type="submit"
             disabled={!input.trim()}
-            aria-label="Add task"
+            aria-label={t.tasks.add}
             className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-sky-500/20 px-3.5 py-2.5 text-sm font-semibold text-sky-200 ring-1 ring-sky-400/40 transition hover:bg-sky-500/30 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">Add</span>
+            <span className="hidden sm:inline">{t.tasks.add}</span>
           </button>
         </div>
 
         {/* Quadrant Selector Pills */}
         <div className="flex flex-wrap items-center gap-1.5">
           {PRIORITY_ORDER.map((key) => {
-            const meta = PRIORITY_CONFIG[key];
+            const style = PRIORITY_STYLES[key];
+            const copy = t.tasks.quadrants[key];
             const active = selectedPriority === key;
             return (
               <button
@@ -538,15 +520,15 @@ export function DailyTasks({
                 aria-pressed={active}
                 title={
                   key === "eliminate"
-                    ? `${meta.quadrant}: ${meta.subtitle} — No ★ with core tasks · Max 1★ alone`
-                    : `${meta.quadrant}: ${meta.subtitle}`
+                    ? `${style.quadrant}: ${copy.subtitle} — ${t.tasks.ifFreeRuleShort}`
+                    : `${style.quadrant}: ${copy.subtitle}`
                 }
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold transition ${
-                  active ? meta.pillActive : meta.pillIdle
+                  active ? style.pillActive : style.pillIdle
                 }`}
               >
-                <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
-                {meta.hashtag}
+                <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+                {copy.hashtag}
               </button>
             );
           })}
@@ -554,13 +536,11 @@ export function DailyTasks({
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/90 bg-slate-950/50 px-3 py-1.5">
           <span className="text-[11px] font-medium text-slate-400">
-            Estimated Focus Sessions (25m units)
+            {t.tasks.estimatedLabel}
           </span>
           <div className="flex items-center gap-2">
             <span className="font-mono text-[11px] text-sky-300">
-              {estimatedSessions}{" "}
-              {estimatedSessions === 1 ? "session" : "sessions"} (~
-              {estimatedSessions * 25}m)
+              {t.tasks.sessionsValue(estimatedSessions, estimatedSessions * 25)}
             </span>
             <div className="inline-flex items-center rounded-lg border border-slate-700/80 bg-slate-900 p-0.5">
               <button
@@ -569,7 +549,7 @@ export function DailyTasks({
                 onClick={() =>
                   setEstimatedSessions((n) => Math.max(1, n - 1))
                 }
-                aria-label="Decrease estimated sessions"
+                aria-label="-"
                 className="rounded p-1 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
               >
                 <Minus className="h-3 w-3" />
@@ -583,7 +563,7 @@ export function DailyTasks({
                 onClick={() =>
                   setEstimatedSessions((n) => Math.min(20, n + 1))
                 }
-                aria-label="Increase estimated sessions"
+                aria-label="+"
                 className="rounded p-1 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
               >
                 <Plus className="h-3 w-3" />
@@ -595,17 +575,14 @@ export function DailyTasks({
 
       {/* Content Area: List View or Eisenhower Matrix View */}
       {todoView === "list" ? (
-        <div className="mt-4 flex-1 space-y-2 overflow-y-auto pr-1">
+        <div className="mt-4 flex-1 space-y-2 overflow-y-auto pe-1">
           {todayTasks.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-700/80 bg-slate-950/35 px-4 py-10 text-center">
               <ClipboardList className="h-8 w-8 text-slate-600" />
               <p className="mt-2 text-sm font-medium text-slate-400">
-                Your quest log is empty
+                {t.tasks.emptyTitle}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Add 3+ tasks to unlock up to 5★ today and link them to your
-                Pomodoro timer.
-              </p>
+              <p className="mt-1 text-xs text-slate-500">{t.tasks.emptyBody}</p>
             </div>
           ) : (
             todayTasks.map((task) => {
@@ -633,55 +610,56 @@ export function DailyTasks({
       ) : (
         <div className="mt-4 grid flex-1 grid-cols-1 gap-3.5 md:grid-cols-2">
           {PRIORITY_ORDER.map((key) => {
-            const meta = PRIORITY_CONFIG[key];
+            const style = PRIORITY_STYLES[key];
+            const copy = t.tasks.quadrants[key];
             const quadrantTasks = tasksByPriority[key];
             const isAddingHere = quickAddQuadrant === key;
 
             return (
               <div
                 key={key}
-                className={`flex min-h-[180px] flex-col rounded-2xl border p-3.5 ${meta.cardBorder} ${meta.cardBg}`}
+                className={`flex min-h-[180px] flex-col rounded-2xl border p-3.5 ${style.cardBorder} ${style.cardBg}`}
               >
                 {/* Quadrant Header */}
                 <div className="flex items-start justify-between gap-2 border-b border-slate-800/70 pb-2.5">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`h-2 w-2 shrink-0 rounded-full ${meta.dot}`}
+                        className={`h-2 w-2 shrink-0 rounded-full ${style.dot}`}
                       />
                       <h3
-                        className={`text-sm font-bold tracking-tight ${meta.headerAccent}`}
+                        className={`text-sm font-bold tracking-tight ${style.headerAccent}`}
                       >
-                        {meta.quadrant} — {meta.label}
+                        {style.quadrant} — {copy.label}
                       </h3>
                       <span
-                        className={`rounded-full border px-1.5 py-0.5 font-mono text-[9px] font-bold ${meta.countBadge}`}
+                        className={`rounded-full border px-1.5 py-0.5 font-mono text-[9px] font-bold ${style.countBadge}`}
                       >
-                        {meta.hashtag}
+                        {copy.hashtag}
                       </span>
                     </div>
                     <p className="mt-0.5 text-[11px] text-slate-400">
-                      {meta.subtitle}
+                      {copy.subtitle}
                     </p>
                     {key === "eliminate" && (
                       <p className="mt-0.5 text-[10px] font-medium text-slate-500">
-                        No ★ with core tasks · Max 1★ alone
+                        {t.tasks.ifFreeRuleShort}
                       </p>
                     )}
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
                     <span
-                      className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${meta.countBadge}`}
+                      className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${style.countBadge}`}
                     >
                       {quadrantTasks.length}
                     </span>
                     <button
                       type="button"
                       onClick={() => openQuickAdd(key)}
-                      title={`Add task to ${meta.quadrant} — ${meta.label}`}
-                      aria-label={`Add task to ${meta.label}`}
-                      className={`flex h-7 w-7 items-center justify-center rounded-lg border transition ${meta.quickAddBtn}`}
+                      title={t.tasks.addToPlaceholder(copy.label)}
+                      aria-label={t.tasks.addToPlaceholder(copy.label)}
+                      className={`flex h-7 w-7 items-center justify-center rounded-lg border transition ${style.quickAddBtn}`}
                     >
                       <Plus
                         className={`h-3.5 w-3.5 transition-transform ${
@@ -705,7 +683,7 @@ export function DailyTasks({
                         value={quickAddInput}
                         maxLength={120}
                         onChange={(e) => setQuickAddInput(e.target.value)}
-                        placeholder={`Add to ${meta.label}...`}
+                        placeholder={t.tasks.addToPlaceholder(copy.label)}
                         className="min-w-0 flex-1 rounded-lg border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400/70"
                       />
                       <button
@@ -713,11 +691,11 @@ export function DailyTasks({
                         disabled={!quickAddInput.trim()}
                         className="shrink-0 rounded-lg bg-sky-500/20 px-2.5 py-1.5 text-xs font-semibold text-sky-200 ring-1 ring-sky-400/40 transition hover:bg-sky-500/30 disabled:opacity-40"
                       >
-                        Add
+                        {t.tasks.add}
                       </button>
                     </div>
                     <div className="flex items-center justify-between text-[10px] text-slate-400">
-                      <span>Sessions (25m)</span>
+                      <span>{t.tasks.sessionsShort}</span>
                       <div className="inline-flex items-center rounded-md border border-slate-700/80 bg-slate-900 p-0.5">
                         <button
                           type="button"
@@ -725,7 +703,7 @@ export function DailyTasks({
                           onClick={() =>
                             setQuickAddSessions((n) => Math.max(1, n - 1))
                           }
-                          aria-label="Decrease quick-add sessions"
+                          aria-label="-"
                           className="rounded p-0.5 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
                         >
                           <Minus className="h-2.5 w-2.5" />
@@ -739,7 +717,7 @@ export function DailyTasks({
                           onClick={() =>
                             setQuickAddSessions((n) => Math.min(20, n + 1))
                           }
-                          aria-label="Increase quick-add sessions"
+                          aria-label="+"
                           className="rounded p-0.5 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
                         >
                           <Plus className="h-2.5 w-2.5" />
@@ -753,7 +731,7 @@ export function DailyTasks({
                 <div className="mt-2.5 flex-1 space-y-2">
                   {quadrantTasks.length === 0 ? (
                     <div className="flex h-full min-h-[76px] items-center justify-center rounded-xl border border-dashed border-slate-800/80 bg-slate-950/25 px-3 py-4 text-center text-[11px] text-slate-500">
-                      No tasks in {meta.quadrant} yet — tap + to add one.
+                      {t.tasks.emptyQuadrant(style.quadrant)}
                     </div>
                   ) : (
                     quadrantTasks.map((task) => {

@@ -1,0 +1,1480 @@
+import type { ExclusiveGroup, Rarity } from "@/types/game";
+
+export type Language = "en" | "ar";
+
+export const LANGUAGE_STORAGE_KEY = "levelia_focus_lang";
+const LEGACY_GUIDE_LANG_KEY = "levelia_focus_guide_lang";
+
+export interface Translations {
+  common: {
+    guide: string;
+    close: string;
+    cancel: string;
+    confirm: string;
+    yes: string;
+    no: string;
+    save: string;
+    delete: string;
+    delShort: string;
+    refresh: string;
+    loading: string;
+    you: string;
+    guest: string;
+    owner: string;
+    admin: string;
+    promoter: string;
+    firstTrial: string;
+    boost: string;
+    today: string;
+    newBadge: string;
+    duplicate: string;
+    dupShort: string;
+    unlocked: string;
+    locked: string;
+    open: string;
+    closed: string;
+    or: string;
+  };
+  nav: {
+    tagline: string;
+    dashboard: string;
+    dashboardShort: string;
+    studyHub: string;
+    studyHubShort: string;
+    seasonCrates: string;
+    seasonCratesShort: string;
+    leaderboard: string;
+    leaderboardShort: string;
+    streakHistory: string;
+    streakHistoryShort: string;
+    ownerPanel: string;
+    ownerPanelShort: string;
+    localMode: string;
+    localShort: string;
+    loading: string;
+    syncing: string;
+    syncingShort: string;
+    syncError: string;
+    errorShort: string;
+    synced: string;
+    syncedShort: string;
+    clickToSync: string;
+    signOut: string;
+    signInSync: string;
+    dailyCap: string;
+    openGuideAria: string;
+    langToggleAria: string;
+  };
+  auth: {
+    cloudSubtitle: string;
+    closeAria: string;
+    signIn: string;
+    signUp: string;
+    envMissingTitle: string;
+    envMissingBody: string;
+    username: string;
+    usernamePlaceholder: string;
+    usernameHint: string;
+    password: string;
+    passwordPlaceholder: string;
+    signingIn: string;
+    creatingAccount: string;
+    signInAndSync: string;
+    createHeroAccount: string;
+    continueGuest: string;
+    authFailed: string;
+  };
+  character: {
+    editUsernameAria: string;
+    saveUsernameAria: string;
+    cancelEditAria: string;
+    editUsernameTitle: string;
+    streakPomodoro: string;
+    streakTasks: string;
+    streakStars: string;
+    done: string;
+    bestPrefix: string;
+    generalLevel: string;
+    seasonPrefix: string;
+    resetIn: string;
+    generalResetHint: string;
+    dailyExpCap: string;
+    maxed: string;
+    global: string;
+    capHitHint: string;
+    genExpLeft: (n: number) => string;
+    prestigeBoostTitle: (roman: string) => string;
+    starMeterAria: (stars: number) => string;
+    halfStarBanked: string;
+    rewarded: string;
+    hintIfFreeOnly: string;
+    hintLessThan3: (max: number) => string;
+    hintEmpty: string;
+    top3Count: (n: number) => string;
+  };
+  pomodoro: {
+    title: string;
+    subtitleFocus: string;
+    subtitleBreak: string;
+    focusLabel: (m: number) => string;
+    breakLabel: (m: number) => string;
+    muteChime: string;
+    enableChime: string;
+    linkedTaskLabel: string;
+    sessionsBadge: (done: number, est: number, overtime: boolean) => string;
+    freeFocusOption: string;
+    optionSessionsLeft: (done: number, est: number, remaining: number, overtime: boolean) => string;
+    deepFocus: string;
+    restMode: string;
+    breakNoExp: string;
+    dailyStreakSecured: string;
+    firstFocusLocks: string;
+    start: string;
+    resume: string;
+    pause: string;
+    reset: string;
+    focusDuration: string;
+    breakDuration: string;
+    lockedMidSession: string;
+    previewExp: (mins: number, exp: number, rem: number) => string;
+    rechargeTimer: string;
+    bankedTitle: string;
+    bankedSubtitle: string;
+    bankedCounter: (mins: number) => string;
+    todaySummary: (mins: number, sessions: number) => string;
+  };
+  tasks: {
+    title: string;
+    subtitle: string;
+    streakLocked: string;
+    emptyHint: string;
+    leftForStreak: (n: number) => string;
+    ifFreeOnlyHint: string;
+    addMoreCoreHint: (max: number) => string;
+    addPlaceholder: string;
+    add: string;
+    estimatedLabel: string;
+    sessionsValue: (n: number, mins: number) => string;
+    listView: string;
+    matrixView: string;
+    emptyTitle: string;
+    emptyBody: string;
+    early: string;
+    onTarget: string;
+    overtime: string;
+    doneIn: (done: number, est: number) => string;
+    sessionCount: (done: number, est: number, overtime: boolean) => string;
+    focusBtn: string;
+    activeBtn: string;
+    linkedTitle: string;
+    linkTitle: string;
+    ifFreeRuleShort: string;
+    emptyQuadrant: (q: string) => string;
+    addToPlaceholder: (label: string) => string;
+    sessionsShort: string;
+    switchPriorityTitle: (label: string, hashtag: string) => string;
+    quadrants: {
+      do: { label: string; subtitle: string; hashtag: string };
+      schedule: { label: string; subtitle: string; hashtag: string };
+      delegate: { label: string; subtitle: string; hashtag: string };
+      eliminate: { label: string; subtitle: string; hashtag: string };
+    };
+  };
+  seasonCrates: {
+    seasonBadge: (num: number) => string;
+    title: string;
+    subtitlePrefix: string;
+    goldenMilestoneHighlight: string;
+    subtitleSuffix: string;
+    weeklyResetIn: string;
+    seasonLv: (lv: number) => string;
+    totalSznExp: (exp: number) => string;
+    queueTitle: string;
+    queueSubtitle: (total: number, normal: number, golden: number) => string;
+    openNext: string;
+    openAll: (count: number) => string;
+    goldenCrateLv: (lv: number) => string;
+    seasonCrateLv: (lv: number) => string;
+    equipped: string;
+    equipNow: string;
+    equip: string;
+    equippedShort: string;
+    haulTitle: (count: number) => string;
+    noCratesTitle: string;
+    noCratesBody: string;
+    goldenCrate: string;
+    seasonCrate: string;
+    lvReward: (lv: number) => string;
+    normalOdds: string;
+    goldenOddsNote: string;
+    rarities: Record<Rarity, string>;
+    exclusiveBadge: string;
+    exclusiveTitle: string;
+    exclusiveSubtitle: string;
+    yourTier: (tierLabel: string, count: number) => string;
+    previewing: (tierLabel: string) => string;
+    toNextTier: (current: number, next: number) => string;
+    slotTitle: string;
+    slotFrame: string;
+    slotColor: string;
+    equipFullTrio: string;
+    fullTrioEquipped: string;
+    eventClosed: string;
+    trios: Record<
+      ExclusiveGroup,
+      { tagline: string; unlockCondition: string }
+    >;
+    wardrobeTitle: string;
+    wardrobeSubtitle: (ownedCount: number) => string;
+    tabTitles: string;
+    tabFrames: string;
+    tabColors: string;
+    lockedCrateHint: string;
+  };
+  leaderboard: {
+    demoOfflinePrefix: string;
+    demoOfflineBody: string;
+    demoModePrefix: string;
+    demoModeBody: string;
+    signIn: string;
+    arenaBadge: string;
+    liveSupabase: (seasonId: string) => string;
+    sampleRivals: string;
+    title: string;
+    liveSubtitle: string;
+    demoSubtitle: string;
+    yourRank: string;
+    ofPlayers: (count: number) => string;
+    weeklySeason: string;
+    allTimeGeneral: string;
+    colRank: string;
+    colPlayer: string;
+    colBoost: string;
+    colStreak: string;
+    colSeasonLevel: string;
+    colGeneralLevel: string;
+    loadingLive: string;
+    emptySeason: string;
+    base: string;
+  };
+  history: {
+    title: string;
+    subtitle: string;
+    allTimeExp: string;
+    focusedTime: string;
+    sessionsLogged: (n: number) => string;
+    activeDays: string;
+    bestPomo: (d: number) => string;
+    totalStars: string;
+    bestStars: (d: number) => string;
+    last14Days: string;
+    dailyCapLabel: (cap: number) => string;
+    dailyLog: string;
+    dayFocusMeta: (mins: number, sessions: number) => string;
+    pomoPill: string;
+    tasksPill: string;
+  };
+  studyHub: {
+    optionalBadge: string;
+    title: string;
+    subtitleBefore: string;
+    subtitleHighlight: string;
+    subtitleAfter: string;
+    importAdjustBtn: string;
+    todayProgress: string;
+    itemsCount: (done: number, total: number) => string;
+    breakdown: (cQ: number, tQ: number, cP: number, tP: number) => string;
+    mcqsHub: string;
+    notesHub: string;
+    newFolder: string;
+    newFolderPlaceholder: (isMcq: boolean) => string;
+    create: string;
+    cancel: string;
+    allFilter: (n: number) => string;
+    todayTargets: (n: number) => string;
+    deleteFolderPrompt: (name: string) => string;
+    emptySectionTitle: (isMcq: boolean) => string;
+    emptyFilterTitle: string;
+    emptySectionBody: string;
+    emptyFilterBody: string;
+    loadSampleBtn: string;
+    copyPromptBtn: string;
+    importJsonBtn: string;
+    todayBadge: string;
+    archivedBadge: string;
+    toggleTodayTitle: (isToday: boolean) => string;
+    answeredCount: (done: number, total: number) => string;
+    pagesCount: (done: number, total: number) => string;
+    accSuffix: (pct: number) => string;
+    openMcqPack: string;
+    openNotes: string;
+    modalTitle: string;
+    modalSubtitle: string;
+    tabImport: string;
+    tabPrompts: string;
+    dropHint: string;
+    dropSubHint: string;
+    chooseJson: string;
+    orPaste: string;
+    clear: string;
+    validDetected: (isMcq: boolean, title: string) => string;
+    validCount: (isMcq: boolean, count: number) => string;
+    validationErrors: string;
+    targetFolder: (isMcq: boolean) => string;
+    newBtn: string;
+    folderPlaceholder: string;
+    addBtn: string;
+    autoCreatedFolder: string;
+    setTodayTitle: string;
+    setTodaySubtitle: string;
+    mcqPromptTitle: string;
+    studyPromptTitle: string;
+    copied: string;
+    copyPrompt: string;
+    importPack: string;
+    backToHub: string;
+    todayTargetActive: string;
+    setAsToday: string;
+    singleMode: string;
+    allListMode: string;
+    answeredStat: string;
+    scoreStat: string;
+    starsStayEarned: string;
+    confirmReset: string;
+    resetAttempts: string;
+    questionOf: (idx: number, total: number) => string;
+    correct: string;
+    incorrect: string;
+    explanation: string;
+    highYield: string;
+    prev: string;
+    nextQuestion: string;
+    next: string;
+    pagesFinished: (done: number, total: number) => string;
+    readingPages: string;
+    pgShort: (num: number) => string;
+    pageOf: (num: number, total: number) => string;
+    finished: string;
+    pageFinishedBtn: string;
+    markPageFinishedBtn: string;
+    defaultHighYield: string;
+    defaultWarning: string;
+    defaultInfo: string;
+    defaultMnemonic: string;
+  };
+  ownerPanel: {
+    restrictedTitle: string;
+    restrictedBody: string;
+    badge: string;
+    title: string;
+    subtitle: string;
+    crownConfirm: (seasonId: string) => string;
+    awardedBadge: (seasonId: string) => string;
+    awardTop3Btn: (seasonId: string) => string;
+    firstTrialCardTitle: string;
+    firstTrialOpenDesc: string;
+    firstTrialClosedDesc: string;
+    updating: string;
+    closeFirstTrial: string;
+    reopenFirstTrial: string;
+    searchPlaceholder: string;
+    registeredUsers: (count: number) => string;
+    loadingPlayers: string;
+    revokeAdmin: string;
+    grantAdmin: string;
+    promoterOn: string;
+    promoterOff: string;
+    firstTrialOn: string;
+    firstTrialOff: string;
+    resetPrompt: string;
+    forceReset: string;
+    awardedHistoryTitle: string;
+    noTop3Finishes: string;
+  };
+  toasts: {
+    dismissAria: string;
+    seasonBegunTitle: (num: number) => string;
+    seasonBegunDesc: string;
+    seasonStartedTitle: (num: number) => string;
+    seasonStartedDesc: string;
+    expSummaryTitle: (source: string, gen: number, szn: number) => string;
+    dailyCapReachedTitle: string;
+    dailyCapReachedDesc: string;
+    dailyCapNotePrefix: string;
+    prestigeTitle: (roman: string) => string;
+    prestigeDesc: string;
+    cratesEarnedTitle: (count: number) => string;
+    cratesEarnedGoldenDesc: (golden: number) => string;
+    cratesEarnedNormalDesc: string;
+    pomodoroCompleteSource: (mins: number) => string;
+    pomodoroLinkedNote: (title: string) => string;
+    pomodoroStreakNote: string;
+    bankedMinsNote: (mins: number) => string;
+    tasksCompleteSource: string;
+    tasksStreakNote: string;
+    dailyStarsUnlocked: (tier: number) => string;
+    dailyStarsStreakNote: string;
+    dailyStarsUpgradedNote: (tier: number) => string;
+    alreadyStarTitle: (stars: number) => string;
+    alreadyStarDesc: string;
+    studyHubRewardSource: (stars: number) => string;
+    studyHubStreakNote: string;
+    upgradedToStarsNote: (stars: number) => string;
+  };
+}
+
+export const I18N: Record<Language, Translations> = {
+  en: {
+    common: {
+      guide: "Guide",
+      close: "Close",
+      cancel: "Cancel",
+      confirm: "Confirm",
+      yes: "Yes",
+      no: "No",
+      save: "Save",
+      delete: "Delete",
+      delShort: "Del",
+      refresh: "Refresh",
+      loading: "Loading...",
+      you: "You",
+      guest: "Guest",
+      owner: "Owner",
+      admin: "Admin",
+      promoter: "Promoter",
+      firstTrial: "First Trial",
+      boost: "Boost",
+      today: "Today",
+      newBadge: "NEW!",
+      duplicate: "Duplicate",
+      dupShort: "Dup",
+      unlocked: "Unlocked",
+      locked: "Locked",
+      open: "OPEN",
+      closed: "CLOSED",
+      or: "or",
+    },
+    nav: {
+      tagline: "Study RPG • Cloud",
+      dashboard: "Dashboard",
+      dashboardShort: "Home",
+      studyHub: "Study Hub",
+      studyHubShort: "Study",
+      seasonCrates: "Season & Crates",
+      seasonCratesShort: "Crates",
+      leaderboard: "Leaderboard",
+      leaderboardShort: "Ranks",
+      streakHistory: "Streak History",
+      streakHistoryShort: "History",
+      ownerPanel: "Owner Panel",
+      ownerPanelShort: "Owner",
+      localMode: "Local Mode",
+      localShort: "Local",
+      loading: "Loading...",
+      syncing: "Syncing...",
+      syncingShort: "Syncing",
+      syncError: "Sync Error",
+      errorShort: "Error",
+      synced: "Synced ✓",
+      syncedShort: "Synced",
+      clickToSync: "Click to sync now",
+      signOut: "Sign Out",
+      signInSync: "Sign In / Cloud Sync",
+      dailyCap: "Daily Cap",
+      openGuideAria: "Open Levelia Focus Guide",
+      langToggleAria: "Switch language",
+    },
+    auth: {
+      cloudSubtitle: "Cloud Sync & Live Leaderboard",
+      closeAria: "Close auth dialog",
+      signIn: "Sign In",
+      signUp: "Sign Up",
+      envMissingTitle: "Supabase Env Vars Missing",
+      envMissingBody:
+        "Running in Local Storage mode. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to enable cloud sync.",
+      username: "Username",
+      usernamePlaceholder: "e.g. shadow_scholar",
+      usernameHint:
+        "3–20 characters: letters, numbers, or underscores. No email needed.",
+      password: "Password",
+      passwordPlaceholder: "At least 6 characters",
+      signingIn: "Signing in...",
+      creatingAccount: "Creating account...",
+      signInAndSync: "Sign In & Sync",
+      createHeroAccount: "Create Hero Account",
+      continueGuest: "Continue as Guest (Local Only)",
+      authFailed: "Authentication failed.",
+    },
+    character: {
+      editUsernameAria: "Edit username",
+      saveUsernameAria: "Save username",
+      cancelEditAria: "Cancel edit",
+      editUsernameTitle: "Click to edit username",
+      streakPomodoro: "Pomodoro",
+      streakTasks: "Daily Tasks",
+      streakStars: "Daily Stars",
+      done: "Done",
+      bestPrefix: "Best",
+      generalLevel: "General Level",
+      seasonPrefix: "Season",
+      resetIn: "Reset in",
+      generalResetHint: "Lv. 100 resets to Lv. 1 & grants",
+      dailyExpCap: "Daily EXP Cap",
+      maxed: "MAXED",
+      global: "GLOBAL",
+      capHitHint: "Cap hit — minutes & streaks still log.",
+      genExpLeft: (n) => `${n} Gen EXP left today`,
+      prestigeBoostTitle: (roman) => `Prestige Boost ${roman}`,
+      starMeterAria: (stars) => `Daily stars ${stars} out of 5`,
+      halfStarBanked: "+0.5★ Banked",
+      rewarded: "Rewarded:",
+      hintIfFreeOnly:
+        "• If Free-only day · Max 1★ (add #DoNow / #DoNext / #Quick tasks to unlock up to 5★)",
+      hintLessThan3: (max) =>
+        `• Add 3+ core tasks (#DoNow / #DoNext / #Quick) to unlock up to 5★ today (current max: ${max}★)`,
+      hintEmpty:
+        "• Add 3+ core tasks (#DoNow / #DoNext / #Quick) to unlock up to 5★ today",
+      top3Count: (n) => `Top 3 ×${n}`,
+    },
+    pomodoro: {
+      title: "Pomodoro Arena",
+      subtitleFocus:
+        "+1 Gen EXP / 10 mins • First focus (≥10m) locks +10 Streak EXP",
+      subtitleBreak: "Short recharge before your next quest block",
+      focusLabel: (m) => `Focus ${m}m`,
+      breakLabel: (m) => `Break ${m}m`,
+      muteChime: "Mute completion chime",
+      enableChime: "Enable completion chime",
+      linkedTaskLabel: "Linked To-Do Task",
+      sessionsBadge: (done, est, overtime) =>
+        `${done}/${est} sessions${overtime ? " (Overtime)" : ""}`,
+      freeFocusOption: "Free Focus (No linked task)",
+      optionSessionsLeft: (done, est, remaining, overtime) =>
+        `${done}/${est} sessions (${overtime ? "overtime" : `${remaining} left`})`,
+      deepFocus: "Deep Focus",
+      restMode: "Rest Mode",
+      breakNoExp: "No EXP • Auto-returns to Focus",
+      dailyStreakSecured: "Daily streak secured",
+      firstFocusLocks: "1st focus (≥10m) locks +10 Streak EXP",
+      start: "Start",
+      resume: "Resume",
+      pause: "Pause",
+      reset: "Reset",
+      focusDuration: "Focus Duration",
+      breakDuration: "Break Duration",
+      lockedMidSession: "Locked mid-session • Reset to edit",
+      previewExp: (mins, exp, rem) =>
+        `${mins}m → +${exp} Study EXP${rem > 0 ? ` • ${rem}m banked` : ""}`,
+      rechargeTimer: "Recharge timer",
+      bankedTitle: "Banked Study Minutes",
+      bankedSubtitle:
+        "Carries over across sessions toward your next +1 General EXP",
+      bankedCounter: (mins) => `${mins}/10 mins banked`,
+      todaySummary: (mins, sessions) =>
+        `Today: ${mins}m (${sessions} ${sessions === 1 ? "session" : "sessions"})`,
+    },
+    tasks: {
+      title: "Daily To-Do List",
+      subtitle: "All done (≥1) = +10 Streak EXP • Drives Daily 0–5★ Meter",
+      streakLocked: "Daily Tasks Streak locked in (+10 Gen EXP)",
+      emptyHint:
+        "Add 3+ core tasks (#DoNow / #DoNext / #Quick) to unlock up to 5★ today",
+      leftForStreak: (n) => `${n} left for +10 Streak EXP`,
+      ifFreeOnlyHint:
+        "If Free-only day · Max 1★ (add #DoNow / #DoNext / #Quick tasks to unlock up to 5★)",
+      addMoreCoreHint: (max) =>
+        `Add 3+ core tasks (#DoNow / #DoNext / #Quick) to unlock up to 5★ today (current max: ${max}★)`,
+      addPlaceholder: "Add a daily task...",
+      add: "Add",
+      estimatedLabel: "Estimated Focus Sessions (25m units)",
+      sessionsValue: (n, mins) =>
+        `${n} ${n === 1 ? "session" : "sessions"} (~${mins}m)`,
+      listView: "List",
+      matrixView: "Matrix",
+      emptyTitle: "Your quest log is empty",
+      emptyBody:
+        "Add 3+ tasks to unlock up to 5★ today and link them to your Pomodoro timer.",
+      early: "Early",
+      onTarget: "On Target",
+      overtime: "Overtime",
+      doneIn: (done, est) =>
+        `Done in ${done}/${est} ${est === 1 ? "session" : "sessions"}`,
+      sessionCount: (done, est, overtime) =>
+        `${done}/${est} ${est === 1 ? "session" : "sessions"}${
+          overtime ? " • Overtime" : ""
+        }`,
+      focusBtn: "Focus",
+      activeBtn: "Active",
+      linkedTitle: "Currently linked to Pomodoro",
+      linkTitle: "Link this task to Pomodoro",
+      ifFreeRuleShort: "No ★ with core tasks · Max 1★ alone",
+      emptyQuadrant: (q) => `No tasks in ${q} yet — tap + to add one.`,
+      addToPlaceholder: (label) => `Add to ${label}...`,
+      sessionsShort: "Sessions (25m)",
+      switchPriorityTitle: (label, hashtag) =>
+        `Switch priority to ${label} (${hashtag})`,
+      quadrants: {
+        do: {
+          label: "Do Now",
+          subtitle: "Urgent & Important",
+          hashtag: "#DoNow",
+        },
+        schedule: {
+          label: "Do Next",
+          subtitle: "Important, Not Urgent",
+          hashtag: "#DoNext",
+        },
+        delegate: {
+          label: "Quick",
+          subtitle: "Urgent, Less Important",
+          hashtag: "#Quick",
+        },
+        eliminate: {
+          label: "If Free",
+          subtitle: "Optional / Low Priority",
+          hashtag: "#IfFree",
+        },
+      },
+    },
+    seasonCrates: {
+      seasonBadge: (num) => `Season #${num} • 2x EXP`,
+      title: "Season & Crates",
+      subtitlePrefix:
+        "Every Season Level-Up drops 1 Season Crate. Levels 25, 50, 75, and 100 award a",
+      goldenMilestoneHighlight: "Golden Milestone Crate",
+      subtitleSuffix: ".",
+      weeklyResetIn: "Weekly Reset In",
+      seasonLv: (lv) => `Season Lv. ${lv}`,
+      totalSznExp: (exp) => `${exp} total SZN EXP`,
+      queueTitle: "Unopened Crates Queue",
+      queueSubtitle: (total, normal, golden) =>
+        `${total} waiting (${normal} Normal • ${golden} Golden)`,
+      openNext: "Open Next Crate",
+      openAll: (count) => `Open All (${count})`,
+      goldenCrateLv: (lv) => `Golden Crate (Lv. ${lv})`,
+      seasonCrateLv: (lv) => `Season Crate (Lv. ${lv})`,
+      equipped: "Equipped",
+      equipNow: "Equip Now",
+      equip: "Equip",
+      equippedShort: "On",
+      haulTitle: (count) => `Opened ${count} Crates — Loot Haul`,
+      noCratesTitle: "No unopened crates in your queue",
+      noCratesBody:
+        "Earn Season EXP (2x rate!) from Pomodoro sessions, Daily Tasks, or Daily Stars to level up and receive crates.",
+      goldenCrate: "Golden Crate",
+      seasonCrate: "Season Crate",
+      lvReward: (lv) => `Lv. ${lv} Reward`,
+      normalOdds: "Normal Odds:",
+      goldenOddsNote: "Golden: 75% Epic • 25% Legendary • Exclusives never drop",
+      rarities: {
+        common: "Common",
+        rare: "Rare",
+        epic: "Epic",
+        legendary: "Legendary",
+      },
+      exclusiveBadge: "Exclusive & Prestige • Never in Crates",
+      exclusiveTitle: "Exclusive Cosmetic Trios",
+      exclusiveSubtitle:
+        "Each trio includes a matching Title, Avatar Frame, and Name Color. Locked trios remain visible for everyone to preview.",
+      yourTier: (tierLabel, count) =>
+        `Your Tier: ${tierLabel} (${count} finishes)`,
+      previewing: (tierLabel) => `Previewing: ${tierLabel}`,
+      toNextTier: (current, next) => `${current}/${next} to next tier`,
+      slotTitle: "Title",
+      slotFrame: "Frame",
+      slotColor: "Color",
+      equipFullTrio: "Equip Full Trio",
+      fullTrioEquipped: "Full Trio Equipped ✓",
+      eventClosed: "Event Closed",
+      trios: {
+        owner: {
+          tagline: "Forged for the Site Owner",
+          unlockCondition: "Exclusive to the Site Owner",
+        },
+        admin: {
+          tagline: "Assigned to Platform Moderators",
+          unlockCondition: "Be an Admin",
+        },
+        promoter: {
+          tagline: "Rewarded to Official Website Promoters",
+          unlockCondition: "Official Site Promoter",
+        },
+        top3: {
+          tagline: "Evolves across 4 tiers with every Top 3 Season finish",
+          unlockCondition:
+            "Finish Top 3 in a Weekly Season — Evolves with each Top 3 finish",
+        },
+        firstTrial: {
+          tagline: "Calm frosted-platinum edition for early pioneers",
+          unlockCondition: "Join during the First Trial",
+        },
+      },
+      wardrobeTitle: "Crate Wardrobe",
+      wardrobeSubtitle: (ownedCount) =>
+        `Equipped cosmetics immediately style your Character Card and Live Leaderboard row. (${ownedCount} unlocked from crates)`,
+      tabTitles: "Titles",
+      tabFrames: "Avatar Frames",
+      tabColors: "Name Colors",
+      lockedCrateHint: "Locked • Open Season Crates",
+    },
+    leaderboard: {
+      demoOfflinePrefix: "Demo Mode (Offline / Setup Pending)",
+      demoOfflineBody:
+        "Showing sample rivals until Supabase tables are reachable.",
+      demoModePrefix: "Demo Mode",
+      demoModeBody: "Sign in to join Live Rankings.",
+      signIn: "Sign In",
+      arenaBadge: "Arena Rankings",
+      liveSupabase: (seasonId) => `Live Supabase • ${seasonId}`,
+      sampleRivals: "Sample Rivals",
+      title: "Leaderboard",
+      liveSubtitle: "Real-time rankings synced from Supabase profiles.",
+      demoSubtitle:
+        "Your equipped Title, Avatar Frame, Name Color, and Boost badge reflect live.",
+      yourRank: "Your Rank",
+      ofPlayers: (count) =>
+        `of ${count} ${count === 1 ? "player" : "players"}`,
+      weeklySeason: "Weekly Season",
+      allTimeGeneral: "All-Time General",
+      colRank: "Rank",
+      colPlayer: "Player",
+      colBoost: "Boost",
+      colStreak: "Streak",
+      colSeasonLevel: "Season Level",
+      colGeneralLevel: "General Level",
+      loadingLive: "Loading live rankings...",
+      emptySeason:
+        "No players ranked for this season yet. Earn EXP to claim #1!",
+      base: "Base",
+    },
+    history: {
+      title: "Streak History",
+      subtitle:
+        "Daily ledger of EXP earned, focused minutes, streak locks, and Daily Stars.",
+      allTimeExp: "All-Time EXP",
+      focusedTime: "Focused Time",
+      sessionsLogged: (n) =>
+        `${n} ${n === 1 ? "session" : "sessions"} logged`,
+      activeDays: "Active Days",
+      bestPomo: (d) => `Best Pomo: ${d}d`,
+      totalStars: "Total Stars",
+      bestStars: (d) => `Best Stars: ${d}d`,
+      last14Days: "Last 14 Days Activity",
+      dailyCapLabel: (cap) => `Daily Cap: ${cap} Gen EXP`,
+      dailyLog: "Daily Log",
+      dayFocusMeta: (mins, sessions) => `${mins}m focused • ${sessions} pomo`,
+      pomoPill: "Pomo",
+      tasksPill: "Tasks",
+    },
+    studyHub: {
+      optionalBadge: "Optional Study Workspace",
+      title: "Study Hub",
+      subtitleBefore:
+        "Your optional built-in MCQ & Study Material workspace. Daily Stars (0–5★) and Star EXP are now earned from your",
+      subtitleHighlight: "Pomodoro-Linked To-Do List",
+      subtitleAfter: "on the Dashboard.",
+      importAdjustBtn: "Import / Adjust Prompt",
+      todayProgress: "Today's Study Progress",
+      itemsCount: (done, total) => `${done} / ${total} items`,
+      breakdown: (cQ, tQ, cP, tP) => `(${cQ}/${tQ} MCQs • ${cP}/${tP} Pages)`,
+      mcqsHub: "MCQs Hub",
+      notesHub: "Study Material Hub",
+      newFolder: "New Folder",
+      newFolderPlaceholder: (isMcq) =>
+        `New ${isMcq ? "MCQs" : "Study"} folder name (e.g. Part 2, Cardiology)...`,
+      create: "Create",
+      cancel: "Cancel",
+      allFilter: (n) => `All (${n})`,
+      todayTargets: (n) => `Today's Targets (${n})`,
+      deleteFolderPrompt: (name) => `Delete "${name}"?`,
+      emptySectionTitle: (isMcq) =>
+        `No ${isMcq ? "MCQ packs" : "Study Material"} imported yet`,
+      emptyFilterTitle: "No files match this filter",
+      emptySectionBody:
+        "Load the Sample Today's Pack to preview the MCQ & Notes viewers, or copy an AI Adjust Prompt to convert your own PDF.",
+      emptyFilterBody:
+        "Switch back to 'All' or import a new pack into this folder.",
+      loadSampleBtn: "Load Sample Today's Pack",
+      copyPromptBtn: "Copy Adjust Prompt",
+      importJsonBtn: "Import JSON",
+      todayBadge: "Today",
+      archivedBadge: "Archived",
+      toggleTodayTitle: (isToday) =>
+        isToday
+          ? "Click to archive out of Today's Target"
+          : "Click to assign to Today's Target",
+      answeredCount: (done, total) => `${done}/${total} answered`,
+      pagesCount: (done, total) => `${done}/${total} pages`,
+      accSuffix: (pct) => `${pct}% acc`,
+      openMcqPack: "Open MCQ Pack",
+      openNotes: "Open Notes",
+      modalTitle: "Import / Adjust Prompt",
+      modalSubtitle:
+        "Upload strict JSON packs or copy AI prompts to convert any PDF.",
+      tabImport: "Import JSON",
+      tabPrompts: "Copy Adjust Prompt",
+      dropHint: "Drop a .json pack here or browse",
+      dropSubHint:
+        'Supports both MCQ Packs (type: "mcq") and Study Material (type: "study")',
+      chooseJson: "Choose .json File",
+      orPaste: "Or Paste JSON Directly",
+      clear: "Clear",
+      validDetected: (isMcq, title) =>
+        `Valid ${isMcq ? "MCQ Pack" : "Study Material"} Detected: "${title}"`,
+      validCount: (isMcq, count) =>
+        isMcq
+          ? `${count} questions ready to import into MCQs Hub.`
+          : `${count} pages ready to import into Study Material Hub.`,
+      validationErrors: "Validation Errors",
+      targetFolder: (isMcq) =>
+        `Target Folder (${isMcq ? "MCQs Hub" : "Study Hub"})`,
+      newBtn: "New",
+      folderPlaceholder: "Folder name...",
+      addBtn: "Add",
+      autoCreatedFolder: "Part 1 (auto-created)",
+      setTodayTitle: "Set as Today's Target",
+      setTodaySubtitle: "Counts toward today's optional progress bar",
+      mcqPromptTitle: "MCQ Pack JSON Prompt",
+      studyPromptTitle: "Study Material JSON Prompt",
+      copied: "Copied ✓",
+      copyPrompt: "Copy Prompt",
+      importPack: "Import Pack",
+      backToHub: "Back to Study Hub",
+      todayTargetActive: "Today's Target",
+      setAsToday: "Set as Today",
+      singleMode: "Single",
+      allListMode: "All List",
+      answeredStat: "Answered:",
+      scoreStat: "Score:",
+      starsStayEarned: "Stars stay earned.",
+      confirmReset: "Confirm Reset",
+      resetAttempts: "Reset Attempts",
+      questionOf: (idx, total) => `Question ${idx} / ${total}`,
+      correct: "Correct",
+      incorrect: "Incorrect",
+      explanation: "Explanation",
+      highYield: "High-Yield Pearl",
+      prev: "Prev",
+      nextQuestion: "Next Question",
+      next: "Next",
+      pagesFinished: (done, total) => `${done}/${total} Pages Finished`,
+      readingPages: "Reading Pages",
+      pgShort: (num) => `Pg ${num}`,
+      pageOf: (num, total) => `Page ${num} of ${total}`,
+      finished: "Finished",
+      pageFinishedBtn: "Page Finished ✓",
+      markPageFinishedBtn: "Mark Page Finished",
+      defaultHighYield: "High-Yield Pearl",
+      defaultWarning: "Watch Out",
+      defaultInfo: "Key Note",
+      defaultMnemonic: "Mnemonic Anchor",
+    },
+    ownerPanel: {
+      restrictedTitle: "Owner Access Required",
+      restrictedBody:
+        "This command center is strictly restricted to the Site Owner.",
+      badge: "Owner Command Center",
+      title: "Owner Panel",
+      subtitle:
+        "Manage Admin roles, Promoter badges, Top 3 evolutions, weekly crowning, and server-authoritative resets.",
+      crownConfirm: (seasonId) => `Crown ${seasonId}?`,
+      awardedBadge: (seasonId) => `${seasonId} Awarded ✓`,
+      awardTop3Btn: (seasonId) => `Award ${seasonId} Top 3`,
+      firstTrialCardTitle: "First Trial Registration Gift",
+      firstTrialOpenDesc:
+        "Every newly registered account automatically receives the calm frosted-platinum First Trial Trio (Title, Frame, Name Color).",
+      firstTrialClosedDesc:
+        "Event is closed — future sign-ups will no longer receive the First Trial Trio. Existing First Trial members keep it permanently.",
+      updating: "Updating...",
+      closeFirstTrial: "Close First Trial",
+      reopenFirstTrial: "Reopen First Trial",
+      searchPlaceholder: "Search users by username...",
+      registeredUsers: (count) =>
+        `${count} registered ${count === 1 ? "user" : "users"}`,
+      loadingPlayers: "Loading players...",
+      revokeAdmin: "Revoke Admin",
+      grantAdmin: "Grant Admin",
+      promoterOn: "Promoter ✓",
+      promoterOff: "Promoter",
+      firstTrialOn: "First Trial ✓",
+      firstTrialOff: "First Trial",
+      resetPrompt: "Reset?",
+      forceReset: "Force Reset",
+      awardedHistoryTitle: "Awarded Seasons History",
+      noTop3Finishes: "No Top 3 finishes",
+    },
+    toasts: {
+      dismissAria: "Dismiss notification",
+      seasonBegunTitle: (num) => `Season ${num} Has Begun!`,
+      seasonBegunDesc:
+        "Weekly Season Level reset to 1. Your crates and gear are safe.",
+      seasonStartedTitle: (num) => `Season ${num} Started!`,
+      seasonStartedDesc:
+        "7-day cycle rolled over. Weekly Season Level reset to 1.",
+      expSummaryTitle: (source, gen, szn) =>
+        `${source}: +${gen} Gen / +${szn} Season EXP`,
+      dailyCapReachedTitle: "Daily EXP Cap Reached (100/100)",
+      dailyCapReachedDesc: "Streaks & focus minutes still logged normally.",
+      dailyCapNotePrefix: "Daily Cap reached (100/100).",
+      prestigeTitle: (roman) => `Prestige! Character Boost ${roman} Gained!`,
+      prestigeDesc: "Reached Lv. 100 General — prestige aura upgraded.",
+      cratesEarnedTitle: (count) =>
+        `Earned ${count} Season ${count === 1 ? "Crate" : "Crates"}!`,
+      cratesEarnedGoldenDesc: (golden) =>
+        `Includes ${golden} Golden Milestone ${golden === 1 ? "Crate" : "Crates"}!`,
+      cratesEarnedNormalDesc: "Visit Season & Crates to open your loot.",
+      pomodoroCompleteSource: (mins) => `Pomodoro Complete (${mins}m)`,
+      pomodoroLinkedNote: (title) => `Linked: ${title} (+1 session)`,
+      pomodoroStreakNote: "🔥 Pomodoro Streak +1",
+      bankedMinsNote: (mins) => `${mins}/10 mins banked`,
+      tasksCompleteSource: "Daily Tasks Complete!",
+      tasksStreakNote: "✅ Daily Tasks Streak locked in for today!",
+      dailyStarsUnlocked: (tier) => `Daily Stars ${tier}★ Unlocked!`,
+      dailyStarsStreakNote: "⭐ Daily Stars Streak +1",
+      dailyStarsUpgradedNote: (tier) => `To-Do Stars upgraded to ${tier}/5★`,
+      alreadyStarTitle: (stars) => `Already at ${stars}★ or higher today`,
+      alreadyStarDesc: "Daily stars reset automatically tomorrow.",
+      studyHubRewardSource: (stars) => `Daily Stars ${stars}★ Reward`,
+      studyHubStreakNote: "⭐ Daily Stars Streak +1",
+      upgradedToStarsNote: (stars) => `Upgraded to ${stars}/5 Stars`,
+    },
+  },
+  ar: {
+    common: {
+      guide: "الدليل",
+      close: "إغلاق",
+      cancel: "إلغاء",
+      confirm: "تأكيد",
+      yes: "نعم",
+      no: "لا",
+      save: "حفظ",
+      delete: "حذف",
+      delShort: "حذف",
+      refresh: "تحديث",
+      loading: "جاري التحميل...",
+      you: "أنت",
+      guest: "ضيف",
+      owner: "المالك",
+      admin: "مشرف",
+      promoter: "مروّج",
+      firstTrial: "First Trial",
+      boost: "بوست",
+      today: "اليوم",
+      newBadge: "جديد!",
+      duplicate: "مكرر",
+      dupShort: "مكرر",
+      unlocked: "مفتوح",
+      locked: "مقفل",
+      open: "مفتوح",
+      closed: "مغلق",
+      or: "أو",
+    },
+    nav: {
+      tagline: "مذاكرة RPG • سحابي",
+      dashboard: "الرئيسية",
+      dashboardShort: "الرئيسية",
+      studyHub: "مركز الدراسة",
+      studyHubShort: "الدراسة",
+      seasonCrates: "الموسم والصناديق",
+      seasonCratesShort: "الصناديق",
+      leaderboard: "المتصدرين",
+      leaderboardShort: "الترتيب",
+      streakHistory: "سجل الستريك",
+      streakHistoryShort: "السجل",
+      ownerPanel: "لوحة المالك",
+      ownerPanelShort: "المالك",
+      localMode: "وضع محلي",
+      localShort: "محلي",
+      loading: "جاري التحميل...",
+      syncing: "جاري المزامنة...",
+      syncingShort: "مزامنة",
+      syncError: "خطأ مزامنة",
+      errorShort: "خطأ",
+      synced: "متزامن ✓",
+      syncedShort: "متزامن",
+      clickToSync: "اضغط للمزامنة الآن",
+      signOut: "تسجيل الخروج",
+      signInSync: "تسجيل الدخول / المزامنة",
+      dailyCap: "الحد اليومي",
+      openGuideAria: "افتح دليل Levelia Focus",
+      langToggleAria: "تغيير اللغة",
+    },
+    auth: {
+      cloudSubtitle: "مزامنة سحابية ولوحة متصدرين مباشرة",
+      closeAria: "إغلاق نافذة الحساب",
+      signIn: "تسجيل الدخول",
+      signUp: "حساب جديد",
+      envMissingTitle: "إعدادات Supabase غير متوفرة",
+      envMissingBody:
+        "التطبيق يعمل الآن في الوضع المحلي. أضف NEXT_PUBLIC_SUPABASE_URL و NEXT_PUBLIC_SUPABASE_ANON_KEY لتفعيل المزامنة السحابية.",
+      username: "اسم المستخدم",
+      usernamePlaceholder: "مثال: shadow_scholar",
+      usernameHint: "من 3 إلى 20 حرفاً (أحرف إنجليزية أو أرقام أو _). بدون إيميل.",
+      password: "كلمة المرور",
+      passwordPlaceholder: "6 أحرف على الأقل",
+      signingIn: "جاري الدخول...",
+      creatingAccount: "جاري إنشاء الحساب...",
+      signInAndSync: "دخول ومزامنة",
+      createHeroAccount: "إنشاء حسابك",
+      continueGuest: "المتابعة كضيف (محلي فقط)",
+      authFailed: "فشل تسجيل الدخول.",
+    },
+    character: {
+      editUsernameAria: "تعديل اسم المستخدم",
+      saveUsernameAria: "حفظ اسم المستخدم",
+      cancelEditAria: "إلغاء التعديل",
+      editUsernameTitle: "اضغط لتعديل الاسم",
+      streakPomodoro: "بومودورو",
+      streakTasks: "المهام",
+      streakStars: "النجوم",
+      done: "تم",
+      bestPrefix: "الأفضل",
+      generalLevel: "المستوى العام",
+      seasonPrefix: "الموسم",
+      resetIn: "يتصفّر خلال",
+      generalResetHint: "المستوى 100 يعود لـ 1 ويمنحك",
+      dailyExpCap: "الحد اليومي للخبرة",
+      maxed: "مكتمل",
+      global: "شامل",
+      capHitHint: "وصلت للحد — الدقائق والستريك ما زالا يُسجّلان.",
+      genExpLeft: (n) => `متبقي ${n} Gen EXP اليوم`,
+      prestigeBoostTitle: (roman) => `بوست الهيبة ${roman}`,
+      starMeterAria: (stars) => `نجوم اليوم ${stars} من 5`,
+      halfStarBanked: "+0.5★ محفوظة",
+      rewarded: "المكافأة:",
+      hintIfFreeOnly:
+        "• يوم #لو_فضيت فقط · الحد الأقصى 1★ (أضف مهام #دلوقتي / #الخطوة_الجاية / #سريع لفتح حتى 5★)",
+      hintLessThan3: (max) =>
+        `• أضف 3 مهام أساسية (#دلوقتي / #الخطوة_الجاية / #سريع) لفتح حتى 5★ اليوم (الحد الحالي: ${max}★)`,
+      hintEmpty:
+        "• أضف 3 مهام أساسية (#دلوقتي / #الخطوة_الجاية / #سريع) لفتح حتى 5★ اليوم",
+      top3Count: (n) => `Top 3 ×${n}`,
+    },
+    pomodoro: {
+      title: "ساحة البومودورو",
+      subtitleFocus:
+        "+1 Gen EXP لكل 10 دقائق • أول جلسة (≥10د) تُثبّت ستريك +10 EXP",
+      subtitleBreak: "استراحة قصيرة قبل جلسة المذاكرة التالية",
+      focusLabel: (m) => `تركيز ${m}د`,
+      breakLabel: (m) => `راحة ${m}د`,
+      muteChime: "كتم صوت النهاية",
+      enableChime: "تفعيل صوت النهاية",
+      linkedTaskLabel: "المهمة المرتبطة",
+      sessionsBadge: (done, est, overtime) =>
+        `${done}/${est} جلسات${overtime ? " (وقت إضافي)" : ""}`,
+      freeFocusOption: "تركيز حر (بدون مهمة محددة)",
+      optionSessionsLeft: (done, est, remaining, overtime) =>
+        `${done}/${est} جلسات (${overtime ? "وقت إضافي" : `متبقي ${remaining}`})`,
+      deepFocus: "تركيز عميق",
+      restMode: "وقت الراحة",
+      breakNoExp: "بدون EXP • يعود تلقائياً للتركيز",
+      dailyStreakSecured: "تم تأمين ستريك اليوم",
+      firstFocusLocks: "أول جلسة (≥10د) تُثبّت ستريك +10 EXP",
+      start: "ابدأ",
+      resume: "متابعة",
+      pause: "إيقاف مؤقت",
+      reset: "إعادة",
+      focusDuration: "مدة التركيز",
+      breakDuration: "مدة الراحة",
+      lockedMidSession: "مقفل أثناء الجلسة • أعد الضبط للتعديل",
+      previewExp: (mins, exp, rem) =>
+        `${mins}د ← +${exp} Study EXP${rem > 0 ? ` • ${rem}د محفوظة` : ""}`,
+      rechargeTimer: "مؤقت الاستراحة",
+      bankedTitle: "دقائق المذاكرة المحفوظة",
+      bankedSubtitle: "تُرحّل تلقائياً بين الجلسات نحو +1 General EXP التالية",
+      bankedCounter: (mins) => `${mins}/10 دقائق محفوظة`,
+      todaySummary: (mins, sessions) =>
+        `اليوم: ${mins}د (${sessions} ${sessions === 1 ? "جلسة" : "جلسات"})`,
+    },
+    tasks: {
+      title: "قائمة مهام اليوم",
+      subtitle: "إنهاء الكل (≥1) = +10 EXP ستريك • تقود عداد نجوم اليوم 0–5★",
+      streakLocked: "تم تثبيت ستريك المهام اليومي (+10 Gen EXP)",
+      emptyHint:
+        "أضف 3 مهام أساسية (#دلوقتي / #الخطوة_الجاية / #سريع) لفتح حتى 5★ اليوم",
+      leftForStreak: (n) => `متبقي ${n} للحصول على +10 EXP ستريك`,
+      ifFreeOnlyHint:
+        "يوم #لو_فضيت فقط · الحد الأقصى 1★ (أضف مهام #دلوقتي / #الخطوة_الجاية / #سريع لفتح حتى 5★)",
+      addMoreCoreHint: (max) =>
+        `أضف 3 مهام أساسية (#دلوقتي / #الخطوة_الجاية / #سريع) لفتح حتى 5★ اليوم (الحد الحالي: ${max}★)`,
+      addPlaceholder: "أضف مهمة اليوم...",
+      add: "إضافة",
+      estimatedLabel: "عدد جلسات التركيز المتوقعة (25 دقيقة للجلسة)",
+      sessionsValue: (n, mins) =>
+        `${n} ${n === 1 ? "جلسة" : "جلسات"} (~${mins}د)`,
+      listView: "قائمة",
+      matrixView: "مصفوفة",
+      emptyTitle: "قائمة مهامك فارغة",
+      emptyBody:
+        "أضف 3 مهام أو أكثر لفتح حتى 5★ اليوم واربطها بمؤقت البومودورو.",
+      early: "مبكّر",
+      onTarget: "في الوقت",
+      overtime: "وقت إضافي",
+      doneIn: (done, est) =>
+        `أُنجزت في ${done}/${est} ${est === 1 ? "جلسة" : "جلسات"}`,
+      sessionCount: (done, est, overtime) =>
+        `${done}/${est} ${est === 1 ? "جلسة" : "جلسات"}${
+          overtime ? " • وقت إضافي" : ""
+        }`,
+      focusBtn: "ركّز",
+      activeBtn: "نشط",
+      linkedTitle: "مرتبطة حالياً بمؤقت البومودورو",
+      linkTitle: "ربط هذه المهمة بمؤقت البومودورو",
+      ifFreeRuleShort: "لا تُحسب مع المهام الأساسية · 1★ كحد أقصى وحدها",
+      emptyQuadrant: (q) => `لا توجد مهام في ${q} بعد — اضغط + للإضافة.`,
+      addToPlaceholder: (label) => `أضف إلى ${label}...`,
+      sessionsShort: "جلسات (25د)",
+      switchPriorityTitle: (label, hashtag) =>
+        `تغيير الأولوية إلى ${label} (${hashtag})`,
+      quadrants: {
+        do: {
+          label: "دلوقتي",
+          subtitle: "عاجل ومهم",
+          hashtag: "#دلوقتي",
+        },
+        schedule: {
+          label: "الخطوة الجاية",
+          subtitle: "مهم لكن غير عاجل",
+          hashtag: "#الخطوة_الجاية",
+        },
+        delegate: {
+          label: "سريع",
+          subtitle: "عاجل وأقل أهمية",
+          hashtag: "#سريع",
+        },
+        eliminate: {
+          label: "لو فضيت",
+          subtitle: "اختياري / أولوية منخفضة",
+          hashtag: "#لو_فضيت",
+        },
+      },
+    },
+    seasonCrates: {
+      seasonBadge: (num) => `الموسم #${num} • 2x EXP`,
+      title: "الموسم والصناديق",
+      subtitlePrefix:
+        "كل ترقية في مستوى الموسم تمنحك صندوق موسم. المستويات 25 و50 و75 و100 تمنحك",
+      goldenMilestoneHighlight: "صندوق ذهبي مضمون",
+      subtitleSuffix: ".",
+      weeklyResetIn: "يتجدد الموسم خلال",
+      seasonLv: (lv) => `مستوى الموسم ${lv}`,
+      totalSznExp: (exp) => `إجمالي ${exp} SZN EXP`,
+      queueTitle: "الصناديق غير المفتوحة",
+      queueSubtitle: (total, normal, golden) =>
+        `${total} بالانتظار (${normal} عادي • ${golden} ذهبي)`,
+      openNext: "افتح الصندوق التالي",
+      openAll: (count) => `افتح الكل (${count})`,
+      goldenCrateLv: (lv) => `صندوق ذهبي (Lv. ${lv})`,
+      seasonCrateLv: (lv) => `صندوق موسم (Lv. ${lv})`,
+      equipped: "مُجهّز",
+      equipNow: "تجهيز الآن",
+      equip: "تجهيز",
+      equippedShort: "مُفعّل",
+      haulTitle: (count) => `تم فتح ${count} صناديق — الحصيلة`,
+      noCratesTitle: "لا توجد صناديق غير مفتوحة حالياً",
+      noCratesBody:
+        "اكسب خبرة الموسم (بمعدل 2x!) من جلسات البومودورو والمهام اليومية ونجوم اليوم لفتح صناديق جديدة.",
+      goldenCrate: "صندوق ذهبي",
+      seasonCrate: "صندوق موسم",
+      lvReward: (lv) => `مكافأة Lv. ${lv}`,
+      normalOdds: "نسب الصندوق العادي:",
+      goldenOddsNote: "الذهبي: 75% Epic • 25% Legendary • الحصريات لا تسقط أبداً",
+      rarities: {
+        common: "عادي",
+        rare: "نادر",
+        epic: "ملحمي",
+        legendary: "أسطوري",
+      },
+      exclusiveBadge: "حصري وهيبة • لا يسقط من الصناديق",
+      exclusiveTitle: "الأطقم الحصرية",
+      exclusiveSubtitle:
+        "كل طقم يضم لقباً وإطار صورة ولون اسم متناسق. الأطقم المقفلة تظهر للجميع للمعاينة.",
+      yourTier: (tierLabel, count) => `مستواك: ${tierLabel} (${count} مرات)`,
+      previewing: (tierLabel) => `معاينة: ${tierLabel}`,
+      toNextTier: (current, next) => `${current}/${next} للمستوى التالي`,
+      slotTitle: "اللقب",
+      slotFrame: "الإطار",
+      slotColor: "اللون",
+      equipFullTrio: "تجهيز الطقم كاملاً",
+      fullTrioEquipped: "الطقم مُجهّز بالكامل ✓",
+      eventClosed: "الفعالية مغلقة",
+      trios: {
+        owner: {
+          tagline: "صُمّم خصيصاً لمالك المنصة",
+          unlockCondition: "حصري لمالك الموقع",
+        },
+        admin: {
+          tagline: "يُمنح لمشرفي المنصة الرسميين",
+          unlockCondition: "أن تكون مشرفاً (Admin)",
+        },
+        promoter: {
+          tagline: "مكافأة المروّجين الرسميين للموقع",
+          unlockCondition: "مروّج رسمي للموقع",
+        },
+        top3: {
+          tagline: "يتطور عبر 4 مراحل مع كل إنهاء موسم ضمن أفضل 3",
+          unlockCondition:
+            "أنهِ الموسم الأسبوعي ضمن أفضل 3 — يتطور مع كل فوز جديد",
+        },
+        firstTrial: {
+          tagline: "إصدار بلاتيني هادئ لأوائل المستخدمين",
+          unlockCondition: "التسجيل خلال فترة First Trial",
+        },
+      },
+      wardrobeTitle: "خزانة الصناديق",
+      wardrobeSubtitle: (ownedCount) =>
+        `العناصر المُجهّزة تظهر فوراً على بطاقة شخصيتك وفي لوحة المتصدرين. (${ownedCount} مفتوح من الصناديق)`,
+      tabTitles: "الألقاب",
+      tabFrames: "إطارات الصورة",
+      tabColors: "ألوان الاسم",
+      lockedCrateHint: "مقفل • افتح صناديق الموسم",
+    },
+    leaderboard: {
+      demoOfflinePrefix: "وضع تجريبي (غير متصل / الإعداد قيد الانتظار)",
+      demoOfflineBody:
+        "يتم عرض منافسين تجريبيين حتى تتوفر جداول Supabase.",
+      demoModePrefix: "وضع تجريبي",
+      demoModeBody: "سجّل دخولك للانضمام للترتيب المباشر.",
+      signIn: "تسجيل الدخول",
+      arenaBadge: "ترتيب الساحة",
+      liveSupabase: (seasonId) => `مباشر • ${seasonId}`,
+      sampleRivals: "منافسين تجريبيين",
+      title: "لوحة المتصدرين",
+      liveSubtitle: "ترتيب مباشر متزامن مع حسابات اللاعبين.",
+      demoSubtitle: "لقبك وإطارك ولون اسمك وشارة البوست تظهر مباشرة.",
+      yourRank: "ترتيبك",
+      ofPlayers: (count) => `من أصل ${count} ${count === 1 ? "لاعب" : "لاعبين"}`,
+      weeklySeason: "الموسم الأسبوعي",
+      allTimeGeneral: "الترتيب العام",
+      colRank: "المركز",
+      colPlayer: "اللاعب",
+      colBoost: "بوست",
+      colStreak: "ستريك",
+      colSeasonLevel: "مستوى الموسم",
+      colGeneralLevel: "المستوى العام",
+      loadingLive: "جاري تحميل الترتيب المباشر...",
+      emptySeason: "لا يوجد لاعبون في هذا الموسم بعد. اكسب EXP لتتصدر!",
+      base: "أساسي",
+    },
+    history: {
+      title: "سجل الستريك",
+      subtitle: "سجل يومي للخبرة المكتسبة ودقائق التركيز والستريك والنجوم.",
+      allTimeExp: "إجمالي الخبرة",
+      focusedTime: "وقت التركيز",
+      sessionsLogged: (n) => `${n} ${n === 1 ? "جلسة مسجلة" : "جلسات مسجلة"}`,
+      activeDays: "أيام النشاط",
+      bestPomo: (d) => `أفضل بومودورو: ${d} يوم`,
+      totalStars: "إجمالي النجوم",
+      bestStars: (d) => `أفضل نجوم: ${d} يوم`,
+      last14Days: "نشاط آخر 14 يوماً",
+      dailyCapLabel: (cap) => `الحد اليومي: ${cap} Gen EXP`,
+      dailyLog: "السجل اليومي",
+      dayFocusMeta: (mins, sessions) => `${mins}د تركيز • ${sessions} بومودورو`,
+      pomoPill: "بومودورو",
+      tasksPill: "المهام",
+    },
+    studyHub: {
+      optionalBadge: "مساحة دراسة اختيارية",
+      title: "مركز الدراسة",
+      subtitleBefore:
+        "مساحة اختيارية مدمجة للأسئلة والملخصات. نجوم اليوم (0–5★) وخبرة النجوم أصبحت تُكتسب الآن من",
+      subtitleHighlight: "قائمة المهام المرتبطة بالبومودورو",
+      subtitleAfter: "في الصفحة الرئيسية.",
+      importAdjustBtn: "استيراد / برومبت التحويل",
+      todayProgress: "تقدّم مذاكرة اليوم",
+      itemsCount: (done, total) => `${done} / ${total} عنصر`,
+      breakdown: (cQ, tQ, cP, tP) => `(${cQ}/${tQ} سؤال • ${cP}/${tP} صفحة)`,
+      mcqsHub: "مركز الأسئلة",
+      notesHub: "مركز الشرح",
+      newFolder: "مجلد جديد",
+      newFolderPlaceholder: (isMcq) =>
+        `اسم مجلد ${isMcq ? "الأسئلة" : "الشرح"} (مثال: Part 2، القلب)...`,
+      create: "إنشاء",
+      cancel: "إلغاء",
+      allFilter: (n) => `الكل (${n})`,
+      todayTargets: (n) => `أهداف اليوم (${n})`,
+      deleteFolderPrompt: (name) => `حذف "${name}"؟`,
+      emptySectionTitle: (isMcq) =>
+        `لم يتم استيراد ${isMcq ? "ملفات أسئلة" : "مواد دراسية"} بعد`,
+      emptyFilterTitle: "لا توجد ملفات مطابقة للفلتر",
+      emptySectionBody:
+        "حمّل حزمة التجربة لتستعرض عارض الأسئلة والملاحظات، أو انسخ برومبت التحويل لتجهيز ملفات PDF الخاصة بك.",
+      emptyFilterBody: "ارجع إلى 'الكل' أو استورد حزمة جديدة داخل هذا المجلد.",
+      loadSampleBtn: "تحميل حزمة تجربة",
+      copyPromptBtn: "نسخ برومبت التحويل",
+      importJsonBtn: "استيراد JSON",
+      todayBadge: "اليوم",
+      archivedBadge: "مؤرشف",
+      toggleTodayTitle: (isToday) =>
+        isToday
+          ? "اضغط لإزالته من أهداف اليوم"
+          : "اضغط لإضافته إلى أهداف اليوم",
+      answeredCount: (done, total) => `${done}/${total} مجاب`,
+      pagesCount: (done, total) => `${done}/${total} صفحة`,
+      accSuffix: (pct) => `دقة ${pct}%`,
+      openMcqPack: "فتح الأسئلة",
+      openNotes: "فتح الشرح",
+      modalTitle: "استيراد / برومبت التحويل",
+      modalSubtitle:
+        "ارفع ملفات JSON جاهزة أو انسخ برومبت الذكاء الاصطناعي لتحويل أي PDF.",
+      tabImport: "استيراد JSON",
+      tabPrompts: "نسخ برومبت التحويل",
+      dropHint: "اسحب ملف .json هنا أو اختره من جهازك",
+      dropSubHint:
+        'يدعم حزم الأسئلة (type: "mcq") وحزم الشرح (type: "study")',
+      chooseJson: "اختر ملف .json",
+      orPaste: "أو الصق كود JSON مباشرة",
+      clear: "مسح",
+      validDetected: (isMcq, title) =>
+        `تم التحقق من ${isMcq ? "حزمة الأسئلة" : "مادة الشرح"}: "${title}"`,
+      validCount: (isMcq, count) =>
+        isMcq
+          ? `${count} سؤال جاهز للاستيراد في مركز الأسئلة.`
+          : `${count} صفحة جاهزة للاستيراد في مركز الشرح.`,
+      validationErrors: "أخطاء في الصيغة",
+      targetFolder: (isMcq) =>
+        `المجلد المستهدف (${isMcq ? "الأسئلة" : "الشرح"})`,
+      newBtn: "جديد",
+      folderPlaceholder: "اسم المجلد...",
+      addBtn: "إضافة",
+      autoCreatedFolder: "Part 1 (يُنشأ تلقائياً)",
+      setTodayTitle: "تعيين كهدف اليوم",
+      setTodaySubtitle: "يُحتسب ضمن شريط تقدّم اليوم الاختياري",
+      mcqPromptTitle: "برومبت تحويل PDF إلى أسئلة JSON",
+      studyPromptTitle: "برومبت تحويل PDF إلى شرح JSON",
+      copied: "تم النسخ ✓",
+      copyPrompt: "نسخ البرومبت",
+      importPack: "استيراد الحزمة",
+      backToHub: "العودة لمركز الدراسة",
+      todayTargetActive: "هدف اليوم",
+      setAsToday: "تعيين لليوم",
+      singleMode: "سؤال بسؤال",
+      allListMode: "عرض الكل",
+      answeredStat: "المُجاب:",
+      scoreStat: "الدرجة:",
+      starsStayEarned: "النجوم تبقى محفوظة.",
+      confirmReset: "تأكيد المسح",
+      resetAttempts: "إعادة المحاولات",
+      questionOf: (idx, total) => `سؤال ${idx} / ${total}`,
+      correct: "إجابة صحيحة",
+      incorrect: "إجابة خاطئة",
+      explanation: "الشرح",
+      highYield: "نقطة ذهبية (High-Yield)",
+      prev: "السابق",
+      nextQuestion: "السؤال التالي",
+      next: "التالي",
+      pagesFinished: (done, total) => `${done}/${total} صفحات مكتملة`,
+      readingPages: "الصفحات",
+      pgShort: (num) => `ص ${num}`,
+      pageOf: (num, total) => `صفحة ${num} من ${total}`,
+      finished: "مكتملة",
+      pageFinishedBtn: "تم إنهاء الصفحة ✓",
+      markPageFinishedBtn: "تحديد الصفحة كمكتملة",
+      defaultHighYield: "نقطة ذهبية (High-Yield)",
+      defaultWarning: "انتبه",
+      defaultInfo: "ملاحظة مهمة",
+      defaultMnemonic: "طريقة حفظ سريعة",
+    },
+    ownerPanel: {
+      restrictedTitle: "صلاحية المالك مطلوبة",
+      restrictedBody: "هذه اللوحة مخصصة حصرياً لمالك المنصة فقط.",
+      badge: "مركز تحكم المالك",
+      title: "لوحة المالك",
+      subtitle:
+        "إدارة المشرفين والمروّجين وتتويج أفضل 3 أسبوعياً وإعادة ضبط الحسابات.",
+      crownConfirm: (seasonId) => `تتويج ${seasonId}؟`,
+      awardedBadge: (seasonId) => `تم تتويج ${seasonId} ✓`,
+      awardTop3Btn: (seasonId) => `تتويج أفضل 3 (${seasonId})`,
+      firstTrialCardTitle: "هدية التسجيل First Trial",
+      firstTrialOpenDesc:
+        "كل حساب جديد يحصل تلقائياً على طقم First Trial البلاتيني الهادئ (لقب + إطار + لون اسم).",
+      firstTrialClosedDesc:
+        "الفعالية مغلقة — الحسابات الجديدة لن تحصل على الطقم بعد الآن، ويحتفظ به من امتلكه مسبقاً للأبد.",
+      updating: "جاري التحديث...",
+      closeFirstTrial: "إغلاق First Trial",
+      reopenFirstTrial: "إعادة فتح First Trial",
+      searchPlaceholder: "ابحث باسم المستخدم...",
+      registeredUsers: (count) =>
+        `${count} ${count === 1 ? "مستخدم مسجل" : "مستخدمين مسجلين"}`,
+      loadingPlayers: "جاري تحميل اللاعبين...",
+      revokeAdmin: "سحب الإشراف",
+      grantAdmin: "منح إشراف",
+      promoterOn: "مروّج ✓",
+      promoterOff: "مروّج",
+      firstTrialOn: "First Trial ✓",
+      firstTrialOff: "First Trial",
+      resetPrompt: "تصفير؟",
+      forceReset: "تصفير إجباري",
+      awardedHistoryTitle: "سجل المواسم المُتوَّجة",
+      noTop3Finishes: "لا توجد مرات فوز ضمن Top 3",
+    },
+    toasts: {
+      dismissAria: "إغلاق الإشعار",
+      seasonBegunTitle: (num) => `بدأ الموسم ${num}!`,
+      seasonBegunDesc:
+        "تم تصفير مستوى الموسم الأسبوعي إلى 1. صناديقك ومقتنياتك بأمان.",
+      seasonStartedTitle: (num) => `انطلق الموسم ${num}!`,
+      seasonStartedDesc: "انتهت دورة الـ 7 أيام وعاد مستوى الموسم إلى 1.",
+      expSummaryTitle: (source, gen, szn) =>
+        `${source}: +${gen} Gen / +${szn} Season EXP`,
+      dailyCapReachedTitle: "وصلت للحد اليومي (100/100)",
+      dailyCapReachedDesc: "يستمر تسجيل الستريك ودقائق التركيز بشكل طبيعي.",
+      dailyCapNotePrefix: "وصلت للحد اليومي (100/100).",
+      prestigeTitle: (roman) => `إنجاز هيبة! حصلت على Boost ${roman}!`,
+      prestigeDesc: "وصلت للمستوى 100 العام — تم ترقية هالة الهيبة.",
+      cratesEarnedTitle: (count) =>
+        `حصلت على ${count} ${count === 1 ? "صندوق موسم" : "صناديق موسم"}!`,
+      cratesEarnedGoldenDesc: (golden) =>
+        `يتضمن ${golden} ${golden === 1 ? "صندوق ذهبي" : "صناديق ذهبية"}!`,
+      cratesEarnedNormalDesc: "توجّه إلى الموسم والصناديق لفتح الغنائم.",
+      pomodoroCompleteSource: (mins) => `اكتملت جلسة البومودورو (${mins}د)`,
+      pomodoroLinkedNote: (title) => `مرتبطة بـ: ${title} (+1 جلسة)`,
+      pomodoroStreakNote: "🔥 ستريك البومودورو +1",
+      bankedMinsNote: (mins) => `${mins}/10 دقائق محفوظة`,
+      tasksCompleteSource: "اكتملت مهام اليوم!",
+      tasksStreakNote: "✅ تم تثبيت ستريك المهام اليومي!",
+      dailyStarsUnlocked: (tier) => `تم فتح ${tier}★ لنجوم اليوم!`,
+      dailyStarsStreakNote: "⭐ ستريك النجوم +1",
+      dailyStarsUpgradedNote: (tier) => `ارتفعت نجوم المهام إلى ${tier}/5★`,
+      alreadyStarTitle: (stars) => `أنت بالفعل عند ${stars}★ أو أعلى اليوم`,
+      alreadyStarDesc: "تُعاد نجوم اليوم تلقائياً غداً.",
+      studyHubRewardSource: (stars) => `مكافأة ${stars}★ لنجوم اليوم`,
+      studyHubStreakNote: "⭐ ستريك النجوم +1",
+      upgradedToStarsNote: (stars) => `تمت الترقية إلى ${stars}/5 نجوم`,
+    },
+  },
+};
+
+export function readStoredLanguage(): Language {
+  if (typeof window === "undefined") return "en";
+  try {
+    const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    if (saved === "ar" || saved === "en") return saved;
+    const legacy = window.localStorage.getItem(LEGACY_GUIDE_LANG_KEY);
+    if (legacy === "ar" || legacy === "en") return legacy;
+  } catch {
+    // Ignore storage errors
+  }
+  return "en";
+}
+
+export function translateAuthError(message: string, lang: Language): string {
+  if (lang !== "ar") return message;
+  const lower = message.toLowerCase();
+  if (lower.includes("invalid login credentials")) {
+    return "اسم المستخدم أو كلمة المرور غير صحيحة.";
+  }
+  if (lower.includes("already registered") || lower.includes("already exists")) {
+    return "اسم المستخدم مسجل بالفعل. جرّب تسجيلاً أو اسماً آخر.";
+  }
+  if (lower.includes("3–20") || lower.includes("3-20")) {
+    return "اسم المستخدم يجب أن يكون بين 3 و20 حرفاً (أحرف إنجليزية، أرقام، أو _).";
+  }
+  if (lower.includes("at least 6")) {
+    return "كلمة المرور يجب أن تكون 6 أحرف على الأقل.";
+  }
+  if (lower.includes("network") || lower.includes("fetch")) {
+    return "تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت.";
+  }
+  return message;
+}

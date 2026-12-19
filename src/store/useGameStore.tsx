@@ -31,6 +31,7 @@ import {
 import { toRoman } from "@/lib/rarity";
 import { loadOrCreateInitialState, localStorageAdapter } from "@/lib/storage";
 import { useAuth } from "@/store/useAuthStore";
+import { useLanguage } from "@/store/useLanguageStore";
 import type {
   CrateDropResult,
   DailyLog,
@@ -78,6 +79,11 @@ const GameContext = createContext<GameContextValue | null>(null);
 
 export function GameProvider({ children }: { children: ReactNode }) {
   const { accountBadges } = useAuth();
+  const { t } = useLanguage();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const [state, setState] = useState<GameState>(() =>
     createInitialGameState(0)
   );
@@ -134,10 +140,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       setRealNow(now);
       setIsHydrated(true);
       if (seasonReset) {
+        const tt = tRef.current.toasts;
         pushToast({
-          title: `Season ${synced.season.number} Has Begun!`,
-          description:
-            "Weekly Season Level reset to 1. Your crates and gear are safe.",
+          title: tt.seasonBegunTitle(synced.season.number),
+          description: tt.seasonBegunDesc,
           tone: "info",
         });
       }
@@ -159,9 +165,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       setState((prev) => {
         const { state: synced, seasonReset } = syncSeasonAndStreaks(prev, now);
         if (seasonReset) {
+          const tt = tRef.current.toasts;
           pushToast({
-            title: `Season ${synced.season.number} Started!`,
-            description: "7-day cycle rolled over. Weekly Season Level reset to 1.",
+            title: tt.seasonStartedTitle(synced.season.number),
+            description: tt.seasonStartedDesc,
             tone: "info",
           });
         }
@@ -173,18 +180,23 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const notifyExpSummary = useCallback(
     (sourceLabel: string, summary: ExpGrantSummary, extraNote?: string) => {
+      const tt = tRef.current.toasts;
       if (summary.grantedGeneralExp > 0) {
         pushToast({
-          title: `${sourceLabel}: +${summary.grantedGeneralExp} Gen / +${summary.grantedSeasonExp} Season EXP`,
+          title: tt.expSummaryTitle(
+            sourceLabel,
+            summary.grantedGeneralExp,
+            summary.grantedSeasonExp
+          ),
           description: summary.capped
-            ? `Daily Cap reached (100/100).${extraNote ? ` ${extraNote}` : ""}`
+            ? `${tt.dailyCapNotePrefix}${extraNote ? ` ${extraNote}` : ""}`
             : extraNote,
           tone: "exp",
         });
       } else if (summary.capped) {
         pushToast({
-          title: "Daily EXP Cap Reached (100/100)",
-          description: extraNote ?? "Streaks & focus minutes still logged normally.",
+          title: tt.dailyCapReachedTitle,
+          description: extraNote ?? tt.dailyCapReachedDesc,
           tone: "warning",
         });
       } else if (extraNote) {
@@ -198,8 +210,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (summary.boostsGained > 0) {
         pushToast(
           {
-            title: `Prestige! Character Boost ${toRoman(summary.boostsGained)} Gained!`,
-            description: "Reached Lv. 100 General — prestige aura upgraded.",
+            title: tt.prestigeTitle(toRoman(summary.boostsGained)),
+            description: tt.prestigeDesc,
             tone: "level",
           },
           6000
@@ -213,13 +225,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const total = summary.cratesEarned.length;
         pushToast(
           {
-            title: `Earned ${total} Season ${total === 1 ? "Crate" : "Crates"}!`,
+            title: tt.cratesEarnedTitle(total),
             description:
               goldenCount > 0
-                ? `Includes ${goldenCount} Golden Milestone ${
-                    goldenCount === 1 ? "Crate" : "Crates"
-                  }!`
-                : "Visit Season & Crates to open your loot.",
+                ? tt.cratesEarnedGoldenDesc(goldenCount)
+                : tt.cratesEarnedNormalDesc,
             tone: "crate",
           },
           5500
@@ -263,18 +273,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
           now,
           targetTaskId
         );
+        const tt = tRef.current.toasts;
         const note = [
           result.incrementedTaskTitle
-            ? `Linked: ${result.incrementedTaskTitle} (+1 session)`
+            ? tt.pomodoroLinkedNote(result.incrementedTaskTitle)
             : null,
-          result.streakAwarded ? "🔥 Pomodoro Streak +1" : null,
-          `${result.newBankedMinutes}/10 mins banked`,
+          result.streakAwarded ? tt.pomodoroStreakNote : null,
+          tt.bankedMinsNote(result.newBankedMinutes),
         ]
           .filter(Boolean)
           .join(" • ");
         queueMicrotask(() => {
           notifyExpSummary(
-            `Pomodoro Complete (${safeMinutes}m)`,
+            tt.pomodoroCompleteSource(safeMinutes),
             result.summary,
             note
           );
@@ -347,15 +358,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
             ),
           },
         };
+        const tt = tRef.current.toasts;
         const starResult = syncTodoStarsForToday(updatedState, now);
         if (starResult.summary) {
           queueMicrotask(() => {
             notifyExpSummary(
-              `Daily Stars ${starResult.newStarTier}★ Unlocked!`,
+              tt.dailyStarsUnlocked(starResult.newStarTier),
               starResult.summary!,
               starResult.streakAwarded
-                ? "⭐ Daily Stars Streak +1"
-                : `To-Do Stars upgraded to ${starResult.newStarTier}/5★`
+                ? tt.dailyStarsStreakNote
+                : tt.dailyStarsUpgradedNote(starResult.newStarTier)
             );
           });
         }
@@ -394,13 +406,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
             [todayKey]: updatedTasks,
           },
         };
+        const tt = tRef.current.toasts;
         const streakResult = checkAndLockDailyTasksStreak(updatedState, now);
         if (streakResult.streakLockedNow && streakResult.summary) {
           queueMicrotask(() => {
             notifyExpSummary(
-              "Daily Tasks Complete!",
+              tt.tasksCompleteSource,
               streakResult.summary!,
-              "✅ Daily Tasks Streak locked in for today!"
+              tt.tasksStreakNote
             );
           });
         }
@@ -408,11 +421,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
         if (starResult.summary) {
           queueMicrotask(() => {
             notifyExpSummary(
-              `Daily Stars ${starResult.newStarTier}★ Unlocked!`,
+              tt.dailyStarsUnlocked(starResult.newStarTier),
               starResult.summary!,
               starResult.streakAwarded
-                ? "⭐ Daily Stars Streak +1"
-                : `To-Do Stars upgraded to ${starResult.newStarTier}/5★`
+                ? tt.dailyStarsStreakNote
+                : tt.dailyStarsUpgradedNote(starResult.newStarTier)
             );
           });
         }
@@ -441,13 +454,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
             [todayKey]: updatedTasks,
           },
         };
+        const tt = tRef.current.toasts;
         const streakResult = checkAndLockDailyTasksStreak(updatedState, now);
         if (streakResult.streakLockedNow && streakResult.summary) {
           queueMicrotask(() => {
             notifyExpSummary(
-              "Daily Tasks Complete!",
+              tt.tasksCompleteSource,
               streakResult.summary!,
-              "✅ Daily Tasks Streak locked in for today!"
+              tt.tasksStreakNote
             );
           });
         }
@@ -455,11 +469,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
         if (starResult.summary) {
           queueMicrotask(() => {
             notifyExpSummary(
-              `Daily Stars ${starResult.newStarTier}★ Unlocked!`,
+              tt.dailyStarsUnlocked(starResult.newStarTier),
               starResult.summary!,
               starResult.streakAwarded
-                ? "⭐ Daily Stars Streak +1"
-                : `To-Do Stars upgraded to ${starResult.newStarTier}/5★`
+                ? tt.dailyStarsStreakNote
+                : tt.dailyStarsUpgradedNote(starResult.newStarTier)
             );
           });
         }
@@ -472,13 +486,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const setStudyStars = useCallback(
     (stars: 1 | 2 | 3 | 4 | 5) => {
       const now = Date.now();
+      const tt = tRef.current.toasts;
       setState((prev) => {
         const result = applyStudyHubStars(prev, stars, now);
         if (!result.summary) {
           queueMicrotask(() => {
             pushToast({
-              title: `Already at ${stars}★ or higher today`,
-              description: "Daily Study Hub stars reset automatically tomorrow.",
+              title: tt.alreadyStarTitle(stars),
+              description: tt.alreadyStarDesc,
               tone: "info",
             });
           });
@@ -486,9 +501,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
         }
         queueMicrotask(() => {
           notifyExpSummary(
-            `Study Hub ${stars}★ Reward`,
+            tt.studyHubRewardSource(stars),
             result.summary!,
-            result.streakAwarded ? "⭐ Study Hub Streak +1" : `Upgraded to ${stars}/5 Stars`
+            result.streakAwarded
+              ? tt.studyHubStreakNote
+              : tt.upgradedToStarsNote(stars)
           );
         });
         return result.state;

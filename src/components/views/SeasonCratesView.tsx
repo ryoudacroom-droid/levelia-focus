@@ -42,13 +42,8 @@ import {
 import { fetchFirstTrialOpen } from "@/lib/storage";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
 import type { CrateDropResult, ExclusiveGroup, ItemSlot } from "@/types/game";
-
-const SLOT_TABS: Array<{ id: ItemSlot; label: string; Icon: typeof Tag }> = [
-  { id: "title", label: "Titles", Icon: Tag },
-  { id: "frame", label: "Avatar Frames", Icon: Shield },
-  { id: "nameColor", label: "Name Colors", Icon: Palette },
-];
 
 const MILESTONE_LIST = [25, 50, 75, 100];
 
@@ -76,6 +71,13 @@ export function SeasonCratesView() {
     equipCosmetic,
   } = useGameStore();
   const { accountBadges } = useAuth();
+  const { t } = useLanguage();
+
+  const slotTabs: Array<{ id: ItemSlot; label: string; Icon: typeof Tag }> = [
+    { id: "title", label: t.seasonCrates.tabTitles, Icon: Tag },
+    { id: "frame", label: t.seasonCrates.tabFrames, Icon: Shield },
+    { id: "nameColor", label: t.seasonCrates.tabColors, Icon: Palette },
+  ];
 
   const [activeSlot, setActiveSlot] = useState<ItemSlot>("title");
   const [recentDrop, setRecentDrop] = useState<CrateDropResult | null>(null);
@@ -183,27 +185,26 @@ export function SeasonCratesView() {
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-400/40 bg-purple-500/15 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-purple-200">
               <Zap className="h-3.5 w-3.5" />
-              Season #{state.season.number} • 2x EXP
+              {t.seasonCrates.seasonBadge(state.season.number)}
             </span>
             <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-slate-100 sm:text-3xl">
-              Season &amp; Crates
+              {t.seasonCrates.title}
             </h1>
             <p className="mt-1 text-xs text-slate-400 sm:text-sm">
-              Every Season Level-Up drops 1 Season Crate. Levels 25, 50, 75, and
-              100 award a{" "}
+              {t.seasonCrates.subtitlePrefix}{" "}
               <span className="font-semibold text-amber-300">
-                Golden Milestone Crate
+                {t.seasonCrates.goldenMilestoneHighlight}
               </span>
-              .
+              {t.seasonCrates.subtitleSuffix}
             </p>
           </div>
 
-          <div className="rounded-xl border border-purple-400/35 bg-slate-950/70 px-4 py-3 text-right">
+          <div className="rounded-xl border border-purple-400/35 bg-slate-950/70 px-4 py-3 text-end">
             <p className="flex items-center justify-end gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-purple-300">
               <Clock className="h-3.5 w-3.5" />
-              Weekly Reset In
+              {t.seasonCrates.weeklyResetIn}
             </p>
-            <p className="mt-1 font-mono text-lg font-bold text-slate-100 sm:text-xl">
+            <p dir="ltr" className="mt-1 font-mono text-lg font-bold text-slate-100 sm:text-xl">
               {countdown.formatted}
             </p>
           </div>
@@ -214,15 +215,17 @@ export function SeasonCratesView() {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div className="flex items-baseline gap-2">
               <span className="font-mono text-xl font-bold text-slate-100">
-                Season Lv. {state.season.level}
+                {t.seasonCrates.seasonLv(state.season.level)}
               </span>
-              <span className="font-mono text-xs text-slate-500">
+              <span dir="ltr" className="font-mono text-xs text-slate-500">
                 / {MAX_LEVEL}
               </span>
             </div>
             <span className="font-mono text-xs text-purple-300">
-              {state.season.exp} / {EXP_PER_LEVEL} EXP ({Math.round(seasonLevelPct)}
-              %) • {state.season.totalExp} total SZN EXP
+              <span dir="ltr">
+                {state.season.exp} / {EXP_PER_LEVEL} EXP ({Math.round(seasonLevelPct)}%)
+              </span>{" "}
+              • {t.seasonCrates.totalSznExp(state.season.totalExp)}
             </span>
           </div>
 
@@ -271,11 +274,14 @@ export function SeasonCratesView() {
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-100 sm:text-lg">
-                Unopened Crates Queue
+                {t.seasonCrates.queueTitle}
               </h2>
               <p className="text-xs text-slate-400">
-                {state.unopenedCrates.length} waiting ({normalCrateCount} Normal
-                • {goldenCrateCount} Golden)
+                {t.seasonCrates.queueSubtitle(
+                  state.unopenedCrates.length,
+                  normalCrateCount,
+                  goldenCrateCount
+                )}
               </p>
             </div>
           </div>
@@ -288,7 +294,7 @@ export function SeasonCratesView() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 px-4 py-2 text-xs font-bold text-slate-950 shadow-[0_0_20px_-4px_rgba(56,189,248,0.6)] transition hover:from-sky-300 hover:to-cyan-200"
               >
                 <PackageOpen className="h-4 w-4" />
-                Open Next Crate
+                {t.seasonCrates.openNext}
               </button>
               <button
                 type="button"
@@ -296,7 +302,7 @@ export function SeasonCratesView() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/60 bg-amber-500/20 px-4 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-500/30"
               >
                 <Sparkles className="h-4 w-4" />
-                Open All ({state.unopenedCrates.length})
+                {t.seasonCrates.openAll(state.unopenedCrates.length)}
               </button>
             </div>
           )}
@@ -315,8 +321,8 @@ export function SeasonCratesView() {
             <button
               type="button"
               onClick={() => setRecentDrop(null)}
-              aria-label="Close reveal"
-              className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-400 hover:bg-slate-900/60 hover:text-slate-100"
+              aria-label={t.common.close}
+              className="absolute end-3 top-3 rounded-lg p-1.5 text-slate-400 hover:bg-slate-900/60 hover:text-slate-100"
             >
               <X className="h-4 w-4" />
             </button>
@@ -329,20 +335,20 @@ export function SeasonCratesView() {
                       RARITY_CONFIG[recentDrop.item.rarity].badgeClass
                     }`}
                   >
-                    {RARITY_CONFIG[recentDrop.item.rarity].label}
+                    {t.seasonCrates.rarities[recentDrop.item.rarity]}
                   </span>
                   <span className="text-xs text-slate-400">
                     {recentDrop.crate.type === "golden"
-                      ? `Golden Crate (Lv. ${recentDrop.crate.sourceLevel})`
-                      : `Season Crate (Lv. ${recentDrop.crate.sourceLevel})`}
+                      ? t.seasonCrates.goldenCrateLv(recentDrop.crate.sourceLevel)
+                      : t.seasonCrates.seasonCrateLv(recentDrop.crate.sourceLevel)}
                   </span>
                   {recentDrop.isDuplicate ? (
                     <span className="rounded-full bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-slate-300">
-                      Duplicate
+                      {t.common.duplicate}
                     </span>
                   ) : (
                     <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-                      NEW!
+                      {t.common.newBadge}
                     </span>
                   )}
                 </div>
@@ -365,7 +371,7 @@ export function SeasonCratesView() {
                 {isEquipped(recentDrop.item.id, recentDrop.item.slot) ? (
                   <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-4 py-2 text-xs font-bold text-emerald-300">
                     <Check className="h-4 w-4" />
-                    Equipped
+                    {t.seasonCrates.equipped}
                   </span>
                 ) : (
                   <button
@@ -375,7 +381,7 @@ export function SeasonCratesView() {
                     }
                     className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-white"
                   >
-                    Equip Now
+                    {t.seasonCrates.equipNow}
                   </button>
                 )}
               </div>
@@ -388,18 +394,18 @@ export function SeasonCratesView() {
           <div className="animate-float-in mt-5 rounded-2xl border border-purple-400/45 bg-slate-950/75 p-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-100">
-                Opened {haulDrops.length} Crates — Loot Haul
+                {t.seasonCrates.haulTitle(haulDrops.length)}
               </h3>
               <button
                 type="button"
                 onClick={() => setHaulDrops(null)}
                 className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
-                aria-label="Close haul summary"
+                aria-label={t.common.close}
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="mt-3 grid max-h-60 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-3 grid max-h-60 gap-2 overflow-y-auto pe-1 sm:grid-cols-2 lg:grid-cols-3">
               {haulDrops.map((drop) => {
                 const rarityMeta = RARITY_CONFIG[drop.item.rarity];
                 const equipped = isEquipped(drop.item.id, drop.item.slot);
@@ -415,8 +421,8 @@ export function SeasonCratesView() {
                         {drop.item.name}
                       </p>
                       <p className="text-[10px] text-slate-400">
-                        {rarityMeta.label} •{" "}
-                        {drop.isDuplicate ? "Dup" : "NEW"}
+                        {t.seasonCrates.rarities[drop.item.rarity]} •{" "}
+                        {drop.isDuplicate ? t.common.dupShort : t.common.newBadge}
                       </p>
                     </div>
                     <button
@@ -431,7 +437,7 @@ export function SeasonCratesView() {
                           : "bg-slate-800 text-slate-200 hover:bg-slate-700"
                       }`}
                     >
-                      {equipped ? "On" : "Equip"}
+                      {equipped ? t.seasonCrates.equippedShort : t.seasonCrates.equip}
                     </button>
                   </div>
                 );
@@ -445,11 +451,10 @@ export function SeasonCratesView() {
           <div className="mt-5 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-700/80 bg-slate-950/35 px-4 py-10 text-center">
             <Gift className="h-9 w-9 text-slate-600" />
             <p className="mt-2 text-sm font-medium text-slate-400">
-              No unopened crates in your queue
+              {t.seasonCrates.noCratesTitle}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Earn Season EXP (2x rate!) from Pomodoro sessions, Daily Tasks, or
-              Study Hub Stars to level up and receive crates.
+              {t.seasonCrates.noCratesBody}
             </p>
           </div>
         ) : (
@@ -486,10 +491,10 @@ export function SeasonCratesView() {
                       isGolden ? "text-amber-200" : "text-slate-200"
                     }`}
                   >
-                    {isGolden ? "Golden Crate" : "Season Crate"}
+                    {isGolden ? t.seasonCrates.goldenCrate : t.seasonCrates.seasonCrate}
                   </span>
                   <span className="mt-0.5 font-mono text-[10px] text-slate-400">
-                    Lv. {crate.sourceLevel} Reward
+                    {t.seasonCrates.lvReward(crate.sourceLevel)}
                   </span>
                 </button>
               );
@@ -500,7 +505,9 @@ export function SeasonCratesView() {
         {/* Drop Odds Legend */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-4 text-[11px] text-slate-400">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="font-semibold text-slate-300">Normal Odds:</span>
+            <span className="font-semibold text-slate-300">
+              {t.seasonCrates.normalOdds}
+            </span>
             {RARITY_ORDER.slice()
               .reverse()
               .map((r) => (
@@ -509,16 +516,16 @@ export function SeasonCratesView() {
                     className={`h-2 w-2 rounded-full ${RARITY_CONFIG[r].dotClass}`}
                   />
                   <span className={RARITY_CONFIG[r].textClass}>
-                    {RARITY_CONFIG[r].label}
+                    {t.seasonCrates.rarities[r]}
                   </span>
-                  <span className="font-mono text-slate-500">
+                  <span dir="ltr" className="font-mono text-slate-500">
                     {RARITY_CONFIG[r].normalWeight}%
                   </span>
                 </span>
               ))}
           </div>
           <span className="font-mono text-amber-300/90">
-            Golden: 75% Epic • 25% Legendary • Exclusives never drop
+            {t.seasonCrates.goldenOddsNote}
           </span>
         </div>
       </section>
@@ -529,14 +536,13 @@ export function SeasonCratesView() {
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-500/15 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200">
               <Crown className="h-3.5 w-3.5" />
-              Exclusive &amp; Prestige • Never in Crates
+              {t.seasonCrates.exclusiveBadge}
             </span>
             <h2 className="mt-2.5 text-lg font-extrabold text-slate-100 sm:text-xl">
-              Exclusive Cosmetic Trios
+              {t.seasonCrates.exclusiveTitle}
             </h2>
             <p className="mt-0.5 text-xs text-slate-400">
-              Each trio includes a matching Title, Avatar Frame, and Name Color.
-              Locked trios remain visible for everyone to preview.
+              {t.seasonCrates.exclusiveSubtitle}
             </p>
           </div>
         </div>
@@ -544,6 +550,7 @@ export function SeasonCratesView() {
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {EXCLUSIVE_TRIOS.map((trio) => {
             const TrioIcon = getTrioIcon(trio.group);
+            const trioCopy = t.seasonCrates.trios[trio.group];
             const unlocked = isExclusiveGroupUnlocked(trio.group, accountBadges);
             const isTop3 = trio.group === "top3";
             const isFirstTrial = trio.group === "firstTrial";
@@ -581,19 +588,19 @@ export function SeasonCratesView() {
                           {trio.name}
                         </h3>
                         <p className="text-[11px] text-slate-400">
-                          {trio.tagline}
+                          {trioCopy.tagline}
                         </p>
                       </div>
                     </div>
 
                     {unlocked ? (
                       <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-300">
-                        Unlocked
+                        {t.common.unlocked}
                       </span>
                     ) : (
                       <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-600/80 bg-slate-950/80 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-slate-400">
                         <Lock className="h-3 w-3" />
-                        Locked
+                        {t.common.locked}
                       </span>
                     )}
                   </div>
@@ -634,14 +641,19 @@ export function SeasonCratesView() {
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                         <span className="font-semibold text-amber-200">
                           {accountBadges.top3Finishes > 0
-                            ? `Your Tier: ${userTop3Tier.tierLabel} (${accountBadges.top3Finishes} finishes)`
-                            : `Previewing: ${activePreviewTop3Tier.tierLabel}`}
+                            ? t.seasonCrates.yourTier(
+                                userTop3Tier.tierLabel,
+                                accountBadges.top3Finishes
+                              )
+                            : t.seasonCrates.previewing(activePreviewTop3Tier.tierLabel)}
                         </span>
                         {accountBadges.top3Finishes > 0 &&
                           userTop3Tier.nextThreshold !== null && (
                             <span className="font-mono text-[10px] text-slate-400">
-                              {accountBadges.top3Finishes}/
-                              {userTop3Tier.nextThreshold} to next tier
+                              {t.seasonCrates.toNextTier(
+                                accountBadges.top3Finishes,
+                                userTop3Tier.nextThreshold
+                              )}
                             </span>
                           )}
                       </div>
@@ -680,9 +692,9 @@ export function SeasonCratesView() {
                   {/* Trio Pieces Summary */}
                   <div className="mt-3 grid grid-cols-3 gap-2 text-[10px]">
                     {[
-                      { label: "Title", item: titleItem, slot: "title" as const, on: titleOn },
-                      { label: "Frame", item: frameItem, slot: "frame" as const, on: frameOn },
-                      { label: "Color", item: colorItem, slot: "nameColor" as const, on: colorOn },
+                      { label: t.seasonCrates.slotTitle, item: titleItem, slot: "title" as const, on: titleOn },
+                      { label: t.seasonCrates.slotFrame, item: frameItem, slot: "frame" as const, on: frameOn },
+                      { label: t.seasonCrates.slotColor, item: colorItem, slot: "nameColor" as const, on: colorOn },
                     ].map(({ label, item, slot, on }) => (
                       <button
                         key={slot}
@@ -691,7 +703,7 @@ export function SeasonCratesView() {
                         onClick={() =>
                           item && equipCosmetic(on ? null : item.id, slot)
                         }
-                        className={`rounded-lg border px-2 py-2 text-left transition disabled:cursor-not-allowed ${
+                        className={`rounded-lg border px-2 py-2 text-start transition disabled:cursor-not-allowed ${
                           unlocked
                             ? on
                               ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200"
@@ -725,15 +737,17 @@ export function SeasonCratesView() {
                           : "bg-slate-100 text-slate-950 hover:bg-white"
                       }`}
                     >
-                      {fullTrioOn ? "Full Trio Equipped ✓" : "Equip Full Trio"}
+                      {fullTrioOn
+                        ? t.seasonCrates.fullTrioEquipped
+                        : t.seasonCrates.equipFullTrio}
                     </button>
                   ) : (
                     <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-slate-700/80 bg-slate-950/80 px-3 py-2 text-center text-[11px] font-semibold text-slate-300">
                       <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                      <span>{trio.unlockCondition}</span>
+                      <span>{trioCopy.unlockCondition}</span>
                       {isFirstTrial && !firstTrialOpen && (
                         <span className="rounded-full border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-rose-300">
-                          Event Closed
+                          {t.seasonCrates.eventClosed}
                         </span>
                       )}
                     </div>
@@ -750,11 +764,10 @@ export function SeasonCratesView() {
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h2 className="text-base font-bold text-slate-100 sm:text-lg">
-              Crate Wardrobe
+              {t.seasonCrates.wardrobeTitle}
             </h2>
             <p className="text-xs text-slate-400">
-              Equipped cosmetics immediately style your Character Card and Live
-              Leaderboard row. ({totalOwnedCount} unlocked from crates)
+              {t.seasonCrates.wardrobeSubtitle(totalOwnedCount)}
             </p>
           </div>
 
@@ -800,7 +813,7 @@ export function SeasonCratesView() {
 
         {/* Slot Tabs */}
         <div className="mt-5 flex flex-wrap gap-2 border-b border-slate-800/80 pb-3">
-          {SLOT_TABS.map(({ id, label, Icon }) => {
+          {slotTabs.map(({ id, label, Icon }) => {
             const active = activeSlot === id;
             return (
               <button
@@ -844,7 +857,7 @@ export function SeasonCratesView() {
                     <span
                       className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${rarityMeta.badgeClass}`}
                     >
-                      {rarityMeta.label}
+                      {t.seasonCrates.rarities[item.rarity]}
                     </span>
                     {owned ? (
                       entry.count > 1 ? (
@@ -897,11 +910,11 @@ export function SeasonCratesView() {
                           : "bg-slate-800/90 text-slate-100 hover:bg-sky-500/25 hover:text-sky-100"
                       }`}
                     >
-                      {equipped ? "Equipped ✓" : "Equip"}
+                      {equipped ? `${t.seasonCrates.equipped} ✓` : t.seasonCrates.equip}
                     </button>
                   ) : (
                     <div className="rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-1.5 text-center text-[11px] font-medium text-slate-500">
-                      Locked • Open Season Crates
+                      {t.seasonCrates.lockedCrateHint}
                     </div>
                   )}
                 </div>

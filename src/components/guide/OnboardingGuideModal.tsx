@@ -23,11 +23,11 @@ import {
   Zap,
 } from "lucide-react";
 
+import { useLanguage } from "@/store/useLanguageStore";
+
 export const ONBOARDING_SEEN_KEY = "levelia_focus_onboarding_seen";
-const GUIDE_LANG_KEY = "levelia_focus_guide_lang";
 
 export type GuideModalMode = "closed" | "tour" | "guide";
-type Lang = "en" | "ar";
 type GuideTabId =
   | "pomodoro"
   | "matrix"
@@ -69,33 +69,12 @@ export function OnboardingGuideModal({
   onClose,
   onSwitchMode,
 }: OnboardingGuideModalProps) {
-  const [lang, setLang] = useState<Lang>("en");
+  const { lang, setLang, isAr, dir } = useLanguage();
   const [step, setStep] = useState(0);
   const [activeTab, setActiveTab] = useState<GuideTabId>("pomodoro");
 
-  const isAr = lang === "ar";
-  const dir = isAr ? "rtl" : "ltr";
-
-  useEffect(() => {
-    queueMicrotask(() => {
-      try {
-        const saved = window.localStorage.getItem(GUIDE_LANG_KEY);
-        if (saved === "ar" || saved === "en") {
-          setLang(saved);
-        }
-      } catch {
-        // Ignore storage errors
-      }
-    });
-  }, []);
-
-  const handleLangChange = (next: Lang) => {
+  const handleLangChange = (next: "en" | "ar") => {
     setLang(next);
-    try {
-      window.localStorage.setItem(GUIDE_LANG_KEY, next);
-    } catch {
-      // Ignore storage errors
-    }
   };
 
   const markTourSeen = () => {
@@ -170,7 +149,7 @@ export function OnboardingGuideModal({
           points: [
             "أضف كل مهمة مع عدد جلسات البومودورو المتوقعة لإنجازها.",
             "بدّل بحرية بين عرض القائمة (List) ومصفوفة 2×2 (Matrix).",
-            "صنّف مهامك باستخدام الوسوم: #DoNow (عاجل ومهم)، #DoNext (مهم غير عاجل)، #Quick (سريع)، و #IfFree (اختياري).",
+            "صنّف مهامك باستخدام الوسوم: #دلوقتي (عاجل ومهم)، #الخطوة_الجاية (مهم غير عاجل)، #سريع، و #لو_فضيت (اختياري).",
           ],
           accent: "border-cyan-400/40 bg-cyan-500/10 text-cyan-300",
           Icon: LayoutGrid,
@@ -181,8 +160,8 @@ export function OnboardingGuideModal({
           title: "نجوم اليوم (0★–5★) وبنك نصف النجمة",
           subtitle: "مهامك الأساسية هي التي ترفع نجومك اليومية",
           points: [
-            "أضف 3 مهام أساسية أو أكثر (#DoNow / #DoNext / #Quick) لفتح ما يصل إلى 5★ (مهمة واحدة = 1★، مهمتان = 3★).",
-            "مهام #IfFree لا تخصم من نجومك أبداً، وفي الأيام التي تضم #IfFree فقط يكون الحد الأقصى 1★.",
+            "أضف 3 مهام أساسية أو أكثر (#دلوقتي / #الخطوة_الجاية / #سريع) لفتح ما يصل إلى 5★ (مهمة واحدة = 1★، مهمتان = 3★).",
+            "مهام #لو_فضيت لا تخصم من نجومك أبداً، وفي الأيام التي تضم #لو_فضيت فقط يكون الحد الأقصى 1★.",
             "أي نصف نجمة (0.5★) متبقية تُحفظ تلقائياً في البنك وتُدمج مع نصف النجمة التالية لتصبح +1★ كاملة!",
           ],
           accent: "border-amber-400/40 bg-amber-500/10 text-amber-300",
@@ -285,7 +264,7 @@ export function OnboardingGuideModal({
             : "text-slate-400 hover:text-slate-200"
         }`}
       >
-        العربية
+        عربي
       </button>
     </div>
   );
@@ -610,10 +589,10 @@ export function OnboardingGuideModal({
                 <div className="rounded-xl border border-rose-500/35 bg-rose-950/15 p-3.5">
                   <div className="flex items-center gap-2">
                     <span className="rounded-full border border-rose-400/50 bg-rose-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-200">
-                      #DoNow
+                      {isAr ? "#دلوقتي" : "#DoNow"}
                     </span>
                     <span className="font-bold text-rose-200">
-                      {isAr ? "Q1 — افعل الآن" : "Q1 — Do Now"}
+                      {isAr ? "Q1 — دلوقتي" : "Q1 — Do Now"}
                     </span>
                   </div>
                   <p className="mt-1.5 text-xs text-slate-300">
@@ -626,10 +605,10 @@ export function OnboardingGuideModal({
                 <div className="rounded-xl border border-cyan-500/35 bg-cyan-950/15 p-3.5">
                   <div className="flex items-center gap-2">
                     <span className="rounded-full border border-cyan-400/50 bg-cyan-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-200">
-                      #DoNext
+                      {isAr ? "#الخطوة_الجاية" : "#DoNext"}
                     </span>
                     <span className="font-bold text-cyan-200">
-                      {isAr ? "Q2 — التالي" : "Q2 — Do Next"}
+                      {isAr ? "Q2 — الخطوة الجاية" : "Q2 — Do Next"}
                     </span>
                   </div>
                   <p className="mt-1.5 text-xs text-slate-300">
@@ -642,7 +621,7 @@ export function OnboardingGuideModal({
                 <div className="rounded-xl border border-amber-500/35 bg-amber-950/15 p-3.5">
                   <div className="flex items-center gap-2">
                     <span className="rounded-full border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-                      #Quick
+                      {isAr ? "#سريع" : "#Quick"}
                     </span>
                     <span className="font-bold text-amber-200">
                       {isAr ? "Q3 — سريع" : "Q3 — Quick"}
@@ -658,10 +637,10 @@ export function OnboardingGuideModal({
                 <div className="rounded-xl border border-slate-600/50 bg-slate-900/55 p-3.5">
                   <div className="flex items-center gap-2">
                     <span className="rounded-full border border-slate-500/50 bg-slate-800 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200">
-                      #IfFree
+                      {isAr ? "#لو_فضيت" : "#IfFree"}
                     </span>
                     <span className="font-bold text-slate-200">
-                      {isAr ? "Q4 — إن كنت متفرغاً" : "Q4 — If Free"}
+                      {isAr ? "Q4 — لو فضيت" : "Q4 — If Free"}
                     </span>
                   </div>
                   <p className="mt-1.5 text-xs text-slate-300">
@@ -720,10 +699,10 @@ export function OnboardingGuideModal({
               {/* #IfFree Rule Callout */}
               <div className="rounded-xl border border-slate-600/50 bg-slate-900/60 p-3.5 text-xs text-slate-300">
                 <span className="font-bold text-slate-100">
-                  {isAr ? "قاعدة #IfFree: " : "#IfFree Rule: "}
+                  {isAr ? "قاعدة #لو_فضيت: " : "#IfFree Rule: "}
                 </span>
                 {isAr
-                  ? "إذا كان لديك أي مهمة أساسية (#DoNow / #DoNext / #Quick)، يتم تجاهل #IfFree تماماً في حساب النجوم حتى لا تنقصك. وإذا كان يومك يحتوي على #IfFree فقط، يُقفل الحد الأقصى عند 1★ بمجرد إنهاء مهمة واحدة."
+                  ? "إذا كان لديك أي مهمة أساسية (#دلوقتي / #الخطوة_الجاية / #سريع)، يتم تجاهل #لو_فضيت تماماً في حساب النجوم حتى لا تنقصك. وإذا كان يومك يحتوي على #لو_فضيت فقط، يُقفل الحد الأقصى عند 1★ بمجرد إنهاء مهمة واحدة."
                   : "When any core task exists, #IfFree tasks are completely excluded from both the numerator and denominator. On an #IfFree-only day, completing 1+ task earns 1★ max."}
               </div>
 

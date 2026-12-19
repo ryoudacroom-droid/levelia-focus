@@ -13,6 +13,10 @@
   --foreground: #f1f5f9;
 }
 
+html[lang="ar"] {
+  --font-sans: var(--font-cairo), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
 body {
   background-color: #060913;
   background-image:

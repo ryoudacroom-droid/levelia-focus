@@ -20,6 +20,7 @@ import {
 } from "@/lib/study-prompts";
 import { parseAndValidateStudyJson } from "@/lib/study-validation";
 import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
 import type { StudyFileRecord, StudySection } from "@/types/study";
 
@@ -41,6 +42,7 @@ export function ImportPromptModal({
   onImported,
 }: ImportPromptModalProps) {
   const { pushToast } = useGameStore();
+  const { t } = useLanguage();
   const { hubState, createFolder, importStudyJson } = useStudyHub();
 
   const [tab, setTab] = useState<"import" | "prompts">(initialTab);
@@ -167,17 +169,17 @@ export function ImportPromptModal({
             </div>
             <div>
               <h2 className="text-base font-extrabold text-slate-100">
-                Import / Adjust Prompt
+                {t.studyHub.modalTitle}
               </h2>
               <p className="text-xs text-slate-400">
-                Upload strict JSON packs or copy AI prompts to convert any PDF.
+                {t.studyHub.modalSubtitle}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={t.common.close}
             className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
           >
             <X className="h-5 w-5" />
@@ -196,7 +198,7 @@ export function ImportPromptModal({
             }`}
           >
             <Upload className="h-3.5 w-3.5" />
-            Import JSON
+            {t.studyHub.tabImport}
           </button>
           <button
             type="button"
@@ -208,7 +210,7 @@ export function ImportPromptModal({
             }`}
           >
             <Copy className="h-3.5 w-3.5" />
-            Copy Adjust Prompt
+            {t.studyHub.tabPrompts}
           </button>
         </div>
 
@@ -232,10 +234,10 @@ export function ImportPromptModal({
               >
                 <Upload className="h-7 w-7 text-sky-400" />
                 <p className="mt-2 text-sm font-semibold text-slate-200">
-                  Drop a `.json` pack here or browse
+                  {t.studyHub.dropHint}
                 </p>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Supports both MCQ Packs (`type: &quot;mcq&quot;`) and Study Material (`type: &quot;study&quot;`)
+                  {t.studyHub.dropSubHint}
                 </p>
                 <input
                   ref={fileInputRef}
@@ -249,7 +251,7 @@ export function ImportPromptModal({
                   onClick={() => fileInputRef.current?.click()}
                   className="mt-3 rounded-lg border border-sky-400/50 bg-sky-500/15 px-3.5 py-1.5 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/25"
                 >
-                  Choose .json File
+                  {t.studyHub.chooseJson}
                 </button>
               </div>
 
@@ -260,7 +262,7 @@ export function ImportPromptModal({
                     htmlFor="study-json-input"
                     className="text-xs font-semibold text-slate-300"
                   >
-                    Or Paste JSON Directly
+                    {t.studyHub.orPaste}
                   </label>
                   {rawJson && (
                     <button
@@ -271,12 +273,13 @@ export function ImportPromptModal({
                       }}
                       className="text-[11px] text-slate-500 hover:text-slate-300"
                     >
-                      Clear
+                      {t.studyHub.clear}
                     </button>
                   )}
                 </div>
                 <textarea
                   id="study-json-input"
+                  dir="ltr"
                   value={rawJson}
                   onChange={(e) => {
                     setRawJson(e.target.value);
@@ -284,7 +287,7 @@ export function ImportPromptModal({
                   }}
                   rows={7}
                   placeholder='{ "type": "mcq", "title": "...", "questions": [ ... ] }'
-                  className="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 p-3 font-mono text-xs text-slate-200 placeholder:text-slate-600 outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-500/20"
+                  className="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 p-3 text-start font-mono text-xs text-slate-200 placeholder:text-slate-600 outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-500/20"
                 />
               </div>
 
@@ -294,13 +297,18 @@ export function ImportPromptModal({
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                   <div>
                     <p className="font-bold">
-                      Valid {preview.data.type === "mcq" ? "MCQ Pack" : "Study Material"}{" "}
-                      Detected: &quot;{preview.data.title}&quot;
+                      {t.studyHub.validDetected(
+                        preview.data.type === "mcq",
+                        preview.data.title
+                      )}
                     </p>
                     <p className="mt-0.5 text-emerald-300/80">
-                      {preview.data.type === "mcq"
-                        ? `${preview.data.questions.length} questions ready to import into MCQs Hub.`
-                        : `${preview.data.pages.length} pages ready to import into Study Material Hub.`}
+                      {t.studyHub.validCount(
+                        preview.data.type === "mcq",
+                        preview.data.type === "mcq"
+                          ? preview.data.questions.length
+                          : preview.data.pages.length
+                      )}
                     </p>
                   </div>
                 </div>
@@ -310,9 +318,9 @@ export function ImportPromptModal({
                 <div className="rounded-xl border border-rose-400/55 bg-rose-500/10 p-3 text-xs text-rose-200">
                   <p className="flex items-center gap-1.5 font-bold text-rose-300">
                     <AlertCircle className="h-4 w-4 shrink-0" />
-                    Validation Errors
+                    {t.studyHub.validationErrors}
                   </p>
-                  <ul className="mt-1.5 list-disc space-y-1 pl-5 text-rose-200/90">
+                  <ul className="mt-1.5 list-disc space-y-1 ps-5 text-rose-200/90" dir="ltr">
                     {(submitErrors.length > 0
                       ? submitErrors
                       : preview && !preview.ok
@@ -333,8 +341,7 @@ export function ImportPromptModal({
                       htmlFor="target-folder-select"
                       className="text-xs font-semibold text-slate-300"
                     >
-                      Target Folder (
-                      {targetSection === "mcq" ? "MCQs Hub" : "Study Hub"})
+                      {t.studyHub.targetFolder(targetSection === "mcq")}
                     </label>
                     <button
                       type="button"
@@ -342,7 +349,7 @@ export function ImportPromptModal({
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-300 hover:text-sky-200"
                     >
                       <FolderPlus className="h-3 w-3" />
-                      New
+                      {t.studyHub.newBtn}
                     </button>
                   </div>
 
@@ -352,7 +359,7 @@ export function ImportPromptModal({
                         type="text"
                         value={newFolderName}
                         onChange={(e) => setNewFolderName(e.target.value)}
-                        placeholder="Folder name..."
+                        placeholder={t.studyHub.folderPlaceholder}
                         className="min-w-0 flex-1 rounded-lg border border-sky-400/50 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100 outline-none"
                       />
                       <button
@@ -360,7 +367,7 @@ export function ImportPromptModal({
                         onClick={handleCreateInlineFolder}
                         className="rounded-lg bg-sky-500/20 px-2.5 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/30"
                       >
-                        Add
+                        {t.studyHub.addBtn}
                       </button>
                     </div>
                   ) : (
@@ -376,7 +383,7 @@ export function ImportPromptModal({
                         </option>
                       ))}
                       {matchingFolders.length === 0 && (
-                        <option value="">Part 1 (auto-created)</option>
+                        <option value="">{t.studyHub.autoCreatedFolder}</option>
                       )}
                     </select>
                   )}
@@ -391,10 +398,10 @@ export function ImportPromptModal({
                   />
                   <div>
                     <p className="text-xs font-bold text-slate-200">
-                      Set as Today&apos;s Target
+                      {t.studyHub.setTodayTitle}
                     </p>
                     <p className="text-[10px] text-slate-400">
-                      Counts toward today&apos;s 0–5★ meter
+                      {t.studyHub.setTodaySubtitle}
                     </p>
                   </div>
                 </label>
@@ -408,7 +415,7 @@ export function ImportPromptModal({
                   <div className="flex items-center gap-2">
                     <ListChecks className="h-4 w-4 text-sky-400" />
                     <h3 className="text-sm font-bold text-sky-200">
-                      MCQ Pack JSON Prompt
+                      {t.studyHub.mcqPromptTitle}
                     </h3>
                   </div>
                   <button
@@ -423,17 +430,20 @@ export function ImportPromptModal({
                     {copiedKey === "mcq" ? (
                       <>
                         <ClipboardCheck className="h-3.5 w-3.5" />
-                        Copied ✓
+                        {t.studyHub.copied}
                       </>
                     ) : (
                       <>
                         <Copy className="h-3.5 w-3.5" />
-                        Copy Prompt
+                        {t.studyHub.copyPrompt}
                       </>
                     )}
                   </button>
                 </div>
-                <pre className="mt-3 max-h-48 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap">
+                <pre
+                  dir="ltr"
+                  className="mt-3 max-h-48 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-start font-mono text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap"
+                >
                   {MCQ_ADJUST_PROMPT}
                 </pre>
               </div>
@@ -444,7 +454,7 @@ export function ImportPromptModal({
                   <div className="flex items-center gap-2">
                     <BookOpen className="h-4 w-4 text-purple-400" />
                     <h3 className="text-sm font-bold text-purple-200">
-                      Study Material JSON Prompt
+                      {t.studyHub.studyPromptTitle}
                     </h3>
                   </div>
                   <button
@@ -459,17 +469,20 @@ export function ImportPromptModal({
                     {copiedKey === "study" ? (
                       <>
                         <ClipboardCheck className="h-3.5 w-3.5" />
-                        Copied ✓
+                        {t.studyHub.copied}
                       </>
                     ) : (
                       <>
                         <Copy className="h-3.5 w-3.5" />
-                        Copy Prompt
+                        {t.studyHub.copyPrompt}
                       </>
                     )}
                   </button>
                 </div>
-                <pre className="mt-3 max-h-48 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap">
+                <pre
+                  dir="ltr"
+                  className="mt-3 max-h-48 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-start font-mono text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap"
+                >
                   {STUDY_MATERIAL_ADJUST_PROMPT}
                 </pre>
               </div>
@@ -484,7 +497,7 @@ export function ImportPromptModal({
             onClick={onClose}
             className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-300 transition hover:text-slate-100"
           >
-            Close
+            {t.common.close}
           </button>
           {tab === "import" && (
             <button
@@ -494,7 +507,7 @@ export function ImportPromptModal({
               className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 px-5 py-2 text-xs font-bold text-slate-950 shadow-[0_0_20px_-4px_rgba(56,189,248,0.6)] transition hover:from-sky-300 hover:to-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Check className="h-4 w-4" />
-              Import Pack
+              {t.studyHub.importPack}
             </button>
           )}
         </div>

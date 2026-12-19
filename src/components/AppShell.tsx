@@ -35,51 +35,15 @@ import { toRoman } from "@/lib/rarity";
 import { DAILY_GENERAL_EXP_CAP } from "@/lib/rpg-engine";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
 import type { NavView } from "@/types/game";
-
-const NAV_ITEMS: Array<{
-  id: NavView;
-  label: string;
-  shortLabel: string;
-  Icon: typeof LayoutDashboard;
-}> = [
-  {
-    id: "dashboard",
-    label: "Dashboard",
-    shortLabel: "Home",
-    Icon: LayoutDashboard,
-  },
-  {
-    id: "study-hub",
-    label: "Study Hub",
-    shortLabel: "Study",
-    Icon: BookOpen,
-  },
-  {
-    id: "season-crates",
-    label: "Season & Crates",
-    shortLabel: "Crates",
-    Icon: Gift,
-  },
-  {
-    id: "leaderboard",
-    label: "Leaderboard",
-    shortLabel: "Ranks",
-    Icon: Trophy,
-  },
-  {
-    id: "streak-history",
-    label: "Streak History",
-    shortLabel: "History",
-    Icon: History,
-  },
-];
 
 export function AppShell() {
   const [activeView, setActiveView] = useState<NavView>("dashboard");
   const [guideModalMode, setGuideModalMode] = useState<GuideModalMode>("closed");
   const hasCheckedOnboardingRef = useRef(false);
   const { state, isHydrated, todayLog } = useGameStore();
+  const { lang, setLang, t } = useLanguage();
   const {
     mode,
     authUsername,
@@ -91,6 +55,44 @@ export function AppShell() {
     signOut,
     triggerManualSync,
   } = useAuth();
+
+  const navItems: Array<{
+    id: NavView;
+    label: string;
+    shortLabel: string;
+    Icon: typeof LayoutDashboard;
+  }> = [
+    {
+      id: "dashboard",
+      label: t.nav.dashboard,
+      shortLabel: t.nav.dashboardShort,
+      Icon: LayoutDashboard,
+    },
+    {
+      id: "study-hub",
+      label: t.nav.studyHub,
+      shortLabel: t.nav.studyHubShort,
+      Icon: BookOpen,
+    },
+    {
+      id: "season-crates",
+      label: t.nav.seasonCrates,
+      shortLabel: t.nav.seasonCratesShort,
+      Icon: Gift,
+    },
+    {
+      id: "leaderboard",
+      label: t.nav.leaderboard,
+      shortLabel: t.nav.leaderboardShort,
+      Icon: Trophy,
+    },
+    {
+      id: "streak-history",
+      label: t.nav.streakHistory,
+      shortLabel: t.nav.streakHistoryShort,
+      Icon: History,
+    },
+  ];
 
   useEffect(() => {
     if (
@@ -117,15 +119,15 @@ export function AppShell() {
   const isOwner = mode === "authenticated" && accountBadges.role === "owner";
   const visibleNavItems = isOwner
     ? [
-        ...NAV_ITEMS,
+        ...navItems,
         {
           id: "owner-panel" as NavView,
-          label: "Owner Panel",
-          shortLabel: "Owner",
+          label: t.nav.ownerPanel,
+          shortLabel: t.nav.ownerPanelShort,
           Icon: Crown,
         },
       ]
-    : NAV_ITEMS;
+    : navItems;
 
   const crateCount = state.unopenedCrates.length;
   const activeNavMeta = visibleNavItems.find((item) => item.id === activeView);
@@ -133,8 +135,8 @@ export function AppShell() {
   const syncMeta = (() => {
     if (mode !== "authenticated" || syncStatus === "local") {
       return {
-        label: "Local Mode",
-        short: "Local",
+        label: t.nav.localMode,
+        short: t.nav.localShort,
         cls: "border-slate-700 bg-slate-900/90 text-slate-400",
         Icon: CloudOff,
         spin: false,
@@ -142,8 +144,8 @@ export function AppShell() {
     }
     if (syncStatus === "syncing" || syncStatus === "loading") {
       return {
-        label: syncStatus === "loading" ? "Loading..." : "Syncing...",
-        short: "Syncing",
+        label: syncStatus === "loading" ? t.nav.loading : t.nav.syncing,
+        short: t.nav.syncingShort,
         cls: "border-sky-400/45 bg-sky-500/15 text-sky-300",
         Icon: Loader2,
         spin: true,
@@ -151,16 +153,16 @@ export function AppShell() {
     }
     if (syncStatus === "error") {
       return {
-        label: "Sync Error",
-        short: "Error",
+        label: t.nav.syncError,
+        short: t.nav.errorShort,
         cls: "border-rose-400/50 bg-rose-500/15 text-rose-300",
         Icon: CloudOff,
         spin: false,
       };
     }
     return {
-      label: "Synced ✓",
-      short: "Synced",
+      label: t.nav.synced,
+      short: t.nav.syncedShort,
       cls: "border-emerald-400/45 bg-emerald-500/15 text-emerald-300",
       Icon: Cloud,
       spin: false,
@@ -169,10 +171,47 @@ export function AppShell() {
 
   const SyncIcon = syncMeta.Icon;
 
+  const renderLangToggle = (compact = false) => (
+    <div
+      role="group"
+      aria-label={t.nav.langToggleAria}
+      className="inline-flex shrink-0 items-center rounded-full border border-slate-700/80 bg-slate-900/90 p-0.5"
+    >
+      <button
+        type="button"
+        onClick={() => setLang("en")}
+        aria-pressed={lang === "en"}
+        className={`rounded-full font-bold transition ${
+          compact ? "px-1.5 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]"
+        } ${
+          lang === "en"
+            ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
+            : "text-slate-400 hover:text-slate-200"
+        }`}
+      >
+        EN
+      </button>
+      <button
+        type="button"
+        onClick={() => setLang("ar")}
+        aria-pressed={lang === "ar"}
+        className={`rounded-full font-bold transition ${
+          compact ? "px-1.5 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]"
+        } ${
+          lang === "ar"
+            ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
+            : "text-slate-400 hover:text-slate-200"
+        }`}
+      >
+        عربي
+      </button>
+    </div>
+  );
+
   return (
     <div className="min-h-screen lg:flex">
-      {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-slate-800/80 lg:bg-[#080d1a]/90 lg:backdrop-blur-xl">
+      {/* Desktop Left/Start Sidebar */}
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-e lg:border-slate-800/80 lg:bg-[#080d1a]/90 lg:backdrop-blur-xl">
         {/* Brand Header */}
         <div className="flex items-center gap-3 border-b border-slate-800/80 px-5 py-5">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/50 bg-gradient-to-br from-sky-500/25 via-indigo-500/20 to-purple-500/25 shadow-[0_0_20px_-4px_rgba(56,189,248,0.5)]">
@@ -183,7 +222,7 @@ export function AppShell() {
               Levelia Focus
             </p>
             <p className="font-mono text-[10px] uppercase tracking-widest text-slate-500">
-              Study RPG • Cloud
+              {t.nav.tagline}
             </p>
           </div>
         </div>
@@ -235,7 +274,7 @@ export function AppShell() {
                   <User className="h-3.5 w-3.5" />
                 </div>
                 <span className="truncate text-xs font-bold text-slate-200">
-                  {mode === "authenticated" ? authUsername : "Guest"}
+                  {mode === "authenticated" ? authUsername : t.common.guest}
                 </span>
               </div>
 
@@ -246,7 +285,7 @@ export function AppShell() {
                     ? triggerManualSync
                     : () => openAuthModal("signin")
                 }
-                title={syncError ?? "Click to sync now"}
+                title={syncError ?? t.nav.clickToSync}
                 className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold transition ${syncMeta.cls}`}
               >
                 <SyncIcon
@@ -262,8 +301,8 @@ export function AppShell() {
                 onClick={() => void signOut()}
                 className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/80 py-1.5 text-[11px] font-semibold text-slate-400 transition hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-200"
               >
-                <LogOut className="h-3 w-3" />
-                Sign Out
+                <LogOut className="h-3 w-3 rtl:rotate-180" />
+                {t.nav.signOut}
               </button>
             ) : (
               <button
@@ -271,8 +310,8 @@ export function AppShell() {
                 onClick={() => openAuthModal("signin")}
                 className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-sky-400/40 bg-sky-500/15 py-1.5 text-[11px] font-bold text-sky-200 transition hover:bg-sky-500/25"
               >
-                <LogIn className="h-3 w-3" />
-                Sign In / Cloud Sync
+                <LogIn className="h-3 w-3 rtl:rotate-180" />
+                {t.nav.signInSync}
               </button>
             )}
           </div>
@@ -282,7 +321,7 @@ export function AppShell() {
             <div className="flex items-center justify-between text-[11px]">
               <span className="flex items-center gap-1.5 font-semibold text-slate-300">
                 <Shield className="h-3.5 w-3.5 text-sky-400" />
-                Lv. {state.general.level}
+                <span dir="ltr">Lv. {state.general.level}</span>
               </span>
               {state.general.boost > 0 && (
                 <span className="inline-flex items-center gap-0.5 font-mono text-[10px] font-bold text-amber-300">
@@ -290,13 +329,13 @@ export function AppShell() {
                   {toRoman(state.general.boost)}
                 </span>
               )}
-              <span className="font-mono text-purple-300">
+              <span className="font-mono text-purple-300" dir="ltr">
                 SZN {state.season.level}
               </span>
             </div>
             <div className="mt-2.5 flex items-center justify-between font-mono text-[10px] text-slate-400">
-              <span>Daily Cap</span>
-              <span>
+              <span>{t.nav.dailyCap}</span>
+              <span dir="ltr">
                 {todayLog.generalExpEarned}/{DAILY_GENERAL_EXP_CAP}
               </span>
             </div>
@@ -327,15 +366,17 @@ export function AppShell() {
         </div>
 
         <div className="flex items-center gap-1.5">
+          {renderLangToggle(true)}
+
           <button
             type="button"
             onClick={() => setGuideModalMode("guide")}
-            aria-label="Open Levelia Focus Guide"
-            title="Guide"
+            aria-label={t.nav.openGuideAria}
+            title={t.common.guide}
             className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-bold text-slate-300 transition hover:border-sky-400/50 hover:text-sky-200"
           >
             <HelpCircle className="h-3 w-3" />
-            <span className="hidden sm:inline">Guide</span>
+            <span className="hidden sm:inline">{t.common.guide}</span>
           </button>
 
           <button
@@ -351,31 +392,34 @@ export function AppShell() {
             <SyncIcon
               className={`h-3 w-3 ${syncMeta.spin ? "animate-spin" : ""}`}
             />
-            {syncMeta.short}
+            <span className="hidden sm:inline">{syncMeta.short}</span>
           </button>
 
           {mode === "authenticated" ? (
             <button
               type="button"
               onClick={() => void signOut()}
-              aria-label="Sign out"
-              title={`Sign out (${authUsername})`}
+              aria-label={t.nav.signOut}
+              title={`${t.nav.signOut} (${authUsername})`}
               className="rounded-full border border-slate-700 bg-slate-900 p-1.5 text-slate-400 hover:text-rose-300"
             >
-              <LogOut className="h-3.5 w-3.5" />
+              <LogOut className="h-3.5 w-3.5 rtl:rotate-180" />
             </button>
           ) : (
             <button
               type="button"
               onClick={() => openAuthModal("signin")}
-              aria-label="Sign in"
+              aria-label={t.auth.signIn}
               className="rounded-full border border-sky-400/45 bg-sky-500/15 p-1.5 text-sky-300"
             >
-              <LogIn className="h-3.5 w-3.5" />
+              <LogIn className="h-3.5 w-3.5 rtl:rotate-180" />
             </button>
           )}
 
-          <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 font-mono text-[10px] font-semibold text-emerald-300">
+          <span
+            dir="ltr"
+            className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 font-mono text-[10px] font-semibold text-emerald-300"
+          >
             {todayLog.generalExpEarned}/{DAILY_GENERAL_EXP_CAP}
           </span>
         </div>
@@ -387,16 +431,19 @@ export function AppShell() {
           {/* Desktop Top Header */}
           <div className="mb-5 hidden items-center justify-between gap-3 lg:flex">
             <p className="text-sm font-bold tracking-tight text-slate-300">
-              {activeNavMeta?.label ?? "Dashboard"}
+              {activeNavMeta?.label ?? t.nav.dashboard}
             </p>
-            <button
-              type="button"
-              onClick={() => setGuideModalMode("guide")}
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/80 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-sky-400/50 hover:bg-sky-500/10 hover:text-sky-200"
-            >
-              <HelpCircle className="h-3.5 w-3.5 text-sky-300" />
-              Guide
-            </button>
+            <div className="flex items-center gap-2">
+              {renderLangToggle(false)}
+              <button
+                type="button"
+                onClick={() => setGuideModalMode("guide")}
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/80 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-sky-400/50 hover:bg-sky-500/10 hover:text-sky-200"
+              >
+                <HelpCircle className="h-3.5 w-3.5 text-sky-300" />
+                {t.common.guide}
+              </button>
+            </div>
           </div>
 
           {!isHydrated ? (
@@ -445,7 +492,7 @@ export function AppShell() {
               <span className="relative">
                 <Icon className="h-5 w-5" />
                 {showCrateBadge && (
-                  <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 font-mono text-[9px] font-extrabold text-slate-950">
+                  <span className="absolute -end-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 font-mono text-[9px] font-extrabold text-slate-950">
                     {crateCount > 9 ? "9+" : crateCount}
                   </span>
                 )}

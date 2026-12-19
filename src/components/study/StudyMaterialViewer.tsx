@@ -13,6 +13,7 @@ import {
   Info,
   Sparkles,
 } from "lucide-react";
+import { useLanguage } from "@/store/useLanguageStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
 import type { StudyBlock, StudyMaterialFileRecord } from "@/types/study";
 
@@ -22,7 +23,16 @@ interface StudyMaterialViewerProps {
   onBack: () => void;
 }
 
-function renderBlock(block: StudyBlock, idx: number) {
+function renderBlock(
+  block: StudyBlock,
+  idx: number,
+  defaults: {
+    highYield: string;
+    warning: string;
+    info: string;
+    mnemonic: string;
+  }
+) {
   if (block.kind === "paragraph") {
     return (
       <div key={idx} className="space-y-1.5">
@@ -73,7 +83,7 @@ function renderBlock(block: StudyBlock, idx: number) {
             heading: "text-amber-300",
             body: "text-amber-100",
             Icon: Sparkles,
-            defaultTitle: "High-Yield Pearl",
+            defaultTitle: defaults.highYield,
           }
         : tone === "warning"
         ? {
@@ -81,14 +91,14 @@ function renderBlock(block: StudyBlock, idx: number) {
             heading: "text-orange-300",
             body: "text-orange-100",
             Icon: AlertTriangle,
-            defaultTitle: "Watch Out",
+            defaultTitle: defaults.warning,
           }
         : {
             box: "border-sky-400/45 bg-sky-500/10",
             heading: "text-sky-300",
             body: "text-sky-100",
             Icon: Info,
-            defaultTitle: "Key Note",
+            defaultTitle: defaults.info,
           };
     const Icon = styles.Icon;
     return (
@@ -114,7 +124,7 @@ function renderBlock(block: StudyBlock, idx: number) {
       >
         <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-purple-300">
           <Brain className="h-3.5 w-3.5" />
-          {block.title ?? "Mnemonic Anchor"}
+          {block.title ?? defaults.mnemonic}
         </p>
         <p className="mt-2 font-mono text-sm font-semibold leading-relaxed text-purple-100">
           {block.content}
@@ -134,7 +144,7 @@ function renderBlock(block: StudyBlock, idx: number) {
           </h4>
         )}
         <div className="overflow-x-auto rounded-xl border border-slate-700/80 bg-slate-950/75">
-          <table className="w-full min-w-[460px] border-collapse text-left text-xs sm:text-sm">
+          <table className="w-full min-w-[460px] border-collapse text-start text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-slate-700/80 bg-slate-900/90">
                 {headers.map((header, hIdx) => (
@@ -180,6 +190,7 @@ export function StudyMaterialViewer({
   onBack,
 }: StudyMaterialViewerProps) {
   const { toggleStudyPageFinished, toggleFileTodayTarget } = useStudyHub();
+  const { t } = useLanguage();
   const [activeIndex, setActiveIndex] = useState(0);
 
   const isTodayTarget = file.targetDate === todayKey;
@@ -204,8 +215,8 @@ export function StudyMaterialViewer({
               onClick={onBack}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/70 bg-slate-900/70 px-2.5 py-1 text-xs font-semibold text-slate-300 transition hover:border-sky-400/50 hover:text-sky-200"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Study Hub
+              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+              {t.studyHub.backToHub}
             </button>
             <h1 className="mt-3 text-xl font-extrabold tracking-tight text-slate-100 sm:text-2xl">
               {file.title}
@@ -228,11 +239,11 @@ export function StudyMaterialViewer({
               }`}
             >
               <CalendarCheck className="h-3.5 w-3.5" />
-              {isTodayTarget ? "Today's Target" : "Set as Today"}
+              {isTodayTarget ? t.studyHub.todayTargetActive : t.studyHub.setAsToday}
             </button>
 
             <span className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 font-mono text-xs font-bold text-emerald-300">
-              {completedCount}/{totalPages} Pages Finished
+              {t.studyHub.pagesFinished(completedCount, totalPages)}
             </span>
           </div>
         </div>
@@ -251,7 +262,7 @@ export function StudyMaterialViewer({
         <aside className="hidden lg:col-span-4 lg:block xl:col-span-3">
           <div className="rpg-panel sticky top-6 rounded-2xl p-4">
             <p className="mb-3 px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Reading Pages
+              {t.studyHub.readingPages}
             </p>
             <div className="space-y-1.5">
               {file.pages.map((page, idx) => {
@@ -262,7 +273,7 @@ export function StudyMaterialViewer({
                     key={page.id}
                     type="button"
                     onClick={() => setActiveIndex(idx)}
-                    className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
+                    className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-start transition ${
                       active
                         ? "border-sky-400/55 bg-sky-500/15 text-slate-100"
                         : "border-transparent bg-slate-900/40 text-slate-400 hover:border-slate-700 hover:text-slate-200"
@@ -304,7 +315,7 @@ export function StudyMaterialViewer({
                 } ${active ? "ring-2 ring-sky-400" : ""}`}
               >
                 {done && <Check className="h-3.5 w-3.5" />}
-                Pg {page.pageNumber}
+                {t.studyHub.pgShort(page.pageNumber)}
               </button>
             );
           })}
@@ -316,7 +327,7 @@ export function StudyMaterialViewer({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-4">
               <div>
                 <span className="inline-flex items-center rounded-full border border-purple-400/40 bg-purple-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-purple-200">
-                  Page {activePage.pageNumber} of {totalPages}
+                  {t.studyHub.pageOf(activePage.pageNumber, totalPages)}
                 </span>
                 <h2 className="mt-2 text-xl font-extrabold tracking-tight text-slate-100 sm:text-2xl">
                   {activePage.heading}
@@ -325,7 +336,7 @@ export function StudyMaterialViewer({
               {isPageDone && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/50 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
                   <CheckCircle2 className="h-4 w-4" />
-                  Finished
+                  {t.studyHub.finished}
                 </span>
               )}
             </div>
@@ -339,7 +350,12 @@ export function StudyMaterialViewer({
             {/* Blocks */}
             <div className="mt-5 flex-1 space-y-5">
               {activePage.blocks.map((block, bIdx) =>
-                renderBlock(block, bIdx)
+                renderBlock(block, bIdx, {
+                  highYield: t.studyHub.defaultHighYield,
+                  warning: t.studyHub.defaultWarning,
+                  info: t.studyHub.defaultInfo,
+                  mnemonic: t.studyHub.defaultMnemonic,
+                })
               )}
             </div>
 
@@ -355,7 +371,9 @@ export function StudyMaterialViewer({
                 }`}
               >
                 <CheckCircle2 className="h-4 w-4" />
-                {isPageDone ? "Page Finished ✓" : "Mark Page Finished"}
+                {isPageDone
+                  ? t.studyHub.pageFinishedBtn
+                  : t.studyHub.markPageFinishedBtn}
               </button>
 
               <div className="flex items-center justify-between gap-2 sm:justify-end">
@@ -365,8 +383,8 @@ export function StudyMaterialViewer({
                   onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
                   className="inline-flex items-center gap-1 rounded-xl border border-slate-700/80 bg-slate-900/80 px-3.5 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <ChevronLeft className="h-4 w-4" />
-                  Prev
+                  <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
+                  {t.studyHub.prev}
                 </button>
                 <button
                   type="button"
@@ -376,8 +394,8 @@ export function StudyMaterialViewer({
                   }
                   className="inline-flex items-center gap-1 rounded-xl bg-sky-500/20 px-3.5 py-2.5 text-xs font-semibold text-sky-200 ring-1 ring-sky-400/40 transition hover:bg-sky-500/30 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  Next
-                  <ChevronRight className="h-4 w-4" />
+                  {t.studyHub.next}
+                  <ChevronRight className="h-4 w-4 rtl:rotate-180" />
                 </button>
               </div>
             </div>

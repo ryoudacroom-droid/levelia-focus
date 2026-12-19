@@ -16,6 +16,7 @@ import {
   DAY_MS,
 } from "@/lib/rpg-engine";
 import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
 import type { DailyLog } from "@/types/game";
 
 function formatDuration(mins: number): string {
@@ -27,6 +28,7 @@ function formatDuration(mins: number): string {
 
 export function StreakHistoryView() {
   const { state, effectiveNow, todayKey } = useGameStore();
+  const { t } = useLanguage();
 
   const sortedLogs = useMemo<DailyLog[]>(() => {
     return Object.values(state.dailyHistory).sort((a, b) =>
@@ -85,11 +87,10 @@ export function StreakHistoryView() {
           </div>
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight text-slate-100">
-              Streak History
+              {t.history.title}
             </h1>
             <p className="text-xs text-slate-400 sm:text-sm">
-              Daily ledger of EXP earned, focused minutes, streak locks, and
-              Study Hub Stars.
+              {t.history.subtitle}
             </p>
           </div>
         </div>
@@ -99,53 +100,52 @@ export function StreakHistoryView() {
           <div className="rounded-xl border border-slate-700/70 bg-slate-950/60 p-4">
             <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               <Sparkles className="h-3.5 w-3.5 text-sky-400" />
-              All-Time EXP
+              {t.history.allTimeExp}
             </p>
-            <p className="mt-1.5 font-mono text-2xl font-bold text-slate-100">
+            <p dir="ltr" className="mt-1.5 font-mono text-2xl font-bold text-slate-100 text-start">
               {state.general.allTimeExp}
             </p>
-            <p className="text-[11px] text-slate-500">
-              Boost {state.general.boost} • Lv. {state.general.level}
+            <p dir="ltr" className="text-[11px] text-slate-500 text-start">
+              {t.common.boost} {state.general.boost} • Lv. {state.general.level}
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-700/70 bg-slate-950/60 p-4">
             <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               <Clock className="h-3.5 w-3.5 text-cyan-400" />
-              Focused Time
+              {t.history.focusedTime}
             </p>
-            <p className="mt-1.5 font-mono text-2xl font-bold text-slate-100">
+            <p dir="ltr" className="mt-1.5 font-mono text-2xl font-bold text-slate-100 text-start">
               {formatDuration(totals.totalMinutes)}
             </p>
             <p className="text-[11px] text-slate-500">
-              {totals.totalSessions}{" "}
-              {totals.totalSessions === 1 ? "session" : "sessions"} logged
+              {t.history.sessionsLogged(totals.totalSessions)}
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-700/70 bg-slate-950/60 p-4">
             <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               <CalendarDays className="h-3.5 w-3.5 text-emerald-400" />
-              Active Days
+              {t.history.activeDays}
             </p>
-            <p className="mt-1.5 font-mono text-2xl font-bold text-slate-100">
+            <p dir="ltr" className="mt-1.5 font-mono text-2xl font-bold text-slate-100 text-start">
               {totals.activeDays}
             </p>
             <p className="text-[11px] text-slate-500">
-              Best Pomo: {state.streaks.pomodoro.best}d
+              {t.history.bestPomo(state.streaks.pomodoro.best)}
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-700/70 bg-slate-950/60 p-4">
             <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               <Star className="h-3.5 w-3.5 text-amber-300" />
-              Total Stars
+              {t.history.totalStars}
             </p>
-            <p className="mt-1.5 font-mono text-2xl font-bold text-amber-300">
+            <p dir="ltr" className="mt-1.5 font-mono text-2xl font-bold text-amber-300 text-start">
               {totals.totalStars}
             </p>
             <p className="text-[11px] text-slate-500">
-              Best Stars: {state.streaks.studyHub.best}d
+              {t.history.bestStars(state.streaks.studyHub.best)}
             </p>
           </div>
         </div>
@@ -154,10 +154,10 @@ export function StreakHistoryView() {
         <div className="mt-5 rounded-xl border border-slate-700/60 bg-slate-950/55 p-4">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-300">
-              Last 14 Days Activity
+              {t.history.last14Days}
             </span>
             <span className="text-[11px] text-slate-500">
-              Daily Cap: {DAILY_GENERAL_EXP_CAP} Gen EXP
+              {t.history.dailyCapLabel(DAILY_GENERAL_EXP_CAP)}
             </span>
           </div>
           <div className="mt-3 grid grid-cols-7 gap-2 sm:grid-cols-14">
@@ -196,7 +196,7 @@ export function StreakHistoryView() {
       {/* Daily Log Ledger */}
       <section className="rpg-panel overflow-hidden rounded-2xl">
         <div className="border-b border-slate-800/80 px-5 py-3.5">
-          <h2 className="text-sm font-bold text-slate-200">Daily Log</h2>
+          <h2 className="text-sm font-bold text-slate-200">{t.history.dailyLog}</h2>
         </div>
 
         <div className="divide-y divide-slate-800/70">
@@ -216,23 +216,23 @@ export function StreakHistoryView() {
                 {/* Date + Focus */}
                 <div className="min-w-0 sm:w-44">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-sm font-bold text-slate-100">
+                    <span dir="ltr" className="font-mono text-sm font-bold text-slate-100">
                       {log.date}
                     </span>
                     {isToday && (
                       <span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-sky-300">
-                        Today
+                        {t.common.today}
                       </span>
                     )}
                   </div>
                   <p className="mt-0.5 font-mono text-[11px] text-slate-500">
-                    {log.focusedMinutes}m focused • {log.pomodoroSessions} pomo
+                    {t.history.dayFocusMeta(log.focusedMinutes, log.pomodoroSessions)}
                   </p>
                 </div>
 
                 {/* EXP Bar */}
                 <div className="flex-1 sm:max-w-xs">
-                  <div className="flex items-baseline justify-between font-mono text-xs">
+                  <div dir="ltr" className="flex items-baseline justify-between font-mono text-xs">
                     <span className="font-semibold text-sky-300">
                       {log.generalExpEarned} / {DAILY_GENERAL_EXP_CAP} Gen EXP
                     </span>
@@ -262,7 +262,7 @@ export function StreakHistoryView() {
                     }`}
                   >
                     <Flame className="h-3 w-3" />
-                    Pomo
+                    {t.history.pomoPill}
                   </span>
 
                   <span
@@ -273,10 +273,11 @@ export function StreakHistoryView() {
                     }`}
                   >
                     <CheckCircle2 className="h-3 w-3" />
-                    Tasks
+                    {t.history.tasksPill}
                   </span>
 
                   <span
+                    dir="ltr"
                     className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold ${
                       log.studyStars > 0
                         ? "border-amber-400/50 bg-amber-500/15 text-amber-200"

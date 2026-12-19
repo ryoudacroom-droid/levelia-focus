@@ -13,6 +13,7 @@ import {
   Square,
   XCircle,
 } from "lucide-react";
+import { useLanguage } from "@/store/useLanguageStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
 import type { McqFileRecord, McqQuestion } from "@/types/study";
 
@@ -27,6 +28,7 @@ const OPTION_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
   const { answerMcqQuestion, resetMcqAttempts, toggleFileTodayTarget } =
     useStudyHub();
+  const { t } = useLanguage();
 
   const [viewMode, setViewMode] = useState<"single" | "list">("single");
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -65,7 +67,7 @@ export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
         {/* Question Header */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-500/10 px-3 py-1 font-mono text-[11px] font-bold text-sky-300">
-            Question {index + 1} / {totalQuestions}
+            {t.studyHub.questionOf(index + 1, totalQuestions)}
           </span>
           {isAnswered && (
             <span
@@ -78,12 +80,12 @@ export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
               {isCorrect ? (
                 <>
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  Correct
+                  {t.studyHub.correct}
                 </>
               ) : (
                 <>
                   <XCircle className="h-3.5 w-3.5" />
-                  Incorrect
+                  {t.studyHub.incorrect}
                 </>
               )}
             </span>
@@ -129,7 +131,7 @@ export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
                 type="button"
                 disabled={isAnswered}
                 onClick={() => answerMcqQuestion(file.id, question.id, optIdx)}
-                className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left text-sm transition ${optionStyle} ${
+                className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-start text-sm transition ${optionStyle} ${
                   isAnswered ? "cursor-default" : "cursor-pointer"
                 }`}
               >
@@ -155,7 +157,7 @@ export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
           <div className="mt-5 space-y-3 animate-float-in">
             <div className="rounded-xl border border-slate-700/80 bg-slate-950/75 p-4">
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Explanation
+                {t.studyHub.explanation}
               </p>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
                 {question.explanation}
@@ -166,7 +168,7 @@ export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
               <div className="rounded-xl border border-amber-400/55 bg-amber-500/10 p-4 shadow-[0_0_24px_-8px_rgba(251,191,36,0.5)]">
                 <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
                   <Sparkles className="h-3.5 w-3.5" />
-                  High-Yield Pearl
+                  {t.studyHub.highYield}
                 </p>
                 <p className="mt-1.5 text-sm leading-relaxed text-amber-100">
                   {question.highYield}
@@ -190,8 +192,8 @@ export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
               onClick={onBack}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/70 bg-slate-900/70 px-2.5 py-1 text-xs font-semibold text-slate-300 transition hover:border-sky-400/50 hover:text-sky-200"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Study Hub
+              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+              {t.studyHub.backToHub}
             </button>
             <h1 className="mt-3 text-xl font-extrabold tracking-tight text-slate-100 sm:text-2xl">
               {file.title}
@@ -214,7 +216,7 @@ export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
               }`}
             >
               <CalendarCheck className="h-3.5 w-3.5" />
-              {isTodayTarget ? "Today's Target" : "Set as Today"}
+              {isTodayTarget ? t.studyHub.todayTargetActive : t.studyHub.setAsToday}
             </button>
 
             <div className="flex rounded-xl border border-slate-700/80 bg-slate-950/70 p-0.5">
@@ -228,7 +230,7 @@ export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
                 }`}
               >
                 <Square className="h-3 w-3" />
-                Single
+                {t.studyHub.singleMode}
               </button>
               <button
                 type="button"
@@ -240,7 +242,7 @@ export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
                 }`}
               >
                 <List className="h-3 w-3" />
-                All List
+                {t.studyHub.allListMode}
               </button>
             </div>
           </div>
@@ -250,20 +252,23 @@ export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-4">
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
             <span className="rounded-lg border border-slate-700 bg-slate-950/70 px-2.5 py-1 text-slate-200">
-              Answered:{" "}
-              <strong className="text-sky-300">
+              {t.studyHub.answeredStat}{" "}
+              <strong dir="ltr" className="text-sky-300">
                 {answeredCount}/{totalQuestions}
               </strong>
             </span>
             <span className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-emerald-300">
-              Score: {correctCount}/{answeredCount || 0} ({accuracyPct}%)
+              {t.studyHub.scoreStat}{" "}
+              <span dir="ltr">
+                {correctCount}/{answeredCount || 0} ({accuracyPct}%)
+              </span>
             </span>
           </div>
 
           {confirmReset ? (
             <div className="flex items-center gap-2">
               <span className="text-[11px] text-slate-400">
-                Stars stay earned.
+                {t.studyHub.starsStayEarned}
               </span>
               <button
                 type="button"
@@ -274,14 +279,14 @@ export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
                 }}
                 className="rounded-lg bg-rose-500/20 px-2.5 py-1 text-xs font-semibold text-rose-200 ring-1 ring-rose-500/50 hover:bg-rose-500/30"
               >
-                Confirm Reset
+                {t.studyHub.confirmReset}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
                 className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs text-slate-400 hover:text-slate-200"
               >
-                Cancel
+                {t.studyHub.cancel}
               </button>
             </div>
           ) : (
@@ -292,7 +297,7 @@ export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-1 text-xs font-semibold text-slate-300 transition hover:border-rose-400/40 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Reset Attempts
+              {t.studyHub.resetAttempts}
             </button>
           )}
         </div>
@@ -346,8 +351,8 @@ export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
               onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/80 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <ChevronLeft className="h-4 w-4" />
-              Previous
+              <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
+              {t.studyHub.prev}
             </button>
             <button
               type="button"
@@ -357,8 +362,8 @@ export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
               }
               className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500/20 px-4 py-2.5 text-sm font-semibold text-sky-200 ring-1 ring-sky-400/45 transition hover:bg-sky-500/30 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Next Question
-              <ChevronRight className="h-4 w-4" />
+              {t.studyHub.nextQuestion}
+              <ChevronRight className="h-4 w-4 rtl:rotate-180" />
             </button>
           </div>
         </div>

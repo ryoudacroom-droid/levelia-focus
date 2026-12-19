@@ -23,6 +23,7 @@ import { ImportPromptModal } from "@/components/study/ImportPromptModal";
 import { McqViewer } from "@/components/study/McqViewer";
 import { StudyMaterialViewer } from "@/components/study/StudyMaterialViewer";
 import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
 import type { NavView } from "@/types/game";
 import type { StudyFileRecord, StudySection } from "@/types/study";
@@ -34,6 +35,7 @@ interface StudyHubViewProps {
 export function StudyHubView({ onNavigate }: StudyHubViewProps) {
   void onNavigate;
   const { todayKey } = useGameStore();
+  const { t } = useLanguage();
   const {
     hubState,
     isHubHydrated,
@@ -171,19 +173,18 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-500/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-300">
                 <Sparkles className="h-3.5 w-3.5" />
-                Optional Study Workspace
+                {t.studyHub.optionalBadge}
               </span>
             </div>
             <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-slate-100 sm:text-3xl">
-              Study Hub
+              {t.studyHub.title}
             </h1>
             <p className="mt-1 max-w-xl text-xs text-slate-400 sm:text-sm">
-              Your optional built-in MCQ &amp; Study Material workspace. Daily
-              Stars (0–5★) and Star EXP are now earned from your{" "}
+              {t.studyHub.subtitleBefore}{" "}
               <strong className="text-amber-200">
-                Pomodoro-Linked To-Do List
+                {t.studyHub.subtitleHighlight}
               </strong>{" "}
-              on the Dashboard.
+              {t.studyHub.subtitleAfter}
             </p>
           </div>
 
@@ -194,7 +195,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
               className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 px-4 py-2 text-xs font-bold text-slate-950 shadow-[0_0_20px_-4px_rgba(56,189,248,0.6)] transition hover:from-sky-300 hover:to-cyan-200"
             >
               <Upload className="h-4 w-4" />
-              Import / Adjust Prompt
+              {t.studyHub.importAdjustBtn}
             </button>
           </div>
         </div>
@@ -204,25 +205,29 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                Today&apos;s Study Progress
+                {t.studyHub.todayProgress}
               </span>
               <span className="font-mono text-xs text-slate-400">
-                {todayProgress.completedItems} / {todayProgress.totalItems}{" "}
-                items
+                {t.studyHub.itemsCount(
+                  todayProgress.completedItems,
+                  todayProgress.totalItems
+                )}
                 {todayProgress.totalItems > 0 && (
                   <span className="text-slate-500">
                     {" "}
-                    ({todayProgress.completedQuestions}/
-                    {todayProgress.totalQuestions} MCQs •{" "}
-                    {todayProgress.completedPages}/{todayProgress.totalPages}{" "}
-                    Pages)
+                    {t.studyHub.breakdown(
+                      todayProgress.completedQuestions,
+                      todayProgress.totalQuestions,
+                      todayProgress.completedPages,
+                      todayProgress.totalPages
+                    )}
                   </span>
                 )}
               </span>
             </div>
 
             <div className="flex items-center gap-3 font-mono">
-              <span className="rounded-lg border border-sky-400/40 bg-sky-500/10 px-2 py-0.5 text-sm font-extrabold text-sky-300">
+              <span dir="ltr" className="rounded-lg border border-sky-400/40 bg-sky-500/10 px-2 py-0.5 text-sm font-extrabold text-sky-300">
                 {todayProgress.percent}%
               </span>
             </div>
@@ -252,7 +257,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
               }`}
             >
               <ListChecks className="h-4 w-4" />
-              MCQs Hub
+              {t.studyHub.mcqsHub}
               <span className="rounded-full bg-slate-900/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
                 {hubState.files.filter((f) => f.type === "mcq").length}
               </span>
@@ -267,7 +272,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
               }`}
             >
               <BookOpen className="h-4 w-4" />
-              Study Material Hub
+              {t.studyHub.notesHub}
               <span className="rounded-full bg-slate-900/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
                 {hubState.files.filter((f) => f.type === "study").length}
               </span>
@@ -280,7 +285,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-sky-400/50 hover:text-sky-200"
           >
             <FolderPlus className="h-4 w-4" />
-            New Folder
+            {t.studyHub.newFolder}
           </button>
         </div>
 
@@ -297,9 +302,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
               value={newFolderName}
               maxLength={40}
               onChange={(e) => setNewFolderName(e.target.value)}
-              placeholder={`New ${
-                section === "mcq" ? "MCQs" : "Study"
-              } folder name (e.g. Part 2, Cardiology)...`}
+              placeholder={t.studyHub.newFolderPlaceholder(section === "mcq")}
               className="min-w-48 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-400"
             />
             <button
@@ -308,7 +311,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
               className="inline-flex items-center gap-1 rounded-lg bg-sky-500/20 px-3 py-1.5 text-xs font-bold text-sky-200 ring-1 ring-sky-400/40 hover:bg-sky-500/30 disabled:opacity-40"
             >
               <Plus className="h-3.5 w-3.5" />
-              Create
+              {t.studyHub.create}
             </button>
             <button
               type="button"
@@ -318,7 +321,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
               }}
               className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs text-slate-400 hover:text-slate-200"
             >
-              Cancel
+              {t.studyHub.cancel}
             </button>
           </form>
         )}
@@ -335,7 +338,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
             }`}
           >
             <FolderOpen className="h-3.5 w-3.5" />
-            All ({sectionFiles.length})
+            {t.studyHub.allFilter(sectionFiles.length)}
           </button>
 
           <button
@@ -348,7 +351,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
             }`}
           >
             <CalendarCheck className="h-3.5 w-3.5" />
-            Today&apos;s Targets ({todaySectionCount})
+            {t.studyHub.todayTargets(todaySectionCount)}
           </button>
 
           {sectionFolders.map((folder) => {
@@ -402,7 +405,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/60 bg-rose-950/40 px-2.5 py-1 text-xs"
                 >
                   <span className="text-rose-200">
-                    Delete &quot;{folder.name}&quot;?
+                    {t.studyHub.deleteFolderPrompt(folder.name)}
                   </span>
                   <button
                     type="button"
@@ -413,14 +416,14 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
                     }}
                     className="rounded bg-rose-500/30 px-1.5 py-0.5 font-bold text-rose-100 hover:bg-rose-500/50"
                   >
-                    Yes
+                    {t.common.yes}
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteFolderId(null)}
                     className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300 hover:bg-slate-700"
                   >
-                    No
+                    {t.common.no}
                   </button>
                 </div>
               );
@@ -487,15 +490,13 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
             )}
             <h3 className="mt-3 text-base font-bold text-slate-200">
               {sectionFiles.length === 0
-                ? `No ${
-                    section === "mcq" ? "MCQ packs" : "Study Material"
-                  } imported yet`
-                : "No files match this filter"}
+                ? t.studyHub.emptySectionTitle(section === "mcq")
+                : t.studyHub.emptyFilterTitle}
             </h3>
             <p className="mt-1 max-w-md text-xs text-slate-400">
               {sectionFiles.length === 0
-                ? "Load the Sample Today's Pack to preview the MCQ & Notes viewers, or copy an AI Adjust Prompt to convert your own PDF."
-                : "Switch back to 'All' or import a new pack into this folder."}
+                ? t.studyHub.emptySectionBody
+                : t.studyHub.emptyFilterBody}
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2.5">
               <button
@@ -504,7 +505,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-4 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/25"
               >
                 <PackagePlus className="h-4 w-4" />
-                Load Sample Today&apos;s Pack
+                {t.studyHub.loadSampleBtn}
               </button>
               <button
                 type="button"
@@ -512,7 +513,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-purple-400/45 bg-purple-500/15 px-4 py-2 text-xs font-bold text-purple-200 transition hover:bg-purple-500/25"
               >
                 <Sparkles className="h-4 w-4" />
-                Copy Adjust Prompt
+                {t.studyHub.copyPromptBtn}
               </button>
               <button
                 type="button"
@@ -520,7 +521,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500/20 px-4 py-2 text-xs font-bold text-sky-200 ring-1 ring-sky-400/45 transition hover:bg-sky-500/30"
               >
                 <Upload className="h-4 w-4" />
-                Import JSON
+                {t.studyHub.importJsonBtn}
               </button>
             </div>
           </div>
@@ -545,9 +546,9 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
                   }
                 }
                 if (completed > 0) {
-                  extraStat = `${Math.round(
-                    (correct / completed) * 100
-                  )}% acc`;
+                  extraStat = t.studyHub.accSuffix(
+                    Math.round((correct / completed) * 100)
+                  );
                 }
               } else {
                 total = file.pages.length;
@@ -579,11 +580,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
                       <button
                         type="button"
                         onClick={() => toggleFileTodayTarget(file.id)}
-                        title={
-                          isToday
-                            ? "Click to archive out of Today's Target"
-                            : "Click to assign to Today's Target"
-                        }
+                        title={t.studyHub.toggleTodayTitle(isToday)}
                         className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold transition ${
                           isToday
                             ? "border-amber-400/60 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
@@ -593,12 +590,12 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
                         {isToday ? (
                           <>
                             <CalendarCheck className="h-3 w-3" />
-                            Today
+                            {t.studyHub.todayBadge}
                           </>
                         ) : (
                           <>
                             <Archive className="h-3 w-3" />
-                            Archived
+                            {t.studyHub.archivedBadge}
                           </>
                         )}
                       </button>
@@ -625,8 +622,9 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
                           }
                         >
                           {fullyDone && <CheckCircle2 className="h-3.5 w-3.5" />}
-                          {completed}/{total}{" "}
-                          {file.type === "mcq" ? "answered" : "pages"}
+                          {file.type === "mcq"
+                            ? t.studyHub.answeredCount(completed, total)
+                            : t.studyHub.pagesCount(completed, total)}
                         </span>
                         <span className="text-slate-400">
                           {extraStat ? `${extraStat} • ` : ""}
@@ -659,7 +657,9 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
                           : "bg-purple-500/20 text-purple-200 ring-1 ring-purple-400/40 hover:bg-purple-500/30"
                       }`}
                     >
-                      {file.type === "mcq" ? "Open MCQ Pack" : "Open Notes"}
+                      {file.type === "mcq"
+                        ? t.studyHub.openMcqPack
+                        : t.studyHub.openNotes}
                     </button>
 
                     {isConfirmingDel ? (
@@ -672,14 +672,14 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
                           }}
                           className="rounded-lg bg-rose-500/25 px-2 py-2 text-[10px] font-bold text-rose-100 ring-1 ring-rose-500/50"
                         >
-                          Del
+                          {t.common.delShort}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteFileId(null)}
                           className="rounded-lg bg-slate-800 px-2 py-2 text-[10px] text-slate-300"
                         >
-                          No
+                          {t.common.no}
                         </button>
                       </div>
                     ) : (

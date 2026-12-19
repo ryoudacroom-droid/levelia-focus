@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
 import type { ToastMessage } from "@/types/game";
 
 const TONE_STYLES: Record<
@@ -53,13 +54,14 @@ const TONE_STYLES: Record<
 
 export function ToastStack() {
   const { toasts, dismissToast } = useGameStore();
+  const { t } = useLanguage();
 
   if (toasts.length === 0) return null;
 
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed right-4 bottom-20 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5 lg:bottom-6 lg:right-6"
+      className="pointer-events-none fixed end-4 bottom-20 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5 lg:bottom-6 lg:end-6"
     >
       {toasts.map((toast) => {
         const style = TONE_STYLES[toast.tone];
@@ -87,7 +89,7 @@ export function ToastStack() {
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}
-              aria-label="Dismiss notification"
+              aria-label={t.toasts.dismissAria}
               className="rounded-md p-1 text-slate-500 transition hover:bg-slate-800 hover:text-slate-200"
             >
               <X className="h-3.5 w-3.5" />
