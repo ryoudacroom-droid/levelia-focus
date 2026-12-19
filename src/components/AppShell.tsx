@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   Cloud,
   CloudOff,
   Crown,
   Gift,
+  HelpCircle,
   History,
   LayoutDashboard,
   Loader2,
@@ -18,6 +19,11 @@ import {
   User,
 } from "lucide-react";
 import { AuthModal } from "@/components/auth/AuthModal";
+import {
+  ONBOARDING_SEEN_KEY,
+  OnboardingGuideModal,
+  type GuideModalMode,
+} from "@/components/guide/OnboardingGuideModal";
 import { ToastStack } from "@/components/ToastStack";
 import { DashboardView } from "@/components/views/DashboardView";
 import { LeaderboardView } from "@/components/views/LeaderboardView";
@@ -71,6 +77,8 @@ const NAV_ITEMS: Array<{
 
 export function AppShell() {
   const [activeView, setActiveView] = useState<NavView>("dashboard");
+  const [guideModalMode, setGuideModalMode] = useState<GuideModalMode>("closed");
+  const hasCheckedOnboardingRef = useRef(false);
   const { state, isHydrated, todayLog } = useGameStore();
   const {
     mode,
@@ -78,10 +86,33 @@ export function AppShell() {
     syncStatus,
     syncError,
     accountBadges,
+    isAuthModalOpen,
     openAuthModal,
     signOut,
     triggerManualSync,
   } = useAuth();
+
+  useEffect(() => {
+    if (
+      !isHydrated ||
+      mode === "loading" ||
+      isAuthModalOpen ||
+      hasCheckedOnboardingRef.current
+    ) {
+      return;
+    }
+    hasCheckedOnboardingRef.current = true;
+    queueMicrotask(() => {
+      try {
+        const seen = window.localStorage.getItem(ONBOARDING_SEEN_KEY);
+        if (seen !== "true") {
+          setGuideModalMode("tour");
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    });
+  }, [isHydrated, mode, isAuthModalOpen]);
 
   const isOwner = mode === "authenticated" && accountBadges.role === "owner";
   const visibleNavItems = isOwner
@@ -97,6 +128,7 @@ export function AppShell() {
     : NAV_ITEMS;
 
   const crateCount = state.unopenedCrates.length;
+  const activeNavMeta = visibleNavItems.find((item) => item.id === activeView);
 
   const syncMeta = (() => {
     if (mode !== "authenticated" || syncStatus === "local") {
@@ -297,6 +329,17 @@ export function AppShell() {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
+            onClick={() => setGuideModalMode("guide")}
+            aria-label="Open Levelia Focus Guide"
+            title="Guide"
+            className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-bold text-slate-300 transition hover:border-sky-400/50 hover:text-sky-200"
+          >
+            <HelpCircle className="h-3 w-3" />
+            <span className="hidden sm:inline">Guide</span>
+          </button>
+
+          <button
+            type="button"
             onClick={
               mode === "authenticated"
                 ? triggerManualSync
@@ -339,8 +382,23 @@ export function AppShell() {
       </header>
 
       {/* Main Content Area */}
-      <main className="min-w-0 flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-7">
+      <main className="min-w-0 flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6">
         <div className="mx-auto max-w-6xl">
+          {/* Desktop Top Header */}
+          <div className="mb-5 hidden items-center justify-between gap-3 lg:flex">
+            <p className="text-sm font-bold tracking-tight text-slate-300">
+              {activeNavMeta?.label ?? "Dashboard"}
+            </p>
+            <button
+              type="button"
+              onClick={() => setGuideModalMode("guide")}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/80 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-sky-400/50 hover:bg-sky-500/10 hover:text-sky-200"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-sky-300" />
+              Guide
+            </button>
+          </div>
+
           {!isHydrated ? (
             <div className="space-y-5">
               <div className="rpg-panel h-52 animate-pulse rounded-2xl" />
@@ -398,8 +456,13 @@ export function AppShell() {
         })}
       </nav>
 
-      {/* Global Auth Gate & Toast Stack */}
+      {/* Global Auth Gate, Guide Modal & Toast Stack */}
       <AuthModal />
+      <OnboardingGuideModal
+        mode={guideModalMode}
+        onClose={() => setGuideModalMode("closed")}
+        onSwitchMode={setGuideModalMode}
+      />
       <ToastStack />
     </div>
   );
