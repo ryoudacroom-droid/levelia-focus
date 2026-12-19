@@ -435,7 +435,7 @@ export const ITEMS_CATALOG: CatalogItem[] = [
     description: "Trusted guardian maintaining balance across Chronicle OS.",
     previewClass: "text-cyan-200",
     badgeClass:
-      "bg-gradient-to-r from-slate-950 via-cyan-950/90 to-slate-950 text-cyan-200 border border-cyan-400/75 shadow-[0_0_20px_-4px_rgba(34,211,238,0.65)]",
+      "bg-gradient-to-r from-slate-950 via-cyan-950/90 to-slate-950 text-cyan-200 border border-cyan-400/75 aura-admin-pulse",
     exclusive: true,
     exclusiveGroup: "admin",
     unlockCondition: "Be an Admin",
@@ -448,7 +448,7 @@ export const ITEMS_CATALOG: CatalogItem[] = [
     description: "Obsidian shield frame etched with electric cyan circuits.",
     previewClass: "border-cyan-400",
     ringClass:
-      "border-2 border-cyan-300 ring-3 ring-slate-900 shadow-[0_0_26px_0px_rgba(34,211,238,0.7)]",
+      "border-2 border-cyan-300 ring-3 ring-slate-900 aura-admin-pulse",
     exclusive: true,
     exclusiveGroup: "admin",
     unlockCondition: "Be an Admin",
@@ -460,7 +460,7 @@ export const ITEMS_CATALOG: CatalogItem[] = [
     rarity: "epic",
     description: "Sharp electric cyan and icy silver gradient.",
     previewClass:
-      "bg-gradient-to-r from-cyan-200 via-sky-300 to-teal-300 bg-clip-text text-transparent",
+      "bg-gradient-to-r from-cyan-200 via-sky-300 to-teal-300 bg-clip-text text-transparent text-aura-admin",
     exclusive: true,
     exclusiveGroup: "admin",
     unlockCondition: "Be an Admin",
@@ -475,7 +475,7 @@ export const ITEMS_CATALOG: CatalogItem[] = [
     description: "Spreads the Chronicle OS banner across the realm.",
     previewClass: "text-fuchsia-200",
     badgeClass:
-      "bg-gradient-to-r from-fuchsia-600/30 via-pink-500/20 to-amber-500/25 text-fuchsia-100 border border-fuchsia-400/75 shadow-[0_0_20px_-4px_rgba(232,121,249,0.65)]",
+      "bg-gradient-to-r from-fuchsia-600/30 via-pink-500/20 to-amber-500/25 text-fuchsia-100 border border-fuchsia-400/75 aura-promoter-pulse",
     exclusive: true,
     exclusiveGroup: "promoter",
     unlockCondition: "Official Site Promoter",
@@ -488,7 +488,7 @@ export const ITEMS_CATALOG: CatalogItem[] = [
     description: "Radiant neon magenta and gold spotlight aura.",
     previewClass: "border-fuchsia-400",
     ringClass:
-      "border-2 border-fuchsia-300 ring-3 ring-amber-400/45 shadow-[0_0_28px_0px_rgba(232,121,249,0.72)]",
+      "border-2 border-fuchsia-300 ring-3 ring-amber-400/45 aura-promoter-pulse",
     exclusive: true,
     exclusiveGroup: "promoter",
     unlockCondition: "Official Site Promoter",
@@ -500,7 +500,7 @@ export const ITEMS_CATALOG: CatalogItem[] = [
     rarity: "epic",
     description: "Spotlight magenta shifting into bright gold.",
     previewClass:
-      "bg-gradient-to-r from-fuchsia-300 via-pink-300 to-amber-200 bg-clip-text text-transparent",
+      "bg-gradient-to-r from-fuchsia-300 via-pink-300 to-amber-200 bg-clip-text text-transparent text-aura-promoter",
     exclusive: true,
     exclusiveGroup: "promoter",
     unlockCondition: "Official Site Promoter",
@@ -673,8 +673,7 @@ export const EXCLUSIVE_TRIOS: ExclusiveTrioMeta[] = [
     tagline: "Electric cyan & obsidian moderator identity suite.",
     unlockCondition: "Be an Admin",
     ...EXCLUSIVE_ITEM_IDS.admin,
-    accentBorderClass:
-      "border-cyan-400/60 shadow-[0_0_24px_-8px_rgba(34,211,238,0.55)]",
+    accentBorderClass: "border-cyan-400/60 aura-admin-pulse",
     accentBgClass: "bg-gradient-to-br from-cyan-950/35 via-slate-950/90 to-slate-900/90",
   },
   {
@@ -683,8 +682,7 @@ export const EXCLUSIVE_TRIOS: ExclusiveTrioMeta[] = [
     tagline: "Neon magenta & gold spotlight aesthetic for ambassadors.",
     unlockCondition: "Official Site Promoter",
     ...EXCLUSIVE_ITEM_IDS.promoter,
-    accentBorderClass:
-      "border-fuchsia-400/60 shadow-[0_0_24px_-8px_rgba(232,121,249,0.55)]",
+    accentBorderClass: "border-fuchsia-400/60 aura-promoter-pulse",
     accentBgClass: "bg-gradient-to-br from-fuchsia-950/35 via-slate-950/90 to-amber-950/25",
   },
   {
