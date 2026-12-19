@@ -1,0 +1,388 @@
+"use client";
+
+import { useState } from "react";
+import {
+  BookOpen,
+  Cloud,
+  CloudOff,
+  Crown,
+  Gift,
+  History,
+  LayoutDashboard,
+  Loader2,
+  LogIn,
+  LogOut,
+  Shield,
+  Sparkles,
+  Trophy,
+  User,
+} from "lucide-react";
+import { AuthModal } from "@/components/auth/AuthModal";
+import { ToastStack } from "@/components/ToastStack";
+import { DashboardView } from "@/components/views/DashboardView";
+import { LeaderboardView } from "@/components/views/LeaderboardView";
+import { SeasonCratesView } from "@/components/views/SeasonCratesView";
+import { StreakHistoryView } from "@/components/views/StreakHistoryView";
+import { StudyHubView } from "@/components/views/StudyHubView";
+import { toRoman } from "@/lib/rarity";
+import { DAILY_GENERAL_EXP_CAP } from "@/lib/rpg-engine";
+import { useAuth } from "@/store/useAuthStore";
+import { useGameStore } from "@/store/useGameStore";
+import type { NavView } from "@/types/game";
+
+const NAV_ITEMS: Array<{
+  id: NavView;
+  label: string;
+  shortLabel: string;
+  Icon: typeof LayoutDashboard;
+}> = [
+  {
+    id: "dashboard",
+    label: "Dashboard",
+    shortLabel: "Home",
+    Icon: LayoutDashboard,
+  },
+  {
+    id: "study-hub",
+    label: "Study Hub",
+    shortLabel: "Study",
+    Icon: BookOpen,
+  },
+  {
+    id: "season-crates",
+    label: "Season & Crates",
+    shortLabel: "Crates",
+    Icon: Gift,
+  },
+  {
+    id: "leaderboard",
+    label: "Leaderboard",
+    shortLabel: "Ranks",
+    Icon: Trophy,
+  },
+  {
+    id: "streak-history",
+    label: "Streak History",
+    shortLabel: "History",
+    Icon: History,
+  },
+];
+
+export function AppShell() {
+  const [activeView, setActiveView] = useState<NavView>("dashboard");
+  const { state, isHydrated, todayLog } = useGameStore();
+  const {
+    mode,
+    authUsername,
+    syncStatus,
+    syncError,
+    openAuthModal,
+    signOut,
+    triggerManualSync,
+  } = useAuth();
+
+  const crateCount = state.unopenedCrates.length;
+
+  const syncMeta = (() => {
+    if (mode !== "authenticated" || syncStatus === "local") {
+      return {
+        label: "Local Mode",
+        short: "Local",
+        cls: "border-slate-700 bg-slate-900/90 text-slate-400",
+        Icon: CloudOff,
+        spin: false,
+      };
+    }
+    if (syncStatus === "syncing" || syncStatus === "loading") {
+      return {
+        label: syncStatus === "loading" ? "Loading..." : "Syncing...",
+        short: "Syncing",
+        cls: "border-sky-400/45 bg-sky-500/15 text-sky-300",
+        Icon: Loader2,
+        spin: true,
+      };
+    }
+    if (syncStatus === "error") {
+      return {
+        label: "Sync Error",
+        short: "Error",
+        cls: "border-rose-400/50 bg-rose-500/15 text-rose-300",
+        Icon: CloudOff,
+        spin: false,
+      };
+    }
+    return {
+      label: "Synced ✓",
+      short: "Synced",
+      cls: "border-emerald-400/45 bg-emerald-500/15 text-emerald-300",
+      Icon: Cloud,
+      spin: false,
+    };
+  })();
+
+  const SyncIcon = syncMeta.Icon;
+
+  return (
+    <div className="min-h-screen lg:flex">
+      {/* Desktop Left Sidebar */}
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-slate-800/80 lg:bg-[#080d1a]/90 lg:backdrop-blur-xl">
+        {/* Brand Header */}
+        <div className="flex items-center gap-3 border-b border-slate-800/80 px-5 py-5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/50 bg-gradient-to-br from-sky-500/25 via-indigo-500/20 to-purple-500/25 shadow-[0_0_20px_-4px_rgba(56,189,248,0.5)]">
+            <Sparkles className="h-5 w-5 text-sky-300" />
+          </div>
+          <div>
+            <p className="text-sm font-extrabold tracking-tight text-slate-100">
+              Chronicle OS
+            </p>
+            <p className="font-mono text-[10px] uppercase tracking-widest text-slate-500">
+              Study RPG • Cloud
+            </p>
+          </div>
+        </div>
+
+        {/* Navigation Links */}
+        <nav className="flex-1 space-y-1.5 p-3" aria-label="Primary navigation">
+          {NAV_ITEMS.map(({ id, label, Icon }) => {
+            const active = activeView === id;
+            const showCrateBadge = id === "season-crates" && crateCount > 0;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveView(id)}
+                aria-current={active ? "page" : undefined}
+                className={`group flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                  active
+                    ? "border border-sky-400/40 bg-sky-500/15 text-sky-200 shadow-[0_0_20px_-8px_rgba(56,189,248,0.55)]"
+                    : "border border-transparent text-slate-400 hover:bg-slate-800/50 hover:text-slate-100"
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Icon
+                    className={`h-4 w-4 transition ${
+                      active
+                        ? "text-sky-300"
+                        : "text-slate-500 group-hover:text-slate-300"
+                    }`}
+                  />
+                  {label}
+                </span>
+                {showCrateBadge && (
+                  <span className="rounded-full bg-amber-400 px-2 py-0.5 font-mono text-[10px] font-extrabold text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.65)]">
+                    {crateCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Compact Status & Account Footer */}
+        <div className="space-y-2.5 border-t border-slate-800/80 p-4">
+          {/* Account & Sync Panel */}
+          <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-800 text-slate-300">
+                  <User className="h-3.5 w-3.5" />
+                </div>
+                <span className="truncate text-xs font-bold text-slate-200">
+                  {mode === "authenticated" ? authUsername : "Guest"}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={
+                  mode === "authenticated"
+                    ? triggerManualSync
+                    : () => openAuthModal("signin")
+                }
+                title={syncError ?? "Click to sync now"}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold transition ${syncMeta.cls}`}
+              >
+                <SyncIcon
+                  className={`h-2.5 w-2.5 ${syncMeta.spin ? "animate-spin" : ""}`}
+                />
+                {syncMeta.label}
+              </button>
+            </div>
+
+            {mode === "authenticated" ? (
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/80 py-1.5 text-[11px] font-semibold text-slate-400 transition hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-200"
+              >
+                <LogOut className="h-3 w-3" />
+                Sign Out
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openAuthModal("signin")}
+                className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-sky-400/40 bg-sky-500/15 py-1.5 text-[11px] font-bold text-sky-200 transition hover:bg-sky-500/25"
+              >
+                <LogIn className="h-3 w-3" />
+                Sign In / Cloud Sync
+              </button>
+            )}
+          </div>
+
+          {/* Level & Cap */}
+          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="flex items-center gap-1.5 font-semibold text-slate-300">
+                <Shield className="h-3.5 w-3.5 text-sky-400" />
+                Lv. {state.general.level}
+              </span>
+              {state.general.boost > 0 && (
+                <span className="inline-flex items-center gap-0.5 font-mono text-[10px] font-bold text-amber-300">
+                  <Crown className="h-3 w-3" />
+                  {toRoman(state.general.boost)}
+                </span>
+              )}
+              <span className="font-mono text-purple-300">
+                SZN {state.season.level}
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-center justify-between font-mono text-[10px] text-slate-400">
+              <span>Daily Cap</span>
+              <span>
+                {todayLog.generalExpEarned}/{DAILY_GENERAL_EXP_CAP}
+              </span>
+            </div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-800">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300"
+                style={{
+                  width: `${Math.min(
+                    100,
+                    (todayLog.generalExpEarned / DAILY_GENERAL_EXP_CAP) * 100
+                  )}%`,
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile Top Header */}
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-800/80 bg-[#080d1a]/90 px-3.5 py-2.5 backdrop-blur-xl lg:hidden">
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-400/50 bg-sky-500/15">
+            <Sparkles className="h-4 w-4 text-sky-300" />
+          </div>
+          <span className="text-sm font-extrabold tracking-tight text-slate-100">
+            Chronicle OS
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={
+              mode === "authenticated"
+                ? triggerManualSync
+                : () => openAuthModal("signin")
+            }
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 font-mono text-[10px] font-bold ${syncMeta.cls}`}
+            title={syncError ?? syncMeta.label}
+          >
+            <SyncIcon
+              className={`h-3 w-3 ${syncMeta.spin ? "animate-spin" : ""}`}
+            />
+            {syncMeta.short}
+          </button>
+
+          {mode === "authenticated" ? (
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              aria-label="Sign out"
+              title={`Sign out (${authUsername})`}
+              className="rounded-full border border-slate-700 bg-slate-900 p-1.5 text-slate-400 hover:text-rose-300"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openAuthModal("signin")}
+              aria-label="Sign in"
+              className="rounded-full border border-sky-400/45 bg-sky-500/15 p-1.5 text-sky-300"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+            </button>
+          )}
+
+          <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 font-mono text-[10px] font-semibold text-emerald-300">
+            {todayLog.generalExpEarned}/{DAILY_GENERAL_EXP_CAP}
+          </span>
+        </div>
+      </header>
+
+      {/* Main Content Area */}
+      <main className="min-w-0 flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-7">
+        <div className="mx-auto max-w-6xl">
+          {!isHydrated ? (
+            <div className="space-y-5">
+              <div className="rpg-panel h-52 animate-pulse rounded-2xl" />
+              <div className="grid gap-5 lg:grid-cols-12">
+                <div className="rpg-panel h-96 animate-pulse rounded-2xl lg:col-span-7" />
+                <div className="rpg-panel h-96 animate-pulse rounded-2xl lg:col-span-5" />
+              </div>
+            </div>
+          ) : (
+            <>
+              {activeView === "dashboard" && <DashboardView />}
+              {activeView === "study-hub" && (
+                <StudyHubView onNavigate={setActiveView} />
+              )}
+              {activeView === "season-crates" && <SeasonCratesView />}
+              {activeView === "leaderboard" && <LeaderboardView />}
+              {activeView === "streak-history" && <StreakHistoryView />}
+            </>
+          )}
+        </div>
+      </main>
+
+      {/* Mobile Bottom Tab Bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-800/90 bg-[#080d1a]/95 px-1 py-1.5 backdrop-blur-xl lg:hidden"
+      >
+        {NAV_ITEMS.map(({ id, shortLabel, Icon }) => {
+          const active = activeView === id;
+          const showCrateBadge = id === "season-crates" && crateCount > 0;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveView(id)}
+              aria-current={active ? "page" : undefined}
+              className={`relative flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold transition ${
+                active ? "text-sky-300" : "text-slate-500 hover:text-slate-300"
+              }`}
+            >
+              <span className="relative">
+                <Icon className="h-5 w-5" />
+                {showCrateBadge && (
+                  <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 font-mono text-[9px] font-extrabold text-slate-950">
+                    {crateCount > 9 ? "9+" : crateCount}
+                  </span>
+                )}
+              </span>
+              <span>{shortLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Global Auth Gate & Toast Stack */}
+      <AuthModal />
+      <ToastStack />
+    </div>
+  );
+}

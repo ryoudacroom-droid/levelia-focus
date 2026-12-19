@@ -1,0 +1,390 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Check,
+  CheckCircle2,
+  Clock,
+  Crown,
+  Flame,
+  Pencil,
+  Shield,
+  Sparkles,
+  Star,
+  User,
+  X,
+  Zap,
+} from "lucide-react";
+import { getItemById } from "@/lib/items-catalog";
+import { getBoostAuraStyle, RARITY_CONFIG, toRoman } from "@/lib/rarity";
+import {
+  DAILY_GENERAL_EXP_CAP,
+  EXP_PER_LEVEL,
+  getSeasonCountdown,
+  MAX_LEVEL,
+} from "@/lib/rpg-engine";
+import { useGameStore } from "@/store/useGameStore";
+
+export function CharacterCard() {
+  const { state, effectiveNow, todayLog, todayKey, setUsername } =
+    useGameStore();
+  const [isEditing, setIsEditing] = useState(false);
+  const [draftName, setDraftName] = useState("");
+
+  const titleItem = getItemById(state.equipped.titleId);
+  const frameItem = getItemById(state.equipped.frameId);
+  const nameColorItem = getItemById(state.equipped.nameColorId);
+  const boostAura = getBoostAuraStyle(state.general.boost);
+
+  const countdown = getSeasonCountdown(
+    state.season.startTimestamp,
+    effectiveNow || state.season.startTimestamp
+  );
+
+  const generalPct = Math.min(100, (state.general.exp / EXP_PER_LEVEL) * 100);
+  const seasonPct = Math.min(100, (state.season.exp / EXP_PER_LEVEL) * 100);
+  const dailyPct = Math.min(
+    100,
+    (todayLog.generalExpEarned / DAILY_GENERAL_EXP_CAP) * 100
+  );
+  const isDailyCapped = todayLog.generalExpEarned >= DAILY_GENERAL_EXP_CAP;
+
+  const startEdit = () => {
+    setDraftName(state.profile.username);
+    setIsEditing(true);
+  };
+
+  const commitEdit = () => {
+    if (draftName.trim()) {
+      setUsername(draftName);
+    }
+    setIsEditing(false);
+  };
+
+  const streaks = [
+    {
+      id: "pomodoro",
+      label: "Pomodoro",
+      current: state.streaks.pomodoro.current,
+      best: state.streaks.pomodoro.best,
+      doneToday: todayLog.pomodoroStreakDone,
+      Icon: Flame,
+      activeText: "text-orange-400",
+      activeBg: "border-orange-500/45 bg-orange-500/10",
+      donePill: "bg-orange-500/20 text-orange-300",
+    },
+    {
+      id: "tasks",
+      label: "Daily Tasks",
+      current: state.streaks.tasks.current,
+      best: state.streaks.tasks.best,
+      doneToday: todayLog.tasksStreakDone,
+      Icon: CheckCircle2,
+      activeText: "text-emerald-400",
+      activeBg: "border-emerald-500/45 bg-emerald-500/10",
+      donePill: "bg-emerald-500/20 text-emerald-300",
+    },
+    {
+      id: "studyHub",
+      label: "Study Hub",
+      current: state.streaks.studyHub.current,
+      best: state.streaks.studyHub.best,
+      doneToday: todayLog.studyStreakDone,
+      Icon: Star,
+      activeText: "text-amber-300",
+      activeBg: "border-amber-500/45 bg-amber-500/10",
+      donePill: "bg-amber-500/20 text-amber-200",
+    },
+  ];
+
+  return (
+    <section
+      className={`rpg-panel relative overflow-hidden rounded-2xl border p-5 transition-all duration-300 sm:p-6 ${boostAura.cardAuraClass}`}
+    >
+      {/* Ambient top accent strip */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/40 to-transparent" />
+
+      {/* Top row: Avatar + Identity + Streaks */}
+      <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex items-center gap-4">
+          {/* Avatar + Frame + Boost Aura */}
+          <div className="relative shrink-0">
+            <div
+              className={`flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 sm:h-20 sm:w-20 ${
+                frameItem?.ringClass ?? "border-2 border-slate-500"
+              } ${boostAura.avatarGlowClass}`}
+            >
+              <User className="h-8 w-8 text-slate-200 sm:h-9 sm:w-9" />
+            </div>
+            {state.general.boost > 0 && (
+              <span
+                title={`Prestige Boost ${toRoman(state.general.boost)}`}
+                className="absolute -right-1.5 -bottom-1.5 flex h-6 min-w-6 items-center justify-center rounded-full border border-amber-300/80 bg-slate-950 px-1.5 font-mono text-[10px] font-bold text-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.5)]"
+              >
+                {toRoman(state.general.boost)}
+              </span>
+            )}
+          </div>
+
+          {/* Identity */}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              {isEditing ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    commitEdit();
+                  }}
+                  className="flex items-center gap-1.5"
+                >
+                  <input
+                    autoFocus
+                    type="text"
+                    value={draftName}
+                    maxLength={24}
+                    onChange={(e) => setDraftName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") setIsEditing(false);
+                    }}
+                    className="w-44 rounded-lg border border-sky-400/60 bg-slate-900 px-2.5 py-1 text-lg font-bold text-slate-100 outline-none focus:ring-2 focus:ring-sky-500/40"
+                    aria-label="Edit username"
+                  />
+                  <button
+                    type="submit"
+                    aria-label="Save username"
+                    className="rounded-lg bg-sky-500/20 p-1.5 text-sky-300 transition hover:bg-sky-500/30"
+                  >
+                    <Check className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsEditing(false)}
+                    aria-label="Cancel edit"
+                    className="rounded-lg bg-slate-800 p-1.5 text-slate-400 transition hover:text-slate-200"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </form>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={startEdit}
+                    className="group flex items-center gap-2 text-left"
+                    title="Click to edit username"
+                  >
+                    <h1
+                      className={`truncate text-xl font-extrabold tracking-tight sm:text-2xl ${
+                        nameColorItem?.previewClass ?? "text-slate-100"
+                      }`}
+                    >
+                      {state.profile.username}
+                    </h1>
+                    <Pencil className="h-3.5 w-3.5 shrink-0 text-slate-500 opacity-70 transition group-hover:text-sky-400 group-hover:opacity-100" />
+                  </button>
+                </>
+              )}
+
+              {state.general.boost > 0 && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide uppercase ${boostAura.badgeClass}`}
+                >
+                  <Crown className="h-3 w-3" />
+                  Boost {toRoman(state.general.boost)}
+                </span>
+              )}
+            </div>
+
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {titleItem && (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    titleItem.badgeClass ?? RARITY_CONFIG[titleItem.rarity].badgeClass
+                  }`}
+                >
+                  <Sparkles className="h-3 w-3" />
+                  {titleItem.name}
+                </span>
+              )}
+              {state.dev.simulatedDayOffset > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] text-amber-300">
+                  Day +{state.dev.simulatedDayOffset} ({todayKey})
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 3 Independent Streak Counters */}
+        <div className="grid grid-cols-3 gap-2 sm:gap-3 xl:w-auto">
+          {streaks.map((s) => {
+            const Icon = s.Icon;
+            return (
+              <div
+                key={s.id}
+                className={`flex flex-col items-center justify-center rounded-xl border px-2.5 py-2.5 text-center transition sm:px-4 ${
+                  s.doneToday
+                    ? s.activeBg
+                    : "border-slate-700/70 bg-slate-900/60"
+                }`}
+              >
+                <div className="flex items-center gap-1.5">
+                  <Icon
+                    className={`h-4 w-4 ${
+                      s.doneToday || s.current > 0
+                        ? s.activeText
+                        : "text-slate-500"
+                    }`}
+                  />
+                  <span className="font-mono text-lg font-bold text-slate-100 sm:text-xl">
+                    {s.current}
+                  </span>
+                </div>
+                <span className="mt-0.5 text-[11px] font-medium text-slate-400">
+                  {s.label}
+                </span>
+                <span
+                  className={`mt-1 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${
+                    s.doneToday
+                      ? s.donePill
+                      : "bg-slate-800/80 text-slate-500"
+                  }`}
+                >
+                  {s.doneToday ? "Done" : `Best ${s.best}`}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Progress Bars Grid */}
+      <div className="mt-5 grid gap-3.5 md:grid-cols-3">
+        {/* General Level (Permanent, 1x EXP) */}
+        <div className="rounded-xl border border-slate-700/60 bg-slate-950/55 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Shield className="h-4 w-4 text-sky-400" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                General Level
+              </span>
+            </div>
+            <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
+              1x EXP
+            </span>
+          </div>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="font-mono text-lg font-bold text-slate-100">
+              Lv. {state.general.level}
+              <span className="text-xs font-normal text-slate-500">
+                {" "}
+                / {MAX_LEVEL}
+              </span>
+            </span>
+            <span className="font-mono text-xs text-slate-400">
+              {state.general.exp} / {EXP_PER_LEVEL} EXP
+            </span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800/90">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-500"
+              style={{ width: `${generalPct}%` }}
+            />
+          </div>
+          <p className="mt-1.5 text-[11px] text-slate-500">
+            Lv. 100 resets to Lv. 1 &amp; grants{" "}
+            <span className="text-sky-300">Boost +1</span>
+          </p>
+        </div>
+
+        {/* Weekly Season Level (7-Day Cycle, 2x EXP) */}
+        <div className="rounded-xl border border-purple-500/35 bg-slate-950/55 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Zap className="h-4 w-4 text-purple-400" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Season #{state.season.number}
+              </span>
+            </div>
+            <span className="rounded bg-purple-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-purple-300">
+              2x EXP
+            </span>
+          </div>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="font-mono text-lg font-bold text-slate-100">
+              Lv. {state.season.level}
+              <span className="text-xs font-normal text-slate-500">
+                {" "}
+                / {MAX_LEVEL}
+              </span>
+            </span>
+            <span className="font-mono text-xs text-slate-400">
+              {state.season.exp} / {EXP_PER_LEVEL} EXP
+            </span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800/90">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-purple-500 via-fuchsia-400 to-amber-300 transition-all duration-500"
+              style={{ width: `${seasonPct}%` }}
+            />
+          </div>
+          <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] text-purple-300/90">
+            <Clock className="h-3 w-3" />
+            <span>Reset in {countdown.formatted}</span>
+          </div>
+        </div>
+
+        {/* Global Daily EXP Cap */}
+        <div
+          className={`rounded-xl border p-3.5 transition ${
+            isDailyCapped
+              ? "border-amber-400/60 bg-amber-950/20"
+              : "border-slate-700/60 bg-slate-950/55"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+              Daily EXP Cap
+            </span>
+            <span
+              className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                isDailyCapped
+                  ? "bg-amber-500/20 text-amber-200"
+                  : "bg-slate-800 text-slate-400"
+              }`}
+            >
+              {isDailyCapped ? "MAXED" : "GLOBAL"}
+            </span>
+          </div>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="font-mono text-lg font-bold text-slate-100">
+              {todayLog.generalExpEarned}
+              <span className="text-xs font-normal text-slate-500">
+                {" "}
+                / {DAILY_GENERAL_EXP_CAP}
+              </span>
+            </span>
+            <span className="font-mono text-xs text-purple-300">
+              {todayLog.seasonExpEarned} / 200 SZN
+            </span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800/90">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${
+                isDailyCapped
+                  ? "bg-gradient-to-r from-amber-400 to-orange-400"
+                  : "bg-gradient-to-r from-emerald-500 to-teal-300"
+              }`}
+              style={{ width: `${dailyPct}%` }}
+            />
+          </div>
+          <p className="mt-1.5 text-[11px] text-slate-500">
+            {isDailyCapped
+              ? "Cap hit — minutes & streaks still log."
+              : `${DAILY_GENERAL_EXP_CAP - todayLog.generalExpEarned} Gen EXP left today`}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}

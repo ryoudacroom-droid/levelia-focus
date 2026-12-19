@@ -1,0 +1,141 @@
+export type Rarity = "common" | "rare" | "epic" | "legendary";
+
+export type ItemSlot = "title" | "frame" | "nameColor";
+
+export type NavView =
+  | "dashboard"
+  | "study-hub"
+  | "season-crates"
+  | "leaderboard"
+  | "streak-history";
+
+export interface CatalogItem {
+  id: string;
+  name: string;
+  slot: ItemSlot;
+  rarity: Rarity;
+  description: string;
+  /** Primary preview class (e.g. text color / gradient / frame ring) */
+  previewClass: string;
+  /** Optional badge styling for Titles */
+  badgeClass?: string;
+  /** Optional avatar frame ring/glow styling */
+  ringClass?: string;
+}
+
+export interface Crate {
+  id: string;
+  type: "normal" | "golden";
+  sourceLevel: number;
+  earnedAt: number;
+}
+
+export interface CrateDropResult {
+  crate: Crate;
+  item: CatalogItem;
+  isDuplicate: boolean;
+}
+
+export interface DailyTask {
+  id: string;
+  title: string;
+  completed: boolean;
+  createdAt: number;
+}
+
+export interface StreakState {
+  current: number;
+  best: number;
+  lastCompletedDate: string | null;
+}
+
+export interface DailyLog {
+  date: string;
+  generalExpEarned: number;
+  seasonExpEarned: number;
+  focusedMinutes: number;
+  pomodoroSessions: number;
+  pomodoroStreakDone: boolean;
+  tasksStreakDone: boolean;
+  studyStars: number;
+  studyStreakDone: boolean;
+}
+
+export interface InventoryEntry {
+  itemId: string;
+  count: number;
+  unlockedAt: number;
+}
+
+export interface GameState {
+  version: 1;
+  profile: {
+    username: string;
+    createdAt: number;
+  };
+  general: {
+    level: number;
+    exp: number;
+    boost: number;
+    allTimeExp: number;
+  };
+  season: {
+    number: number;
+    level: number;
+    exp: number;
+    totalExp: number;
+    startTimestamp: number;
+  };
+  bankedMinutes: number;
+  streaks: {
+    pomodoro: StreakState;
+    tasks: StreakState;
+    studyHub: StreakState;
+  };
+  tasksByDate: Record<string, DailyTask[]>;
+  dailyHistory: Record<string, DailyLog>;
+  unopenedCrates: Crate[];
+  inventory: Record<string, InventoryEntry>;
+  equipped: {
+    titleId: string | null;
+    frameId: string | null;
+    nameColorId: string | null;
+  };
+  dev: {
+    simulatedDayOffset: number;
+  };
+}
+
+export interface ExpGrantSummary {
+  requestedGeneralExp: number;
+  grantedGeneralExp: number;
+  grantedSeasonExp: number;
+  capped: boolean;
+  generalLevelsGained: number;
+  boostsGained: number;
+  seasonLevelsGained: number;
+  cratesEarned: Crate[];
+}
+
+export interface ToastMessage {
+  id: string;
+  title: string;
+  description?: string;
+  tone: "exp" | "level" | "crate" | "warning" | "info";
+}
+
+export interface RivalPlayer {
+  id: string;
+  username: string;
+  boost: number;
+  generalLevel: number;
+  generalExp: number;
+  allTimeExp: number;
+  seasonLevel: number;
+  seasonExp: number;
+  seasonTotalExp: number;
+  titleId: string;
+  frameId: string;
+  nameColorId: string;
+  pomodoroStreak: number;
+}
