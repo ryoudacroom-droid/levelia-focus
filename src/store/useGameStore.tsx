@@ -514,14 +514,55 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [notifyExpSummary, pushToast]
   );
 
-  const openSingleCrate = useCallback((crateId?: string): CrateDropResult | null => {
-    const now = Date.now();
-    const result = openCrate(stateRef.current, crateId, Math.random, now);
-    if (!result.drop) return null;
-    stateRef.current = result.state;
-    setState(result.state);
-    return result.drop;
-  }, []);
+  const notifyCrateDrops = useCallback(
+    (drops: CrateDropResult[]) => {
+      const tt = tRef.current.toasts;
+      for (const drop of drops) {
+        if (drop.isMaxOverflow && (drop.overflowBonusExp ?? 0) > 0) {
+          pushToast({
+            title: tt.overflowTitle(drop.item.name, drop.overflowBonusExp ?? 0),
+            description: tt.overflowDesc(drop.item.name),
+            tone: "exp",
+          });
+        } else if (drop.tierUpgraded && drop.newTier) {
+          if (drop.newTier === 5) {
+            pushToast(
+              {
+                title: tt.awakenedTitle(drop.item.name),
+                description: tt.awakenedDesc,
+                tone: "level",
+              },
+              6500
+            );
+          } else {
+            pushToast(
+              {
+                title: tt.tierUpTitle(drop.item.name, drop.newTier),
+                description: tt.tierUpDesc(drop.newCount ?? 1, 100),
+                tone: "crate",
+              },
+              5500
+            );
+          }
+        }
+      }
+    },
+    [pushToast]
+  );
+
+  const openSingleCrate = useCallback(
+    (crateId?: string): CrateDropResult | null => {
+      const now = Date.now();
+      const result = openCrate(stateRef.current, crateId, Math.random, now);
+      if (!result.drop) return null;
+      stateRef.current = result.state;
+      setState(result.state);
+      const drop = result.drop;
+      queueMicrotask(() => notifyCrateDrops([drop]));
+      return drop;
+    },
+    [notifyCrateDrops]
+  );
 
   const openAllUnopenedCrates = useCallback((): CrateDropResult[] => {
     const now = Date.now();
@@ -529,8 +570,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (result.drops.length === 0) return [];
     stateRef.current = result.state;
     setState(result.state);
+    queueMicrotask(() => notifyCrateDrops(result.drops));
     return result.drops;
-  }, []);
+  }, [notifyCrateDrops]);
 
   const equipCosmetic = useCallback(
     (itemId: string | null, slot: ItemSlot) => {

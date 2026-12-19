@@ -1,4 +1,5 @@
-import { createInitialGameState } from "./rpg-engine";
+import { encodeTitleIdWithCount } from "./items-catalog";
+import { createInitialGameState, getItemCopyCount } from "./rpg-engine";
 import { getCurrentWeekSeasonId, supabase } from "./supabase";
 import type { GameState, UserRole } from "@/types/game";
 import type { StudyHubState } from "@/types/study";
@@ -417,7 +418,12 @@ export async function saveCloudSnapshot(
     season_level: gameState.season.level,
     season_exp: gameState.season.exp,
     season_id: getCurrentWeekSeasonId(),
-    equipped_title: gameState.equipped.titleId,
+    equipped_title: encodeTitleIdWithCount(
+      gameState.equipped.titleId,
+      gameState.equipped.titleId
+        ? getItemCopyCount(gameState, gameState.equipped.titleId)
+        : 0
+    ),
     equipped_frame: gameState.equipped.frameId,
     equipped_name_color: gameState.equipped.nameColorId,
   };

@@ -11,22 +11,23 @@ import {
   Pencil,
   Shield,
   ShieldCheck,
-  Sparkles,
   Star,
   Trophy,
   User,
   X,
   Zap,
 } from "lucide-react";
+import { TitleBadge } from "@/components/TitleBadge";
 import {
   PRIORITY_HASHTAG_REGEX,
   PRIORITY_HASHTAG_SPLIT_REGEX,
 } from "@/lib/i18n";
-import { resolveCatalogItem } from "@/lib/items-catalog";
-import { getBoostAuraStyle, RARITY_CONFIG, toRoman } from "@/lib/rarity";
+import { formatTop3CountLabel, resolveCatalogItem } from "@/lib/items-catalog";
+import { getBoostAuraStyle, toRoman } from "@/lib/rarity";
 import {
   DAILY_GENERAL_EXP_CAP,
   EXP_PER_LEVEL,
+  getItemCopyCount,
   getSeasonCountdown,
   getTodoStarStatus,
   MAX_LEVEL,
@@ -83,6 +84,9 @@ export function CharacterCard() {
     state.equipped.titleId,
     accountBadges.top3Finishes
   );
+  const titleCount = state.equipped.titleId
+    ? getItemCopyCount(state, state.equipped.titleId)
+    : 1;
   const frameItem = resolveCatalogItem(
     state.equipped.frameId,
     accountBadges.top3Finishes
@@ -254,14 +258,7 @@ export function CharacterCard() {
 
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               {titleItem && (
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    titleItem.badgeClass ?? RARITY_CONFIG[titleItem.rarity].badgeClass
-                  }`}
-                >
-                  <Sparkles className="h-3 w-3" />
-                  {titleItem.name}
-                </span>
+                <TitleBadge item={titleItem} count={titleCount} size="md" />
               )}
               {accountBadges.role === "owner" && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/70 bg-rose-500/20 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200">
@@ -282,9 +279,9 @@ export function CharacterCard() {
                 </span>
               )}
               {accountBadges.top3Finishes > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/60 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+                <span dir="ltr" className="inline-flex items-center gap-1 rounded-full border border-amber-400/60 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
                   <Trophy className="h-3 w-3" />
-                  {t.character.top3Count(accountBadges.top3Finishes)}
+                  Top 3 ×{formatTop3CountLabel(accountBadges.top3Finishes)}
                 </span>
               )}
               {accountBadges.isFirstTrial && (

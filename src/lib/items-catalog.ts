@@ -594,7 +594,7 @@ export const ITEMS_CATALOG: CatalogItem[] = [
 ];
 
 export interface Top3TierInfo {
-  tier: 1 | 2 | 3 | 4;
+  tier: 1 | 2 | 3 | 4 | 5;
   tierLabel: string;
   rangeLabel: string;
   nextThreshold: number | null;
@@ -608,18 +608,50 @@ export interface Top3TierInfo {
   cardBorderClass: string;
 }
 
+export function getTop3Tier(top3Finishes: number): 0 | 1 | 2 | 3 | 4 | 5 {
+  const count = Math.max(0, Math.floor(top3Finishes));
+  if (count <= 0) return 0;
+  if (count >= 101) return 5;
+  if (count >= 51) return 4;
+  if (count >= 25) return 3;
+  if (count >= 10) return 2;
+  return 1;
+}
+
+export function formatTop3CountLabel(top3Finishes: number): string {
+  const count = Math.max(0, Math.floor(top3Finishes));
+  return count >= 101 ? "100+" : String(count);
+}
+
 export function getTop3TierInfo(top3Finishes: number): Top3TierInfo {
   const count = Math.max(0, Math.floor(top3Finishes));
-  if (count >= 10) {
+  if (count >= 101) {
+    return {
+      tier: 5,
+      tierLabel: "Tier V • Celestial Apex",
+      rangeLabel: "100+ finishes",
+      nextThreshold: null,
+      progressPct: 100,
+      titleName: "Celestial Sovereign V",
+      titleBadgeClass: "badge-celestial-apex evo-shimmer-v text-white",
+      frameName: "Celestial Apex Halo",
+      frameRingClass:
+        "border-2 border-amber-100 ring-4 ring-sky-300/75 aura-celestial-apex",
+      colorName: "Celestial Astral Gold",
+      colorPreviewClass: "text-celestial-apex",
+      cardBorderClass: "border-amber-200/90 aura-celestial-apex",
+    };
+  }
+  if (count >= 51) {
     return {
       tier: 4,
       tierLabel: "Tier IV • Mythic",
-      rangeLabel: "10+ finishes",
-      nextThreshold: null,
-      progressPct: 100,
+      rangeLabel: "51–100 finishes",
+      nextThreshold: 101,
+      progressPct: Math.min(100, Math.round(((count - 51) / 50) * 100)),
       titleName: "Eternal Apex IV",
       titleBadgeClass:
-        "badge-prismatic-mythic text-white border border-sky-300/80 aura-prismatic-mythic",
+        "badge-prismatic-mythic evo-shimmer text-white border border-sky-300/80 aura-prismatic-mythic",
       frameName: "Prismatic Mythic Halo",
       frameRingClass:
         "border-2 border-white/90 ring-4 ring-purple-400/60 aura-prismatic-mythic",
@@ -628,13 +660,13 @@ export function getTop3TierInfo(top3Finishes: number): Top3TierInfo {
       cardBorderClass: "border-sky-300/75 aura-prismatic-mythic",
     };
   }
-  if (count >= 5) {
+  if (count >= 25) {
     return {
       tier: 3,
       tierLabel: "Tier III • Plasma",
-      rangeLabel: "5–9 finishes",
-      nextThreshold: 10,
-      progressPct: Math.round(((count - 5) / 5) * 100),
+      rangeLabel: "25–50 finishes",
+      nextThreshold: 51,
+      progressPct: Math.min(100, Math.round(((count - 25) / 26) * 100)),
       titleName: "Season Sovereign III",
       titleBadgeClass:
         "bg-gradient-to-r from-violet-600/35 via-fuchsia-500/30 to-indigo-500/30 text-fuchsia-100 border border-purple-300/80 shadow-[0_0_22px_-3px_rgba(168,85,247,0.75)]",
@@ -648,13 +680,13 @@ export function getTop3TierInfo(top3Finishes: number): Top3TierInfo {
         "border-purple-400/70 shadow-[0_0_28px_-8px_rgba(168,85,247,0.65)]",
     };
   }
-  if (count >= 3) {
+  if (count >= 10) {
     return {
       tier: 2,
       tierLabel: "Tier II • Sapphire",
-      rangeLabel: "3–4 finishes",
-      nextThreshold: 5,
-      progressPct: Math.round(((count - 3) / 2) * 100),
+      rangeLabel: "10–24 finishes",
+      nextThreshold: 25,
+      progressPct: Math.min(100, Math.round(((count - 10) / 15) * 100)),
       titleName: "Season Vanguard II",
       titleBadgeClass:
         "bg-gradient-to-r from-sky-600/30 via-blue-500/25 to-cyan-500/25 text-sky-100 border border-sky-300/80 shadow-[0_0_20px_-4px_rgba(56,189,248,0.7)]",
@@ -671,9 +703,9 @@ export function getTop3TierInfo(top3Finishes: number): Top3TierInfo {
   return {
     tier: 1,
     tierLabel: "Tier I • Champion",
-    rangeLabel: "1–2 finishes",
-    nextThreshold: 3,
-    progressPct: Math.min(100, Math.round((count / 3) * 100)),
+    rangeLabel: "1–9 finishes",
+    nextThreshold: 10,
+    progressPct: Math.min(100, Math.round((count / 10) * 100)),
     titleName: "Season Victor I",
     titleBadgeClass:
       "bg-gradient-to-r from-amber-700/35 to-yellow-600/25 text-amber-200 border border-amber-400/75 shadow-[0_0_18px_-4px_rgba(245,158,11,0.65)]",
@@ -731,9 +763,9 @@ export const EXCLUSIVE_TRIOS: ExclusiveTrioMeta[] = [
   {
     group: "top3",
     name: "Evolving Top 3 Season Trio",
-    tagline: "Evolving champion cosmetics across 4 mythic tiers.",
+    tagline: "Evolving champion cosmetics across 5 apex tiers (up to 100+).",
     unlockCondition:
-      "Finish Top 3 in a Weekly Season — Evolves with each Top 3 finish",
+      "Finish Top 3 in a Weekly Season — Evolves across 5 tiers (up to 100+)",
     ...EXCLUSIVE_ITEM_IDS.top3,
     accentBorderClass:
       "border-amber-400/60 shadow-[0_0_24px_-8px_rgba(251,191,36,0.55)]",
@@ -760,13 +792,45 @@ export function getItemById(id: string | null | undefined): CatalogItem | undefi
 }
 
 /**
- * Resolves a catalog item including dynamic Top 3 tier evolution.
+ * Parses an optionally encoded title id (e.g. "title-night-owl::c42") used
+ * to transport evolved crate title copy counts on public leaderboard rows
+ * without requiring a database schema change.
+ */
+export function parseEncodedTitleId(rawId: string | null | undefined): {
+  baseId: string | null;
+  encodedCount: number;
+} {
+  if (!rawId) return { baseId: null, encodedCount: 1 };
+  const idx = rawId.indexOf("::c");
+  if (idx === -1) return { baseId: rawId, encodedCount: 1 };
+  const baseId = rawId.slice(0, idx);
+  const parsed = Number.parseInt(rawId.slice(idx + 3), 10);
+  const encodedCount =
+    Number.isFinite(parsed) && parsed >= 1 ? Math.min(100, parsed) : 1;
+  return { baseId: baseId || null, encodedCount };
+}
+
+export function encodeTitleIdWithCount(
+  titleId: string | null | undefined,
+  count: number
+): string | null {
+  if (!titleId) return null;
+  const item = getItemById(titleId);
+  if (!item || item.exclusive || item.slot !== "title") return titleId;
+  const safeCount = Math.min(100, Math.max(1, Math.floor(count)));
+  return safeCount > 1 ? `${titleId}::c${safeCount}` : titleId;
+}
+
+/**
+ * Resolves a catalog item including dynamic Top 3 tier evolution and optional
+ * `::cN` suffix stripping for leaderboard display.
  */
 export function resolveCatalogItem(
   id: string | null | undefined,
   top3Finishes: number = 0
 ): CatalogItem | undefined {
-  const base = getItemById(id);
+  const { baseId } = parseEncodedTitleId(id);
+  const base = getItemById(baseId);
   if (!base) return undefined;
   if (base.exclusiveGroup !== "top3") return base;
 

@@ -272,3 +272,362 @@ body {
   background-size: 260% 100%;
   animation: prismatic-shift 4.2s linear infinite;
 }
+
+/* ============================================================================
+   5-Tier Cosmetic Title Evolution System (Common / Rare / Epic / Legendary)
+   & Top 3 Tier V Celestial Apex (100+ finishes)
+   ============================================================================ */
+
+@keyframes evo-light-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  55%,
+  100% {
+    transform: translateX(260%) skewX(-22deg);
+  }
+}
+
+.evo-shimmer,
+.evo-shimmer-v {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.evo-shimmer::after,
+.evo-shimmer-v::after {
+  content: "";
+  position: absolute;
+  inset: -40% auto -40% -35%;
+  width: 38%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.14) 35%,
+    rgba(255, 255, 255, 0.65) 50%,
+    rgba(255, 255, 255, 0.14) 65%,
+    transparent 100%
+  );
+  animation: evo-light-sweep 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  z-index: 1;
+}
+
+.evo-shimmer-v::after {
+  width: 46%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.22) 30%,
+    rgba(255, 255, 255, 0.85) 50%,
+    rgba(255, 255, 255, 0.22) 70%,
+    transparent 100%
+  );
+  animation: evo-light-sweep 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Tier I (1–9): Clean flat/matte, subtle thin border, zero glow */
+.evo-t1-common {
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(100, 116, 139, 0.45);
+  color: #cbd5e1;
+}
+.evo-t1-rare {
+  background: rgba(12, 74, 110, 0.26);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #bae6fd;
+}
+.evo-t1-epic {
+  background: rgba(88, 28, 135, 0.26);
+  border: 1px solid rgba(192, 132, 252, 0.42);
+  color: #e9d5ff;
+}
+.evo-t1-legendary {
+  background: rgba(120, 53, 15, 0.28);
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  color: #fde68a;
+}
+
+/* Tier II (10–24): Forged metallic border trim + subtle diagonal satin sheen */
+.evo-t2-common {
+  background: linear-gradient(135deg, rgba(71, 85, 105, 0.45), rgba(30, 41, 59, 0.85), rgba(148, 163, 184, 0.26));
+  border: 1px solid rgba(203, 213, 225, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: #e2e8f0;
+}
+.evo-t2-rare {
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.42), rgba(12, 74, 110, 0.7), rgba(56, 189, 248, 0.28));
+  border: 1px solid rgba(125, 211, 252, 0.72);
+  box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.35);
+  color: #e0f2fe;
+}
+.evo-t2-epic {
+  background: linear-gradient(135deg, rgba(126, 34, 206, 0.42), rgba(76, 29, 149, 0.72), rgba(217, 70, 239, 0.26));
+  border: 1px solid rgba(216, 180, 254, 0.75);
+  box-shadow: inset 0 1px 0 rgba(243, 232, 255, 0.32);
+  color: #f3e8ff;
+}
+.evo-t2-legendary {
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.46), rgba(120, 53, 15, 0.72), rgba(251, 191, 36, 0.32));
+  border: 1px solid rgba(253, 224, 71, 0.78);
+  box-shadow: inset 0 1px 0 rgba(254, 249, 195, 0.42);
+  color: #fef3c7;
+}
+
+/* Tier III (25–50): Empowered multi-stop gradient + bevel highlight + static outer glow */
+.evo-t3-common {
+  background: linear-gradient(120deg, #1e293b 0%, #475569 42%, #94a3b8 78%, #334155 100%);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 0 16px -3px rgba(203, 213, 225, 0.55);
+  color: #f8fafc;
+}
+.evo-t3-rare {
+  background: linear-gradient(120deg, #082f49 0%, #0284c7 45%, #06b6d4 82%, #0c4a6e 100%);
+  border: 1px solid rgba(125, 211, 252, 0.9);
+  box-shadow:
+    inset 0 1px 0 rgba(224, 242, 254, 0.55),
+    0 0 18px -3px rgba(56, 189, 248, 0.7);
+  color: #f0f9ff;
+}
+.evo-t3-epic {
+  background: linear-gradient(120deg, #2e1065 0%, #7e22ce 44%, #c026d3 80%, #4c1d95 100%);
+  border: 1px solid rgba(232, 121, 249, 0.9);
+  box-shadow:
+    inset 0 1px 0 rgba(250, 232, 255, 0.55),
+    0 0 18px -3px rgba(192, 132, 252, 0.75);
+  color: #faf5ff;
+}
+.evo-t3-legendary {
+  background: linear-gradient(120deg, #451a03 0%, #b45309 42%, #f59e0b 80%, #78350f 100%);
+  border: 1px solid rgba(254, 240, 138, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(254, 249, 195, 0.62),
+    0 0 20px -3px rgba(251, 191, 36, 0.8);
+  color: #fefce8;
+}
+
+/* Tier IV (51–99): Ascended double foil border + shimmer + strong outer halo */
+.evo-t4-common {
+  background: linear-gradient(120deg, #334155 0%, #64748b 38%, #e2e8f0 70%, #475569 100%);
+  border: 1.5px solid #f1f5f9;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 0 18px -1px rgba(226, 232, 240, 0.65),
+    0 0 32px -6px rgba(148, 163, 184, 0.55);
+  color: #ffffff;
+}
+.evo-t4-rare {
+  background: linear-gradient(120deg, #0c4a6e 0%, #0284c7 36%, #22d3ee 72%, #0369a1 100%);
+  border: 1.5px solid #bae6fd;
+  box-shadow:
+    inset 0 0 0 1px rgba(224, 242, 254, 0.45),
+    0 0 18px -1px rgba(56, 189, 248, 0.78),
+    0 0 34px -6px rgba(6, 182, 212, 0.62);
+  color: #f0f9ff;
+}
+.evo-t4-epic {
+  background: linear-gradient(120deg, #3b0764 0%, #9333ea 38%, #e879f9 74%, #6b21a8 100%);
+  border: 1.5px solid #f5d0fe;
+  box-shadow:
+    inset 0 0 0 1px rgba(250, 232, 255, 0.45),
+    0 0 20px -1px rgba(168, 85, 247, 0.8),
+    0 0 36px -6px rgba(217, 70, 239, 0.65);
+  color: #fdf4ff;
+}
+.evo-t4-legendary {
+  background: linear-gradient(120deg, #451a03 0%, #d97706 38%, #fde047 72%, #b45309 100%);
+  border: 1.5px solid #fef08a;
+  box-shadow:
+    inset 0 0 0 1px rgba(254, 249, 195, 0.55),
+    0 0 22px -1px rgba(251, 191, 36, 0.85),
+    0 0 38px -6px rgba(245, 158, 11, 0.7);
+  color: #fffbeb;
+}
+
+/* Tier V (100/100 MAX): Awakened dual-layer pulsing aura + luminous gradient text */
+@keyframes aura-v-common-pulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 10px rgba(248, 250, 252, 0.45),
+      0 0 16px 0px rgba(248, 250, 252, 0.72),
+      0 0 36px -2px rgba(203, 213, 225, 0.65);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 14px rgba(255, 255, 255, 0.68),
+      0 0 26px 3px rgba(255, 255, 255, 0.92),
+      0 0 50px 0px rgba(148, 163, 184, 0.78);
+  }
+}
+
+@keyframes aura-v-rare-pulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 10px rgba(186, 230, 253, 0.45),
+      0 0 18px 0px rgba(56, 189, 248, 0.78),
+      0 0 38px -2px rgba(6, 182, 212, 0.68);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 14px rgba(224, 242, 254, 0.72),
+      0 0 28px 3px rgba(125, 211, 252, 0.95),
+      0 0 54px 0px rgba(6, 182, 212, 0.85);
+  }
+}
+
+@keyframes aura-v-epic-pulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 10px rgba(233, 213, 255, 0.48),
+      0 0 18px 0px rgba(168, 85, 247, 0.82),
+      0 0 38px -2px rgba(217, 70, 239, 0.7);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 14px rgba(250, 232, 255, 0.72),
+      0 0 30px 3px rgba(217, 70, 239, 0.96),
+      0 0 56px 0px rgba(168, 85, 247, 0.85);
+  }
+}
+
+@keyframes aura-v-legendary-pulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 12px rgba(254, 240, 138, 0.52),
+      0 0 20px 1px rgba(251, 191, 36, 0.86),
+      0 0 42px -2px rgba(245, 158, 11, 0.74);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 16px rgba(254, 249, 195, 0.78),
+      0 0 32px 4px rgba(254, 240, 138, 0.98),
+      0 0 60px 2px rgba(245, 158, 11, 0.88);
+  }
+}
+
+@keyframes aura-celestial-apex-pulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 12px rgba(254, 249, 195, 0.55),
+      0 0 22px 1px rgba(251, 191, 36, 0.88),
+      0 0 44px -2px rgba(56, 189, 248, 0.75);
+  }
+  33% {
+    box-shadow:
+      inset 0 0 16px rgba(224, 242, 254, 0.7),
+      0 0 30px 3px rgba(56, 189, 248, 0.96),
+      0 0 56px 2px rgba(168, 85, 247, 0.85);
+  }
+  66% {
+    box-shadow:
+      inset 0 0 16px rgba(254, 240, 138, 0.75),
+      0 0 32px 4px rgba(244, 114, 182, 0.92),
+      0 0 60px 2px rgba(251, 191, 36, 0.9);
+  }
+}
+
+.evo-t5-common {
+  background: linear-gradient(120deg, #1e293b 0%, #94a3b8 28%, #f8fafc 50%, #cbd5e1 72%, #334155 100%);
+  background-size: 240% 100%;
+  border: 1.5px solid #f8fafc;
+  animation: aura-v-common-pulse 2.4s ease-in-out infinite, prismatic-shift 5s linear infinite;
+}
+.evo-t5-rare {
+  background: linear-gradient(120deg, #082f49 0%, #06b6d4 28%, #bae6fd 50%, #38bdf8 72%, #0c4a6e 100%);
+  background-size: 240% 100%;
+  border: 1.5px solid #bae6fd;
+  animation: aura-v-rare-pulse 2.3s ease-in-out infinite, prismatic-shift 4.6s linear infinite;
+}
+.evo-t5-epic {
+  background: linear-gradient(120deg, #2e1065 0%, #a855f7 28%, #e9d5ff 50%, #d946ef 72%, #4c1d95 100%);
+  background-size: 240% 100%;
+  border: 1.5px solid #e9d5ff;
+  animation: aura-v-epic-pulse 2.3s ease-in-out infinite, prismatic-shift 4.4s linear infinite;
+}
+.evo-t5-legendary {
+  background: linear-gradient(120deg, #451a03 0%, #f59e0b 28%, #fef08a 50%, #fbbf24 72%, #78350f 100%);
+  background-size: 240% 100%;
+  border: 1.5px solid #fef08a;
+  animation: aura-v-legendary-pulse 2.1s ease-in-out infinite, prismatic-shift 4s linear infinite;
+}
+
+.evo-text-v-common {
+  background-image: linear-gradient(90deg, #f8fafc, #cbd5e1, #ffffff, #94a3b8, #f8fafc);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 6px rgba(248, 250, 252, 0.85));
+  animation: prismatic-shift 4s linear infinite;
+}
+.evo-text-v-rare {
+  background-image: linear-gradient(90deg, #e0f2fe, #38bdf8, #ffffff, #06b6d4, #e0f2fe);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.9));
+  animation: prismatic-shift 3.6s linear infinite;
+}
+.evo-text-v-epic {
+  background-image: linear-gradient(90deg, #f3e8ff, #d946ef, #ffffff, #a855f7, #f3e8ff);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 7px rgba(217, 70, 239, 0.9));
+  animation: prismatic-shift 3.5s linear infinite;
+}
+.evo-text-v-legendary {
+  background-image: linear-gradient(90deg, #fef9c3, #fbbf24, #ffffff, #f59e0b, #fef9c3);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.95));
+  animation: prismatic-shift 3.2s linear infinite;
+}
+
+.aura-celestial-apex {
+  animation: aura-celestial-apex-pulse 2.8s ease-in-out infinite;
+}
+
+.badge-celestial-apex {
+  background-image: linear-gradient(
+    95deg,
+    #451a03 0%,
+    #f59e0b 22%,
+    #38bdf8 48%,
+    #e879f9 74%,
+    #fef08a 100%
+  );
+  background-size: 280% 100%;
+  border: 1.5px solid #fef9c3;
+  animation: aura-celestial-apex-pulse 2.6s ease-in-out infinite, prismatic-shift 3.6s linear infinite;
+}
+
+.text-celestial-apex {
+  background-image: linear-gradient(
+    90deg,
+    #fef08a,
+    #fbbf24,
+    #38bdf8,
+    #e879f9,
+    #fef9c3,
+    #fef08a
+  );
+  background-size: 280% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.85));
+  animation: prismatic-shift 3.4s linear infinite;
+}

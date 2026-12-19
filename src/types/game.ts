@@ -1,5 +1,7 @@
 export type Rarity = "common" | "rare" | "epic" | "legendary";
 
+export type EvolutionTier = 1 | 2 | 3 | 4 | 5;
+
 export type ItemSlot = "title" | "frame" | "nameColor";
 
 export type UserRole = "owner" | "admin" | "user";
@@ -51,6 +53,13 @@ export interface CrateDropResult {
   crate: Crate;
   item: CatalogItem;
   isDuplicate: boolean;
+  previousCount?: number;
+  newCount?: number;
+  previousTier?: EvolutionTier | null;
+  newTier?: EvolutionTier;
+  tierUpgraded?: boolean;
+  isMaxOverflow?: boolean;
+  overflowBonusExp?: number;
 }
 
 export type TaskCompletionStatus = "early" | "on-target" | "overtime" | null;
@@ -124,6 +133,7 @@ export interface GameState {
   dailyHistory: Record<string, DailyLog>;
   unopenedCrates: Crate[];
   inventory: Record<string, InventoryEntry>;
+  itemCounts?: Record<string, number>;
   equipped: {
     titleId: string | null;
     frameId: string | null;

@@ -833,11 +833,23 @@ export function OnboardingGuideModal({
                     </p>
                   </div>
                   <div className="rounded-lg border border-amber-500/35 bg-amber-950/15 px-3 py-2">
-                    <span className="font-bold text-amber-200">Evolving Top 3 (Tier I–IV)</span>
+                    <span className="font-bold text-amber-200">Evolving Top 3 (Tier I–V)</span>
                     <p className="text-slate-400">
                       {isAr
-                        ? "يتطور كلما أنهيت الموسم ضمن أفضل 3 (1-2، 3-4، 5-9، +10)."
-                        : "Evolves across 4 tiers with Weekly Season Top 3 finishes (1–2, 3–4, 5–9, 10+)."}
+                        ? "يتطور عبر 5 مراحل مع إنهاء الموسم ضمن أفضل 3 (1–9، 10–24، 25–50، 51–100، +100)."
+                        : "Evolves across 5 apex tiers with Top 3 finishes (1–9, 10–24, 25–50, 51–100, 100+)."}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-sky-400/35 bg-sky-950/20 px-3 py-2 sm:col-span-2">
+                    <span className="font-bold text-sky-200">
+                      {isAr
+                        ? "تطوّر ألقاب الصناديق (5 أطوار حتى 100 نسخة)"
+                        : "5-Tier Crate Title Evolution (Up to 100 Copies)"}
+                    </span>
+                    <p className="mt-1 text-slate-300">
+                      {isAr
+                        ? "كل نسخة مكررة ترفع عداد اللقب عبر 5 أطوار (I: 1–9 • II: 10–24 • III: 25–50 • IV: 51–99 • V MAX: 100). عند 100/100 يحصل كل لقب — حتى Common — على هالة نابضة وبريق كامل، وتتحول النسخ الإضافية إلى EXP!"
+                        : "Duplicate Title pulls evolve every rarity across 5 visual tiers (I: 1–9 • II: 10–24 • III: 25–50 • IV: 51–99 • V MAX: 100). At 100/100 every title — even Common — unlocks an Awakened pulsing aura & shimmer, and extra pulls convert into bonus EXP!"}
                     </p>
                   </div>
                   <div className="rounded-lg border border-slate-500/40 bg-slate-900/70 px-3 py-2 sm:col-span-2">

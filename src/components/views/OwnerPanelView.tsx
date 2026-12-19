@@ -16,7 +16,7 @@ import {
   Trophy,
   User,
 } from "lucide-react";
-import { getTop3TierInfo } from "@/lib/items-catalog";
+import { formatTop3CountLabel, getTop3TierInfo } from "@/lib/items-catalog";
 import {
   fetchAllProfilesForOwner,
   fetchAwardedSeasons,
@@ -520,14 +520,15 @@ export function OwnerPanelView() {
                         <Minus className="h-3 w-3" />
                       </button>
                       <span
+                        dir="ltr"
                         title={
                           row.top3_finishes > 0
-                            ? tierInfo.tierLabel
+                            ? `${tierInfo.tierLabel} (${row.top3_finishes})`
                             : t.ownerPanel.noTop3Finishes
                         }
-                        className="min-w-6 text-center font-mono text-xs font-bold text-amber-200"
+                        className="min-w-8 text-center font-mono text-xs font-bold text-amber-200"
                       >
-                        {row.top3_finishes}
+                        {formatTop3CountLabel(row.top3_finishes)}
                       </span>
                       <button
                         type="button"

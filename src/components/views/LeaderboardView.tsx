@@ -17,8 +17,14 @@ import {
   User,
   Zap,
 } from "lucide-react";
-import { resolveCatalogItem } from "@/lib/items-catalog";
-import { RARITY_CONFIG, toRoman } from "@/lib/rarity";
+import { TitleBadge } from "@/components/TitleBadge";
+import {
+  formatTop3CountLabel,
+  parseEncodedTitleId,
+  resolveCatalogItem,
+} from "@/lib/items-catalog";
+import { toRoman } from "@/lib/rarity";
+import { getItemCopyCount } from "@/lib/rpg-engine";
 import { SAMPLE_RIVALS } from "@/lib/sample-rivals";
 import { fetchLiveLeaderboard, type CloudProfileRow } from "@/lib/storage";
 import { getCurrentWeekSeasonId } from "@/lib/supabase";
@@ -39,6 +45,7 @@ interface BoardRow {
   seasonLevel: number;
   seasonExp: number;
   titleId: string | null;
+  titleCount: number;
   frameId: string | null;
   nameColorId: string | null;
   role: UserRole;
@@ -85,28 +92,38 @@ export function LeaderboardView() {
 
   const { pomodoro: pomodoroStreakState } = state.streaks;
   const userPomodoroStreak = pomodoroStreakState.current;
+  const userEquippedTitleCount = state.equipped.titleId
+    ? getItemCopyCount(state, state.equipped.titleId)
+    : 1;
 
   const isShowingLive = canUseLive && liveRows !== null && !liveError;
 
   const rows = useMemo<BoardRow[]>(() => {
     if (isShowingLive && liveRows) {
-      return liveRows.map((p) => ({
-        id: p.id,
-        isUser: Boolean(user && p.id === user.id),
-        username: p.username,
-        boost: p.boost_count,
-        generalLevel: p.general_level,
-        generalExp: p.general_exp,
-        seasonLevel: p.season_level,
-        seasonExp: p.season_exp,
-        titleId: p.equipped_title,
-        frameId: p.equipped_frame,
-        nameColorId: p.equipped_name_color,
-        role: p.role ?? "user",
-        isPromoter: Boolean(p.is_promoter),
-        isFirstTrial: Boolean(p.is_first_trial),
-        top3Finishes: typeof p.top3_finishes === "number" ? p.top3_finishes : 0,
-      }));
+      return liveRows.map((p) => {
+        const isCurrentUser = Boolean(user && p.id === user.id);
+        const parsed = parseEncodedTitleId(p.equipped_title);
+        return {
+          id: p.id,
+          isUser: isCurrentUser,
+          username: p.username,
+          boost: p.boost_count,
+          generalLevel: p.general_level,
+          generalExp: p.general_exp,
+          seasonLevel: p.season_level,
+          seasonExp: p.season_exp,
+          titleId: parsed.baseId,
+          titleCount: isCurrentUser
+            ? Math.max(parsed.encodedCount, userEquippedTitleCount)
+            : parsed.encodedCount,
+          frameId: p.equipped_frame,
+          nameColorId: p.equipped_name_color,
+          role: p.role ?? "user",
+          isPromoter: Boolean(p.is_promoter),
+          isFirstTrial: Boolean(p.is_first_trial),
+          top3Finishes: typeof p.top3_finishes === "number" ? p.top3_finishes : 0,
+        };
+      });
     }
 
     const userRow: BoardRow = {
@@ -119,6 +136,7 @@ export function LeaderboardView() {
       seasonLevel: state.season.level,
       seasonExp: state.season.exp,
       titleId: state.equipped.titleId,
+      titleCount: userEquippedTitleCount,
       frameId: state.equipped.frameId,
       nameColorId: state.equipped.nameColorId,
       role: accountBadges.role,
@@ -138,6 +156,7 @@ export function LeaderboardView() {
       seasonLevel: r.seasonLevel,
       seasonExp: r.seasonExp,
       titleId: r.titleId,
+      titleCount: 1,
       frameId: r.frameId,
       nameColorId: r.nameColorId,
       role: "user" as const,
@@ -177,6 +196,7 @@ export function LeaderboardView() {
     accountBadges.isFirstTrial,
     accountBadges.top3Finishes,
     userPomodoroStreak,
+    userEquippedTitleCount,
     tab,
   ]);
 
@@ -415,7 +435,7 @@ export function LeaderboardView() {
                         {row.top3Finishes > 0 && (
                           <span dir="ltr" className="inline-flex items-center gap-0.5 rounded-full border border-amber-400/60 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-200">
                             <Trophy className="h-2.5 w-2.5" />
-                            ×{row.top3Finishes}
+                            ×{formatTop3CountLabel(row.top3Finishes)}
                           </span>
                         )}
                         {row.isFirstTrial && (
@@ -430,14 +450,13 @@ export function LeaderboardView() {
                         )}
                       </div>
                       {titleItem && (
-                        <span
-                          className={`mt-1 inline-block max-w-full truncate rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            titleItem.badgeClass ??
-                            RARITY_CONFIG[titleItem.rarity].badgeClass
-                          }`}
-                        >
-                          {titleItem.name}
-                        </span>
+                        <div className="mt-1">
+                          <TitleBadge
+                            item={titleItem}
+                            count={row.titleCount}
+                            size="sm"
+                          />
+                        </div>
                       )}
                     </div>
                   </div>

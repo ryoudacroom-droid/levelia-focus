@@ -13,6 +13,7 @@ import type {
   CrateDropResult,
   DailyLog,
   DailyTask,
+  EvolutionTier,
   ExpGrantSummary,
   GameState,
   ItemSlot,
@@ -31,6 +32,80 @@ export const SEASON_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const MILESTONE_LEVELS = new Set<number>([25, 50, 75, 100]);
+
+export const MAX_ITEM_STACK = 100;
+
+export const OVERFLOW_DUPLICATE_EXP: Record<Rarity, number> = {
+  common: 2,
+  rare: 4,
+  epic: 7,
+  legendary: 12,
+};
+
+/**
+ * Exact 5-Tier Cosmetic Evolution curve for crate Titles (capped at 100 copies):
+ * Tier I: 1–9 | Tier II: 10–24 | Tier III: 25–50 | Tier IV: 51–99 | Tier V: 100
+ */
+export function getCosmeticEvolutionTier(count: number): EvolutionTier {
+  const safe = Math.max(0, Math.floor(count));
+  if (safe >= 100) return 5;
+  if (safe >= 51) return 4;
+  if (safe >= 25) return 3;
+  if (safe >= 10) return 2;
+  return 1;
+}
+
+export function getCosmeticEvolutionProgress(count: number): {
+  tier: EvolutionTier;
+  count: number;
+  maxStack: number;
+  nextThreshold: number | null;
+  progressPct: number;
+} {
+  const clamped = Math.min(MAX_ITEM_STACK, Math.max(0, Math.floor(count)));
+  const tier = getCosmeticEvolutionTier(clamped);
+  if (tier === 5) {
+    return {
+      tier: 5,
+      count: clamped,
+      maxStack: MAX_ITEM_STACK,
+      nextThreshold: null,
+      progressPct: 100,
+    };
+  }
+  const bounds: Record<1 | 2 | 3 | 4, { start: number; next: number }> = {
+    1: { start: 1, next: 10 },
+    2: { start: 10, next: 25 },
+    3: { start: 25, next: 51 },
+    4: { start: 51, next: 100 },
+  };
+  const { start, next } = bounds[tier];
+  const progressPct = Math.min(
+    100,
+    Math.max(0, Math.round(((clamped - start) / (next - start)) * 100))
+  );
+  return {
+    tier,
+    count: clamped,
+    maxStack: MAX_ITEM_STACK,
+    nextThreshold: next,
+    progressPct,
+  };
+}
+
+export function getItemCopyCount(
+  state: Pick<GameState, "inventory" | "itemCounts">,
+  itemId: string
+): number {
+  const entry = state.inventory[itemId];
+  const fromCounts = state.itemCounts?.[itemId];
+  const raw =
+    typeof fromCounts === "number" && Number.isFinite(fromCounts)
+      ? Math.max(fromCounts, entry?.count ?? 0)
+      : entry?.count ?? 0;
+  if (!entry && raw <= 0) return 0;
+  return Math.min(MAX_ITEM_STACK, Math.max(1, Math.floor(raw)));
+}
 
 export const MIN_FOCUS_MINUTES = 10;
 export const MAX_FOCUS_MINUTES = 120;
@@ -348,6 +423,11 @@ export function createInitialGameState(now: number = Date.now()): GameState {
         unlockedAt: now,
       },
     },
+    itemCounts: {
+      [STARTER_ITEM_IDS.titleId]: 1,
+      [STARTER_ITEM_IDS.frameId]: 1,
+      [STARTER_ITEM_IDS.nameColorId]: 1,
+    },
     equipped: {
       titleId: STARTER_ITEM_IDS.titleId,
       frameId: STARTER_ITEM_IDS.frameId,
@@ -431,12 +511,30 @@ export function syncSeasonAndStreaks(
     halfStarChanged = true;
   }
 
+  // Hydrate & normalize itemCounts from inventory (defaulting legacy owned items to 1, capped at MAX_ITEM_STACK)
+  let itemCountsChanged = !state.itemCounts;
+  const nextItemCounts: Record<string, number> = state.itemCounts
+    ? { ...state.itemCounts }
+    : {};
+  for (const [itemId, entry] of Object.entries(state.inventory)) {
+    if (!entry) continue;
+    const desired = Math.min(
+      MAX_ITEM_STACK,
+      Math.max(1, Math.floor(Math.max(entry.count || 1, nextItemCounts[itemId] || 1)))
+    );
+    if (nextItemCounts[itemId] !== desired) {
+      nextItemCounts[itemId] = desired;
+      itemCountsChanged = true;
+    }
+  }
+
   if (
     !seasonReset &&
     !streaksChanged &&
     hasTodayLog &&
     !halfStarChanged &&
-    !tasksNormalized
+    !tasksNormalized &&
+    !itemCountsChanged
   ) {
     return { state, seasonReset: false };
   }
@@ -449,6 +547,7 @@ export function syncSeasonAndStreaks(
       bankedHalfStar: nextBankedHalfStar,
       halfStarRolloverDate: nextRolloverDate,
       tasksByDate: nextTasksByDate,
+      itemCounts: nextItemCounts,
       streaks: streaksChanged
         ? {
             pomodoro: {
@@ -916,20 +1015,45 @@ export function openCrate(
 
   const existing = state.inventory[item.id];
   const isDuplicate = Boolean(existing);
+  const previousCount = getItemCopyCount(state, item.id);
+  const previousTier: EvolutionTier | null = isDuplicate
+    ? getCosmeticEvolutionTier(previousCount)
+    : null;
+  const isMaxOverflow = previousCount >= MAX_ITEM_STACK;
+  const newCount = isMaxOverflow
+    ? MAX_ITEM_STACK
+    : Math.min(MAX_ITEM_STACK, previousCount + 1);
+  const newTier = getCosmeticEvolutionTier(newCount);
+  const tierUpgraded =
+    item.slot === "title" &&
+    previousTier !== null &&
+    newTier > previousTier;
   const effectiveNow = getEffectiveNow(state, realNow);
 
-  const nextState: GameState = {
+  let nextState: GameState = {
     ...state,
     unopenedCrates: remainingCrates,
     inventory: {
       ...state.inventory,
       [item.id]: {
         itemId: item.id,
-        count: existing ? existing.count + 1 : 1,
+        count: newCount,
         unlockedAt: existing ? existing.unlockedAt : effectiveNow,
       },
     },
+    itemCounts: {
+      ...(state.itemCounts ?? {}),
+      [item.id]: newCount,
+    },
   };
+
+  let overflowBonusExp = 0;
+  if (isMaxOverflow) {
+    const bonusRequested = OVERFLOW_DUPLICATE_EXP[item.rarity];
+    const awarded = awardGeneralExp(nextState, bonusRequested, realNow);
+    nextState = awarded.state;
+    overflowBonusExp = awarded.summary.grantedGeneralExp;
+  }
 
   return {
     state: nextState,
@@ -937,6 +1061,13 @@ export function openCrate(
       crate,
       item,
       isDuplicate,
+      previousCount,
+      newCount,
+      previousTier,
+      newTier,
+      tierUpgraded,
+      isMaxOverflow,
+      overflowBonusExp,
     },
   };
 }
@@ -948,10 +1079,11 @@ export function openAllCrates(
 ): { state: GameState; drops: CrateDropResult[] } {
   let current = inputState;
   const drops: CrateDropResult[] = [];
+  const targetCrateIds = inputState.unopenedCrates.map((c) => c.id);
 
-  while (current.unopenedCrates.length > 0) {
-    const result = openCrate(current, undefined, rng, realNow);
-    if (!result.drop) break;
+  for (const crateId of targetCrateIds) {
+    const result = openCrate(current, crateId, rng, realNow);
+    if (!result.drop) continue;
     current = result.state;
     drops.push(result.drop);
   }

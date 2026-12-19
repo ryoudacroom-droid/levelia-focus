@@ -233,6 +233,13 @@ export interface Translations {
     tabFrames: string;
     tabColors: string;
     lockedCrateHint: string;
+    tierLabel: (tier: number) => string;
+    maxTierBadge: string;
+    copiesCounter: (count: number, max: number) => string;
+    tierUpBanner: (tier: number) => string;
+    awakenedMaxBanner: string;
+    overflowExpNote: (exp: number) => string;
+    top3TiersHint: string;
   };
   leaderboard: {
     demoOfflinePrefix: string;
@@ -423,6 +430,12 @@ export interface Translations {
     studyHubRewardSource: (stars: number) => string;
     studyHubStreakNote: string;
     upgradedToStarsNote: (stars: number) => string;
+    tierUpTitle: (name: string, tier: number) => string;
+    tierUpDesc: (count: number, max: number) => string;
+    awakenedTitle: (name: string) => string;
+    awakenedDesc: string;
+    overflowTitle: (name: string, exp: number) => string;
+    overflowDesc: (name: string) => string;
   };
 }
 
@@ -703,9 +716,9 @@ export const I18N: Record<Language, Translations> = {
           unlockCondition: "Official Site Promoter",
         },
         top3: {
-          tagline: "Evolves across 4 tiers with every Top 3 Season finish",
+          tagline: "Evolves across 5 apex tiers with Top 3 finishes (up to 100+)",
           unlockCondition:
-            "Finish Top 3 in a Weekly Season — Evolves with each Top 3 finish",
+            "Finish Top 3 in a Weekly Season — Evolves across 5 tiers (up to 100+)",
         },
         firstTrial: {
           tagline: "Calm frosted-platinum edition for early pioneers",
@@ -719,6 +732,14 @@ export const I18N: Record<Language, Translations> = {
       tabFrames: "Avatar Frames",
       tabColors: "Name Colors",
       lockedCrateHint: "Locked • Open Season Crates",
+      tierLabel: (tier) => `Tier ${["I", "II", "III", "IV", "V"][Math.max(0, Math.min(4, tier - 1))]}`,
+      maxTierBadge: "Tier V • MAX",
+      copiesCounter: (count, max) => `${count} / ${max}`,
+      tierUpBanner: (tier) =>
+        `TIER ${["I", "II", "III", "IV", "V"][Math.max(0, Math.min(4, tier - 1))]} UNLOCKED!`,
+      awakenedMaxBanner: "AWAKENED! TIER V MAX (100/100)",
+      overflowExpNote: (exp) => `100/100 MAX • +${exp} Bonus Gen EXP`,
+      top3TiersHint: "1–9 • 10–24 • 25–50 • 51–100 • 100+",
     },
     leaderboard: {
       demoOfflinePrefix: "Demo Mode (Offline / Setup Pending)",
@@ -940,6 +961,16 @@ export const I18N: Record<Language, Translations> = {
       studyHubRewardSource: (stars) => `Daily Stars ${stars}★ Reward`,
       studyHubStreakNote: "⭐ Daily Stars Streak +1",
       upgradedToStarsNote: (stars) => `Upgraded to ${stars}/5 Stars`,
+      tierUpTitle: (name, tier) =>
+        `Title Evolved! ${name} → Tier ${["I", "II", "III", "IV", "V"][Math.max(0, Math.min(4, tier - 1))]}`,
+      tierUpDesc: (count, max) =>
+        `Reached ${count}/${max} copies — new visual tier unlocked!`,
+      awakenedTitle: (name) => `AWAKENED! ${name} Hit Tier V MAX!`,
+      awakenedDesc:
+        "100/100 copies collected — pulsing rarity aura & shimmer unlocked!",
+      overflowTitle: (name, exp) => `MAX Stack Overflow: +${exp} Gen EXP`,
+      overflowDesc: (name) =>
+        `${name} is already 100/100 — converted to bonus EXP.`,
     },
   },
   ar: {
@@ -1215,9 +1246,9 @@ export const I18N: Record<Language, Translations> = {
           unlockCondition: "مروّج رسمي للموقع",
         },
         top3: {
-          tagline: "يتطور عبر 4 مراحل مع كل إنهاء موسم ضمن أفضل 3",
+          tagline: "يتطور عبر 5 مراحل قمة مع إنهاء الموسم ضمن أفضل 3 (حتى +100)",
           unlockCondition:
-            "أنهِ الموسم الأسبوعي ضمن أفضل 3 — يتطور مع كل فوز جديد",
+            "أنهِ الموسم الأسبوعي ضمن أفضل 3 — يتطور عبر 5 مراحل (حتى +100)",
         },
         firstTrial: {
           tagline: "إصدار بلاتيني هادئ لأوائل المستخدمين",
@@ -1231,6 +1262,14 @@ export const I18N: Record<Language, Translations> = {
       tabFrames: "إطارات الصورة",
       tabColors: "ألوان الاسم",
       lockedCrateHint: "مقفل • افتح صناديق الموسم",
+      tierLabel: (tier) => `الطور ${["I", "II", "III", "IV", "V"][Math.max(0, Math.min(4, tier - 1))]}`,
+      maxTierBadge: "الطور V • MAX",
+      copiesCounter: (count, max) => `${count} / ${max}`,
+      tierUpBanner: (tier) =>
+        `ترقية! تم فتح الطور ${["I", "II", "III", "IV", "V"][Math.max(0, Math.min(4, tier - 1))]}!`,
+      awakenedMaxBanner: "AWAKENED! الطور V MAX (100/100)",
+      overflowExpNote: (exp) => `100/100 MAX • +${exp} Gen EXP إضافية`,
+      top3TiersHint: "1–9 • 10–24 • 25–50 • 51–100 • 100+",
     },
     leaderboard: {
       demoOfflinePrefix: "وضع تجريبي (غير متصل / الإعداد قيد الانتظار)",
@@ -1444,6 +1483,15 @@ export const I18N: Record<Language, Translations> = {
       studyHubRewardSource: (stars) => `مكافأة ${stars}★ لنجوم اليوم`,
       studyHubStreakNote: "⭐ ستريك النجوم +1",
       upgradedToStarsNote: (stars) => `تمت الترقية إلى ${stars}/5 نجوم`,
+      tierUpTitle: (name, tier) =>
+        `تطوّر اللقب! ${name} ← الطور ${["I", "II", "III", "IV", "V"][Math.max(0, Math.min(4, tier - 1))]}`,
+      tierUpDesc: (count, max) =>
+        `وصلت إلى ${count}/${max} نسخة — تم فتح مظهر جديد!`,
+      awakenedTitle: (name) => `AWAKENED! وصل ${name} إلى الطور V MAX!`,
+      awakenedDesc: "جمعت 100/100 نسخة — تم فتح الهالة النابضة والبريق الكامل!",
+      overflowTitle: (name, exp) => `فائض 100/100: +${exp} Gen EXP`,
+      overflowDesc: (name) =>
+        `${name} وصل إلى الحد الأقصى — تم تحويل النسخة إلى خبرة إضافية.`,
     },
   },
 };
