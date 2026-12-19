@@ -1,6 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import {
+  useDeferredValue,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+} from "react";
 import {
   AlertCircle,
   BookOpen,
@@ -47,6 +54,11 @@ export function ImportPromptModal({
 
   const [tab, setTab] = useState<"import" | "prompts">(initialTab);
   const [rawJson, setRawJson] = useState("");
+  const [loadedFileMeta, setLoadedFileMeta] = useState<{
+    name: string;
+    sizeKb: string;
+  } | null>(null);
+  const deferredRawJson = useDeferredValue(rawJson);
   const [selectedFolderId, setSelectedFolderId] = useState<string>(
     defaultFolderId ?? ""
   );
@@ -60,9 +72,9 @@ export function ImportPromptModal({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const preview = useMemo(() => {
-    if (!rawJson.trim()) return null;
-    return parseAndValidateStudyJson(rawJson);
-  }, [rawJson]);
+    if (!deferredRawJson.trim()) return null;
+    return parseAndValidateStudyJson(deferredRawJson);
+  }, [deferredRawJson]);
 
   const targetSection: StudySection =
     preview && preview.ok ? preview.data.type : defaultSection;
@@ -85,6 +97,10 @@ export function ImportPromptModal({
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setRawJson(reader.result);
+        setLoadedFileMeta({
+          name: file.name,
+          sizeKb: (file.size / 1024).toFixed(file.size >= 102400 ? 0 : 1),
+        });
         setSubmitErrors([]);
       }
     };
@@ -218,7 +234,7 @@ export function ImportPromptModal({
         <div className="flex-1 overflow-y-auto p-5">
           {tab === "import" ? (
             <div className="space-y-4">
-              {/* Dropzone */}
+              {/* Primary Method: Upload .json File Dropzone */}
               <div
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -226,17 +242,19 @@ export function ImportPromptModal({
                 }}
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
-                className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-6 text-center transition ${
+                className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-5 py-7 text-center transition ${
                   isDragging
-                    ? "border-sky-400 bg-sky-500/10"
-                    : "border-slate-700/90 bg-slate-950/45 hover:border-slate-500"
+                    ? "border-sky-400 bg-sky-500/15 shadow-[0_0_30px_-10px_rgba(56,189,248,0.5)]"
+                    : "border-sky-400/50 bg-sky-950/20 hover:border-sky-400/80 hover:bg-sky-950/30"
                 }`}
               >
-                <Upload className="h-7 w-7 text-sky-400" />
-                <p className="mt-2 text-sm font-semibold text-slate-200">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-400/45 bg-sky-500/15 text-sky-300 shadow-[0_0_20px_-6px_rgba(56,189,248,0.55)]">
+                  <Upload className="h-6 w-6" />
+                </div>
+                <p className="mt-3 text-sm font-bold text-slate-100 sm:text-base">
                   {t.studyHub.dropHint}
                 </p>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-slate-400">
                   {t.studyHub.dropSubHint}
                 </p>
                 <input
@@ -246,16 +264,28 @@ export function ImportPromptModal({
                   onChange={handleFileChange}
                   className="hidden"
                 />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="mt-3 rounded-lg border border-sky-400/50 bg-sky-500/15 px-3.5 py-1.5 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/25"
-                >
-                  {t.studyHub.chooseJson}
-                </button>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 px-5 py-2.5 text-xs font-extrabold text-slate-950 shadow-[0_0_20px_-4px_rgba(56,189,248,0.65)] transition hover:from-sky-300 hover:to-cyan-200"
+                  >
+                    <Upload className="h-4 w-4" />
+                    {t.studyHub.chooseJson}
+                  </button>
+                  {loadedFileMeta && (
+                    <span
+                      dir="ltr"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-3 py-2 font-mono text-[11px] font-bold text-emerald-200"
+                    >
+                      <FileJson className="h-3.5 w-3.5" />
+                      {loadedFileMeta.name} ({loadedFileMeta.sizeKb} KB)
+                    </span>
+                  )}
+                </div>
               </div>
 
-              {/* Paste JSON Textarea */}
+              {/* Secondary Method: Unlimited Paste JSON Textarea */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
                   <label
@@ -269,6 +299,7 @@ export function ImportPromptModal({
                       type="button"
                       onClick={() => {
                         setRawJson("");
+                        setLoadedFileMeta(null);
                         setSubmitErrors([]);
                       }}
                       className="text-[11px] text-slate-500 hover:text-slate-300"
@@ -280,14 +311,16 @@ export function ImportPromptModal({
                 <textarea
                   id="study-json-input"
                   dir="ltr"
+                  spellCheck={false}
                   value={rawJson}
                   onChange={(e) => {
                     setRawJson(e.target.value);
+                    setLoadedFileMeta(null);
                     setSubmitErrors([]);
                   }}
-                  rows={7}
+                  rows={6}
                   placeholder='{ "type": "mcq", "title": "...", "questions": [ ... ] }'
-                  className="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 p-3 text-start font-mono text-xs text-slate-200 placeholder:text-slate-600 outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-500/20"
+                  className="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 p-3 text-left font-mono text-xs text-slate-200 placeholder:text-slate-600 outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-500/20"
                 />
               </div>
 
@@ -442,7 +475,7 @@ export function ImportPromptModal({
                 </div>
                 <pre
                   dir="ltr"
-                  className="mt-3 max-h-48 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-start font-mono text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap"
+                  className="mt-3 max-h-48 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-left font-mono text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap"
                 >
                   {MCQ_ADJUST_PROMPT}
                 </pre>
@@ -481,7 +514,7 @@ export function ImportPromptModal({
                 </div>
                 <pre
                   dir="ltr"
-                  className="mt-3 max-h-48 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-start font-mono text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap"
+                  className="mt-3 max-h-48 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-left font-mono text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap"
                 >
                   {STUDY_MATERIAL_ADJUST_PROMPT}
                 </pre>

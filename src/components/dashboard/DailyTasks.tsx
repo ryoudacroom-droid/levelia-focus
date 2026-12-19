@@ -14,6 +14,10 @@ import {
   Trash2,
 } from "lucide-react";
 import {
+  PRIORITY_HASHTAG_REGEX,
+  PRIORITY_HASHTAG_SPLIT_REGEX,
+} from "@/lib/i18n";
+import {
   calculateDailyTasksRawStars,
   getTaskPriority,
   NEXT_TASK_PRIORITY,
@@ -120,6 +124,19 @@ const PRIORITY_STYLES: Record<TaskPriority, PriorityStyle> = {
   },
 };
 
+function renderTextWithLtrHashtags(text: string) {
+  const parts = text.split(PRIORITY_HASHTAG_SPLIT_REGEX);
+  return parts.map((part, idx) =>
+    PRIORITY_HASHTAG_REGEX.test(part) ? (
+      <span key={idx} dir="ltr" className="inline-block font-mono">
+        {part}
+      </span>
+    ) : (
+      part
+    )
+  );
+}
+
 function getStatusBadge(
   status: TaskCompletionStatus | undefined,
   labels: { early: string; overtime: string; onTarget: string }
@@ -225,7 +242,9 @@ function TaskItemRow({
             )}`}
             className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold transition ${style.badge}`}
           >
-            {copy.hashtag}
+            <span dir="ltr" className="inline-block">
+              {copy.hashtag}
+            </span>
           </button>
 
           {task.completed ? (
@@ -457,7 +476,9 @@ export function DailyTasks({
               {t.tasks.streakLocked}
             </span>
           ) : totalCount === 0 ? (
-            <span className="text-slate-500">{t.tasks.emptyHint}</span>
+            <span className="text-slate-500">
+              {renderTextWithLtrHashtags(t.tasks.emptyHint)}
+            </span>
           ) : (
             <span className="text-slate-400">
               {t.tasks.leftForStreak(totalCount - completedCount)}
@@ -471,14 +492,18 @@ export function DailyTasks({
         {isIfFreeOnlyDay ? (
           <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-slate-600/45 bg-slate-800/45 px-2.5 py-1.5 text-[11px] text-slate-300">
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-            <span>{t.tasks.ifFreeOnlyHint}</span>
+            <span>{renderTextWithLtrHashtags(t.tasks.ifFreeOnlyHint)}</span>
           </div>
         ) : (
           coreCount > 0 &&
           coreCount < 3 && (
             <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
               <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-              <span>{t.tasks.addMoreCoreHint(maxPossibleStars)}</span>
+              <span>
+                {renderTextWithLtrHashtags(
+                  t.tasks.addMoreCoreHint(maxPossibleStars)
+                )}
+              </span>
             </div>
           )
         )}
@@ -528,7 +553,9 @@ export function DailyTasks({
                 }`}
               >
                 <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
-                {copy.hashtag}
+                <span dir="ltr" className="inline-block">
+                  {copy.hashtag}
+                </span>
               </button>
             );
           })}
@@ -633,6 +660,7 @@ export function DailyTasks({
                         {style.quadrant} — {copy.label}
                       </h3>
                       <span
+                        dir="ltr"
                         className={`rounded-full border px-1.5 py-0.5 font-mono text-[9px] font-bold ${style.countBadge}`}
                       >
                         {copy.hashtag}

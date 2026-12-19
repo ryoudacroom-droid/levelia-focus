@@ -18,6 +18,10 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import {
+  PRIORITY_HASHTAG_REGEX,
+  PRIORITY_HASHTAG_SPLIT_REGEX,
+} from "@/lib/i18n";
 import { resolveCatalogItem } from "@/lib/items-catalog";
 import { getBoostAuraStyle, RARITY_CONFIG, toRoman } from "@/lib/rarity";
 import {
@@ -31,6 +35,18 @@ import {
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
+
+function renderWithLtrHashtags(text: string) {
+  return text.split(PRIORITY_HASHTAG_SPLIT_REGEX).map((part, idx) =>
+    PRIORITY_HASHTAG_REGEX.test(part) ? (
+      <span key={idx} dir="ltr" className="inline-block font-mono">
+        {part}
+      </span>
+    ) : (
+      part
+    )
+  );
+}
 
 function StarSlotIcon({ fill }: { fill: "full" | "half" | "empty" }) {
   if (fill === "full") {
@@ -492,13 +508,19 @@ export function CharacterCard() {
             <span dir="ltr">(+{rewardedStarExp} Gen EXP)</span>
           </span>
           {starStatus.isIfFreeOnlyDay ? (
-            <span className="text-slate-400">{t.character.hintIfFreeOnly}</span>
+            <span className="text-slate-400">
+              {renderWithLtrHashtags(t.character.hintIfFreeOnly)}
+            </span>
           ) : starStatus.coreCount > 0 && starStatus.coreCount < 3 ? (
             <span className="text-slate-500">
-              {t.character.hintLessThan3(starStatus.maxPossibleRawStars)}
+              {renderWithLtrHashtags(
+                t.character.hintLessThan3(starStatus.maxPossibleRawStars)
+              )}
             </span>
           ) : starStatus.totalTasks === 0 ? (
-            <span className="text-slate-500">{t.character.hintEmpty}</span>
+            <span className="text-slate-500">
+              {renderWithLtrHashtags(t.character.hintEmpty)}
+            </span>
           ) : null}
         </div>
       </div>

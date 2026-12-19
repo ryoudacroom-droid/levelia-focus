@@ -23,7 +23,23 @@ import {
   Zap,
 } from "lucide-react";
 
+import {
+  PRIORITY_HASHTAG_REGEX,
+  PRIORITY_HASHTAG_SPLIT_REGEX,
+} from "@/lib/i18n";
 import { useLanguage } from "@/store/useLanguageStore";
+
+function renderLtrHashtags(text: string) {
+  return text.split(PRIORITY_HASHTAG_SPLIT_REGEX).map((part, idx) =>
+    PRIORITY_HASHTAG_REGEX.test(part) ? (
+      <span key={idx} dir="ltr" className="inline-block font-mono">
+        {part}
+      </span>
+    ) : (
+      part
+    )
+  );
+}
 
 export const ONBOARDING_SEEN_KEY = "levelia_focus_onboarding_seen";
 
@@ -149,7 +165,7 @@ export function OnboardingGuideModal({
           points: [
             "أضف كل مهمة مع عدد جلسات البومودورو المتوقعة لإنجازها.",
             "بدّل بحرية بين عرض القائمة (List) ومصفوفة 2×2 (Matrix).",
-            "صنّف مهامك باستخدام الوسوم: #دلوقتي (عاجل ومهم)، #الخطوة_الجاية (مهم غير عاجل)، #سريع، و #لو_فضيت (اختياري).",
+            "صنّف مهامك باستخدام الوسوم: #DoNow (عاجل ومهم)، #DoNext (مهم غير عاجل)، #Quick (سريع)، و #IfFree (اختياري).",
           ],
           accent: "border-cyan-400/40 bg-cyan-500/10 text-cyan-300",
           Icon: LayoutGrid,
@@ -160,8 +176,8 @@ export function OnboardingGuideModal({
           title: "نجوم اليوم (0★–5★) وبنك نصف النجمة",
           subtitle: "مهامك الأساسية هي التي ترفع نجومك اليومية",
           points: [
-            "أضف 3 مهام أساسية أو أكثر (#دلوقتي / #الخطوة_الجاية / #سريع) لفتح ما يصل إلى 5★ (مهمة واحدة = 1★، مهمتان = 3★).",
-            "مهام #لو_فضيت لا تخصم من نجومك أبداً، وفي الأيام التي تضم #لو_فضيت فقط يكون الحد الأقصى 1★.",
+            "أضف 3 مهام أساسية أو أكثر (#DoNow / #DoNext / #Quick) لفتح ما يصل إلى 5★ (مهمة واحدة = 1★، مهمتان = 3★).",
+            "مهام #IfFree لا تخصم من نجومك أبداً، وفي الأيام التي تضم #IfFree فقط يكون الحد الأقصى 1★.",
             "أي نصف نجمة (0.5★) متبقية تُحفظ تلقائياً في البنك وتُدمج مع نصف النجمة التالية لتصبح +1★ كاملة!",
           ],
           accent: "border-amber-400/40 bg-amber-500/10 text-amber-300",
@@ -333,7 +349,7 @@ export function OnboardingGuideModal({
                   className="flex items-start gap-2.5 rounded-xl border border-slate-800/80 bg-slate-950/60 px-3.5 py-2.5 text-sm leading-relaxed text-slate-200"
                 >
                   <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400" />
-                  <span>{point}</span>
+                  <span>{renderLtrHashtags(point)}</span>
                 </li>
               ))}
             </ul>
@@ -588,8 +604,8 @@ export function OnboardingGuideModal({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-rose-500/35 bg-rose-950/15 p-3.5">
                   <div className="flex items-center gap-2">
-                    <span className="rounded-full border border-rose-400/50 bg-rose-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-200">
-                      {isAr ? "#دلوقتي" : "#DoNow"}
+                    <span dir="ltr" className="inline-block rounded-full border border-rose-400/50 bg-rose-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-200">
+                      #DoNow
                     </span>
                     <span className="font-bold text-rose-200">
                       {isAr ? "Q1 — دلوقتي" : "Q1 — Do Now"}
@@ -604,8 +620,8 @@ export function OnboardingGuideModal({
 
                 <div className="rounded-xl border border-cyan-500/35 bg-cyan-950/15 p-3.5">
                   <div className="flex items-center gap-2">
-                    <span className="rounded-full border border-cyan-400/50 bg-cyan-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-200">
-                      {isAr ? "#الخطوة_الجاية" : "#DoNext"}
+                    <span dir="ltr" className="inline-block rounded-full border border-cyan-400/50 bg-cyan-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-200">
+                      #DoNext
                     </span>
                     <span className="font-bold text-cyan-200">
                       {isAr ? "Q2 — الخطوة الجاية" : "Q2 — Do Next"}
@@ -620,8 +636,8 @@ export function OnboardingGuideModal({
 
                 <div className="rounded-xl border border-amber-500/35 bg-amber-950/15 p-3.5">
                   <div className="flex items-center gap-2">
-                    <span className="rounded-full border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-                      {isAr ? "#سريع" : "#Quick"}
+                    <span dir="ltr" className="inline-block rounded-full border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+                      #Quick
                     </span>
                     <span className="font-bold text-amber-200">
                       {isAr ? "Q3 — سريع" : "Q3 — Quick"}
@@ -636,17 +652,19 @@ export function OnboardingGuideModal({
 
                 <div className="rounded-xl border border-slate-600/50 bg-slate-900/55 p-3.5">
                   <div className="flex items-center gap-2">
-                    <span className="rounded-full border border-slate-500/50 bg-slate-800 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200">
-                      {isAr ? "#لو_فضيت" : "#IfFree"}
+                    <span dir="ltr" className="inline-block rounded-full border border-slate-500/50 bg-slate-800 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200">
+                      #IfFree
                     </span>
                     <span className="font-bold text-slate-200">
                       {isAr ? "Q4 — لو فضيت" : "Q4 — If Free"}
                     </span>
                   </div>
                   <p className="mt-1.5 text-xs text-slate-300">
-                    {isAr
-                      ? "اختياري / أولوية منخفضة. لا يُحسب مع المهام الأساسية، وحد أقصى 1★ لوحده."
-                      : "Optional / Low Priority. Excluded from core stars; capped at 1★ max on #IfFree-only days."}
+                    {renderLtrHashtags(
+                      isAr
+                        ? "اختياري / أولوية منخفضة. لا يُحسب مع المهام الأساسية، وحد أقصى 1★ لوحده."
+                        : "Optional / Low Priority. Excluded from core stars; capped at 1★ max on #IfFree-only days."
+                    )}
                   </p>
                 </div>
               </div>
@@ -699,11 +717,13 @@ export function OnboardingGuideModal({
               {/* #IfFree Rule Callout */}
               <div className="rounded-xl border border-slate-600/50 bg-slate-900/60 p-3.5 text-xs text-slate-300">
                 <span className="font-bold text-slate-100">
-                  {isAr ? "قاعدة #لو_فضيت: " : "#IfFree Rule: "}
+                  {renderLtrHashtags(isAr ? "قاعدة #IfFree: " : "#IfFree Rule: ")}
                 </span>
-                {isAr
-                  ? "إذا كان لديك أي مهمة أساسية (#دلوقتي / #الخطوة_الجاية / #سريع)، يتم تجاهل #لو_فضيت تماماً في حساب النجوم حتى لا تنقصك. وإذا كان يومك يحتوي على #لو_فضيت فقط، يُقفل الحد الأقصى عند 1★ بمجرد إنهاء مهمة واحدة."
-                  : "When any core task exists, #IfFree tasks are completely excluded from both the numerator and denominator. On an #IfFree-only day, completing 1+ task earns 1★ max."}
+                {renderLtrHashtags(
+                  isAr
+                    ? "إذا كان لديك أي مهمة أساسية (#DoNow / #DoNext / #Quick)، يتم تجاهل #IfFree تماماً في حساب النجوم حتى لا تنقصك. وإذا كان يومك يحتوي على #IfFree فقط، يُقفل الحد الأقصى عند 1★ بمجرد إنهاء مهمة واحدة."
+                    : "When any core task exists, #IfFree tasks are completely excluded from both the numerator and denominator. On an #IfFree-only day, completing 1+ task earns 1★ max."
+                )}
               </div>
 
               {/* Star EXP Chips */}

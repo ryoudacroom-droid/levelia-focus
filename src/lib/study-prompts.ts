@@ -1,6 +1,9 @@
 export const MCQ_ADJUST_PROMPT = `You are converting the attached PDF into a strict JSON MCQ Pack for Levelia Focus (a gamified Study OS).
 
-Return ONLY valid raw JSON. Do NOT include markdown code fences, explanations, or commentary outside the JSON.
+OUTPUT REQUIREMENT (CRITICAL):
+- Generate and provide the output as a **downloadable \`.json\` file** (for example: \`topic-name.json\`) using your file creation / code interpreter tool when available, instead of printing a long text wall to copy-paste.
+- The file contents must be strictly valid raw JSON with NO markdown code fences (\`\`\`), NO comments, and NO extra prose inside the file.
+- If your environment cannot create downloadable files, return ONLY the raw JSON object with no markdown fences or commentary.
 
 Use this exact schema:
 {
@@ -34,7 +37,10 @@ Rules:
 
 export const STUDY_MATERIAL_ADJUST_PROMPT = `You are converting the attached PDF into a strict JSON Study Material Pack for Levelia Focus (a gamified Study OS).
 
-Return ONLY valid raw JSON. Do NOT include markdown code fences, explanations, or commentary outside the JSON.
+OUTPUT REQUIREMENT (CRITICAL):
+- Generate and provide the output as a **downloadable \`.json\` file** (for example: \`topic-name.json\`) using your file creation / code interpreter tool when available, instead of printing a long text wall to copy-paste.
+- The file contents must be strictly valid raw JSON with NO markdown code fences (\`\`\`), NO comments, and NO extra prose inside the file.
+- If your environment cannot create downloadable files, return ONLY the raw JSON object with no markdown fences or commentary.
 
 Use this exact schema:
 {

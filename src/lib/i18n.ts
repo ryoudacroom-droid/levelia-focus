@@ -5,6 +5,9 @@ export type Language = "en" | "ar";
 export const LANGUAGE_STORAGE_KEY = "levelia_focus_lang";
 const LEGACY_GUIDE_LANG_KEY = "levelia_focus_guide_lang";
 
+export const PRIORITY_HASHTAG_REGEX = /(#(?:DoNow|DoNext|Quick|IfFree))/;
+export const PRIORITY_HASHTAG_SPLIT_REGEX = /(#(?:DoNow|DoNext|Quick|IfFree))/g;
+
 export interface Translations {
   common: {
     guide: string;
@@ -773,7 +776,7 @@ export const I18N: Record<Language, Translations> = {
         "Your optional built-in MCQ & Study Material workspace. Daily Stars (0–5★) and Star EXP are now earned from your",
       subtitleHighlight: "Pomodoro-Linked To-Do List",
       subtitleAfter: "on the Dashboard.",
-      importAdjustBtn: "Import / Adjust Prompt",
+      importAdjustBtn: "Upload .json / Prompt",
       todayProgress: "Today's Study Progress",
       itemsCount: (done, total) => `${done} / ${total} items`,
       breakdown: (cQ, tQ, cP, tP) => `(${cQ}/${tQ} MCQs • ${cP}/${tP} Pages)`,
@@ -796,7 +799,7 @@ export const I18N: Record<Language, Translations> = {
         "Switch back to 'All' or import a new pack into this folder.",
       loadSampleBtn: "Load Sample Today's Pack",
       copyPromptBtn: "Copy Adjust Prompt",
-      importJsonBtn: "Import JSON",
+      importJsonBtn: "Upload .json File",
       todayBadge: "Today",
       archivedBadge: "Archived",
       toggleTodayTitle: (isToday) =>
@@ -813,11 +816,11 @@ export const I18N: Record<Language, Translations> = {
         "Upload strict JSON packs or copy AI prompts to convert any PDF.",
       tabImport: "Import JSON",
       tabPrompts: "Copy Adjust Prompt",
-      dropHint: "Drop a .json pack here or browse",
+      dropHint: "Upload or drop a .json file here (recommended)",
       dropSubHint:
-        'Supports both MCQ Packs (type: "mcq") and Study Material (type: "study")',
-      chooseJson: "Choose .json File",
-      orPaste: "Or Paste JSON Directly",
+        'Supports MCQ Packs (type: "mcq") & Study Material (type: "study") with no size limit',
+      chooseJson: "Upload .json File",
+      orPaste: "Or Paste JSON Directly (unlimited length)",
       clear: "Clear",
       validDetected: (isMcq, title) =>
         `Valid ${isMcq ? "MCQ Pack" : "Study Material"} Detected: "${title}"`,
@@ -1043,11 +1046,11 @@ export const I18N: Record<Language, Translations> = {
       halfStarBanked: "+0.5★ محفوظة",
       rewarded: "المكافأة:",
       hintIfFreeOnly:
-        "• يوم #لو_فضيت فقط · الحد الأقصى 1★ (أضف مهام #دلوقتي / #الخطوة_الجاية / #سريع لفتح حتى 5★)",
+        "• يوم #IfFree فقط · الحد الأقصى 1★ (أضف مهام #DoNow / #DoNext / #Quick لفتح حتى 5★)",
       hintLessThan3: (max) =>
-        `• أضف 3 مهام أساسية (#دلوقتي / #الخطوة_الجاية / #سريع) لفتح حتى 5★ اليوم (الحد الحالي: ${max}★)`,
+        `• أضف 3 مهام أساسية (#DoNow / #DoNext / #Quick) لفتح حتى 5★ اليوم (الحد الحالي: ${max}★)`,
       hintEmpty:
-        "• أضف 3 مهام أساسية (#دلوقتي / #الخطوة_الجاية / #سريع) لفتح حتى 5★ اليوم",
+        "• أضف 3 مهام أساسية (#DoNow / #DoNext / #Quick) لفتح حتى 5★ اليوم",
       top3Count: (n) => `Top 3 ×${n}`,
     },
     pomodoro: {
@@ -1091,12 +1094,12 @@ export const I18N: Record<Language, Translations> = {
       subtitle: "إنهاء الكل (≥1) = +10 EXP ستريك • تقود عداد نجوم اليوم 0–5★",
       streakLocked: "تم تثبيت ستريك المهام اليومي (+10 Gen EXP)",
       emptyHint:
-        "أضف 3 مهام أساسية (#دلوقتي / #الخطوة_الجاية / #سريع) لفتح حتى 5★ اليوم",
+        "أضف 3 مهام أساسية (#DoNow / #DoNext / #Quick) لفتح حتى 5★ اليوم",
       leftForStreak: (n) => `متبقي ${n} للحصول على +10 EXP ستريك`,
       ifFreeOnlyHint:
-        "يوم #لو_فضيت فقط · الحد الأقصى 1★ (أضف مهام #دلوقتي / #الخطوة_الجاية / #سريع لفتح حتى 5★)",
+        "يوم #IfFree فقط · الحد الأقصى 1★ (أضف مهام #DoNow / #DoNext / #Quick لفتح حتى 5★)",
       addMoreCoreHint: (max) =>
-        `أضف 3 مهام أساسية (#دلوقتي / #الخطوة_الجاية / #سريع) لفتح حتى 5★ اليوم (الحد الحالي: ${max}★)`,
+        `أضف 3 مهام أساسية (#DoNow / #DoNext / #Quick) لفتح حتى 5★ اليوم (الحد الحالي: ${max}★)`,
       addPlaceholder: "أضف مهمة اليوم...",
       add: "إضافة",
       estimatedLabel: "عدد جلسات التركيز المتوقعة (25 دقيقة للجلسة)",
@@ -1130,22 +1133,22 @@ export const I18N: Record<Language, Translations> = {
         do: {
           label: "دلوقتي",
           subtitle: "عاجل ومهم",
-          hashtag: "#دلوقتي",
+          hashtag: "#DoNow",
         },
         schedule: {
           label: "الخطوة الجاية",
           subtitle: "مهم لكن غير عاجل",
-          hashtag: "#الخطوة_الجاية",
+          hashtag: "#DoNext",
         },
         delegate: {
           label: "سريع",
           subtitle: "عاجل وأقل أهمية",
-          hashtag: "#سريع",
+          hashtag: "#Quick",
         },
         eliminate: {
           label: "لو فضيت",
           subtitle: "اختياري / أولوية منخفضة",
-          hashtag: "#لو_فضيت",
+          hashtag: "#IfFree",
         },
       },
     },
@@ -1280,7 +1283,7 @@ export const I18N: Record<Language, Translations> = {
         "مساحة اختيارية مدمجة للأسئلة والملخصات. نجوم اليوم (0–5★) وخبرة النجوم أصبحت تُكتسب الآن من",
       subtitleHighlight: "قائمة المهام المرتبطة بالبومودورو",
       subtitleAfter: "في الصفحة الرئيسية.",
-      importAdjustBtn: "استيراد / برومبت التحويل",
+      importAdjustBtn: "رفع ملف .json / برومبت",
       todayProgress: "تقدّم مذاكرة اليوم",
       itemsCount: (done, total) => `${done} / ${total} عنصر`,
       breakdown: (cQ, tQ, cP, tP) => `(${cQ}/${tQ} سؤال • ${cP}/${tP} صفحة)`,
@@ -1302,7 +1305,7 @@ export const I18N: Record<Language, Translations> = {
       emptyFilterBody: "ارجع إلى 'الكل' أو استورد حزمة جديدة داخل هذا المجلد.",
       loadSampleBtn: "تحميل حزمة تجربة",
       copyPromptBtn: "نسخ برومبت التحويل",
-      importJsonBtn: "استيراد JSON",
+      importJsonBtn: "رفع ملف .json",
       todayBadge: "اليوم",
       archivedBadge: "مؤرشف",
       toggleTodayTitle: (isToday) =>
@@ -1314,16 +1317,16 @@ export const I18N: Record<Language, Translations> = {
       accSuffix: (pct) => `دقة ${pct}%`,
       openMcqPack: "فتح الأسئلة",
       openNotes: "فتح الشرح",
-      modalTitle: "استيراد / برومبت التحويل",
+      modalTitle: "رفع ملف .json / برومبت التحويل",
       modalSubtitle:
-        "ارفع ملفات JSON جاهزة أو انسخ برومبت الذكاء الاصطناعي لتحويل أي PDF.",
-      tabImport: "استيراد JSON",
+        "ارفع ملف .json الناتج مباشرة أو انسخ برومبت الذكاء الاصطناعي لتحويل أي PDF.",
+      tabImport: "رفع / لصق JSON",
       tabPrompts: "نسخ برومبت التحويل",
-      dropHint: "اسحب ملف .json هنا أو اختره من جهازك",
+      dropHint: "ارفع ملف .json أو اسحبه هنا (الطريقة الأسرع)",
       dropSubHint:
-        'يدعم حزم الأسئلة (type: "mcq") وحزم الشرح (type: "study")',
-      chooseJson: "اختر ملف .json",
-      orPaste: "أو الصق كود JSON مباشرة",
+        'يدعم حزم الأسئلة (type: "mcq") وحزم الشرح (type: "study") بدون حد أقصى للحجم',
+      chooseJson: "اختيار ملف .json",
+      orPaste: "أو الصق كود JSON مباشرة (بدون حد لعدد الأحرف)",
       clear: "مسح",
       validDetected: (isMcq, title) =>
         `تم التحقق من ${isMcq ? "حزمة الأسئلة" : "مادة الشرح"}: "${title}"`,
