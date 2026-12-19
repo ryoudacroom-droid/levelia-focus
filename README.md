@@ -1,36 +1,21 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Levelia Focus
 
-## Getting Started
+Gamified Daily Organizer, Study Hub, Weekly RPG Arena, and Live Leaderboard built with **Next.js 16**, **Tailwind CSS v4**, **Lucide Icons**, and **Supabase**.
 
-First, run the development server:
+## Features
+- **RPG Progression Engine:** Flat `10 EXP = 1 Level` up to Lv. 100 (`Boost +1` prestige), 2x Weekly Season EXP, global `100 General EXP / day` cap, and customizable Focus (`10–120m`) & Break (`5–60m`) Pomodoro timer with minute banking.
+- **Interactive Study Hub:** Custom folders, strict JSON import (`mcq` & `study` packs), AI Adjust Prompt generator, Today's Target tracking, and automatic `0–5★` EXP syncing.
+- **Season Crates & Exclusive Trios:** Normal & Golden Milestone crates (Lv. 25, 50, 75, 100) plus 4 crate-exclusive cosmetic trios (*Owner*, *Admin*, *Promoter*, and evolving *Top 3 Season Tier I–IV*).
+- **Cloud Sync & Live Rankings:** Username + Password Supabase Auth, `reset_nonce` server-authoritative sync, Owner-only Management Panel, and installable PWA support (Android & iOS).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Setup
+1. Copy `.env.local.example` to `.env.local` and configure:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+2. Run `supabase/schema.sql` in the Supabase SQL Editor.
+3. Disable **Confirm email** in **Authentication → Providers → Email** for instant Username + Password sign-up.
+4. Install and run locally:
+   ```bash
+   npm install
+   npm run dev
+   ```

@@ -1,6 +1,6 @@
 {
-  "name": "Chronicle OS",
-  "short_name": "Chronicle OS",
+  "name": "Levelia Focus",
+  "short_name": "Levelia Focus",
   "description": "Gamified Daily Organizer, Study Hub & Weekly RPG Arena.",
   "start_url": "/",
   "display": "standalone",
@@ -22,7 +22,7 @@
       "purpose": "any maskable"
     },
     {
-      "src": "/icons/icon.svg",
+      "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml"
     }

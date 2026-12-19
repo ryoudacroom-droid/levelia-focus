@@ -19,20 +19,20 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Chronicle OS — Gamified Daily Organizer & Study OS",
+  title: "Levelia Focus — Gamified Daily Organizer & Study OS",
   description:
-    "Level up your focus, keep your streaks alive, unlock Season Crates, sync across devices, and conquer live leaderboards.",
+    "Level up your focus, keep your streaks alive, unlock Season Crates, sync across devices, and conquer live leaderboards in Levelia Focus.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Chronicle OS",
+    title: "Levelia Focus",
   },
   icons: {
     icon: [
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-      { url: "/icons/icon.svg", type: "image/svg+xml" },
+      { url: "/icon.svg", type: "image/svg+xml" },
     ],
     apple: [
       {

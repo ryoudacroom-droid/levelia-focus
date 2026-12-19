@@ -148,7 +148,7 @@ export function AppShell() {
           </div>
           <div>
             <p className="text-sm font-extrabold tracking-tight text-slate-100">
-              Chronicle OS
+              Levelia Focus
             </p>
             <p className="font-mono text-[10px] uppercase tracking-widest text-slate-500">
               Study RPG • Cloud
@@ -290,7 +290,7 @@ export function AppShell() {
             <Sparkles className="h-4 w-4 text-sky-300" />
           </div>
           <span className="text-sm font-extrabold tracking-tight text-slate-100">
-            Chronicle OS
+            Levelia Focus
           </span>
         </div>
 

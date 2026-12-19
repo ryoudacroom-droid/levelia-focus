@@ -28,7 +28,7 @@ import { useGameStore } from "@/store/useGameStore";
 
 type TimerMode = "focus" | "break";
 
-const POMODORO_PREFS_KEY = "study_os_pomodoro_prefs_v1";
+const POMODORO_PREFS_KEY = "levelia_focus_pomodoro_prefs_v1";
 const FOCUS_PRESETS = [15, 25, 50, 90] as const;
 const BREAK_PRESETS = [5, 10, 15, 30] as const;
 

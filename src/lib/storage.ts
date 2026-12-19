@@ -3,10 +3,10 @@ import { getCurrentWeekSeasonId, supabase } from "./supabase";
 import type { GameState, UserRole } from "@/types/game";
 import type { StudyHubState } from "@/types/study";
 
-export const STORAGE_KEY = "study_os_state_v1";
-export const STUDY_HUB_STORAGE_KEY = "study_os_hub_v1";
-export const GUEST_MODE_KEY = "study_os_guest_mode_v1";
-export const LAST_RESET_NONCE_KEY = "study_os_reset_nonce_v1";
+export const STORAGE_KEY = "levelia_focus_state_v1";
+export const STUDY_HUB_STORAGE_KEY = "levelia_focus_hub_v1";
+export const GUEST_MODE_KEY = "levelia_focus_guest_mode_v1";
+export const LAST_RESET_NONCE_KEY = "levelia_focus_reset_nonce_v1";
 
 /**
  * Clean persistence interface keeping localStorage as instant cache & guest
@@ -361,6 +361,7 @@ export async function saveCloudSnapshot(
   error?: string;
   staleResetNonce?: boolean;
   remoteResetNonce?: number;
+  profile?: CloudProfileRow | null;
 }> {
   if (!supabase) {
     return { ok: false, error: "Supabase is not configured." };
@@ -420,9 +421,11 @@ export async function saveCloudSnapshot(
     equipped_name_color: gameState.equipped.nameColorId,
   };
 
-  let { error: profileError } = await supabase
+  let { data: upsertedProfile, error: profileError } = await supabase
     .from("profiles")
-    .upsert(baseProfile, { onConflict: "id" });
+    .upsert(baseProfile, { onConflict: "id" })
+    .select(PROFILE_SELECT_COLS)
+    .maybeSingle();
 
   // Retry with the unique auth username if display name collides with another player
   if (profileError && profileError.code === "23505" && authUsername) {
@@ -431,7 +434,10 @@ export async function saveCloudSnapshot(
       .upsert(
         { ...baseProfile, username: authUsername },
         { onConflict: "id" }
-      );
+      )
+      .select(PROFILE_SELECT_COLS)
+      .maybeSingle();
+    upsertedProfile = retry.data;
     profileError = retry.error;
   }
 
@@ -439,7 +445,10 @@ export async function saveCloudSnapshot(
     return { ok: false, error: profileError.message };
   }
 
-  return { ok: true };
+  return {
+    ok: true,
+    profile: (upsertedProfile as CloudProfileRow | null) ?? null,
+  };
 }
 
 export async function fetchLiveLeaderboard(

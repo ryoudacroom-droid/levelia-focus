@@ -1,4 +1,4 @@
-export const MCQ_ADJUST_PROMPT = `You are converting the attached PDF into a strict JSON MCQ Pack for Chronicle OS (a gamified Study OS).
+export const MCQ_ADJUST_PROMPT = `You are converting the attached PDF into a strict JSON MCQ Pack for Levelia Focus (a gamified Study OS).
 
 Return ONLY valid raw JSON. Do NOT include markdown code fences, explanations, or commentary outside the JSON.
 
@@ -32,7 +32,7 @@ Rules:
 - Extract ALL questions faithfully without skipping any.
 - Write crisp, medically/academically accurate "explanation" text and add "highYield" pearls whenever helpful.`;
 
-export const STUDY_MATERIAL_ADJUST_PROMPT = `You are converting the attached PDF into a strict JSON Study Material Pack for Chronicle OS (a gamified Study OS).
+export const STUDY_MATERIAL_ADJUST_PROMPT = `You are converting the attached PDF into a strict JSON Study Material Pack for Levelia Focus (a gamified Study OS).
 
 Return ONLY valid raw JSON. Do NOT include markdown code fences, explanations, or commentary outside the JSON.
 

@@ -67,7 +67,7 @@ export function AuthModal() {
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
-      aria-label="Chronicle OS Account"
+      aria-label="Levelia Focus Account"
     >
       <div className="rpg-panel animate-float-in relative w-full max-w-md overflow-hidden rounded-2xl border border-sky-400/35 shadow-[0_0_60px_-15px_rgba(56,189,248,0.45)]">
         {/* Glow strip */}
@@ -81,7 +81,7 @@ export function AuthModal() {
             </div>
             <div>
               <h2 className="text-lg font-extrabold tracking-tight text-slate-100">
-                Chronicle OS
+                Levelia Focus
               </h2>
               <p className="flex items-center gap-1 text-xs text-slate-400">
                 <Cloud className="h-3.5 w-3.5 text-sky-400" />

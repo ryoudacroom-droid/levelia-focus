@@ -392,7 +392,7 @@ export const ITEMS_CATALOG: CatalogItem[] = [
     name: "Grand Architect",
     slot: "title",
     rarity: "legendary",
-    description: "Forger of Chronicle OS and sovereign of the arena.",
+    description: "Forger of Levelia Focus and sovereign of the arena.",
     previewClass: "text-amber-200",
     badgeClass:
       "bg-gradient-to-r from-rose-600/35 via-amber-500/25 to-rose-600/35 text-amber-100 border border-amber-300/80 aura-owner-pulse",
@@ -432,7 +432,7 @@ export const ITEMS_CATALOG: CatalogItem[] = [
     name: "System Warden",
     slot: "title",
     rarity: "epic",
-    description: "Trusted guardian maintaining balance across Chronicle OS.",
+    description: "Trusted guardian maintaining balance across Levelia Focus.",
     previewClass: "text-cyan-200",
     badgeClass:
       "bg-gradient-to-r from-slate-950 via-cyan-950/90 to-slate-950 text-cyan-200 border border-cyan-400/75 aura-admin-pulse",
@@ -469,10 +469,10 @@ export const ITEMS_CATALOG: CatalogItem[] = [
   // 3. Promoter Trio (Neon Magenta & Gold Spotlight)
   {
     id: "ex-promoter-title",
-    name: "Chronicle Ambassador",
+    name: "Levelia Ambassador",
     slot: "title",
     rarity: "epic",
-    description: "Spreads the Chronicle OS banner across the realm.",
+    description: "Spreads the Levelia Focus banner across the realm.",
     previewClass: "text-fuchsia-200",
     badgeClass:
       "bg-gradient-to-r from-fuchsia-600/30 via-pink-500/20 to-amber-500/25 text-fuchsia-100 border border-fuchsia-400/75 aura-promoter-pulse",

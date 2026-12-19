@@ -209,7 +209,15 @@ export function CloudSyncBridge() {
         return;
       }
 
-      setLocalResetNonce(user.id, badges.resetNonce);
+      const resolvedBadges = saved.profile
+        ? toAccountBadges(saved.profile)
+        : badges;
+      if (saved.profile) {
+        setAccountBadges(resolvedBadges);
+        knownResetNonceRef.current = resolvedBadges.resetNonce;
+      }
+
+      setLocalResetNonce(user.id, resolvedBadges.resetNonce);
       lastSyncedSignatureRef.current = JSON.stringify({
         g: localGame,
         h: localHub,
@@ -219,10 +227,13 @@ export function CloudSyncBridge() {
         title: hadLocalProgress
           ? "Local Progress Migrated to Cloud ✓"
           : "Cloud Account Ready ✓",
-        description: hadLocalProgress
-          ? "Your levels, streaks, crates, and Study Hub are now backed up."
-          : "Progress will auto-save to Supabase every 1.5s.",
-        tone: "info",
+        description:
+          resolvedBadges.role === "owner"
+            ? "Welcome back, Owner! Owner Panel & Trio unlocked."
+            : hadLocalProgress
+            ? "Your levels, streaks, crates, and Study Hub are now backed up."
+            : "Progress will auto-save to Supabase every 1.5s.",
+        tone: resolvedBadges.role === "owner" ? "level" : "info",
       });
     };
 

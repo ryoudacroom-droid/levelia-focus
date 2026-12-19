@@ -39,7 +39,7 @@ export function validatePassword(raw: string): string | null {
  * Username + Password only (zero email friction).
  */
 export function usernameToAuthEmail(username: string): string {
-  return `${username.trim().toLowerCase()}@chronicle.app`;
+  return `${username.trim().toLowerCase()}@leveliafocus.app`;
 }
 
 export function extractUsernameFromUser(user: User | null): string {

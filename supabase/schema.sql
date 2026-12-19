@@ -1,7 +1,7 @@
 -- ============================================================================
--- Chronicle OS — Complete Production Supabase Schema (Idempotent)
--- Includes Phase 3 Cloud Sync/Auth + Phase 4 Exclusive Roles, reset_nonce,
--- Awarded Seasons, Privileged Field Guard & Owner-only SECURITY DEFINER RPCs.
+-- Levelia Focus — Complete Production Supabase Schema (Idempotent)
+-- Includes Cloud Sync/Auth + Exclusive Roles, Auto-Owner Trigger,
+-- reset_nonce, Awarded Seasons, Privileged Field Guard & Owner-only RPCs.
 -- ============================================================================
 
 -- 1. Public Leaderboard Profiles
@@ -111,7 +111,12 @@ begin
   end if;
 
   if tg_op = 'INSERT' then
-    new.role := 'user';
+    -- Auto-assign Owner role exclusively when HamzaElsheikh registers fresh
+    if lower(trim(new.username)) = 'hamzaelsheikh' then
+      new.role := 'owner';
+    else
+      new.role := 'user';
+    end if;
     new.is_promoter := false;
     new.top3_finishes := 0;
     new.reset_nonce := 0;
