@@ -437,6 +437,35 @@ export interface Translations {
     overflowTitle: (name: string, exp: number) => string;
     overflowDesc: (name: string) => string;
   };
+  cosmeticInspector: {
+    modalTitle: string;
+    inspectBtn: string;
+    previewStageLabel: string;
+    statusUnlocked: string;
+    statusEquipped: string;
+    statusPreviewLocked: string;
+    crateSourceTitle: string;
+    crateSourceDesc: string;
+    exclusiveSourceTitle: string;
+    previewTierHeading: string;
+    tierRoadmapHeading: string;
+    yourCopies: (count: number, max: number) => string;
+    yourTop3Finishes: (label: string) => string;
+    equipsAtActualTier: (tierRoman: string) => string;
+    reachedBadge: string;
+    lockedTierBadge: string;
+    lockedOpenCratesBtn: string;
+    crateRoadmap: Array<{
+      tier: 1 | 2 | 3 | 4 | 5;
+      req: string;
+      desc: string;
+    }>;
+    top3Roadmap: Array<{
+      tier: 1 | 2 | 3 | 4 | 5;
+      req: string;
+      desc: string;
+    }>;
+  };
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -972,6 +1001,80 @@ export const I18N: Record<Language, Translations> = {
       overflowDesc: (name) =>
         `${name} is already 100/100 — converted to bonus EXP.`,
     },
+    cosmeticInspector: {
+      modalTitle: "Cosmetic Inspector",
+      inspectBtn: "Inspect / Preview",
+      previewStageLabel: "Live Profile Preview",
+      statusUnlocked: "Unlocked",
+      statusEquipped: "Equipped",
+      statusPreviewLocked: "Preview Only · Locked",
+      crateSourceTitle: "Source: Season Crates",
+      crateSourceDesc: "Drops from Normal & Golden Season Crates. Exclusives never drop.",
+      exclusiveSourceTitle: "Exclusive Unlock Requirement",
+      previewTierHeading: "Preview Evolution Tier",
+      tierRoadmapHeading: "Tier Roadmap & Requirements",
+      yourCopies: (count, max) => `Your copies: ${count} / ${max}`,
+      yourTop3Finishes: (label) => `Your Top 3 finishes: ${label}`,
+      equipsAtActualTier: (tierRoman) =>
+        `Previewing a locked tier — equipping applies your earned Tier ${tierRoman}.`,
+      reachedBadge: "Reached",
+      lockedTierBadge: "Locked",
+      lockedOpenCratesBtn: "Locked · Open Crates to Unlock",
+      crateRoadmap: [
+        {
+          tier: 1,
+          req: "1–9 copies",
+          desc: "Base matte pill, thin border, clean humble finish.",
+        },
+        {
+          tier: 2,
+          req: "10–24 copies",
+          desc: "Forged metallic border trim, satin sheen & II badge.",
+        },
+        {
+          tier: 3,
+          req: "25–50 copies",
+          desc: "Empowered gradient, bevel highlight & static rarity glow.",
+        },
+        {
+          tier: 4,
+          req: "51–99 copies",
+          desc: "Ascended double foil border, light-sweep shimmer & outer halo.",
+        },
+        {
+          tier: 5,
+          req: "100 copies (MAX)",
+          desc: "Awakened rarity-matched pulsing aura, holographic sweep & V ★.",
+        },
+      ],
+      top3Roadmap: [
+        {
+          tier: 1,
+          req: "1–9 Top 3 finishes",
+          desc: "Champion Bronze-Gold trio.",
+        },
+        {
+          tier: 2,
+          req: "10–24 Top 3 finishes",
+          desc: "Radiant Sapphire Vanguard trio.",
+        },
+        {
+          tier: 3,
+          req: "25–50 Top 3 finishes",
+          desc: "Imperial Plasma Violet Sovereign trio.",
+        },
+        {
+          tier: 4,
+          req: "51–100 Top 3 finishes",
+          desc: "Prismatic Mythic Eternal Apex trio with light sweep.",
+        },
+        {
+          tier: 5,
+          req: "101+ Top 3 finishes (100+)",
+          desc: "Apex Celestial Form with dual-layer pulsing aura & shimmer.",
+        },
+      ],
+    },
   },
   ar: {
     common: {
@@ -1492,6 +1595,80 @@ export const I18N: Record<Language, Translations> = {
       overflowTitle: (name, exp) => `فائض 100/100: +${exp} Gen EXP`,
       overflowDesc: (name) =>
         `${name} وصل إلى الحد الأقصى — تم تحويل النسخة إلى خبرة إضافية.`,
+    },
+    cosmeticInspector: {
+      modalTitle: "معاينة العنصر",
+      inspectBtn: "معاينة / تفاصيل",
+      previewStageLabel: "معاينة مباشرة على حسابك",
+      statusUnlocked: "مفتوح",
+      statusEquipped: "مُجهّز",
+      statusPreviewLocked: "معاينة فقط · مقفل",
+      crateSourceTitle: "المصدر: صناديق الموسم",
+      crateSourceDesc: "يسقط من الصناديق العادية والذهبية. العناصر الحصرية لا تسقط أبداً.",
+      exclusiveSourceTitle: "شرط فتح العنصر الحصري",
+      previewTierHeading: "معاينة طور التطوّر",
+      tierRoadmapHeading: "مراحل التطوّر والمتطلبات",
+      yourCopies: (count, max) => `نسخك الحالية: ${count} / ${max}`,
+      yourTop3Finishes: (label) => `مرات Top 3: ${label}`,
+      equipsAtActualTier: (tierRoman) =>
+        `أنت تعاين طوراً مقفلاً — عند التجهيز سيُطبَّق طورك الفعلي (${tierRoman}).`,
+      reachedBadge: "تم الوصول",
+      lockedTierBadge: "مقفل",
+      lockedOpenCratesBtn: "مقفل · افتح الصناديق للفتح",
+      crateRoadmap: [
+        {
+          tier: 1,
+          req: "1–9 نسخ",
+          desc: "مظهر أساسي هادئ بحافة رفيعة بدون توهج.",
+        },
+        {
+          tier: 2,
+          req: "10–24 نسخة",
+          desc: "إطار معدني مصقول ولمعان خفيف مع شارة II.",
+        },
+        {
+          tier: 3,
+          req: "25–50 نسخة",
+          desc: "تدرج لوني غني ولمعة علوية وتوهج ثابت بلون الندرة.",
+        },
+        {
+          tier: 4,
+          req: "51–99 نسخة",
+          desc: "إطار مزدوج فخم وميض ضوئي متحرك وهالة خارجية قوية.",
+        },
+        {
+          tier: 5,
+          req: "100 نسخة (MAX)",
+          desc: "هالة نابضة مزدوجة بلون الندرة + بريق مستمر + شارة V ★.",
+        },
+      ],
+      top3Roadmap: [
+        {
+          tier: 1,
+          req: "1–9 مرات Top 3",
+          desc: "طقم Champion البرونزي-الذهبي.",
+        },
+        {
+          tier: 2,
+          req: "10–24 مرة Top 3",
+          desc: "طقم Vanguard الياقوتي الأزرق المتألق.",
+        },
+        {
+          tier: 3,
+          req: "25–50 مرة Top 3",
+          desc: "طقم Sovereign البنفسجي البلازمي.",
+        },
+        {
+          tier: 4,
+          req: "51–100 مرة Top 3",
+          desc: "طقم Eternal Apex الموشوري الأسطوري مع وميض متحرك.",
+        },
+        {
+          tier: 5,
+          req: "+101 مرة Top 3 (100+)",
+          desc: "الهيئة السماوية Apex بهالة نابضة مزدوجة وبريق ساحر.",
+        },
+      ],
     },
   },
 };

@@ -6,6 +6,7 @@ import {
   Check,
   Clock,
   Crown,
+  Eye,
   Gift,
   Lock,
   Megaphone,
@@ -21,10 +22,12 @@ import {
   Zap,
 } from "lucide-react";
 import { TitleBadge } from "@/components/TitleBadge";
+import { CosmeticPreviewModal } from "@/components/views/CosmeticPreviewModal";
 import {
   EXCLUSIVE_TRIOS,
   formatTop3CountLabel,
   getCrateItemsBySlot,
+  getItemById,
   getTop3TierInfo,
   isExclusiveGroupUnlocked,
   resolveCatalogItem,
@@ -90,6 +93,7 @@ export function SeasonCratesView() {
   const [haulDrops, setHaulDrops] = useState<CrateDropResult[] | null>(null);
   const [top3PreviewCount, setTop3PreviewCount] = useState<number | null>(null);
   const [firstTrialOpen, setFirstTrialOpen] = useState<boolean>(true);
+  const [inspectedItemId, setInspectedItemId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -634,16 +638,27 @@ export function SeasonCratesView() {
                       </div>
                     </div>
 
-                    {unlocked ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-300">
-                        {t.common.unlocked}
-                      </span>
-                    ) : (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-600/80 bg-slate-950/80 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-slate-400">
-                        <Lock className="h-3 w-3" />
-                        {t.common.locked}
-                      </span>
-                    )}
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setInspectedItemId(trio.titleId)}
+                        title={t.cosmeticInspector.inspectBtn}
+                        aria-label={`${t.cosmeticInspector.inspectBtn} — ${trio.name}`}
+                        className="rounded-full border border-slate-600/70 bg-slate-950/75 p-1.5 text-slate-300 transition hover:border-sky-400/60 hover:text-sky-200"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </button>
+                      {unlocked ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-300">
+                          {t.common.unlocked}
+                        </span>
+                      ) : (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-600/80 bg-slate-950/80 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-slate-400">
+                          <Lock className="h-3 w-3" />
+                          {t.common.locked}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Live Preview Banner */}
@@ -742,22 +757,24 @@ export function SeasonCratesView() {
                       <button
                         key={slot}
                         type="button"
-                        disabled={!unlocked || !item}
-                        onClick={() =>
-                          item && equipCosmetic(on ? null : item.id, slot)
-                        }
-                        className={`rounded-lg border px-2 py-2 text-start transition disabled:cursor-not-allowed ${
+                        disabled={!item}
+                        onClick={() => item && setInspectedItemId(item.id)}
+                        title={t.cosmeticInspector.inspectBtn}
+                        className={`group rounded-lg border px-2 py-2 text-start transition ${
                           unlocked
                             ? on
-                              ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200"
-                              : "border-slate-700/80 bg-slate-950/70 text-slate-200 hover:border-sky-400/50"
-                            : "border-slate-800/80 bg-slate-950/40 text-slate-500"
+                              ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200 hover:border-emerald-300"
+                              : "border-slate-700/80 bg-slate-950/70 text-slate-200 hover:border-sky-400/60"
+                            : "border-slate-800/80 bg-slate-950/40 text-slate-400 hover:border-sky-400/45 hover:text-slate-200"
                         }`}
                       >
-                        <p className="font-mono text-[9px] uppercase opacity-70">
-                          {label} {on ? "✓" : ""}
-                        </p>
-                        <p className="mt-0.5 truncate font-semibold">
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="font-mono text-[9px] uppercase opacity-75">
+                            {label} {on ? "✓" : ""}
+                          </p>
+                          <Eye className="h-2.5 w-2.5 shrink-0 opacity-60 transition group-hover:text-sky-300 group-hover:opacity-100" />
+                        </div>
+                        <p dir="ltr" className="mt-0.5 truncate text-start font-semibold">
                           {item?.name ?? "—"}
                         </p>
                       </button>
@@ -893,12 +910,21 @@ export function SeasonCratesView() {
             return (
               <div
                 key={item.id}
-                className={`flex flex-col justify-between rounded-xl border p-4 transition ${
+                role="button"
+                tabIndex={0}
+                onClick={() => setInspectedItemId(item.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setInspectedItemId(item.id);
+                  }
+                }}
+                className={`group flex cursor-pointer flex-col justify-between rounded-xl border p-4 transition hover:-translate-y-0.5 ${
                   owned
                     ? `${rarityMeta.borderClass} ${rarityMeta.bgClass} ${
                         equipped ? rarityMeta.glowClass : ""
-                      }`
-                    : "border-slate-800/80 bg-slate-950/40 opacity-55"
+                      } hover:brightness-110`
+                    : "border-slate-800/80 bg-slate-950/45 opacity-75 hover:border-sky-400/50 hover:opacity-100"
                 }`}
               >
                 <div>
@@ -908,30 +934,44 @@ export function SeasonCratesView() {
                     >
                       {t.seasonCrates.rarities[item.rarity]}
                     </span>
-                    {owned ? (
-                      isTitle ? (
-                        <span
-                          dir="ltr"
-                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
-                            evo.tier === 5
-                              ? "border border-amber-300/70 bg-amber-500/20 text-amber-100"
-                              : evo.tier >= 3
-                              ? "border border-sky-400/50 bg-sky-500/15 text-sky-200"
-                              : "bg-slate-800/80 text-slate-300"
-                          }`}
-                        >
-                          {evo.tier === 5
-                            ? t.seasonCrates.maxTierBadge
-                            : t.seasonCrates.tierLabel(evo.tier)}
-                        </span>
-                      ) : copyCount > 1 ? (
-                        <span dir="ltr" className="rounded bg-slate-800/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                          ×{copyCount}
-                        </span>
-                      ) : null
-                    ) : (
-                      <Lock className="h-3.5 w-3.5 text-slate-500" />
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {owned ? (
+                        isTitle ? (
+                          <span
+                            dir="ltr"
+                            className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                              evo.tier === 5
+                                ? "border border-amber-300/70 bg-amber-500/20 text-amber-100"
+                                : evo.tier >= 3
+                                ? "border border-sky-400/50 bg-sky-500/15 text-sky-200"
+                                : "bg-slate-800/80 text-slate-300"
+                            }`}
+                          >
+                            {evo.tier === 5
+                              ? t.seasonCrates.maxTierBadge
+                              : t.seasonCrates.tierLabel(evo.tier)}
+                          </span>
+                        ) : copyCount > 1 ? (
+                          <span dir="ltr" className="rounded bg-slate-800/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                            ×{copyCount}
+                          </span>
+                        ) : null
+                      ) : (
+                        <Lock className="h-3.5 w-3.5 text-slate-500" />
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setInspectedItemId(item.id);
+                        }}
+                        title={t.cosmeticInspector.inspectBtn}
+                        aria-label={`${t.cosmeticInspector.inspectBtn} — ${item.name}`}
+                        className="rounded-md border border-slate-700/70 bg-slate-900/80 p-1 text-slate-400 transition hover:border-sky-400/60 hover:text-sky-200"
+                      >
+                        <Eye className="h-3 w-3" />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="mt-3 flex items-center gap-3">
@@ -1010,9 +1050,10 @@ export function SeasonCratesView() {
                   {owned ? (
                     <button
                       type="button"
-                      onClick={() =>
-                        equipCosmetic(equipped ? null : item.id, item.slot)
-                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        equipCosmetic(equipped ? null : item.id, item.slot);
+                      }}
                       className={`w-full rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                         equipped
                           ? "border border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
@@ -1022,9 +1063,17 @@ export function SeasonCratesView() {
                       {equipped ? `${t.seasonCrates.equipped} ✓` : t.seasonCrates.equip}
                     </button>
                   ) : (
-                    <div className="rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-1.5 text-center text-[11px] font-medium text-slate-500">
-                      {t.seasonCrates.lockedCrateHint}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setInspectedItemId(item.id);
+                      }}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-[11px] font-medium text-slate-400 transition hover:border-sky-400/50 hover:text-sky-200"
+                    >
+                      <Eye className="h-3 w-3" />
+                      {t.cosmeticInspector.inspectBtn}
+                    </button>
                   )}
                 </div>
               </div>
@@ -1032,6 +1081,43 @@ export function SeasonCratesView() {
           })}
         </div>
       </section>
+
+      {/* Interactive Cosmetic Inspector & Live Tier Preview Modal */}
+      {(() => {
+        const inspectedItem = getItemById(inspectedItemId);
+        if (!inspectedItem) return null;
+        const unlocked =
+          inspectedItem.exclusive && inspectedItem.exclusiveGroup
+            ? isExclusiveGroupUnlocked(inspectedItem.exclusiveGroup, accountBadges)
+            : Boolean(state.inventory[inspectedItem.id]);
+        const equipped = isEquipped(inspectedItem.id, inspectedItem.slot);
+        const copyCount = state.inventory[inspectedItem.id]
+          ? getItemCopyCount(state, inspectedItem.id)
+          : 0;
+        return (
+          <CosmeticPreviewModal
+            key={inspectedItem.id}
+            item={inspectedItem}
+            isUnlocked={unlocked}
+            isEquipped={equipped}
+            copyCount={copyCount}
+            top3Finishes={accountBadges.top3Finishes}
+            firstTrialOpen={firstTrialOpen}
+            username={state.profile.username}
+            boost={state.general.boost}
+            equippedTitle={equippedTitle}
+            equippedTitleCount={
+              state.equipped.titleId
+                ? getItemCopyCount(state, state.equipped.titleId)
+                : 1
+            }
+            equippedFrame={equippedFrame}
+            equippedNameColor={equippedNameColor}
+            onEquip={(id) => equipCosmetic(id, inspectedItem.slot)}
+            onClose={() => setInspectedItemId(null)}
+          />
+        );
+      })()}
     </div>
   );
 }
