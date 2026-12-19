@@ -55,7 +55,11 @@ create trigger trg_user_saves_updated_at
   before update on public.user_saves
   for each row execute function public.handle_updated_at();
 
--- 5. Row Level Security (RLS)
+-- 5. Table Privileges & Row Level Security (RLS)
+grant usage on schema public to authenticated;
+grant select, insert, update on table public.profiles to authenticated;
+grant select, insert, update on table public.user_saves to authenticated;
+
 alter table public.profiles enable row level security;
 alter table public.user_saves enable row level security;
 
