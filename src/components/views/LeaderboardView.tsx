@@ -42,6 +42,7 @@ interface BoardRow {
   nameColorId: string | null;
   role: UserRole;
   isPromoter: boolean;
+  isFirstTrial: boolean;
   top3Finishes: number;
   pomodoroStreak?: number;
 }
@@ -101,6 +102,7 @@ export function LeaderboardView() {
         nameColorId: p.equipped_name_color,
         role: p.role ?? "user",
         isPromoter: Boolean(p.is_promoter),
+        isFirstTrial: Boolean(p.is_first_trial),
         top3Finishes: typeof p.top3_finishes === "number" ? p.top3_finishes : 0,
       }));
     }
@@ -119,6 +121,7 @@ export function LeaderboardView() {
       nameColorId: state.equipped.nameColorId,
       role: accountBadges.role,
       isPromoter: accountBadges.isPromoter,
+      isFirstTrial: accountBadges.isFirstTrial,
       top3Finishes: accountBadges.top3Finishes,
       pomodoroStreak: userPomodoroStreak,
     };
@@ -137,6 +140,7 @@ export function LeaderboardView() {
       nameColorId: r.nameColorId,
       role: "user" as const,
       isPromoter: false,
+      isFirstTrial: false,
       top3Finishes: 0,
       pomodoroStreak: r.pomodoroStreak,
     }));
@@ -168,6 +172,7 @@ export function LeaderboardView() {
     state.equipped.nameColorId,
     accountBadges.role,
     accountBadges.isPromoter,
+    accountBadges.isFirstTrial,
     accountBadges.top3Finishes,
     userPomodoroStreak,
     tab,
@@ -406,6 +411,11 @@ export function LeaderboardView() {
                           <span className="inline-flex items-center gap-0.5 rounded-full border border-amber-400/60 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-200">
                             <Trophy className="h-2.5 w-2.5" />
                             ×{row.top3Finishes}
+                          </span>
+                        )}
+                        {row.isFirstTrial && (
+                          <span className="platinum-pearl-badge inline-flex items-center rounded-full px-1.5 py-0.5 font-mono text-[9px] font-semibold">
+                            First Trial
                           </span>
                         )}
                         {row.boost > 0 && (

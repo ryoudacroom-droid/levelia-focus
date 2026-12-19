@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  Award,
   Check,
   Clock,
   Crown,
@@ -38,6 +39,7 @@ import {
   MAX_LEVEL,
   MILESTONE_LEVELS,
 } from "@/lib/rpg-engine";
+import { fetchFirstTrialOpen } from "@/lib/storage";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import type { CrateDropResult, ExclusiveGroup, ItemSlot } from "@/types/game";
@@ -61,6 +63,7 @@ function getTrioIcon(group: ExclusiveGroup) {
   if (group === "owner") return Crown;
   if (group === "admin") return ShieldCheck;
   if (group === "promoter") return Megaphone;
+  if (group === "firstTrial") return Award;
   return Trophy;
 }
 
@@ -78,6 +81,17 @@ export function SeasonCratesView() {
   const [recentDrop, setRecentDrop] = useState<CrateDropResult | null>(null);
   const [haulDrops, setHaulDrops] = useState<CrateDropResult[] | null>(null);
   const [top3PreviewCount, setTop3PreviewCount] = useState<number | null>(null);
+  const [firstTrialOpen, setFirstTrialOpen] = useState<boolean>(true);
+
+  useEffect(() => {
+    let active = true;
+    void fetchFirstTrialOpen().then((isOpen) => {
+      if (active) setFirstTrialOpen(isOpen);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const countdown = getSeasonCountdown(
     state.season.startTimestamp,
@@ -532,6 +546,7 @@ export function SeasonCratesView() {
             const TrioIcon = getTrioIcon(trio.group);
             const unlocked = isExclusiveGroupUnlocked(trio.group, accountBadges);
             const isTop3 = trio.group === "top3";
+            const isFirstTrial = trio.group === "firstTrial";
             const previewCount = isTop3
               ? top3PreviewCount ?? Math.max(1, accountBadges.top3Finishes)
               : 0;
@@ -606,7 +621,7 @@ export function SeasonCratesView() {
                             titleItem.badgeClass ?? ""
                           }`}
                         >
-                          <Sparkles className="h-2.5 w-2.5" />
+                          {!isFirstTrial && <Sparkles className="h-2.5 w-2.5" />}
                           {titleItem.name}
                         </span>
                       )}
@@ -713,9 +728,14 @@ export function SeasonCratesView() {
                       {fullTrioOn ? "Full Trio Equipped ✓" : "Equip Full Trio"}
                     </button>
                   ) : (
-                    <div className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-950/80 px-3 py-2 text-center text-[11px] font-semibold text-slate-300">
+                    <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-slate-700/80 bg-slate-950/80 px-3 py-2 text-center text-[11px] font-semibold text-slate-300">
                       <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300" />
                       <span>{trio.unlockCondition}</span>
+                      {isFirstTrial && !firstTrialOpen && (
+                        <span className="rounded-full border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-rose-300">
+                          Event Closed
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>

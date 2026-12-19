@@ -268,6 +268,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (
         prev.role === badges.role &&
         prev.isPromoter === badges.isPromoter &&
+        prev.isFirstTrial === badges.isFirstTrial &&
         prev.top3Finishes === badges.top3Finishes &&
         prev.resetNonce === badges.resetNonce
       ) {

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Award,
   Crown,
   Loader2,
   Megaphone,
@@ -19,8 +20,10 @@ import { getTop3TierInfo } from "@/lib/items-catalog";
 import {
   fetchAllProfilesForOwner,
   fetchAwardedSeasons,
+  fetchFirstTrialOpen,
   rpcOwnerAwardSeasonTop3,
   rpcOwnerResetUser,
+  rpcOwnerSetFirstTrialOpen,
   rpcOwnerSetUserBadges,
   type AwardedSeasonRow,
   type CloudProfileRow,
@@ -43,6 +46,8 @@ export function OwnerPanelView() {
   const [confirmAward, setConfirmAward] = useState(false);
   const [awarding, setAwarding] = useState(false);
   const [confirmResetId, setConfirmResetId] = useState<string | null>(null);
+  const [firstTrialOpen, setFirstTrialOpen] = useState<boolean>(true);
+  const [togglingFirstTrial, setTogglingFirstTrial] = useState(false);
 
   const currentSeasonId = useMemo(() => getCurrentWeekSeasonId(), []);
   const currentSeasonAlreadyAwarded = awardedSeasons.some(
@@ -55,9 +60,10 @@ export function OwnerPanelView() {
     if (!isOwner) return;
     setLoading(true);
     setError(null);
-    const [pRes, aRes] = await Promise.all([
+    const [pRes, aRes, ftOpen] = await Promise.all([
       fetchAllProfilesForOwner(),
       fetchAwardedSeasons(),
+      fetchFirstTrialOpen(),
     ]);
     if (pRes.error) {
       setError(pRes.error);
@@ -67,6 +73,7 @@ export function OwnerPanelView() {
     if (!aRes.error) {
       setAwardedSeasons(aRes.rows);
     }
+    setFirstTrialOpen(ftOpen);
     setLoading(false);
   }, [isOwner]);
 
@@ -101,14 +108,16 @@ export function OwnerPanelView() {
     row: CloudProfileRow,
     nextRole: UserRole,
     nextPromoter: boolean,
-    nextTop3: number
+    nextTop3: number,
+    nextFirstTrial?: boolean
   ) => {
     setBusyId(row.id);
     const res = await rpcOwnerSetUserBadges(
       row.id,
       nextRole,
       nextPromoter,
-      Math.max(0, nextTop3)
+      Math.max(0, nextTop3),
+      nextFirstTrial
     );
     setBusyId(null);
 
@@ -131,7 +140,32 @@ export function OwnerPanelView() {
       title: `Updated ${row.username}`,
       description: `Role: ${res.profile.role} • Promoter: ${
         res.profile.is_promoter ? "Yes" : "No"
+      } • First Trial: ${
+        res.profile.is_first_trial ? "Yes" : "No"
       } • Top 3: ${res.profile.top3_finishes}`,
+      tone: "info",
+    });
+  };
+
+  const handleToggleFirstTrialEvent = async () => {
+    setTogglingFirstTrial(true);
+    const targetOpen = !firstTrialOpen;
+    const res = await rpcOwnerSetFirstTrialOpen(targetOpen);
+    setTogglingFirstTrial(false);
+    if (res.error || res.isOpen === null) {
+      pushToast({
+        title: "Update Failed",
+        description: res.error ?? "Could not update First Trial status.",
+        tone: "warning",
+      });
+      return;
+    }
+    setFirstTrialOpen(res.isOpen);
+    pushToast({
+      title: res.isOpen ? "First Trial Reopened" : "First Trial Closed",
+      description: res.isOpen
+        ? "New sign-ups will automatically receive the First Trial Trio."
+        : "Future sign-ups will no longer receive the trio. Existing owners keep it permanently.",
       tone: "info",
     });
   };
@@ -264,6 +298,51 @@ export function OwnerPanelView() {
         </div>
       </section>
 
+      {/* First Trial Registration Gift Control Card */}
+      <section className="platinum-pearl-card rounded-2xl border p-5 sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="platinum-pearl-badge inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider">
+                <Award className="h-3 w-3" />
+                First Trial Registration Gift
+              </span>
+              <span
+                className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                  firstTrialOpen
+                    ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
+                    : "border-rose-500/45 bg-rose-500/15 text-rose-300"
+                }`}
+              >
+                {firstTrialOpen ? "OPEN" : "CLOSED"}
+              </span>
+            </div>
+            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-slate-300">
+              {firstTrialOpen
+                ? "Every newly registered account automatically receives the calm frosted-platinum First Trial Trio (Title, Frame, Name Color)."
+                : "Event is closed — future sign-ups will no longer receive the First Trial Trio. Existing First Trial members keep it permanently."}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={togglingFirstTrial || loading}
+            onClick={() => void handleToggleFirstTrialEvent()}
+            className={`shrink-0 rounded-xl border px-4 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              firstTrialOpen
+                ? "border-rose-400/50 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25"
+                : "border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
+            }`}
+          >
+            {togglingFirstTrial
+              ? "Updating..."
+              : firstTrialOpen
+              ? "Close First Trial"
+              : "Reopen First Trial"}
+          </button>
+        </div>
+      </section>
+
       {/* Search + User Roster */}
       <section className="rpg-panel overflow-hidden rounded-2xl">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 p-4 sm:px-5">
@@ -333,6 +412,11 @@ export function OwnerPanelView() {
                             Promoter
                           </span>
                         )}
+                        {row.is_first_trial && (
+                          <span className="platinum-pearl-badge rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold">
+                            First Trial
+                          </span>
+                        )}
                       </div>
                       <p className="mt-0.5 font-mono text-[11px] text-slate-400">
                         Gen Lv.{row.general_level} ({row.general_exp}/10) • Boost{" "}
@@ -375,7 +459,8 @@ export function OwnerPanelView() {
                           row,
                           row.role,
                           !row.is_promoter,
-                          row.top3_finishes
+                          row.top3_finishes,
+                          row.is_first_trial
                         )
                       }
                       className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition disabled:opacity-40 ${
@@ -386,6 +471,29 @@ export function OwnerPanelView() {
                     >
                       <Megaphone className="h-3.5 w-3.5" />
                       {row.is_promoter ? "Promoter ✓" : "Promoter"}
+                    </button>
+
+                    {/* First Trial Toggle */}
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() =>
+                        void updateBadges(
+                          row,
+                          row.role,
+                          row.is_promoter,
+                          row.top3_finishes,
+                          !row.is_first_trial
+                        )
+                      }
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition disabled:opacity-40 ${
+                        row.is_first_trial
+                          ? "platinum-pearl-badge"
+                          : "border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200"
+                      }`}
+                    >
+                      <Award className="h-3.5 w-3.5" />
+                      {row.is_first_trial ? "First Trial ✓" : "First Trial"}
                     </button>
 
                     {/* Top 3 Stepper */}

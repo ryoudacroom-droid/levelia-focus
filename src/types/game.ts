@@ -4,11 +4,12 @@ export type ItemSlot = "title" | "frame" | "nameColor";
 
 export type UserRole = "owner" | "admin" | "user";
 
-export type ExclusiveGroup = "owner" | "admin" | "promoter" | "top3";
+export type ExclusiveGroup = "owner" | "admin" | "promoter" | "top3" | "firstTrial";
 
 export interface AccountBadges {
   role: UserRole;
   isPromoter: boolean;
+  isFirstTrial: boolean;
   top3Finishes: number;
   resetNonce: number;
 }

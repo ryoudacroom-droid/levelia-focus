@@ -34,11 +34,17 @@ export const EXCLUSIVE_ITEM_IDS = {
     frameId: "ex-top3-frame",
     nameColorId: "ex-top3-color",
   },
+  firstTrial: {
+    titleId: "ex-first-trial-title",
+    frameId: "ex-first-trial-frame",
+    nameColorId: "ex-first-trial-color",
+  },
 } as const;
 
 export const DEFAULT_ACCOUNT_BADGES: AccountBadges = {
   role: "user",
   isPromoter: false,
+  isFirstTrial: false,
   top3Finishes: 0,
   resetNonce: 0,
 };
@@ -548,6 +554,43 @@ export const ITEMS_CATALOG: CatalogItem[] = [
     unlockCondition:
       "Finish Top 3 in a Weekly Season — Evolves with each Top 3 finish",
   },
+
+  // 5. First Trial Exclusive Trio (Calm Frosted Platinum — NO pulsing aura, NEVER in crates)
+  {
+    id: "ex-first-trial-title",
+    name: "First Trial",
+    slot: "title",
+    rarity: "rare",
+    description: "Understated frosted-platinum mark reserved for early pioneers.",
+    previewClass: "text-[#d8dee9]",
+    badgeClass: "platinum-pearl-badge",
+    exclusive: true,
+    exclusiveGroup: "firstTrial",
+    unlockCondition: "Join during the First Trial",
+  },
+  {
+    id: "ex-first-trial-frame",
+    name: "Trial Crest",
+    slot: "frame",
+    rarity: "rare",
+    description: "Clean hairline frosted-platinum border. Calm and timeless.",
+    previewClass: "border-[#d8dee9]",
+    ringClass: "platinum-pearl-frame",
+    exclusive: true,
+    exclusiveGroup: "firstTrial",
+    unlockCondition: "Join during the First Trial",
+  },
+  {
+    id: "ex-first-trial-color",
+    name: "Platinum Pearl",
+    slot: "nameColor",
+    rarity: "rare",
+    description: "Refined satin silver-champagne lettering with zero glare.",
+    previewClass: "platinum-pearl-text",
+    exclusive: true,
+    exclusiveGroup: "firstTrial",
+    unlockCondition: "Join during the First Trial",
+  },
 ];
 
 export interface Top3TierInfo {
@@ -696,6 +739,15 @@ export const EXCLUSIVE_TRIOS: ExclusiveTrioMeta[] = [
       "border-amber-400/60 shadow-[0_0_24px_-8px_rgba(251,191,36,0.55)]",
     accentBgClass: "bg-gradient-to-br from-amber-950/30 via-slate-950/90 to-purple-950/25",
   },
+  {
+    group: "firstTrial",
+    name: "First Trial Trio",
+    tagline: "Calm frosted-platinum pioneer set. Understated, no aura.",
+    unlockCondition: "Join during the First Trial",
+    ...EXCLUSIVE_ITEM_IDS.firstTrial,
+    accentBorderClass: "",
+    accentBgClass: "platinum-pearl-card",
+  },
 ];
 
 const ITEM_MAP = new Map<string, CatalogItem>(
@@ -736,6 +788,7 @@ export function isExclusiveGroupUnlocked(
   if (group === "admin") return badges.role === "admin";
   if (group === "promoter") return badges.isPromoter;
   if (group === "top3") return badges.top3Finishes >= 1;
+  if (group === "firstTrial") return badges.isFirstTrial;
   return false;
 }
 

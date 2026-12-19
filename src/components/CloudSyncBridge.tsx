@@ -23,6 +23,7 @@ function toAccountBadges(profile: CloudProfileRow | null): AccountBadges {
     return {
       role: "user",
       isPromoter: false,
+      isFirstTrial: false,
       top3Finishes: 0,
       resetNonce: 0,
     };
@@ -30,6 +31,7 @@ function toAccountBadges(profile: CloudProfileRow | null): AccountBadges {
   return {
     role: profile.role ?? "user",
     isPromoter: Boolean(profile.is_promoter),
+    isFirstTrial: Boolean(profile.is_first_trial),
     top3Finishes:
       typeof profile.top3_finishes === "number" ? profile.top3_finishes : 0,
     resetNonce:

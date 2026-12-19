@@ -19,6 +19,7 @@ create table if not exists public.profiles (
   equipped_name_color text,
   role text not null default 'user' check (role in ('owner', 'admin', 'user')),
   is_promoter boolean not null default false,
+  is_first_trial boolean not null default false,
   top3_finishes int not null default 0 check (top3_finishes >= 0),
   reset_nonce int not null default 0 check (reset_nonce >= 0),
   updated_at timestamptz not null default now()
@@ -28,6 +29,7 @@ create table if not exists public.profiles (
 alter table public.profiles
   add column if not exists role text not null default 'user',
   add column if not exists is_promoter boolean not null default false,
+  add column if not exists is_first_trial boolean not null default false,
   add column if not exists top3_finishes int not null default 0,
   add column if not exists reset_nonce int not null default 0;
 
@@ -69,6 +71,17 @@ create table if not exists public.awarded_seasons (
   awarded_at timestamptz not null default now()
 );
 
+-- 3b. Global App Settings (First Trial registration window, etc.)
+create table if not exists public.app_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+insert into public.app_settings (key, value)
+values ('first_trial_open', 'true'::jsonb)
+on conflict (key) do nothing;
+
 -- 4. Leaderboard Performance Indexes
 create index if not exists idx_profiles_season_rank
   on public.profiles (season_id, season_level desc, season_exp desc);
@@ -98,12 +111,19 @@ create trigger trg_user_saves_updated_at
   before update on public.user_saves
   for each row execute function public.handle_updated_at();
 
--- 6. Guard Trigger: Normal users CANNOT alter role, is_promoter, top3_finishes, or reset_nonce
+drop trigger if exists trg_app_settings_updated_at on public.app_settings;
+create trigger trg_app_settings_updated_at
+  before update on public.app_settings
+  for each row execute function public.handle_updated_at();
+
+-- 6. Guard Trigger: Normal users CANNOT alter role, is_promoter, is_first_trial, top3_finishes, or reset_nonce
 create or replace function public.protect_profile_privileged_fields()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
+declare
+  v_first_trial_open boolean := false;
 begin
   if current_setting('app.bypass_profile_guard', true) = 'true'
      or current_user in ('postgres', 'service_role', 'supabase_admin') then
@@ -117,12 +137,19 @@ begin
     else
       new.role := 'user';
     end if;
+
+    select coalesce((a.value)::boolean, false) into v_first_trial_open
+    from public.app_settings a
+    where a.key = 'first_trial_open';
+
+    new.is_first_trial := coalesce(v_first_trial_open, false);
     new.is_promoter := false;
     new.top3_finishes := 0;
     new.reset_nonce := 0;
   elsif tg_op = 'UPDATE' then
     new.role := old.role;
     new.is_promoter := old.is_promoter;
+    new.is_first_trial := old.is_first_trial;
     new.top3_finishes := old.top3_finishes;
     new.reset_nonce := old.reset_nonce;
   end if;
@@ -141,10 +168,12 @@ grant usage on schema public to authenticated;
 grant select, insert, update on table public.profiles to authenticated;
 grant select, insert, update on table public.user_saves to authenticated;
 grant select on table public.awarded_seasons to authenticated;
+grant select on table public.app_settings to authenticated, anon;
 
 alter table public.profiles enable row level security;
 alter table public.user_saves enable row level security;
 alter table public.awarded_seasons enable row level security;
+alter table public.app_settings enable row level security;
 
 -- Profiles RLS
 drop policy if exists "Profiles readable by authenticated users" on public.profiles;
@@ -200,12 +229,55 @@ create policy "Awarded seasons readable by authenticated users"
   to authenticated
   using (true);
 
+-- App settings RLS (read-only for clients)
+drop policy if exists "App settings readable by everyone" on public.app_settings;
+create policy "App settings readable by everyone"
+  on public.app_settings
+  for select
+  to authenticated, anon
+  using (true);
+
 -- 8. Secure Owner-Only SECURITY DEFINER RPCs
+create or replace function public.owner_set_first_trial_open(
+  is_open boolean
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_caller_role text;
+begin
+  select p.role into v_caller_role
+  from public.profiles p
+  where p.id = auth.uid();
+
+  if v_caller_role is distinct from 'owner' then
+    raise exception 'Unauthorized: Owner access required.';
+  end if;
+
+  insert into public.app_settings (key, value, updated_at)
+  values ('first_trial_open', to_jsonb(coalesce(is_open, false)), now())
+  on conflict (key) do update set
+    value = excluded.value,
+    updated_at = now();
+
+  return jsonb_build_object(
+    'key', 'first_trial_open',
+    'is_open', coalesce(is_open, false)
+  );
+end;
+$$;
+
+drop function if exists public.owner_set_user_badges(uuid, text, boolean, int);
+
 create or replace function public.owner_set_user_badges(
   target_user_id uuid,
   new_role text,
   new_is_promoter boolean,
-  new_top3_finishes int
+  new_top3_finishes int,
+  new_is_first_trial boolean default null
 )
 returns jsonb
 language plpgsql
@@ -243,6 +315,7 @@ begin
     role = new_role,
     is_promoter = coalesce(new_is_promoter, false),
     top3_finishes = new_top3_finishes,
+    is_first_trial = coalesce(new_is_first_trial, is_first_trial),
     updated_at = now()
   where id = target_user_id
   returning * into v_updated;
@@ -439,10 +512,12 @@ begin
 end;
 $$;
 
-revoke all on function public.owner_set_user_badges(uuid, text, boolean, int) from public;
+revoke all on function public.owner_set_first_trial_open(boolean) from public;
+revoke all on function public.owner_set_user_badges(uuid, text, boolean, int, boolean) from public;
 revoke all on function public.owner_award_current_season_top3(text) from public;
 revoke all on function public.owner_reset_user(uuid) from public;
 
-grant execute on function public.owner_set_user_badges(uuid, text, boolean, int) to authenticated;
+grant execute on function public.owner_set_first_trial_open(boolean) to authenticated;
+grant execute on function public.owner_set_user_badges(uuid, text, boolean, int, boolean) to authenticated;
 grant execute on function public.owner_award_current_season_top3(text) to authenticated;
 grant execute on function public.owner_reset_user(uuid) to authenticated;

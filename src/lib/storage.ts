@@ -38,6 +38,7 @@ export interface CloudProfileRow {
   equipped_name_color: string | null;
   role: UserRole;
   is_promoter: boolean;
+  is_first_trial: boolean;
   top3_finishes: number;
   reset_nonce: number;
   updated_at?: string;
@@ -59,7 +60,7 @@ export interface AwardedSeasonRow {
 }
 
 export const PROFILE_SELECT_COLS =
-  "id, username, general_level, general_exp, boost_count, season_level, season_exp, season_id, equipped_title, equipped_frame, equipped_name_color, role, is_promoter, top3_finishes, reset_nonce, updated_at";
+  "id, username, general_level, general_exp, boost_count, season_level, season_exp, season_id, equipped_title, equipped_frame, equipped_name_color, role, is_promoter, is_first_trial, top3_finishes, reset_nonce, updated_at";
 
 export function isValidGameState(value: unknown): value is GameState {
   if (!value || typeof value !== "object") return false;
@@ -514,11 +515,35 @@ export async function fetchAwardedSeasons(): Promise<{
   return { rows: (data as AwardedSeasonRow[]) ?? [] };
 }
 
+export async function fetchFirstTrialOpen(): Promise<boolean> {
+  if (!supabase) return true;
+  const { data, error } = await supabase
+    .from("app_settings")
+    .select("value")
+    .eq("key", "first_trial_open")
+    .maybeSingle();
+  if (error || !data) return true;
+  return Boolean(data.value);
+}
+
+export async function rpcOwnerSetFirstTrialOpen(
+  isOpen: boolean
+): Promise<{ isOpen: boolean | null; error?: string }> {
+  if (!supabase) return { isOpen: null, error: "Supabase is not configured." };
+  const { data, error } = await supabase.rpc("owner_set_first_trial_open", {
+    is_open: isOpen,
+  });
+  if (error) return { isOpen: null, error: error.message };
+  const parsed = data as { is_open?: boolean } | null;
+  return { isOpen: Boolean(parsed?.is_open) };
+}
+
 export async function rpcOwnerSetUserBadges(
   targetUserId: string,
   newRole: UserRole,
   newIsPromoter: boolean,
-  newTop3Finishes: number
+  newTop3Finishes: number,
+  newIsFirstTrial?: boolean
 ): Promise<{ profile: CloudProfileRow | null; error?: string }> {
   if (!supabase) return { profile: null, error: "Supabase is not configured." };
   const { data, error } = await supabase.rpc("owner_set_user_badges", {
@@ -526,6 +551,7 @@ export async function rpcOwnerSetUserBadges(
     new_role: newRole,
     new_is_promoter: newIsPromoter,
     new_top3_finishes: newTop3Finishes,
+    new_is_first_trial: newIsFirstTrial ?? null,
   });
   if (error) return { profile: null, error: error.message };
   return { profile: (data as CloudProfileRow) ?? null };

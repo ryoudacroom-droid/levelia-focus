@@ -243,6 +243,11 @@ export function CharacterCard() {
                   Top 3 ×{accountBadges.top3Finishes}
                 </span>
               )}
+              {accountBadges.isFirstTrial && (
+                <span className="platinum-pearl-badge inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide">
+                  First Trial
+                </span>
+              )}
             </div>
           </div>
         </div>
