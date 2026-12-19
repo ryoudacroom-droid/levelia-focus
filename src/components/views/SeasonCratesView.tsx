@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import {
   Award,
-  Check,
   Clock,
   Crown,
   Eye,
@@ -25,6 +24,7 @@ import { AvatarFrame } from "@/components/AvatarFrame";
 import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
 import { CosmeticPreviewModal } from "@/components/views/CosmeticPreviewModal";
+import { CrateRevealModal } from "@/components/views/CrateRevealModal";
 import {
   EXCLUSIVE_TRIOS,
   formatTop3CountLabel,
@@ -37,7 +37,6 @@ import {
 import {
   getBoostAuraStyle,
   RARITY_CONFIG,
-  RARITY_ORDER,
   toRoman,
 } from "@/lib/rarity";
 import {
@@ -47,7 +46,7 @@ import {
   getSeasonCountdown,
   MAX_ITEM_STACK,
   MAX_LEVEL,
-  MILESTONE_LEVELS,
+  normalizeCrateType,
 } from "@/lib/rpg-engine";
 import { fetchFirstTrialOpen } from "@/lib/storage";
 import { useAuth } from "@/store/useAuthStore";
@@ -55,7 +54,13 @@ import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import type { CrateDropResult, ExclusiveGroup, ItemSlot } from "@/types/game";
 
-const MILESTONE_LIST = [25, 50, 75, 100];
+const MILESTONE_TRACK = [
+  { level: 1, tier: 1 as const, badge: "1★" },
+  { level: 25, tier: 2 as const, badge: "2★" },
+  { level: 50, tier: 2 as const, badge: "2★" },
+  { level: 75, tier: 2 as const, badge: "2★" },
+  { level: 100, tier: 3 as const, badge: "3★" },
+];
 
 const TOP3_PREVIEW_TIERS: Array<{ tier: 1 | 2 | 3 | 4 | 5; sampleCount: number; label: string }> = [
   { tier: 1, sampleCount: 1, label: "I (1–9)" },
@@ -120,11 +125,14 @@ export function SeasonCratesView() {
     (state.season.exp / EXP_PER_LEVEL) * 100
   );
 
-  const normalCrateCount = state.unopenedCrates.filter(
-    (c) => c.type === "normal"
+  const star1CrateCount = state.unopenedCrates.filter(
+    (c) => normalizeCrateType(c.type as string) === "star1"
   ).length;
-  const goldenCrateCount = state.unopenedCrates.filter(
-    (c) => c.type === "golden"
+  const star2CrateCount = state.unopenedCrates.filter(
+    (c) => normalizeCrateType(c.type as string) === "star2"
+  ).length;
+  const star3CrateCount = state.unopenedCrates.filter(
+    (c) => normalizeCrateType(c.type as string) === "star3"
   ).length;
 
   const equippedTitle = resolveCatalogItem(
@@ -214,7 +222,7 @@ export function SeasonCratesView() {
             <p className="mt-1 text-xs text-slate-400 sm:text-sm">
               {t.seasonCrates.subtitlePrefix}{" "}
               <span className="font-semibold text-amber-300">
-                {t.seasonCrates.goldenMilestoneHighlight}
+                {t.seasonCrates.milestoneHighlight}
               </span>
               {t.seasonCrates.subtitleSuffix}
             </p>
@@ -258,25 +266,31 @@ export function SeasonCratesView() {
               />
             </div>
 
-            <div className="mt-3 grid grid-cols-4 gap-2">
-              {MILESTONE_LIST.map((lvl) => {
-                const reached = state.season.level >= lvl;
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {MILESTONE_TRACK.map((m) => {
+                const reached = state.season.level >= m.level;
+                const accentClass =
+                  m.tier === 3
+                    ? reached
+                      ? "border-amber-300/80 bg-amber-500/20 text-amber-100 shadow-[0_0_20px_-6px_rgba(251,191,36,0.75)]"
+                      : "border-amber-500/35 bg-amber-950/15 text-amber-200/60"
+                    : m.tier === 2
+                    ? reached
+                      ? "border-sky-400/70 bg-sky-500/15 text-sky-200 shadow-[0_0_16px_-6px_rgba(56,189,248,0.6)]"
+                      : "border-slate-700/70 bg-slate-900/50 text-slate-500"
+                    : reached
+                    ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200"
+                    : "border-slate-700/70 bg-slate-900/50 text-slate-500";
                 return (
                   <div
-                    key={lvl}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-center transition ${
-                      reached
-                        ? "border-amber-400/70 bg-amber-500/15 text-amber-200 shadow-[0_0_16px_-6px_rgba(251,191,36,0.6)]"
-                        : "border-slate-700/70 bg-slate-900/50 text-slate-500"
-                    }`}
+                    key={m.level}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-center transition ${accentClass}`}
                   >
-                    <Crown
-                      className={`h-3.5 w-3.5 shrink-0 ${
-                        reached ? "text-amber-300" : "text-slate-600"
-                      }`}
-                    />
-                    <span className="font-mono text-xs font-bold">
-                      Lv. {lvl}
+                    <span dir="ltr" className="font-mono text-xs font-extrabold">
+                      {m.badge}
+                    </span>
+                    <span dir="ltr" className="font-mono text-[11px] font-bold">
+                      Lv. {m.level}
                     </span>
                   </div>
                 );
@@ -300,8 +314,9 @@ export function SeasonCratesView() {
               <p className="text-xs text-slate-400">
                 {t.seasonCrates.queueSubtitle(
                   state.unopenedCrates.length,
-                  normalCrateCount,
-                  goldenCrateCount
+                  star1CrateCount,
+                  star2CrateCount,
+                  star3CrateCount
                 )}
               </p>
             </div>
@@ -329,130 +344,6 @@ export function SeasonCratesView() {
           )}
         </div>
 
-        {/* Single Crate Reveal Panel */}
-        {recentDrop && (
-          <div
-            key={recentDrop.crate.id}
-            className={`animate-reveal-pop relative mt-5 rounded-2xl border p-5 ${
-              RARITY_CONFIG[recentDrop.item.rarity].borderClass
-            } ${RARITY_CONFIG[recentDrop.item.rarity].bgClass} ${
-              RARITY_CONFIG[recentDrop.item.rarity].glowClass
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => setRecentDrop(null)}
-              aria-label={t.common.close}
-              className="absolute end-3 top-3 rounded-lg p-1.5 text-slate-400 hover:bg-slate-900/60 hover:text-slate-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
-
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider ${
-                      RARITY_CONFIG[recentDrop.item.rarity].badgeClass
-                    }`}
-                  >
-                    {t.seasonCrates.rarities[recentDrop.item.rarity]}
-                  </span>
-                  <span className="text-xs text-slate-400">
-                    {recentDrop.crate.type === "golden"
-                      ? t.seasonCrates.goldenCrateLv(recentDrop.crate.sourceLevel)
-                      : t.seasonCrates.seasonCrateLv(recentDrop.crate.sourceLevel)}
-                  </span>
-                  {recentDrop.isMaxOverflow ? (
-                    <span className="rounded-full border border-amber-400/60 bg-amber-500/20 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-                      {t.seasonCrates.overflowExpNote(recentDrop.overflowBonusExp ?? 0)}
-                    </span>
-                  ) : recentDrop.tierUpgraded && recentDrop.newTier ? (
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase ${
-                        recentDrop.newTier === 5
-                          ? "badge-celestial-apex text-white"
-                          : "border border-purple-400/70 bg-purple-500/25 text-purple-100"
-                      }`}
-                    >
-                      {recentDrop.newTier === 5
-                        ? t.seasonCrates.awakenedMaxBanner
-                        : t.seasonCrates.tierUpBanner(recentDrop.newTier)}
-                    </span>
-                  ) : recentDrop.isDuplicate ? (
-                    <span className="rounded-full bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-slate-300">
-                      {t.common.duplicate} ({recentDrop.newCount ?? 1}/{MAX_ITEM_STACK})
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-                      {t.common.newBadge}
-                    </span>
-                  )}
-                </div>
-
-                {recentDrop.item.slot === "title" ? (
-                  <div className="mt-3">
-                    <TitleBadge
-                      item={recentDrop.item}
-                      count={recentDrop.newCount ?? getItemCopyCount(state, recentDrop.item.id)}
-                      size="md"
-                      className="px-4 py-1.5 text-base"
-                    />
-                  </div>
-                ) : recentDrop.item.slot === "frame" ? (
-                  <div className="mt-3 flex items-center gap-3">
-                    <AvatarFrame
-                      item={recentDrop.item}
-                      count={recentDrop.newCount ?? getItemCopyCount(state, recentDrop.item.id)}
-                      size="md"
-                    />
-                    <h3
-                      dir="ltr"
-                      className={`text-2xl font-extrabold ${
-                        RARITY_CONFIG[recentDrop.item.rarity].textClass
-                      }`}
-                    >
-                      {recentDrop.item.name}
-                    </h3>
-                  </div>
-                ) : (
-                  <h3
-                    dir="ltr"
-                    className={`mt-2 text-2xl font-extrabold ${getNameColorClass(
-                      recentDrop.item,
-                      recentDrop.newCount ?? getItemCopyCount(state, recentDrop.item.id)
-                    )}`}
-                  >
-                    {recentDrop.item.name}
-                  </h3>
-                )}
-                <p className="mt-1 text-xs text-slate-300">
-                  {recentDrop.item.description}
-                </p>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-2">
-                {isEquipped(recentDrop.item.id, recentDrop.item.slot) ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-4 py-2 text-xs font-bold text-emerald-300">
-                    <Check className="h-4 w-4" />
-                    {t.seasonCrates.equipped}
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      equipCosmetic(recentDrop.item.id, recentDrop.item.slot)
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-white"
-                  >
-                    {t.seasonCrates.equipNow}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Bulk "Open All" Haul Summary */}
         {haulDrops && haulDrops.length > 0 && (
           <div className="animate-float-in mt-5 rounded-2xl border border-purple-400/45 bg-slate-950/75 p-4">
@@ -469,10 +360,23 @@ export function SeasonCratesView() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="mt-3 grid max-h-60 gap-2 overflow-y-auto pe-1 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-3 grid max-h-64 gap-2 overflow-y-auto pe-1 sm:grid-cols-2 lg:grid-cols-3">
               {haulDrops.map((drop) => {
-                const rarityMeta = RARITY_CONFIG[drop.item.rarity];
+                const rarityMeta = RARITY_CONFIG[drop.effectiveRarity];
                 const equipped = isEquipped(drop.item.id, drop.item.slot);
+                const summaryParts: string[] = [
+                  `${drop.finalStar}★${drop.upgraded ? "↑" : ""}`,
+                  t.seasonCrates.rarities[drop.effectiveRarity],
+                ];
+                if (drop.copiesGranted > 0) {
+                  summaryParts.push(`+${drop.copiesGranted}`);
+                }
+                if (drop.allocations.length > 1) {
+                  summaryParts.push(`(${drop.allocations.length} items)`);
+                }
+                if (drop.overflowBonusExp > 0) {
+                  summaryParts.push(`+${drop.overflowBonusExp} GEN`);
+                }
                 return (
                   <div
                     key={drop.crate.id}
@@ -480,21 +384,13 @@ export function SeasonCratesView() {
                   >
                     <div className="min-w-0">
                       <p
-                        className={`truncate text-xs font-bold ${rarityMeta.textClass}`}
+                        dir="ltr"
+                        className={`truncate text-start text-xs font-bold ${rarityMeta.textClass}`}
                       >
                         {drop.item.name}
                       </p>
-                      <p className="text-[10px] text-slate-400">
-                        {t.seasonCrates.rarities[drop.item.rarity]} •{" "}
-                        {drop.isMaxOverflow
-                          ? `+${drop.overflowBonusExp ?? 0} EXP`
-                          : drop.tierUpgraded && drop.newTier
-                          ? drop.newTier === 5
-                            ? "V MAX ★"
-                            : `TIER ${["I", "II", "III", "IV", "V"][drop.newTier - 1]}!`
-                          : drop.isDuplicate
-                          ? `${t.common.dupShort} (${drop.newCount ?? 1})`
-                          : t.common.newBadge}
+                      <p dir="ltr" className="text-start text-[10px] text-slate-300">
+                        {summaryParts.join(" · ")}
                       </p>
                     </div>
                     <button
@@ -502,11 +398,11 @@ export function SeasonCratesView() {
                       onClick={() =>
                         equipCosmetic(drop.item.id, drop.item.slot)
                       }
-                      disabled={equipped}
+                      disabled={equipped || drop.allocations.length === 0}
                       className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold transition ${
                         equipped
                           ? "bg-emerald-500/20 text-emerald-300"
-                          : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                          : "bg-slate-800 text-slate-200 hover:bg-slate-700 disabled:opacity-40"
                       }`}
                     >
                       {equipped ? t.seasonCrates.equippedShort : t.seasonCrates.equip}
@@ -532,41 +428,58 @@ export function SeasonCratesView() {
         ) : (
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {state.unopenedCrates.map((crate) => {
-              const isGolden =
-                crate.type === "golden" || MILESTONE_LEVELS.has(crate.sourceLevel);
+              const crateType = normalizeCrateType(crate.type as string);
+              const isStar3 = crateType === "star3";
+              const isStar2 = crateType === "star2";
               return (
                 <button
                   key={crate.id}
                   type="button"
                   onClick={() => handleOpenSingle(crate.id)}
                   className={`group flex flex-col items-center rounded-xl border p-4 text-center transition hover:-translate-y-0.5 ${
-                    isGolden
-                      ? "border-amber-400/70 bg-gradient-to-b from-amber-500/20 to-slate-950/80 shadow-[0_0_24px_-8px_rgba(251,191,36,0.65)] hover:border-amber-300"
-                      : "border-slate-700/80 bg-gradient-to-b from-sky-500/10 to-slate-950/80 hover:border-sky-400/60"
+                    isStar3
+                      ? "border-amber-300/80 bg-gradient-to-b from-amber-500/25 via-fuchsia-950/30 to-slate-950/85 shadow-[0_0_26px_-6px_rgba(251,191,36,0.75)] hover:border-amber-200"
+                      : isStar2
+                      ? "border-sky-400/75 bg-gradient-to-b from-sky-500/20 to-slate-950/85 shadow-[0_0_22px_-8px_rgba(56,189,248,0.65)] hover:border-sky-300"
+                      : "border-slate-700/80 bg-gradient-to-b from-slate-800/40 to-slate-950/85 hover:border-sky-400/55"
                   }`}
                 >
                   <div
                     className={`flex h-12 w-12 items-center justify-center rounded-xl border transition group-hover:scale-105 ${
-                      isGolden
-                        ? "border-amber-300/70 bg-amber-500/25 text-amber-200"
-                        : "border-sky-400/40 bg-sky-500/15 text-sky-300"
+                      isStar3
+                        ? "border-amber-200/80 bg-amber-500/25 text-amber-200"
+                        : isStar2
+                        ? "border-sky-300/70 bg-sky-500/20 text-sky-200"
+                        : "border-slate-600/70 bg-slate-800/70 text-slate-200"
                     }`}
                   >
-                    {isGolden ? (
+                    {isStar3 ? (
                       <Crown className="h-6 w-6" />
+                    ) : isStar2 ? (
+                      <Sparkles className="h-6 w-6" />
                     ) : (
                       <Gift className="h-6 w-6" />
                     )}
                   </div>
                   <span
                     className={`mt-2.5 text-xs font-bold ${
-                      isGolden ? "text-amber-200" : "text-slate-200"
+                      isStar3
+                        ? "text-amber-200"
+                        : isStar2
+                        ? "text-sky-200"
+                        : "text-slate-200"
                     }`}
                   >
-                    {isGolden ? t.seasonCrates.goldenCrate : t.seasonCrates.seasonCrate}
+                    {isStar3
+                      ? t.seasonCrates.star3Crate
+                      : isStar2
+                      ? t.seasonCrates.star2Crate
+                      : t.seasonCrates.star1Crate}
                   </span>
                   <span className="mt-0.5 font-mono text-[10px] text-slate-400">
-                    {t.seasonCrates.lvReward(crate.sourceLevel)}
+                    {crate.sourceLevel === 1
+                      ? t.seasonCrates.starterGiftLabel
+                      : t.seasonCrates.lvReward(crate.sourceLevel)}
                   </span>
                 </button>
               );
@@ -574,31 +487,23 @@ export function SeasonCratesView() {
           </div>
         )}
 
-        {/* Drop Odds Legend */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-4 text-[11px] text-slate-400">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-semibold text-slate-300">
-              {t.seasonCrates.normalOdds}
-            </span>
-            {RARITY_ORDER.slice()
-              .reverse()
-              .map((r) => (
-                <span key={r} className="inline-flex items-center gap-1.5">
-                  <span
-                    className={`h-2 w-2 rounded-full ${RARITY_CONFIG[r].dotClass}`}
-                  />
-                  <span className={RARITY_CONFIG[r].textClass}>
-                    {t.seasonCrates.rarities[r]}
-                  </span>
-                  <span dir="ltr" className="font-mono text-slate-500">
-                    {RARITY_CONFIG[r].normalWeight}%
-                  </span>
-                </span>
-              ))}
+        {/* 3-Star Drop Odds & Anti-Max Legend */}
+        <div className="mt-5 space-y-2 border-t border-slate-800/80 pt-4 text-[11px] text-slate-400">
+          <p className="font-bold text-slate-200">{t.seasonCrates.oddsTitle}</p>
+          <div className="grid gap-1.5 font-mono text-[10px] sm:grid-cols-3">
+            <div dir="ltr" className="rounded-lg border border-slate-700/70 bg-slate-950/60 px-2.5 py-2 text-start text-slate-300">
+              {t.seasonCrates.star1OddsLine}
+            </div>
+            <div dir="ltr" className="rounded-lg border border-sky-500/35 bg-sky-950/20 px-2.5 py-2 text-start text-sky-200">
+              {t.seasonCrates.star2OddsLine}
+            </div>
+            <div dir="ltr" className="rounded-lg border border-amber-400/40 bg-amber-950/20 px-2.5 py-2 text-start text-amber-200">
+              {t.seasonCrates.star3OddsLine}
+            </div>
           </div>
-          <span className="font-mono text-amber-300/90">
-            {t.seasonCrates.goldenOddsNote}
-          </span>
+          <p className="text-[10px] leading-relaxed text-amber-200/85">
+            {t.seasonCrates.antiMaxOddsNote}
+          </p>
         </div>
       </section>
 
@@ -1096,6 +1001,19 @@ export function SeasonCratesView() {
           })}
         </div>
       </section>
+
+      {/* Interactive 3-Star Crate Reveal Modal */}
+      {recentDrop && (
+        <CrateRevealModal
+          key={recentDrop.crate.id}
+          drop={recentDrop}
+          remainingCrates={state.unopenedCrates.length}
+          isEquipped={isEquipped}
+          onEquip={equipCosmetic}
+          onOpenNext={() => handleOpenSingle()}
+          onClose={() => setRecentDrop(null)}
+        />
+      )}
 
       {/* Interactive Cosmetic Inspector & Live Tier Preview Modal */}
       {(() => {

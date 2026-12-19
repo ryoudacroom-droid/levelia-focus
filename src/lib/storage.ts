@@ -172,7 +172,7 @@ export function hasMeaningfulLocalProgress(
     gameState.general.boost > 0 ||
     gameState.season.totalExp > 0 ||
     gameState.bankedMinutes > 0 ||
-    gameState.unopenedCrates.length > 0 ||
+    gameState.unopenedCrates.some((c) => c.sourceLevel > 1) ||
     hasTasks ||
     studyHubState.files.length > 0 ||
     studyHubState.folders.length > 2

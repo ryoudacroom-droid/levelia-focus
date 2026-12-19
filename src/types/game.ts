@@ -38,21 +38,49 @@ export interface CatalogItem {
   badgeClass?: string;
   /** Optional avatar frame ring/glow styling */
   ringClass?: string;
-  /** Exclusive items NEVER drop from Normal or Golden Season Crates */
+  /** Exclusive items NEVER drop from Season Crates */
   exclusive?: boolean;
   exclusiveGroup?: ExclusiveGroup;
   unlockCondition?: string;
 }
 
+export type CrateType = "star1" | "star2" | "star3";
+
+export type CrateStarTier = 1 | 2 | 3;
+
 export interface Crate {
   id: string;
-  type: "normal" | "golden";
+  type: CrateType;
   sourceLevel: number;
   earnedAt: number;
 }
 
+export interface CrateItemAllocation {
+  item: CatalogItem;
+  copiesAdded: number;
+  isNew: boolean;
+  isDuplicate: boolean;
+  previousCount: number;
+  newCount: number;
+  previousTier: EvolutionTier | null;
+  newTier: EvolutionTier;
+  tierUpgraded: boolean;
+}
+
 export interface CrateDropResult {
   crate: Crate;
+  baseStar: CrateStarTier;
+  finalStar: CrateStarTier;
+  upgraded: boolean;
+  rolledRarity: Rarity;
+  effectiveRarity: Rarity;
+  fallbackTriggered: boolean;
+  totalCopiesRolled: number;
+  allocations: CrateItemAllocation[];
+  copiesGranted: number;
+  overflowCopies: number;
+  overflowBonusExp: number;
+  /** Primary item summary (first allocation, or representative maxed item when all overflowed) */
   item: CatalogItem;
   isDuplicate: boolean;
   previousCount?: number;
@@ -61,7 +89,6 @@ export interface CrateDropResult {
   newTier?: EvolutionTier;
   tierUpgraded?: boolean;
   isMaxOverflow?: boolean;
-  overflowBonusExp?: number;
 }
 
 export type TaskCompletionStatus = "early" | "on-target" | "overtime" | null;
@@ -122,6 +149,7 @@ export interface GameState {
     exp: number;
     totalExp: number;
     startTimestamp: number;
+    starterGiftSeasonNumber?: number;
   };
   bankedMinutes: number;
   bankedHalfStar?: 0 | 0.5;

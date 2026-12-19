@@ -982,3 +982,83 @@ body {
   color: transparent;
   animation: prismatic-shift 3s linear infinite, text-aura-v-legendary-pulse 2.1s ease-in-out infinite;
 }
+
+/* ============================================================================
+   3-Star Crate Upgrade & Jackpot Reveal Animations
+   ============================================================================ */
+
+@keyframes star-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.35) rotate(-18deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.22) rotate(6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes star-upgrade-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  35% {
+    opacity: 0.9;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.38);
+  }
+}
+
+@keyframes star2-burst-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 28px -2px rgba(56, 189, 248, 0.72),
+      0 0 58px -8px rgba(168, 85, 247, 0.6);
+  }
+  50% {
+    box-shadow:
+      0 0 42px 4px rgba(125, 211, 252, 0.92),
+      0 0 74px -2px rgba(192, 132, 252, 0.8);
+  }
+}
+
+@keyframes star3-jackpot-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 36px 2px rgba(251, 191, 36, 0.85),
+      0 0 78px -4px rgba(217, 70, 239, 0.7),
+      inset 0 0 24px rgba(254, 240, 138, 0.16);
+  }
+  50% {
+    box-shadow:
+      0 0 54px 8px rgba(254, 240, 138, 0.98),
+      0 0 96px 4px rgba(56, 189, 248, 0.82),
+      inset 0 0 36px rgba(251, 191, 36, 0.25);
+  }
+}
+
+.animate-star-pop {
+  animation: star-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.star-upgrade-flash {
+  animation: star-upgrade-flash 0.55s ease-out both;
+}
+
+.star2-burst {
+  animation: star2-burst-glow 2.4s ease-in-out infinite;
+}
+
+.star3-jackpot-burst {
+  animation: star3-jackpot-glow 2.2s ease-in-out infinite;
+}

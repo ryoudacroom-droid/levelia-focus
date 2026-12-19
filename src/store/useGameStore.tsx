@@ -219,16 +219,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
       }
 
       if (summary.cratesEarned.length > 0) {
-        const goldenCount = summary.cratesEarned.filter(
-          (c) => c.type === "golden"
+        const star2Count = summary.cratesEarned.filter(
+          (c) => c.type === "star2"
+        ).length;
+        const star3Count = summary.cratesEarned.filter(
+          (c) => c.type === "star3"
         ).length;
         const total = summary.cratesEarned.length;
         pushToast(
           {
             title: tt.cratesEarnedTitle(total),
             description:
-              goldenCount > 0
-                ? tt.cratesEarnedGoldenDesc(goldenCount)
+              star2Count > 0 || star3Count > 0
+                ? tt.cratesEarnedMilestoneDesc(star2Count, star3Count)
                 : tt.cratesEarnedNormalDesc,
             tone: "crate",
           },
@@ -518,32 +521,35 @@ export function GameProvider({ children }: { children: ReactNode }) {
     (drops: CrateDropResult[]) => {
       const tt = tRef.current.toasts;
       for (const drop of drops) {
-        if (drop.isMaxOverflow && (drop.overflowBonusExp ?? 0) > 0) {
+        for (const alloc of drop.allocations) {
+          if (alloc.tierUpgraded && alloc.newTier) {
+            if (alloc.newTier === 5) {
+              pushToast(
+                {
+                  title: tt.awakenedTitle(alloc.item.name),
+                  description: tt.awakenedDesc,
+                  tone: "level",
+                },
+                6500
+              );
+            } else {
+              pushToast(
+                {
+                  title: tt.tierUpTitle(alloc.item.name, alloc.newTier),
+                  description: tt.tierUpDesc(alloc.newCount, 100),
+                  tone: "crate",
+                },
+                5500
+              );
+            }
+          }
+        }
+        if (drop.overflowBonusExp > 0) {
           pushToast({
-            title: tt.overflowTitle(drop.item.name, drop.overflowBonusExp ?? 0),
-            description: tt.overflowDesc(drop.item.name),
+            title: tt.overflowTitle(drop.item.name, drop.overflowBonusExp),
+            description: tt.overflowDesc(drop.overflowCopies),
             tone: "exp",
           });
-        } else if (drop.tierUpgraded && drop.newTier) {
-          if (drop.newTier === 5) {
-            pushToast(
-              {
-                title: tt.awakenedTitle(drop.item.name),
-                description: tt.awakenedDesc,
-                tone: "level",
-              },
-              6500
-            );
-          } else {
-            pushToast(
-              {
-                title: tt.tierUpTitle(drop.item.name, drop.newTier),
-                description: tt.tierUpDesc(drop.newCount ?? 1, 100),
-                tone: "crate",
-              },
-              5500
-            );
-          }
         }
       }
     },

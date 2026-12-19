@@ -11,7 +11,6 @@ export interface RarityMeta {
   barClass: string;
   dotClass: string;
   normalWeight: number;
-  goldenWeight: number;
   rank: number;
 }
 
@@ -29,7 +28,6 @@ export const RARITY_CONFIG: Record<Rarity, RarityMeta> = {
     barClass: "bg-slate-400",
     dotClass: "bg-slate-400",
     normalWeight: 60,
-    goldenWeight: 0,
     rank: 1,
   },
   rare: {
@@ -43,7 +41,6 @@ export const RARITY_CONFIG: Record<Rarity, RarityMeta> = {
     barClass: "bg-sky-400",
     dotClass: "bg-sky-400",
     normalWeight: 25,
-    goldenWeight: 0,
     rank: 2,
   },
   epic: {
@@ -57,7 +54,6 @@ export const RARITY_CONFIG: Record<Rarity, RarityMeta> = {
     barClass: "bg-purple-400",
     dotClass: "bg-purple-400",
     normalWeight: 12,
-    goldenWeight: 75,
     rank: 3,
   },
   legendary: {
@@ -71,7 +67,6 @@ export const RARITY_CONFIG: Record<Rarity, RarityMeta> = {
     barClass: "bg-amber-400",
     dotClass: "bg-amber-400",
     normalWeight: 3,
-    goldenWeight: 25,
     rank: 4,
   },
 };

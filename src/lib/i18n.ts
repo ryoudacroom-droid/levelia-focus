@@ -187,17 +187,16 @@ export interface Translations {
     seasonBadge: (num: number) => string;
     title: string;
     subtitlePrefix: string;
-    goldenMilestoneHighlight: string;
+    milestoneHighlight: string;
     subtitleSuffix: string;
     weeklyResetIn: string;
     seasonLv: (lv: number) => string;
     totalSznExp: (exp: number) => string;
     queueTitle: string;
-    queueSubtitle: (total: number, normal: number, golden: number) => string;
+    queueSubtitle: (total: number, star1: number, star2: number, star3: number) => string;
     openNext: string;
+    openNextRemaining: (remaining: number) => string;
     openAll: (count: number) => string;
-    goldenCrateLv: (lv: number) => string;
-    seasonCrateLv: (lv: number) => string;
     equipped: string;
     equipNow: string;
     equip: string;
@@ -205,11 +204,26 @@ export interface Translations {
     haulTitle: (count: number) => string;
     noCratesTitle: string;
     noCratesBody: string;
-    goldenCrate: string;
-    seasonCrate: string;
+    star1Crate: string;
+    star2Crate: string;
+    star3Crate: string;
+    starterGiftLabel: string;
     lvReward: (lv: number) => string;
-    normalOdds: string;
-    goldenOddsNote: string;
+    milestoneFreeLabel: string;
+    revealModalTitle: string;
+    jackpotTag: string;
+    crateTag: string;
+    skipAnim: string;
+    upgradedBadge: string;
+    openingRolling: string;
+    fallbackCascadeBadge: string;
+    rolloverHeading: (count: number) => string;
+    overflowGeneralOnlyNote: (copies: number) => string;
+    oddsTitle: string;
+    star1OddsLine: string;
+    star2OddsLine: string;
+    star3OddsLine: string;
+    antiMaxOddsNote: string;
     rarities: Record<Rarity, string>;
     exclusiveBadge: string;
     exclusiveTitle: string;
@@ -414,7 +428,7 @@ export interface Translations {
     prestigeTitle: (roman: string) => string;
     prestigeDesc: string;
     cratesEarnedTitle: (count: number) => string;
-    cratesEarnedGoldenDesc: (golden: number) => string;
+    cratesEarnedMilestoneDesc: (star2: number, star3: number) => string;
     cratesEarnedNormalDesc: string;
     pomodoroCompleteSource: (mins: number) => string;
     pomodoroLinkedNote: (title: string) => string;
@@ -435,7 +449,7 @@ export interface Translations {
     awakenedTitle: (name: string) => string;
     awakenedDesc: string;
     overflowTitle: (name: string, exp: number) => string;
-    overflowDesc: (name: string) => string;
+    overflowDesc: (copies: number) => string;
   };
   cosmeticInspector: {
     modalTitle: string;
@@ -697,19 +711,18 @@ export const I18N: Record<Language, Translations> = {
       seasonBadge: (num) => `Season #${num} • 2x EXP`,
       title: "Season & Crates",
       subtitlePrefix:
-        "Every Season Level-Up drops 1 Season Crate. Levels 25, 50, 75, and 100 award a",
-      goldenMilestoneHighlight: "Golden Milestone Crate",
+        "100 Crates every Season: Lv. 1 free gift, 96 Standard (1★),",
+      milestoneHighlight: "3 Guaranteed 2★ (Lv. 25/50/75) & 1 Guaranteed 3★ (Lv. 100)",
       subtitleSuffix: ".",
       weeklyResetIn: "Weekly Reset In",
       seasonLv: (lv) => `Season Lv. ${lv}`,
       totalSznExp: (exp) => `${exp} total SZN EXP`,
       queueTitle: "Unopened Crates Queue",
-      queueSubtitle: (total, normal, golden) =>
-        `${total} waiting (${normal} Normal • ${golden} Golden)`,
+      queueSubtitle: (total, star1, star2, star3) =>
+        `${total} waiting (${star1} × 1★ • ${star2} × 2★ • ${star3} × 3★)`,
       openNext: "Open Next Crate",
+      openNextRemaining: (remaining) => `Open Next Crate (${remaining} left)`,
       openAll: (count) => `Open All (${count})`,
-      goldenCrateLv: (lv) => `Golden Crate (Lv. ${lv})`,
-      seasonCrateLv: (lv) => `Season Crate (Lv. ${lv})`,
       equipped: "Equipped",
       equipNow: "Equip Now",
       equip: "Equip",
@@ -717,12 +730,29 @@ export const I18N: Record<Language, Translations> = {
       haulTitle: (count) => `Opened ${count} Crates — Loot Haul`,
       noCratesTitle: "No unopened crates in your queue",
       noCratesBody:
-        "Earn Season EXP (2x rate!) from Pomodoro sessions, Daily Tasks, or Daily Stars to level up and receive crates.",
-      goldenCrate: "Golden Crate",
-      seasonCrate: "Season Crate",
+        "Earn Season EXP (2x rate!) from Pomodoro sessions, Daily Tasks, or Daily Stars to unlock more 1★ / 2★ / 3★ crates.",
+      star1Crate: "1★ Standard",
+      star2Crate: "2★ Guaranteed",
+      star3Crate: "3★ Jackpot",
+      starterGiftLabel: "Lv. 1 Free Gift",
       lvReward: (lv) => `Lv. ${lv} Reward`,
-      normalOdds: "Normal Odds:",
-      goldenOddsNote: "Golden: 75% Epic • 25% Legendary • Exclusives never drop",
+      milestoneFreeLabel: "Free 1★",
+      revealModalTitle: "Crate Opening Reveal",
+      jackpotTag: "JACKPOT",
+      crateTag: "CRATE",
+      skipAnim: "Skip",
+      upgradedBadge: "UPGRADE!",
+      openingRolling: "Rolling star upgrade...",
+      fallbackCascadeBadge: "Anti-Max Cascade",
+      rolloverHeading: (count) => `Rollover Distribution (${count} items)`,
+      overflowGeneralOnlyNote: (copies) =>
+        `${copies} excess ${copies === 1 ? "copy" : "copies"} converted to General EXP ONLY (0 Season EXP).`,
+      oddsTitle: "3-Star Crate Odds, Copies & General-Only Overflow",
+      star1OddsLine: "1★ Standard (80% 1★ / 18% → 2★ / 2% → 3★): 1 copy • C 60% / R 25% / E 12% / L 3%",
+      star2OddsLine: "2★ Guaranteed (90% 2★ / 10% → 3★): C 7 (30%) / R 4 (30%) / E 2 (30%) / L 1 (10%)",
+      star3OddsLine: "3★ Jackpot (100% 3★): C 30 (15%) / R 18 (15%) / E 9 (15%) / L 4 (55%)",
+      antiMaxOddsNote:
+        "3★ Anti-Max redistributes maxed C/R/E weight equally & cascades maxed Legendary (E9 → R18 → C30 → +40 Gen EXP). Overflow: +2 C / +3 R / +5 E / +10 L General EXP ONLY.",
       rarities: {
         common: "Common",
         rare: "Rare",
@@ -985,8 +1015,12 @@ export const I18N: Record<Language, Translations> = {
       prestigeDesc: "Reached Lv. 100 General — prestige aura upgraded.",
       cratesEarnedTitle: (count) =>
         `Earned ${count} Season ${count === 1 ? "Crate" : "Crates"}!`,
-      cratesEarnedGoldenDesc: (golden) =>
-        `Includes ${golden} Golden Milestone ${golden === 1 ? "Crate" : "Crates"}!`,
+      cratesEarnedMilestoneDesc: (star2, star3) => {
+        const parts: string[] = [];
+        if (star3 > 0) parts.push(`${star3} Guaranteed 3★ Jackpot`);
+        if (star2 > 0) parts.push(`${star2} Guaranteed 2★`);
+        return `Includes ${parts.join(" & ")}!`;
+      },
       cratesEarnedNormalDesc: "Visit Season & Crates to open your loot.",
       pomodoroCompleteSource: (mins) => `Pomodoro Complete (${mins}m)`,
       pomodoroLinkedNote: (title) => `Linked: ${title} (+1 session)`,
@@ -1009,9 +1043,9 @@ export const I18N: Record<Language, Translations> = {
       awakenedTitle: (name) => `AWAKENED! ${name} Hit Tier V MAX!`,
       awakenedDesc:
         "100/100 copies collected — pulsing rarity aura & shimmer unlocked!",
-      overflowTitle: (name, exp) => `MAX Stack Overflow: +${exp} Gen EXP`,
-      overflowDesc: (name) =>
-        `${name} is already 100/100 — converted to bonus EXP.`,
+      overflowTitle: (name, exp) => `Overflow: +${exp} General EXP Only`,
+      overflowDesc: (copies) =>
+        `${copies} excess ${copies === 1 ? "copy" : "copies"} at 100/100 MAX — credited to General Level only (0 Season EXP).`,
     },
     cosmeticInspector: {
       modalTitle: "Cosmetic Inspector",
@@ -1021,7 +1055,7 @@ export const I18N: Record<Language, Translations> = {
       statusEquipped: "Equipped",
       statusPreviewLocked: "Preview Only · Locked",
       crateSourceTitle: "Source: Season Crates",
-      crateSourceDesc: "Drops from Normal & Golden Season Crates. Exclusives never drop.",
+      crateSourceDesc: "Drops from 1★ / 2★ / 3★ Season Crates. Exclusives never drop.",
       exclusiveSourceTitle: "Exclusive Unlock Requirement",
       previewTierHeading: "Preview Evolution Tier",
       tierRoadmapHeading: "Tier Roadmap & Requirements",
@@ -1359,19 +1393,18 @@ export const I18N: Record<Language, Translations> = {
       seasonBadge: (num) => `الموسم #${num} • 2x EXP`,
       title: "الموسم والصناديق",
       subtitlePrefix:
-        "كل ترقية في مستوى الموسم تمنحك صندوق موسم. المستويات 25 و50 و75 و100 تمنحك",
-      goldenMilestoneHighlight: "صندوق ذهبي مضمون",
+        "100 صندوق كل موسم: هدية Lv. 1 مجانية، 96 صندوق 1★ قياسي،",
+      milestoneHighlight: "3 صناديق 2★ مضمونة (25/50/75) و1 صندوق 3★ مضمون (100)",
       subtitleSuffix: ".",
       weeklyResetIn: "يتجدد الموسم خلال",
       seasonLv: (lv) => `مستوى الموسم ${lv}`,
       totalSznExp: (exp) => `إجمالي ${exp} SZN EXP`,
       queueTitle: "الصناديق غير المفتوحة",
-      queueSubtitle: (total, normal, golden) =>
-        `${total} بالانتظار (${normal} عادي • ${golden} ذهبي)`,
+      queueSubtitle: (total, star1, star2, star3) =>
+        `${total} بالانتظار (${star1} × 1★ • ${star2} × 2★ • ${star3} × 3★)`,
       openNext: "افتح الصندوق التالي",
+      openNextRemaining: (remaining) => `افتح الصندوق التالي (${remaining} متبقي)`,
       openAll: (count) => `افتح الكل (${count})`,
-      goldenCrateLv: (lv) => `صندوق ذهبي (Lv. ${lv})`,
-      seasonCrateLv: (lv) => `صندوق موسم (Lv. ${lv})`,
       equipped: "مُجهّز",
       equipNow: "تجهيز الآن",
       equip: "تجهيز",
@@ -1379,12 +1412,29 @@ export const I18N: Record<Language, Translations> = {
       haulTitle: (count) => `تم فتح ${count} صناديق — الحصيلة`,
       noCratesTitle: "لا توجد صناديق غير مفتوحة حالياً",
       noCratesBody:
-        "اكسب خبرة الموسم (بمعدل 2x!) من جلسات البومودورو والمهام اليومية ونجوم اليوم لفتح صناديق جديدة.",
-      goldenCrate: "صندوق ذهبي",
-      seasonCrate: "صندوق موسم",
+        "اكسب خبرة الموسم (بمعدل 2x!) من البومودورو والمهام اليومية ونجوم اليوم لفتح صناديق 1★ / 2★ / 3★ جديدة.",
+      star1Crate: "1★ قياسي",
+      star2Crate: "2★ مضمون",
+      star3Crate: "3★ جاكبوت",
+      starterGiftLabel: "هدية Lv. 1 مجانية",
       lvReward: (lv) => `مكافأة Lv. ${lv}`,
-      normalOdds: "نسب الصندوق العادي:",
-      goldenOddsNote: "الذهبي: 75% Epic • 25% Legendary • الحصريات لا تسقط أبداً",
+      milestoneFreeLabel: "مجاني 1★",
+      revealModalTitle: "فتح الصندوق",
+      jackpotTag: "جاكبوت",
+      crateTag: "صندوق",
+      skipAnim: "تخطي",
+      upgradedBadge: "ترقية!",
+      openingRolling: "جاري تحديد ترقية النجوم...",
+      fallbackCascadeBadge: "حماية ضد الماكس",
+      rolloverHeading: (count) => `توزيع النسخ الفائضة (${count} عناصر)`,
+      overflowGeneralOnlyNote: (copies) =>
+        `تم تحويل ${copies} ${copies === 1 ? "نسخة فائضة" : "نسخ فائضة"} إلى General EXP فقط (0 Season EXP).`,
+      oddsTitle: "نسب صناديق النجوم (1★/2★/3★) وفائض General EXP فقط",
+      star1OddsLine: "1★ قياسي (80% 1★ / 18% ← 2★ / 2% ← 3★): نسخة واحدة • C 60% / R 25% / E 12% / L 3%",
+      star2OddsLine: "2★ مضمون (90% 2★ / 10% ← 3★): C 7 (30%) / R 4 (30%) / E 2 (30%) / L 1 (10%)",
+      star3OddsLine: "3★ جاكبوت (100% 3★): C 30 (15%) / R 18 (15%) / E 9 (15%) / L 4 (55%)",
+      antiMaxOddsNote:
+        "حماية 3★ تُعيد توزيع نسب C/R/E الممتلئة بالتساوي وتُحوّل Legendary الممتلئة (E9 ← R18 ← C30 ← +40 Gen EXP). الفائض: +2 C / +3 R / +5 E / +10 L لـ General EXP فقط.",
       rarities: {
         common: "عادي",
         rare: "نادر",
@@ -1638,8 +1688,12 @@ export const I18N: Record<Language, Translations> = {
       prestigeDesc: "وصلت للمستوى 100 العام — تم ترقية هالة الهيبة.",
       cratesEarnedTitle: (count) =>
         `حصلت على ${count} ${count === 1 ? "صندوق موسم" : "صناديق موسم"}!`,
-      cratesEarnedGoldenDesc: (golden) =>
-        `يتضمن ${golden} ${golden === 1 ? "صندوق ذهبي" : "صناديق ذهبية"}!`,
+      cratesEarnedMilestoneDesc: (star2, star3) => {
+        const parts: string[] = [];
+        if (star3 > 0) parts.push(`${star3} صندوق 3★ جاكبوت مضمون`);
+        if (star2 > 0) parts.push(`${star2} صندوق 2★ مضمون`);
+        return `يتضمن ${parts.join(" و")}!`;
+      },
       cratesEarnedNormalDesc: "توجّه إلى الموسم والصناديق لفتح الغنائم.",
       pomodoroCompleteSource: (mins) => `اكتملت جلسة البومودورو (${mins}د)`,
       pomodoroLinkedNote: (title) => `مرتبطة بـ: ${title} (+1 جلسة)`,
@@ -1661,9 +1715,9 @@ export const I18N: Record<Language, Translations> = {
         `وصلت إلى ${count}/${max} نسخة — تم فتح مظهر جديد!`,
       awakenedTitle: (name) => `AWAKENED! وصل ${name} إلى الطور V MAX!`,
       awakenedDesc: "جمعت 100/100 نسخة — تم فتح الهالة النابضة والبريق الكامل!",
-      overflowTitle: (name, exp) => `فائض 100/100: +${exp} Gen EXP`,
-      overflowDesc: (name) =>
-        `${name} وصل إلى الحد الأقصى — تم تحويل النسخة إلى خبرة إضافية.`,
+      overflowTitle: (name, exp) => `فائض 100/100: +${exp} General EXP فقط`,
+      overflowDesc: (copies) =>
+        `تم تحويل ${copies} ${copies === 1 ? "نسخة فائضة" : "نسخ فائضة"} للمستوى العام فقط (0 Season EXP).`,
     },
     cosmeticInspector: {
       modalTitle: "معاينة العنصر",
@@ -1673,7 +1727,7 @@ export const I18N: Record<Language, Translations> = {
       statusEquipped: "مُجهّز",
       statusPreviewLocked: "معاينة فقط · مقفل",
       crateSourceTitle: "المصدر: صناديق الموسم",
-      crateSourceDesc: "يسقط من الصناديق العادية والذهبية. العناصر الحصرية لا تسقط أبداً.",
+      crateSourceDesc: "يسقط من صناديق الموسم 1★ / 2★ / 3★. العناصر الحصرية لا تسقط أبداً.",
       exclusiveSourceTitle: "شرط فتح العنصر الحصري",
       previewTierHeading: "معاينة طور التطوّر",
       tierRoadmapHeading: "مراحل التطوّر والمتطلبات",

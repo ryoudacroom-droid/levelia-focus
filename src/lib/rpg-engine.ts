@@ -6,11 +6,14 @@ import {
   ITEMS_CATALOG,
   STARTER_ITEM_IDS,
 } from "./items-catalog";
-import { RARITY_CONFIG } from "./rarity";
 import type {
   AccountBadges,
+  CatalogItem,
   Crate,
   CrateDropResult,
+  CrateItemAllocation,
+  CrateStarTier,
+  CrateType,
   DailyLog,
   DailyTask,
   EvolutionTier,
@@ -32,19 +35,131 @@ export const SEASON_EXP_MULTIPLIER = 2;
 export const SEASON_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
+export const STAR2_MILESTONE_LEVELS = new Set<number>([25, 50, 75]);
+export const STAR3_MILESTONE_LEVEL = 100;
 export const MILESTONE_LEVELS = new Set<number>([25, 50, 75, 100]);
 
 export const MAX_ITEM_STACK = 100;
 
 export const OVERFLOW_DUPLICATE_EXP: Record<ItemRarity, number> = {
-  common: 1,
-  rare: 2,
-  epic: 3,
-  legendary: 5,
+  common: 2,
+  rare: 3,
+  epic: 5,
+  legendary: 10,
 };
 
 export function getOverflowDuplicateExp(rarity: ItemRarity): number {
   return OVERFLOW_DUPLICATE_EXP[rarity];
+}
+
+export const CRATE_STAR_COPY_COUNTS: Record<CrateStarTier, Record<Rarity, number>> = {
+  1: { common: 1, rare: 1, epic: 1, legendary: 1 },
+  2: { common: 7, rare: 4, epic: 2, legendary: 1 },
+  3: { common: 30, rare: 18, epic: 9, legendary: 4 },
+};
+
+const STAR1_RARITY_WEIGHTS: Record<Rarity, number> = {
+  common: 60,
+  rare: 25,
+  epic: 12,
+  legendary: 3,
+};
+
+const STAR2_RARITY_WEIGHTS: Record<Rarity, number> = {
+  common: 30,
+  rare: 30,
+  epic: 30,
+  legendary: 10,
+};
+
+const STAR3_BASE_RARITY_WEIGHTS: Record<Rarity, number> = {
+  common: 15,
+  rare: 15,
+  epic: 15,
+  legendary: 55,
+};
+
+const ALL_RARITIES: Rarity[] = ["common", "rare", "epic", "legendary"];
+
+export function normalizeCrateType(raw: string | undefined | null): CrateType {
+  if (raw === "star3") return "star3";
+  if (raw === "star2" || raw === "golden") return "star2";
+  return "star1";
+}
+
+export function getCrateTypeForSeasonLevel(level: number): CrateType {
+  if (level >= STAR3_MILESTONE_LEVEL) return "star3";
+  if (STAR2_MILESTONE_LEVELS.has(level)) return "star2";
+  return "star1";
+}
+
+export function getBaseCrateStar(type: CrateType): CrateStarTier {
+  if (type === "star3") return 3;
+  if (type === "star2") return 2;
+  return 1;
+}
+
+/**
+ * Rolls final crate star tier based on base crate type:
+ * - Standard (star1): 80% 1★ / 18% 2★ / 2% 3★
+ * - Guaranteed 2★ (star2): 90% 2★ / 10% 3★
+ * - Guaranteed 3★ (star3): 100% 3★
+ */
+export function rollCrateFinalStar(
+  type: CrateType,
+  rng: () => number = Math.random
+): CrateStarTier {
+  if (type === "star3") return 3;
+  const roll = rng() * 100;
+  if (type === "star2") {
+    return roll < 90 ? 2 : 3;
+  }
+  if (roll < 80) return 1;
+  if (roll < 98) return 2;
+  return 3;
+}
+
+export function isRarityFullyMaxed(
+  state: Pick<GameState, "inventory" | "itemCounts">,
+  rarity: Rarity
+): boolean {
+  const pool = getCrateDropPool(rarity);
+  if (pool.length === 0) return true;
+  return pool.every((item) => getItemCopyCount(state, item.id) >= MAX_ITEM_STACK);
+}
+
+/**
+ * Strict Anti-Max & Equal Redistribution weights for 3★ Crates:
+ * - Base: Common 15% / Rare 15% / Epic 15% / Legendary 55%
+ * - If ALL items in Common, Rare, or Epic are 100/100, set its weight to 0%
+ *   and divide the removed weight equally among all remaining eligible rarities
+ *   (including Legendary).
+ */
+export function getStar3RarityWeights(
+  state: Pick<GameState, "inventory" | "itemCounts">
+): Record<Rarity, number> {
+  const weights: Record<Rarity, number> = { ...STAR3_BASE_RARITY_WEIGHTS };
+  const nonLegendary: Rarity[] = ["common", "rare", "epic"];
+  let removedWeight = 0;
+  const remaining: Rarity[] = [];
+
+  for (const r of nonLegendary) {
+    if (isRarityFullyMaxed(state, r)) {
+      removedWeight += weights[r];
+      weights[r] = 0;
+    } else {
+      remaining.push(r);
+    }
+  }
+  remaining.push("legendary");
+
+  if (removedWeight > 0 && remaining.length > 0) {
+    const share = removedWeight / remaining.length;
+    for (const r of remaining) {
+      weights[r] += share;
+    }
+  }
+  return weights;
 }
 
 /**
@@ -397,6 +512,7 @@ export function createInitialGameState(now: number = Date.now()): GameState {
       exp: 0,
       totalExp: 0,
       startTimestamp: now,
+      starterGiftSeasonNumber: 1,
     },
     bankedMinutes: 0,
     bankedHalfStar: 0,
@@ -410,7 +526,14 @@ export function createInitialGameState(now: number = Date.now()): GameState {
     dailyHistory: {
       [todayKey]: createEmptyDailyLog(todayKey),
     },
-    unopenedCrates: [],
+    unopenedCrates: [
+      {
+        id: "starter_s1_lv1",
+        type: "star1",
+        sourceLevel: 1,
+        earnedAt: now,
+      },
+    ],
     inventory: {
       [STARTER_ITEM_IDS.titleId]: {
         itemId: STARTER_ITEM_IDS.titleId,
@@ -533,13 +656,46 @@ export function syncSeasonAndStreaks(
     }
   }
 
+  // Migrate legacy crate types ("golden" -> "star2", "normal" -> "star1")
+  let cratesChanged = false;
+  let nextUnopenedCrates: Crate[] = state.unopenedCrates.map((crate) => {
+    const normalized = normalizeCrateType(crate.type as string);
+    if (normalized !== (crate.type as string)) {
+      cratesChanged = true;
+      return { ...crate, type: normalized };
+    }
+    return crate;
+  });
+  if (!cratesChanged) {
+    nextUnopenedCrates = state.unopenedCrates;
+  }
+
+  // Grant 1 free Lv. 1 Standard (1★) starter crate once per season cycle
+  if (nextSeason.starterGiftSeasonNumber !== nextSeason.number) {
+    nextSeason = {
+      ...nextSeason,
+      starterGiftSeasonNumber: nextSeason.number,
+    };
+    nextUnopenedCrates = [
+      {
+        id: `starter_s${nextSeason.number}_lv1`,
+        type: "star1",
+        sourceLevel: 1,
+        earnedAt: effectiveNow,
+      },
+      ...nextUnopenedCrates,
+    ];
+    cratesChanged = true;
+  }
+
   if (
     !seasonReset &&
     !streaksChanged &&
     hasTodayLog &&
     !halfStarChanged &&
     !tasksNormalized &&
-    !itemCountsChanged
+    !itemCountsChanged &&
+    !cratesChanged
   ) {
     return { state, seasonReset: false };
   }
@@ -553,6 +709,7 @@ export function syncSeasonAndStreaks(
       halfStarRolloverDate: nextRolloverDate,
       tasksByDate: nextTasksByDate,
       itemCounts: nextItemCounts,
+      unopenedCrates: nextUnopenedCrates,
       streaks: streaksChanged
         ? {
             pomodoro: {
@@ -653,9 +810,10 @@ export function awardGeneralExp(
 
   const cratesEarned: Crate[] = [];
   for (let lvl = prevSeasonLevel + 1; lvl <= newSeasonLevel; lvl += 1) {
+    const type = getCrateTypeForSeasonLevel(lvl);
     cratesEarned.push({
-      id: createId(MILESTONE_LEVELS.has(lvl) ? "golden" : "crate"),
-      type: MILESTONE_LEVELS.has(lvl) ? "golden" : "normal",
+      id: createId(type),
+      type,
       sourceLevel: lvl,
       earnedAt: effectiveNow,
     });
@@ -967,21 +1125,96 @@ export function syncTodoStarsForToday(
   };
 }
 
-function rollCrateRarity(
-  type: Crate["type"],
+/**
+ * Credits STRICTLY General EXP / General Level (with Lv. 100 -> Boost +1 prestige).
+ * Used for Crate Overflow EXP compensation so veterans never gain Season EXP,
+ * Season Levels, crates, or Weekly Leaderboard advantage from duplicates.
+ * Always bypasses the daily study EXP cap and leaves dailyHistory untouched.
+ */
+export function awardGeneralExpOnly(
+  inputState: GameState,
+  generalExp: number
+): { state: GameState; grantedGeneralExp: number; boostsGained: number } {
+  const safeExp = Math.max(0, Math.floor(generalExp));
+  if (safeExp === 0) {
+    return { state: inputState, grantedGeneralExp: 0, boostsGained: 0 };
+  }
+
+  const prevCycleExp =
+    (inputState.general.level - 1) * EXP_PER_LEVEL + inputState.general.exp;
+  let newCycleExp = prevCycleExp + safeExp;
+  let boostsGained = 0;
+
+  while (newCycleExp >= EXP_PER_PRESTIGE) {
+    newCycleExp -= EXP_PER_PRESTIGE;
+    boostsGained += 1;
+  }
+
+  const newGeneralLevel = 1 + Math.floor(newCycleExp / EXP_PER_LEVEL);
+  const newGeneralExp = newCycleExp % EXP_PER_LEVEL;
+
+  return {
+    grantedGeneralExp: safeExp,
+    boostsGained,
+    state: {
+      ...inputState,
+      general: {
+        level: newGeneralLevel,
+        exp: newGeneralExp,
+        boost: inputState.general.boost + boostsGained,
+        allTimeExp: inputState.general.allTimeExp + safeExp,
+      },
+    },
+  };
+}
+
+function rollWeightedRarity(
+  weights: Record<Rarity, number>,
   rng: () => number
 ): Rarity {
-  const roll = rng() * 100;
-  if (type === "golden") {
-    return roll < RARITY_CONFIG.legendary.goldenWeight ? "legendary" : "epic";
+  const total = ALL_RARITIES.reduce((sum, r) => sum + Math.max(0, weights[r] ?? 0), 0);
+  if (total <= 0) return "legendary";
+  let roll = rng() * total;
+  for (const r of ALL_RARITIES) {
+    const w = Math.max(0, weights[r] ?? 0);
+    if (w <= 0) continue;
+    if (roll < w) return r;
+    roll -= w;
   }
-  const legendCutoff = RARITY_CONFIG.legendary.normalWeight; // 3
-  const epicCutoff = legendCutoff + RARITY_CONFIG.epic.normalWeight; // 15
-  const rareCutoff = epicCutoff + RARITY_CONFIG.rare.normalWeight; // 40
-  if (roll < legendCutoff) return "legendary";
-  if (roll < epicCutoff) return "epic";
-  if (roll < rareCutoff) return "rare";
+  for (let i = ALL_RARITIES.length - 1; i >= 0; i -= 1) {
+    if ((weights[ALL_RARITIES[i]] ?? 0) > 0) return ALL_RARITIES[i];
+  }
   return "common";
+}
+
+function pickNextItemInPool(
+  pool: CatalogItem[],
+  inventory: GameState["inventory"],
+  itemCounts: Record<string, number>,
+  rng: () => number
+): { item: CatalogItem; count: number } {
+  const getCnt = (id: string) => {
+    const entry = inventory[id];
+    const fromCounts = itemCounts[id];
+    const raw =
+      typeof fromCounts === "number" && Number.isFinite(fromCounts)
+        ? Math.max(fromCounts, entry?.count ?? 0)
+        : entry?.count ?? 0;
+    if (!entry && raw <= 0) return 0;
+    return Math.min(MAX_ITEM_STACK, Math.max(1, Math.floor(raw)));
+  };
+
+  const unowned = pool.filter((item) => !inventory[item.id] && getCnt(item.id) === 0);
+  const unmaxed = pool.filter((item) => {
+    const c = getCnt(item.id);
+    return c >= 1 && c < MAX_ITEM_STACK;
+  });
+
+  const pickFrom =
+    unowned.length > 0 ? unowned : unmaxed.length > 0 ? unmaxed : pool;
+  const idx = Math.min(pickFrom.length - 1, Math.floor(rng() * pickFrom.length));
+  const item = pickFrom[idx] ?? pool[0];
+  return { item, count: getCnt(item.id) };
 }
 
 export function openCrate(
@@ -1001,78 +1234,170 @@ export function openCrate(
     return { state, drop: null };
   }
 
-  const crate = state.unopenedCrates[targetIndex];
+  const rawCrate = state.unopenedCrates[targetIndex];
+  const normalizedType = normalizeCrateType(rawCrate.type as string);
+  const crate: Crate =
+    normalizedType !== (rawCrate.type as string)
+      ? { ...rawCrate, type: normalizedType }
+      : rawCrate;
+
   const remainingCrates = [
     ...state.unopenedCrates.slice(0, targetIndex),
     ...state.unopenedCrates.slice(targetIndex + 1),
   ];
 
-  const rarity = rollCrateRarity(crate.type, rng);
-  // Strictly exclude all exclusive/prestige cosmetics from crate drops
-  const pool = getCrateDropPool(rarity);
-  const unownedPool = pool.filter((item) => !state.inventory[item.id]);
-  const pickFrom = unownedPool.length > 0 ? unownedPool : pool;
-  const chosenIndex = Math.min(
-    pickFrom.length - 1,
-    Math.floor(rng() * pickFrom.length)
-  );
-  const item = pickFrom[chosenIndex] ?? ITEMS_CATALOG.find((i) => !i.exclusive)!;
+  // 1. Star upgrade roll
+  const baseStar = getBaseCrateStar(crate.type);
+  const finalStar = rollCrateFinalStar(crate.type, rng);
+  const upgraded = finalStar > baseStar;
 
-  const existing = state.inventory[item.id];
-  const isDuplicate = Boolean(existing);
-  const previousCount = getItemCopyCount(state, item.id);
-  const previousTier: EvolutionTier | null = isDuplicate
-    ? getCosmeticEvolutionTier(previousCount)
-    : null;
-  const isMaxOverflow = previousCount >= MAX_ITEM_STACK;
-  const newCount = isMaxOverflow
-    ? MAX_ITEM_STACK
-    : Math.min(MAX_ITEM_STACK, previousCount + 1);
-  const newTier = getCosmeticEvolutionTier(newCount);
-  const tierUpgraded =
-    !item.exclusive &&
-    previousTier !== null &&
-    newTier > previousTier;
+  // 2. Roll rarity using exact star tier weights
+  const rarityWeights =
+    finalStar === 1
+      ? STAR1_RARITY_WEIGHTS
+      : finalStar === 2
+      ? STAR2_RARITY_WEIGHTS
+      : getStar3RarityWeights(state);
+
+  const rolledRarity = rollWeightedRarity(rarityWeights, rng);
+  let effectiveRarity: Rarity = rolledRarity;
+  let fallbackTriggered = false;
+
+  // 3. Strict 3★ Legendary Fallback Cascade (when all Legendaries are 100/100)
+  if (
+    finalStar === 3 &&
+    rolledRarity === "legendary" &&
+    isRarityFullyMaxed(state, "legendary")
+  ) {
+    const cascade: Rarity[] = ["epic", "rare", "common"];
+    const fallback = cascade.find((r) => !isRarityFullyMaxed(state, r));
+    if (fallback) {
+      effectiveRarity = fallback;
+      fallbackTriggered = true;
+    }
+  }
+
+  const totalCopiesRolled = CRATE_STAR_COPY_COUNTS[finalStar][effectiveRarity];
+  const pool = getCrateDropPool(effectiveRarity);
   const effectiveNow = getEffectiveNow(state, realNow);
+
+  const nextInventory: GameState["inventory"] = { ...state.inventory };
+  const nextItemCounts: Record<string, number> = { ...(state.itemCounts ?? {}) };
+
+  let copiesRemaining = totalCopiesRolled;
+  let copiesGranted = 0;
+  const allocations: CrateItemAllocation[] = [];
+
+  // 4. Distribute copies with strict priority (unowned -> unmaxed) and multi-copy rollover
+  while (copiesRemaining > 0 && pool.length > 0) {
+    const hasEligible = pool.some((it) => {
+      const entry = nextInventory[it.id];
+      const cnt = nextItemCounts[it.id] ?? entry?.count ?? 0;
+      return !entry || cnt < MAX_ITEM_STACK;
+    });
+    if (!hasEligible) break;
+
+    const { item, count: prevCount } = pickNextItemInPool(
+      pool,
+      nextInventory,
+      nextItemCounts,
+      rng
+    );
+    const room = Math.max(0, MAX_ITEM_STACK - prevCount);
+    if (room <= 0) break;
+
+    const toAdd = Math.min(copiesRemaining, room);
+    const newCount = Math.min(MAX_ITEM_STACK, prevCount + toAdd);
+    const wasOwned = Boolean(nextInventory[item.id]);
+    const previousTier: EvolutionTier | null = wasOwned
+      ? getCosmeticEvolutionTier(prevCount)
+      : null;
+    const newTier = getCosmeticEvolutionTier(newCount);
+    const tierUpgraded =
+      !item.exclusive && previousTier !== null && newTier > previousTier;
+
+    nextInventory[item.id] = {
+      itemId: item.id,
+      count: newCount,
+      unlockedAt: wasOwned ? nextInventory[item.id].unlockedAt : effectiveNow,
+    };
+    nextItemCounts[item.id] = newCount;
+
+    const existingAlloc = allocations.find((a) => a.item.id === item.id);
+    if (existingAlloc) {
+      existingAlloc.copiesAdded += toAdd;
+      existingAlloc.newCount = newCount;
+      existingAlloc.newTier = newTier;
+      existingAlloc.tierUpgraded = existingAlloc.tierUpgraded || tierUpgraded;
+    } else {
+      allocations.push({
+        item,
+        copiesAdded: toAdd,
+        isNew: !wasOwned,
+        isDuplicate: wasOwned,
+        previousCount: prevCount,
+        newCount,
+        previousTier,
+        newTier,
+        tierUpgraded,
+      });
+    }
+
+    copiesRemaining -= toAdd;
+    copiesGranted += toAdd;
+  }
+
+  // 5. Leftover copies convert strictly into General-EXP-only Overflow EXP
+  const overflowCopies = copiesRemaining;
+  const rawOverflowExp =
+    overflowCopies > 0
+      ? overflowCopies * getOverflowDuplicateExp(effectiveRarity)
+      : 0;
 
   let nextState: GameState = {
     ...state,
     unopenedCrates: remainingCrates,
-    inventory: {
-      ...state.inventory,
-      [item.id]: {
-        itemId: item.id,
-        count: newCount,
-        unlockedAt: existing ? existing.unlockedAt : effectiveNow,
-      },
-    },
-    itemCounts: {
-      ...(state.itemCounts ?? {}),
-      [item.id]: newCount,
-    },
+    inventory: nextInventory,
+    itemCounts: nextItemCounts,
   };
 
   let overflowBonusExp = 0;
-  if (isMaxOverflow) {
-    const bonusRequested = getOverflowDuplicateExp(item.rarity);
-    const awarded = awardGeneralExp(nextState, bonusRequested, realNow);
+  if (rawOverflowExp > 0) {
+    const awarded = awardGeneralExpOnly(nextState, rawOverflowExp);
     nextState = awarded.state;
-    overflowBonusExp = awarded.summary.grantedGeneralExp;
+    overflowBonusExp = awarded.grantedGeneralExp;
   }
+
+  // Determine representative item for compact summaries
+  const fallbackItem =
+    pool[Math.min(pool.length - 1, Math.floor(rng() * Math.max(1, pool.length)))] ??
+    ITEMS_CATALOG.find((i) => !i.exclusive)!;
+  const primary = allocations[0];
+  const isMaxOverflow = allocations.length === 0 && overflowCopies > 0;
 
   return {
     state: nextState,
     drop: {
       crate,
-      item,
-      isDuplicate,
-      previousCount,
-      newCount,
-      previousTier,
-      newTier,
-      tierUpgraded,
-      isMaxOverflow,
+      baseStar,
+      finalStar,
+      upgraded,
+      rolledRarity,
+      effectiveRarity,
+      fallbackTriggered,
+      totalCopiesRolled,
+      allocations,
+      copiesGranted,
+      overflowCopies,
       overflowBonusExp,
+      item: primary ? primary.item : fallbackItem,
+      isDuplicate: primary ? primary.isDuplicate : true,
+      previousCount: primary ? primary.previousCount : MAX_ITEM_STACK,
+      newCount: primary ? primary.newCount : MAX_ITEM_STACK,
+      previousTier: primary ? primary.previousTier : 5,
+      newTier: primary ? primary.newTier : 5,
+      tierUpgraded: allocations.some((a) => a.tierUpgraded),
+      isMaxOverflow,
     },
   };
 }

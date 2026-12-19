@@ -803,12 +803,17 @@ export function OnboardingGuideModal({
                 <div className="rounded-xl border border-amber-500/35 bg-amber-950/15 p-4">
                   <div className="flex items-center gap-2 font-bold text-amber-300">
                     <Gift className="h-4 w-4" />
-                    {isAr ? "الصناديق العادية والذهبية" : "Normal & Golden Crates"}
+                    {isAr ? "نظام 100 صندوق نجوم (1★ / 2★ / 3★)" : "100-Crate 3-Star Evolution System"}
                   </div>
                   <p className="mt-1.5 text-xs text-slate-300">
                     {isAr
-                      ? "كل ترقية في مستوى الموسم تمنحك صندوقاً عادياً (Common 60% • Rare 25% • Epic 12% • Legendary 3%). المستويات 25 و50 و75 و100 تمنح صندوقاً ذهنياً يضمن Epic أو Legendary."
-                      : "Every Season level-up grants 1 Normal Crate (Common 60% · Rare 25% · Epic 12% · Legendary 3%). Milestones Lv. 25, 50, 75 & 100 drop a Golden Crate guaranteeing Epic or Legendary."}
+                      ? "100 صندوق كل موسم: هدية Lv. 1 مجانية (1★) + 95 صندوق 1★ (80% تبقى 1★ • 18% ← 2★ • 2% ← 3★) + 3 صناديق 2★ مضمونة عند Lv. 25/50/75 (90% 2★ • 10% ← 3★) + صندوق 3★ جاكبوت مضمون 100% عند Lv. 100."
+                      : "100 crates per season: Lv. 1 free 1★ gift + 95 Standard 1★ (80% stay 1★ · 18% → 2★ · 2% → 3★) + 3 Guaranteed 2★ at Lv. 25/50/75 (90% 2★ · 10% → 3★) + 1 Guaranteed 3★ Jackpot at Lv. 100."}
+                  </p>
+                  <p className="mt-1.5 text-[11px] text-slate-400">
+                    {isAr
+                      ? "النسخ: 1★ (نسخة واحدة) • 2★ (C7 / R4 / E2 / L1) • 3★ (C30 / R18 / E9 / L4) مع حماية Anti-Max تُعيد توزيع نسب C/R/E الممتلئة بالتساوي وتحمي Legendary (E9 ← R18 ← C30 ← +40 General EXP)."
+                      : "Copies: 1★ (1 copy) · 2★ (C7 / R4 / E2 / L1) · 3★ (C30 / R18 / E9 / L4) with Anti-Max equal redistribution across eligible rarities & maxed Legendary cascade (E9 → R18 → C30 → +40 Gen EXP)."}
                   </p>
                 </div>
               </div>
@@ -850,13 +855,13 @@ export function OnboardingGuideModal({
                   <div className="rounded-lg border border-sky-400/35 bg-sky-950/20 px-3 py-2 sm:col-span-2">
                     <span className="font-bold text-sky-200">
                       {isAr
-                        ? "تطوّر جميع عناصر الصناديق (5 أطوار حتى 100 نسخة + فائض EXP)"
-                        : "5-Tier Crate Cosmetic Evolution (All 3 Categories · Up to 100)"}
+                        ? "تطوّر جميع عناصر الصناديق (5 أطوار حتى 100 نسخة + فائض General EXP فقط)"
+                        : "5-Tier Cosmetic Evolution & General-EXP-Only Overflow"}
                     </span>
                     <p className="mt-1 text-slate-300">
                       {isAr
-                        ? "الألقاب وإطارات الصورة وألوان الاسم تتطور جميعها عبر 5 أطوار (I: 1–9 • II: 10–24 • III: 25–50 • IV: 51–99 • V MAX: 100) مع هالة نابضة بلون الندرة في الطور V. بعد 100/100 تتحول النسخ المكررة تلقائياً إلى EXP: Common +1 • Rare +2 • Epic +3 • Legendary +5."
-                        : "Titles, Avatar Frames, and Name Colors ALL evolve across 5 tiers (I: 1–9 · II: 10–24 · III: 25–50 · IV: 51–99 · V MAX: 100) unlocking an Awakened rarity-matched pulsing aura at Tier V. Duplicates past 100/100 convert into Overflow EXP: Common +1 · Rare +2 · Epic +3 · Legendary +5."}
+                        ? "الألقاب وإطارات الصورة وألوان الاسم تتطور عبر 5 أطوار (I: 1–9 • II: 10–24 • III: 25–50 • IV: 51–99 • V MAX: 100). بعد 100/100 تتحوّل النسخ الفائضة إلى General EXP فقط (دون أي زيادة على Season EXP لحفظ عدالة الترتيب الأسبوعي): Common +2 • Rare +3 • Epic +5 • Legendary +10."
+                        : "Titles, Avatar Frames & Name Colors ALL evolve across 5 tiers (I: 1–9 · II: 10–24 · III: 25–50 · IV: 51–99 · V MAX: 100). Overflow past 100/100 awards General EXP ONLY (0 Season EXP for fair Weekly Leaderboards): Common +2 · Rare +3 · Epic +5 · Legendary +10."}
                     </p>
                   </div>
                   <div className="rounded-lg border border-slate-500/40 bg-slate-900/70 px-3 py-2 sm:col-span-2">
