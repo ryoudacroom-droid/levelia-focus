@@ -38,6 +38,7 @@ import type {
   ExpGrantSummary,
   GameState,
   ItemSlot,
+  TaskPriority,
   ToastMessage,
 } from "@/types/game";
 
@@ -59,7 +60,12 @@ interface GameContextValue {
     focusedMinutes?: number,
     linkedTaskId?: string | null
   ) => void;
-  addTask: (title: string, estimatedSessions?: number) => void;
+  addTask: (
+    title: string,
+    estimatedSessions?: number,
+    priority?: TaskPriority
+  ) => void;
+  updateTaskPriority: (taskId: string, priority: TaskPriority) => void;
   toggleTask: (taskId: string) => void;
   deleteTask: (taskId: string) => void;
   setStudyStars: (stars: 1 | 2 | 3 | 4 | 5) => void;
@@ -279,37 +285,72 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [activeTaskId, notifyExpSummary]
   );
 
-  const addTask = useCallback((title: string, estimatedSessions: number = 1) => {
-    const trimmed = title.trim();
-    if (!trimmed) return;
-    const safeEst = Math.min(
-      20,
-      Math.max(1, Number.isFinite(estimatedSessions) ? Math.floor(estimatedSessions) : 1)
-    );
-    const now = Date.now();
-    setState((prev) => {
-      const effectiveNow = getEffectiveNow(prev, now);
-      const todayKey = formatDateKey(effectiveNow);
-      const existing = prev.tasksByDate[todayKey] ?? [];
-      const newTask: DailyTask = {
-        id: createId("task"),
-        title: trimmed.slice(0, 120),
-        completed: false,
-        createdAt: effectiveNow,
-        estimatedSessions: safeEst,
-        completedSessions: 0,
-        completionStatus: null,
-      };
-      const withTask: GameState = {
-        ...prev,
-        tasksByDate: {
-          ...prev.tasksByDate,
-          [todayKey]: [...existing, newTask],
-        },
-      };
-      return syncTodoStarsForToday(withTask, now).state;
-    });
-  }, []);
+  const addTask = useCallback(
+    (
+      title: string,
+      estimatedSessions: number = 1,
+      priority: TaskPriority = "do"
+    ) => {
+      const trimmed = title.trim();
+      if (!trimmed) return;
+      const safeEst = Math.min(
+        20,
+        Math.max(
+          1,
+          Number.isFinite(estimatedSessions)
+            ? Math.floor(estimatedSessions)
+            : 1
+        )
+      );
+      const now = Date.now();
+      setState((prev) => {
+        const effectiveNow = getEffectiveNow(prev, now);
+        const todayKey = formatDateKey(effectiveNow);
+        const existing = prev.tasksByDate[todayKey] ?? [];
+        const newTask: DailyTask = {
+          id: createId("task"),
+          title: trimmed.slice(0, 120),
+          completed: false,
+          createdAt: effectiveNow,
+          estimatedSessions: safeEst,
+          completedSessions: 0,
+          completionStatus: null,
+          priority,
+        };
+        const withTask: GameState = {
+          ...prev,
+          tasksByDate: {
+            ...prev.tasksByDate,
+            [todayKey]: [...existing, newTask],
+          },
+        };
+        return syncTodoStarsForToday(withTask, now).state;
+      });
+    },
+    []
+  );
+
+  const updateTaskPriority = useCallback(
+    (taskId: string, priority: TaskPriority) => {
+      const now = Date.now();
+      setState((prev) => {
+        const effectiveNow = getEffectiveNow(prev, now);
+        const todayKey = formatDateKey(effectiveNow);
+        const existing = prev.tasksByDate[todayKey] ?? [];
+        if (!existing.some((task) => task.id === taskId)) return prev;
+        return {
+          ...prev,
+          tasksByDate: {
+            ...prev.tasksByDate,
+            [todayKey]: existing.map((task) =>
+              task.id === taskId ? { ...task, priority } : task
+            ),
+          },
+        };
+      });
+    },
+    []
+  );
 
   const toggleTask = useCallback(
     (taskId: string) => {
@@ -496,6 +537,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       setUsername,
       completePomodoro,
       addTask,
+      updateTaskPriority,
       toggleTask,
       deleteTask,
       setStudyStars,
@@ -518,6 +560,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       setUsername,
       completePomodoro,
       addTask,
+      updateTaskPriority,
       toggleTask,
       deleteTask,
       setStudyStars,

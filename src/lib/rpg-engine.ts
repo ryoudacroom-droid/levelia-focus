@@ -19,6 +19,7 @@ import type {
   Rarity,
   StreakState,
   TaskCompletionStatus,
+  TaskPriority,
 } from "@/types/game";
 
 export const EXP_PER_LEVEL = 10;
@@ -143,6 +144,27 @@ export function getTaskCompletionStatus(
   if (done < est) return "early";
   if (done === est) return "on-target";
   return "overtime";
+}
+
+export const NEXT_TASK_PRIORITY: Record<TaskPriority, TaskPriority> = {
+  do: "schedule",
+  schedule: "delegate",
+  delegate: "eliminate",
+  eliminate: "do",
+};
+
+export function getTaskPriority(
+  task: Pick<DailyTask, "priority">
+): TaskPriority {
+  if (
+    task.priority === "do" ||
+    task.priority === "schedule" ||
+    task.priority === "delegate" ||
+    task.priority === "eliminate"
+  ) {
+    return task.priority;
+  }
+  return "schedule";
 }
 
 let uidCounter = 0;
@@ -320,6 +342,30 @@ export function syncSeasonAndStreaks(
 
   const hasTodayLog = Boolean(state.dailyHistory[todayKey]);
 
+  // Normalize legacy tasks missing Eisenhower priority -> "schedule"
+  let tasksNormalized = false;
+  let nextTasksByDate = state.tasksByDate;
+  for (const [dateKey, list] of Object.entries(state.tasksByDate)) {
+    if (!Array.isArray(list)) continue;
+    const needsNorm = list.some(
+      (t) =>
+        t.priority !== "do" &&
+        t.priority !== "schedule" &&
+        t.priority !== "delegate" &&
+        t.priority !== "eliminate"
+    );
+    if (needsNorm) {
+      if (!tasksNormalized) {
+        nextTasksByDate = { ...state.tasksByDate };
+        tasksNormalized = true;
+      }
+      nextTasksByDate[dateKey] = list.map((t) => ({
+        ...t,
+        priority: getTaskPriority(t),
+      }));
+    }
+  }
+
   // Half-star rollover when calendar date advances
   const currentBanked: 0 | 0.5 = state.bankedHalfStar === 0.5 ? 0.5 : 0;
   let nextBankedHalfStar: 0 | 0.5 = currentBanked;
@@ -335,7 +381,13 @@ export function syncSeasonAndStreaks(
     halfStarChanged = true;
   }
 
-  if (!seasonReset && !streaksChanged && hasTodayLog && !halfStarChanged) {
+  if (
+    !seasonReset &&
+    !streaksChanged &&
+    hasTodayLog &&
+    !halfStarChanged &&
+    !tasksNormalized
+  ) {
     return { state, seasonReset: false };
   }
 
@@ -346,6 +398,7 @@ export function syncSeasonAndStreaks(
       season: nextSeason,
       bankedHalfStar: nextBankedHalfStar,
       halfStarRolloverDate: nextRolloverDate,
+      tasksByDate: nextTasksByDate,
       streaks: streaksChanged
         ? {
             pomodoro: {

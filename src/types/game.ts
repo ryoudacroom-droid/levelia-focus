@@ -55,6 +55,8 @@ export interface CrateDropResult {
 
 export type TaskCompletionStatus = "early" | "on-target" | "overtime" | null;
 
+export type TaskPriority = "do" | "schedule" | "delegate" | "eliminate";
+
 export interface DailyTask {
   id: string;
   title: string;
@@ -63,6 +65,7 @@ export interface DailyTask {
   estimatedSessions?: number;
   completedSessions?: number;
   completionStatus?: TaskCompletionStatus;
+  priority?: TaskPriority;
 }
 
 export interface StreakState {
