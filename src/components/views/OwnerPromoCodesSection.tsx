@@ -49,6 +49,7 @@ export function OwnerPromoCodesSection() {
   const [star2, setStar2] = useState(0);
   const [star3, setStar3] = useState(0);
   const [expUnits, setExpUnits] = useState(0);
+  const [standardSubDays, setStandardSubDays] = useState(0);
   const [startsAt, setStartsAt] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [maxUses, setMaxUses] = useState("");
@@ -79,7 +80,13 @@ export function OwnerPromoCodesSection() {
     e.preventDefault();
     const normCode = code.trim().toUpperCase();
     if (normCode.length < 2) return;
-    if (star1 <= 0 && star2 <= 0 && star3 <= 0 && expUnits <= 0) {
+    if (
+      star1 <= 0 &&
+      star2 <= 0 &&
+      star3 <= 0 &&
+      expUnits <= 0 &&
+      standardSubDays <= 0
+    ) {
       setError(tp.rewardRequiredErr);
       return;
     }
@@ -95,6 +102,7 @@ export function OwnerPromoCodesSection() {
       star2Crates: Math.max(0, star2),
       star3Crates: Math.max(0, star3),
       generalExpUnits: Math.max(0, expUnits),
+      standardSubDays: Math.max(0, standardSubDays),
       startsAt: startsAt ? new Date(startsAt).toISOString() : null,
       expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
       maxUses: parsedMax && parsedMax > 0 ? parsedMax : null,
@@ -114,6 +122,7 @@ export function OwnerPromoCodesSection() {
     setStar2(0);
     setStar3(0);
     setExpUnits(0);
+    setStandardSubDays(0);
     setStartsAt("");
     setExpiresAt("");
     setMaxUses("");
@@ -252,7 +261,7 @@ export function OwnerPromoCodesSection() {
         </div>
 
         {/* Reward Quantities */}
-        <div className="mt-4 grid gap-3 sm:grid-cols-4">
+        <div className="mt-4 grid gap-3 sm:grid-cols-5">
           <div>
             <label className="mb-1 block text-[11px] font-semibold text-slate-300">
               {tp.star1Label}
@@ -313,6 +322,27 @@ export function OwnerPromoCodesSection() {
                 {tp.genExpPreview(expUnits * 10)}
               </p>
             )}
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-purple-300">
+              {tp.standardSubDaysLabel}
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={365}
+              dir="ltr"
+              value={standardSubDays}
+              onChange={(e) =>
+                setStandardSubDays(
+                  Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0)
+                )
+              }
+              className="w-full rounded-xl border border-purple-400/45 bg-slate-950/80 px-3 py-2 font-mono text-xs font-bold text-purple-100 outline-none focus:border-purple-300"
+            />
+            <p className="mt-1 text-[10px] leading-tight text-purple-300/85">
+              {tp.standardSubOnlyNote}
+            </p>
           </div>
         </div>
 
@@ -465,6 +495,15 @@ export function OwnerPromoCodesSection() {
                         <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-emerald-200">
                           <Zap className="h-2.5 w-2.5" />
                           +{row.general_exp_units * 10} GEN EXP
+                        </span>
+                      )}
+                      {(row.standard_sub_days ?? 0) > 0 && (
+                        <span
+                          dir="ltr"
+                          className="inline-flex items-center gap-1 rounded bg-purple-500/20 px-2 py-0.5 text-purple-200"
+                        >
+                          <Zap className="h-2.5 w-2.5" />
+                          {tp.standardSubChip(row.standard_sub_days!)}
                         </span>
                       )}
                       <span dir="ltr" className="text-slate-500">

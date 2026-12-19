@@ -16,6 +16,7 @@ import {
   Mail,
   Shield,
   Sparkles,
+  Store,
   Trophy,
   User,
 } from "lucide-react";
@@ -33,6 +34,7 @@ import { OwnerPanelView } from "@/components/views/OwnerPanelView";
 import { SeasonCratesView } from "@/components/views/SeasonCratesView";
 import { StreakHistoryView } from "@/components/views/StreakHistoryView";
 import { StudyHubView } from "@/components/views/StudyHubView";
+import { TopUpView } from "@/components/views/TopUpView";
 import { toRoman } from "@/lib/rarity";
 import { DAILY_GENERAL_EXP_CAP } from "@/lib/rpg-engine";
 import { useAuth } from "@/store/useAuthStore";
@@ -83,6 +85,12 @@ export function AppShell() {
       label: t.nav.seasonCrates,
       shortLabel: t.nav.seasonCratesShort,
       Icon: Gift,
+    },
+    {
+      id: "top-up",
+      label: t.nav.topUp,
+      shortLabel: t.nav.topUpShort,
+      Icon: Store,
     },
     {
       id: "leaderboard",
@@ -494,7 +502,10 @@ export function AppShell() {
               {activeView === "study-hub" && (
                 <StudyHubView onNavigate={setActiveView} />
               )}
-              {activeView === "season-crates" && <SeasonCratesView />}
+              {activeView === "season-crates" && (
+                <SeasonCratesView onNavigate={setActiveView} />
+              )}
+              {activeView === "top-up" && <TopUpView />}
               {activeView === "leaderboard" && <LeaderboardView />}
               {activeView === "streak-history" && <StreakHistoryView />}
               {activeView === "owner-panel" && isOwner && <OwnerPanelView />}
@@ -506,9 +517,7 @@ export function AppShell() {
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className={`fixed inset-x-0 bottom-0 z-30 grid border-t border-slate-800/90 bg-[#080d1a]/95 px-1 py-1.5 backdrop-blur-xl lg:hidden ${
-          isOwner ? "grid-cols-6" : "grid-cols-5"
-        }`}
+        className={`fixed inset-x-0 bottom-0 z-30 flex items-center justify-around overflow-x-auto border-t border-slate-800/90 bg-[#080d1a]/95 px-1 py-1.5 backdrop-blur-xl lg:hidden`}
       >
         {visibleNavItems.map(({ id, shortLabel, Icon }) => {
           const active = activeView === id;

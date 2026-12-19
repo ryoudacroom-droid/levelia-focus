@@ -6,6 +6,7 @@ import {
   ITEMS_CATALOG,
   STARTER_ITEM_IDS,
 } from "./items-catalog";
+import { SUBSCRIPTION_TIER_RANK } from "./topup-catalog";
 import type {
   AccountBadges,
   CatalogItem,
@@ -26,6 +27,9 @@ import type {
   PromoValidationStatus,
   Rarity,
   StreakState,
+  SubscriptionGrant,
+  SubscriptionState,
+  SubscriptionTier,
   TaskCompletionStatus,
   TaskPriority,
 } from "@/types/game";
@@ -34,9 +38,233 @@ export const EXP_PER_LEVEL = 10;
 export const MAX_LEVEL = 100;
 export const EXP_PER_PRESTIGE = MAX_LEVEL * EXP_PER_LEVEL; // 1,000
 export const DAILY_GENERAL_EXP_CAP = 100;
+export const DAILY_SEASON_LEADERBOARD_CAP = 200;
+export const DAILY_SEASON_TRACK_CAP_BASE = 200;
+export const DAILY_SEASON_TRACK_CAP_2X = 400;
 export const SEASON_EXP_MULTIPLIER = 2;
 export const SEASON_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 export const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function getActiveSubscriptionTier(
+  state: Pick<GameState, "subscription">,
+  nowMs: number = Date.now()
+): SubscriptionTier {
+  const sub = state.subscription;
+  if (!sub || !sub.tier || sub.tier === "none" || !sub.expiresAt) return "none";
+  const expMs = Date.parse(sub.expiresAt);
+  if (!Number.isFinite(expMs) || expMs <= nowMs) return "none";
+  return sub.tier;
+}
+
+export function getSubscriptionDaysRemaining(
+  state: Pick<GameState, "subscription">,
+  nowMs: number = Date.now()
+): number {
+  const tier = getActiveSubscriptionTier(state, nowMs);
+  if (tier === "none" || !state.subscription?.expiresAt) return 0;
+  const diffMs = Date.parse(state.subscription.expiresAt) - nowMs;
+  if (diffMs <= 0) return 0;
+  return Math.max(1, Math.ceil(diffMs / DAY_MS));
+}
+
+/**
+ * Applies a subscription grant with STRICT anti-downgrade & stacking:
+ * - No active subscription / expired -> activates `grant.tier` for `grant.days` from `nowMs`.
+ * - Active subscription of EQUAL or HIGHER tier -> keeps higher tier & extends `expiresAt` by `+grant.days`.
+ * - Active subscription of LOWER tier -> upgrades tier immediately & extends `expiresAt` by `+grant.days`.
+ */
+export function applySubscriptionGrant(
+  current: SubscriptionState | undefined,
+  grant: SubscriptionGrant,
+  nowMs: number = Date.now()
+): SubscriptionState {
+  const days = Math.max(0, Math.floor(grant.days));
+  if (days <= 0) {
+    return current ?? { tier: "none", expiresAt: null };
+  }
+  const curExpMs = current?.expiresAt ? Date.parse(current.expiresAt) : 0;
+  const isActive =
+    Boolean(current?.tier && current.tier !== "none") &&
+    Number.isFinite(curExpMs) &&
+    curExpMs > nowMs;
+
+  const curTier: SubscriptionTier = isActive ? current!.tier : "none";
+  const nextTier: SubscriptionTier =
+    SUBSCRIPTION_TIER_RANK[grant.tier] >= SUBSCRIPTION_TIER_RANK[curTier]
+      ? grant.tier
+      : curTier;
+  const baseMs = isActive ? curExpMs : nowMs;
+  const nextExpiresAt = new Date(baseMs + days * DAY_MS).toISOString();
+  return {
+    tier: nextTier,
+    expiresAt: nextExpiresAt,
+  };
+}
+
+export function getSeasonTrackMaxLoop2Level(tier: SubscriptionTier): number {
+  if (tier === "legendary") return 100;
+  if (tier === "premium") return 50;
+  return 0;
+}
+
+export function getSeasonTrackInfo(
+  state: Pick<
+    GameState,
+    | "season"
+    | "subscription"
+    | "seasonTrackExp"
+    | "seasonLoop"
+    | "seasonTrackLevel"
+    | "seasonTrackLevelExp"
+    | "loop1MaxCrateLevelAwarded"
+    | "loop2MaxCrateLevelAwarded"
+  >,
+  nowMs: number = Date.now()
+): {
+  tier: SubscriptionTier;
+  totalTrackExp: number;
+  loop: 1 | 2;
+  level: number;
+  levelExp: number;
+  maxLoop2Level: number;
+  maxWeeklyCrates: number;
+} {
+  const tier = getActiveSubscriptionTier(state, nowMs);
+  const maxLoop2Level = getSeasonTrackMaxLoop2Level(tier);
+  const totalTrackExp =
+    typeof state.seasonTrackExp === "number" && Number.isFinite(state.seasonTrackExp)
+      ? Math.max(0, state.seasonTrackExp)
+      : Math.max(0, state.season.totalExp);
+
+  if (totalTrackExp >= EXP_PER_PRESTIGE && maxLoop2Level > 0) {
+    const loop2Exp = totalTrackExp - EXP_PER_PRESTIGE;
+    const rawLoop2Lvl = 1 + Math.floor(loop2Exp / EXP_PER_LEVEL);
+    const level = Math.min(maxLoop2Level, rawLoop2Lvl);
+    const levelExp =
+      level >= maxLoop2Level && rawLoop2Lvl >= maxLoop2Level
+        ? Math.min(EXP_PER_LEVEL, loop2Exp - (maxLoop2Level - 1) * EXP_PER_LEVEL)
+        : loop2Exp % EXP_PER_LEVEL;
+    return {
+      tier,
+      totalTrackExp,
+      loop: 2,
+      level,
+      levelExp,
+      maxLoop2Level,
+      maxWeeklyCrates: 100 + maxLoop2Level,
+    };
+  }
+
+  const rawLoop1Lvl = 1 + Math.floor(totalTrackExp / EXP_PER_LEVEL);
+  const level = Math.min(MAX_LEVEL, rawLoop1Lvl);
+  const levelExp =
+    level >= MAX_LEVEL
+      ? Math.min(EXP_PER_LEVEL, totalTrackExp - (MAX_LEVEL - 1) * EXP_PER_LEVEL)
+      : totalTrackExp % EXP_PER_LEVEL;
+  return {
+    tier,
+    totalTrackExp,
+    loop: 1,
+    level,
+    levelExp,
+    maxLoop2Level,
+    maxWeeklyCrates: 100 + maxLoop2Level,
+  };
+}
+
+/**
+ * Advances the Season Crate Track by `addedTrackExp` and spawns all Loop 1 (Lv. 2–100)
+ * and Loop 2 (Premium: 1–50, Legendary: 1–100) crates without touching the Weekly
+ * Leaderboard Season score.
+ */
+export function advanceSeasonCrateTrack(
+  state: GameState,
+  addedTrackExp: number,
+  effectiveNow: number,
+  nowMsForTier: number = effectiveNow
+): { state: GameState; cratesEarned: Crate[]; seasonTrackLevelsGained: number } {
+  const safeAdd = Math.max(0, Math.floor(addedTrackExp));
+  const tier = getActiveSubscriptionTier(state, nowMsForTier);
+  const maxLoop2Level = getSeasonTrackMaxLoop2Level(tier);
+  const prevTrackExp =
+    typeof state.seasonTrackExp === "number" && Number.isFinite(state.seasonTrackExp)
+      ? Math.max(0, state.seasonTrackExp)
+      : Math.max(0, state.season.totalExp);
+  const nextTrackExp = prevTrackExp + safeAdd;
+
+  const prevLoop1Max = Math.max(
+    1,
+    state.loop1MaxCrateLevelAwarded ?? state.season.level ?? 1
+  );
+  const prevLoop2Max = Math.max(0, state.loop2MaxCrateLevelAwarded ?? 0);
+
+  const cratesEarned: Crate[] = [];
+  let nextLoop1Max = prevLoop1Max;
+  let nextLoop2Max = prevLoop2Max;
+
+  // Loop 1 crates (Lv. 2..100; Lv. 1 is the free starter gift)
+  const targetLoop1Level = Math.min(
+    MAX_LEVEL,
+    1 + Math.floor(nextTrackExp / EXP_PER_LEVEL)
+  );
+  for (let lvl = prevLoop1Max + 1; lvl <= targetLoop1Level; lvl += 1) {
+    const type = getCrateTypeForSeasonLevel(lvl);
+    cratesEarned.push({
+      id: createId(`l1_${type}`),
+      type,
+      sourceLevel: lvl,
+      earnedAt: effectiveNow,
+    });
+    nextLoop1Max = lvl;
+  }
+
+  // Loop 2 crates (Premium: Lv. 1..50; Legendary: Lv. 1..100)
+  if (nextTrackExp >= EXP_PER_PRESTIGE && maxLoop2Level > 0) {
+    const loop2Exp = nextTrackExp - EXP_PER_PRESTIGE;
+    const targetLoop2Level = Math.min(
+      maxLoop2Level,
+      1 + Math.floor(loop2Exp / EXP_PER_LEVEL)
+    );
+    for (let lvl = prevLoop2Max + 1; lvl <= targetLoop2Level; lvl += 1) {
+      const type = getCrateTypeForSeasonLevel(lvl);
+      cratesEarned.push({
+        id: createId(`l2_${type}`),
+        type,
+        sourceLevel: 100 + lvl,
+        earnedAt: effectiveNow,
+      });
+      nextLoop2Max = lvl;
+    }
+  }
+
+  const nextInfo = getSeasonTrackInfo(
+    {
+      ...state,
+      seasonTrackExp: nextTrackExp,
+      loop1MaxCrateLevelAwarded: nextLoop1Max,
+      loop2MaxCrateLevelAwarded: nextLoop2Max,
+    },
+    nowMsForTier
+  );
+  const seasonTrackLevelsGained =
+    nextLoop1Max - prevLoop1Max + (nextLoop2Max - prevLoop2Max);
+
+  const nextState: GameState = {
+    ...state,
+    seasonTrackExp: nextTrackExp,
+    seasonLoop: nextInfo.loop,
+    seasonTrackLevel: nextInfo.level,
+    seasonTrackLevelExp: nextInfo.levelExp,
+    loop1MaxCrateLevelAwarded: nextLoop1Max,
+    loop2MaxCrateLevelAwarded: nextLoop2Max,
+    unopenedCrates:
+      cratesEarned.length > 0
+        ? [...state.unopenedCrates, ...cratesEarned]
+        : state.unopenedCrates,
+  };
+
+  return { state: nextState, cratesEarned, seasonTrackLevelsGained };
+}
 
 export const STAR2_MILESTONE_LEVELS = new Set<number>([25, 50, 75]);
 export const STAR3_MILESTONE_LEVEL = 100;
@@ -537,6 +765,16 @@ export function createInitialGameState(now: number = Date.now()): GameState {
         earnedAt: now,
       },
     ],
+    subscription: {
+      tier: "none",
+      expiresAt: null,
+    },
+    seasonTrackExp: 0,
+    seasonLoop: 1,
+    seasonTrackLevel: 1,
+    seasonTrackLevelExp: 0,
+    loop1MaxCrateLevelAwarded: 1,
+    loop2MaxCrateLevelAwarded: 0,
     inventory: {
       [STARTER_ITEM_IDS.titleId]: {
         itemId: STARTER_ITEM_IDS.titleId,
@@ -579,6 +817,16 @@ export function syncSeasonAndStreaks(
   let seasonReset = false;
   let nextSeason = state.season;
 
+  let nextSeasonTrackExp =
+    typeof state.seasonTrackExp === "number" && Number.isFinite(state.seasonTrackExp)
+      ? state.seasonTrackExp
+      : state.season.totalExp;
+  let nextSeasonLoop: 1 | 2 = state.seasonLoop === 2 ? 2 : 1;
+  let nextSeasonTrackLevel = state.seasonTrackLevel ?? state.season.level;
+  let nextSeasonTrackLevelExp = state.seasonTrackLevelExp ?? state.season.exp;
+  let nextLoop1Max = state.loop1MaxCrateLevelAwarded ?? state.season.level;
+  let nextLoop2Max = state.loop2MaxCrateLevelAwarded ?? 0;
+
   if (effectiveNow >= state.season.startTimestamp + SEASON_DURATION_MS) {
     const elapsed = effectiveNow - state.season.startTimestamp;
     const cyclesPassed = Math.floor(elapsed / SEASON_DURATION_MS);
@@ -589,6 +837,12 @@ export function syncSeasonAndStreaks(
       totalExp: 0,
       startTimestamp: state.season.startTimestamp + cyclesPassed * SEASON_DURATION_MS,
     };
+    nextSeasonTrackExp = 0;
+    nextSeasonLoop = 1;
+    nextSeasonTrackLevel = 1;
+    nextSeasonTrackLevelExp = 0;
+    nextLoop1Max = 1;
+    nextLoop2Max = 0;
     seasonReset = true;
   }
 
@@ -713,6 +967,12 @@ export function syncSeasonAndStreaks(
       tasksByDate: nextTasksByDate,
       itemCounts: nextItemCounts,
       unopenedCrates: nextUnopenedCrates,
+      seasonTrackExp: nextSeasonTrackExp,
+      seasonLoop: nextSeasonLoop,
+      seasonTrackLevel: nextSeasonTrackLevel,
+      seasonTrackLevelExp: nextSeasonTrackLevelExp,
+      loop1MaxCrateLevelAwarded: nextLoop1Max,
+      loop2MaxCrateLevelAwarded: nextLoop2Max,
       streaks: streaksChanged
         ? {
             pomodoro: {
@@ -775,12 +1035,40 @@ export function awardGeneralExp(
   const todayLog = getOrCreateDailyLog(state, todayKey);
 
   const safeRequested = Math.max(0, Math.floor(requestedGeneralExp));
-  const remainingCap = options.bypassDailyCap
-    ? safeRequested
+  const activeTier = getActiveSubscriptionTier(state, realNow);
+  const has2xSub = activeTier !== "none";
+
+  // 1. General EXP (active 2x hits 100/day cap with 50 base effort)
+  const rawGenReq = has2xSub ? safeRequested * 2 : safeRequested;
+  const remainingGenCap = options.bypassDailyCap
+    ? rawGenReq
     : Math.max(0, DAILY_GENERAL_EXP_CAP - todayLog.generalExpEarned);
-  const grantedGeneralExp = Math.min(safeRequested, remainingCap);
-  const grantedSeasonExp = grantedGeneralExp * SEASON_EXP_MULTIPLIER;
-  const capped = !options.bypassDailyCap && grantedGeneralExp < safeRequested;
+  const grantedGeneralExp = Math.min(rawGenReq, remainingGenCap);
+
+  // 2. Weekly Leaderboard Season EXP (STRICTLY capped at 200/day for ALL users)
+  const rawBoardReq = safeRequested * SEASON_EXP_MULTIPLIER;
+  const remainingBoardCap = options.bypassDailyCap
+    ? rawBoardReq
+    : Math.max(0, DAILY_SEASON_LEADERBOARD_CAP - todayLog.seasonExpEarned);
+  const grantedSeasonExp = Math.min(rawBoardReq, remainingBoardCap);
+
+  // 3. Season Crate Track EXP (active 2x runs at 400/day = 2x speed, finishes Lv. 100 in 2.5 days)
+  const rawTrackReq = has2xSub
+    ? safeRequested * SEASON_EXP_MULTIPLIER * 2
+    : safeRequested * SEASON_EXP_MULTIPLIER;
+  const dailyTrackCap = has2xSub
+    ? DAILY_SEASON_TRACK_CAP_2X
+    : DAILY_SEASON_TRACK_CAP_BASE;
+  const todayTrackEarned =
+    typeof todayLog.seasonTrackExpEarned === "number"
+      ? todayLog.seasonTrackExpEarned
+      : todayLog.seasonExpEarned;
+  const remainingTrackCap = options.bypassDailyCap
+    ? rawTrackReq
+    : Math.max(0, dailyTrackCap - todayTrackEarned);
+  const grantedTrackExp = Math.min(rawTrackReq, remainingTrackCap);
+
+  const capped = !options.bypassDailyCap && grantedGeneralExp < rawGenReq;
 
   // General Level & Boost Prestige (1,000 EXP per cycle -> reset to Lv 1 + Boost +1)
   const prevCycleExp =
@@ -798,7 +1086,7 @@ export function awardGeneralExp(
   const generalLevelsGained =
     boostsGained * MAX_LEVEL + (newGeneralLevel - state.general.level);
 
-  // Weekly Season Level (2x EXP, max Lv 100, crates on every level-up)
+  // Weekly Season Leaderboard Level (fair 200/day cap)
   const prevSeasonLevel = state.season.level;
   const prevSeasonCycleExp =
     (state.season.level - 1) * EXP_PER_LEVEL + state.season.exp;
@@ -811,17 +1099,6 @@ export function awardGeneralExp(
       : newSeasonCycleExp % EXP_PER_LEVEL;
   const seasonLevelsGained = Math.max(0, newSeasonLevel - prevSeasonLevel);
 
-  const cratesEarned: Crate[] = [];
-  for (let lvl = prevSeasonLevel + 1; lvl <= newSeasonLevel; lvl += 1) {
-    const type = getCrateTypeForSeasonLevel(lvl);
-    cratesEarned.push({
-      id: createId(type),
-      type,
-      sourceLevel: lvl,
-      earnedAt: effectiveNow,
-    });
-  }
-
   const updatedLog: DailyLog = {
     ...todayLog,
     generalExpEarned: options.bypassDailyCap
@@ -830,9 +1107,12 @@ export function awardGeneralExp(
     seasonExpEarned: options.bypassDailyCap
       ? todayLog.seasonExpEarned
       : todayLog.seasonExpEarned + grantedSeasonExp,
+    seasonTrackExpEarned: options.bypassDailyCap
+      ? todayTrackEarned
+      : todayTrackEarned + grantedTrackExp,
   };
 
-  const nextState: GameState = {
+  const preTrackState: GameState = {
     ...state,
     general: {
       level: newGeneralLevel,
@@ -850,14 +1130,17 @@ export function awardGeneralExp(
       ...state.dailyHistory,
       [todayKey]: updatedLog,
     },
-    unopenedCrates:
-      cratesEarned.length > 0
-        ? [...state.unopenedCrates, ...cratesEarned]
-        : state.unopenedCrates,
   };
 
+  const trackRes = advanceSeasonCrateTrack(
+    preTrackState,
+    grantedTrackExp,
+    effectiveNow,
+    realNow
+  );
+
   return {
-    state: nextState,
+    state: trackRes.state,
     summary: {
       requestedGeneralExp: safeRequested,
       grantedGeneralExp,
@@ -866,7 +1149,7 @@ export function awardGeneralExp(
       generalLevelsGained,
       boostsGained,
       seasonLevelsGained,
-      cratesEarned,
+      cratesEarned: trackRes.cratesEarned,
     },
   };
 }
@@ -1525,15 +1808,40 @@ export function applyInboxRewardPayload(
   boostsGained: number;
   cosmeticsUnlocked: string[];
   grantsFirstTrial: boolean;
+  subscriptionGranted: SubscriptionState | null;
+  seasonTrackCompCrates: number;
 } {
   const effectiveNow = getEffectiveNow(inputState, realNow);
   const s1 = Math.max(0, Math.floor(payload.star1Crates ?? 0));
   const s2 = Math.max(0, Math.floor(payload.star2Crates ?? 0));
   const s3 = Math.max(0, Math.floor(payload.star3Crates ?? 0));
-  const genExp = Math.max(0, Math.floor(payload.generalExp ?? 0));
+  const genExp =
+    Math.max(0, Math.floor(payload.generalExp ?? 0)) +
+    Math.max(0, Math.floor(payload.compensationGeneralExp ?? 0));
+  const compTrackExp = Math.max(
+    0,
+    Math.floor(payload.compensationSeasonTrackExp ?? 0)
+  );
   const cosmeticIds = Array.isArray(payload.unlockCosmeticIds)
     ? payload.unlockCosmeticIds
     : [];
+
+  const allSubGrants: SubscriptionGrant[] = [];
+  if (payload.subscriptionGrant) {
+    allSubGrants.push(payload.subscriptionGrant);
+  }
+  if (Array.isArray(payload.subscriptionGrants)) {
+    allSubGrants.push(...payload.subscriptionGrants);
+  }
+
+  let nextSub = inputState.subscription;
+  let subscriptionGranted: SubscriptionState | null = null;
+  for (const grant of allSubGrants) {
+    if (grant && grant.tier && grant.days > 0) {
+      nextSub = applySubscriptionGrant(nextSub, grant, realNow);
+      subscriptionGranted = nextSub;
+    }
+  }
 
   const newCrates: Crate[] = [];
   for (let i = 0; i < s1; i += 1) {
@@ -1593,6 +1901,7 @@ export function applyInboxRewardPayload(
 
   let nextState: GameState = {
     ...inputState,
+    subscription: nextSub,
     unopenedCrates:
       newCrates.length > 0
         ? [...inputState.unopenedCrates, ...newCrates]
@@ -1610,12 +1919,26 @@ export function applyInboxRewardPayload(
     boostsGained = awarded.boostsGained;
   }
 
+  let seasonTrackCompCrates = 0;
+  if (compTrackExp > 0) {
+    const trackRes = advanceSeasonCrateTrack(
+      nextState,
+      compTrackExp,
+      effectiveNow,
+      realNow
+    );
+    nextState = trackRes.state;
+    seasonTrackCompCrates = trackRes.cratesEarned.length;
+  }
+
   return {
     state: nextState,
-    cratesAdded: newCrates.length,
+    cratesAdded: newCrates.length + seasonTrackCompCrates,
     generalExpGranted,
     boostsGained,
     cosmeticsUnlocked,
     grantsFirstTrial,
+    subscriptionGranted,
+    seasonTrackCompCrates,
   };
 }

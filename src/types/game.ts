@@ -22,6 +22,7 @@ export type NavView =
   | "dashboard"
   | "study-hub"
   | "season-crates"
+  | "top-up"
   | "leaderboard"
   | "streak-history"
   | "owner-panel";
@@ -123,6 +124,7 @@ export interface DailyLog {
   studyStars: number;
   studyStreakDone: boolean;
   todoRawStars?: number;
+  seasonTrackExpEarned?: number;
 }
 
 export interface InventoryEntry {
@@ -164,6 +166,13 @@ export interface GameState {
   unopenedCrates: Crate[];
   inventory: Record<string, InventoryEntry>;
   itemCounts?: Record<string, number>;
+  subscription?: SubscriptionState;
+  seasonTrackExp?: number;
+  seasonLoop?: 1 | 2;
+  seasonTrackLevel?: number;
+  seasonTrackLevelExp?: number;
+  loop1MaxCrateLevelAwarded?: number;
+  loop2MaxCrateLevelAwarded?: number;
   equipped: {
     titleId: string | null;
     frameId: string | null;
@@ -216,6 +225,10 @@ export interface InboxRewardPayload {
   star3Crates?: number;
   generalExp?: number;
   unlockCosmeticIds?: string[];
+  subscriptionGrant?: SubscriptionGrant;
+  subscriptionGrants?: SubscriptionGrant[];
+  compensationGeneralExp?: number;
+  compensationSeasonTrackExp?: number;
 }
 
 export interface InboxMessage {
@@ -242,6 +255,7 @@ export interface PromoCodeRecord {
   star2_crates: number;
   star3_crates: number;
   general_exp_units: number;
+  standard_sub_days?: number;
   starts_at: string | null;
   expires_at: string | null;
   max_uses: number | null;
@@ -261,3 +275,68 @@ export type PromoRedeemErrorCode =
   | "UNAUTHENTICATED";
 
 export type PromoValidationStatus = "OK" | Exclude<PromoRedeemErrorCode, "UNAUTHENTICATED">;
+
+export type SubscriptionTier = "none" | "standard" | "premium" | "legendary";
+
+export interface SubscriptionState {
+  tier: SubscriptionTier;
+  expiresAt: string | null;
+}
+
+export interface SubscriptionGrant {
+  tier: Exclude<SubscriptionTier, "none">;
+  days: number;
+}
+
+export type StoreCurrency = "EGP" | "USD";
+
+export type TopUpPackageId =
+  | "sub_standard_monthly"
+  | "sub_standard_yearly"
+  | "sub_premium_monthly"
+  | "sub_premium_yearly"
+  | "sub_legendary_monthly"
+  | "sub_legendary_yearly"
+  | "crates_3star_2"
+  | "crates_3star_10"
+  | "crates_3star_100";
+
+export type StorePricingConfig = Record<TopUpPackageId, { egp: number; usd: number }>;
+
+export interface StoreSettings {
+  id: number;
+  instapay_link: string;
+  is_store_open: boolean;
+  pricing_config: StorePricingConfig;
+  updated_at?: string;
+}
+
+export type TopUpOrderStatus = "pending" | "approved" | "rejected";
+
+export interface TopUpOrderRecord {
+  id: string;
+  user_id: string;
+  package_id: TopUpPackageId;
+  currency: StoreCurrency;
+  amount: number;
+  instapay_ref: string;
+  receipt_path: string;
+  status: TopUpOrderStatus;
+  rejection_reason: string | null;
+  general_exp_at_order: number;
+  season_track_exp_at_order: number;
+  season_id_at_order: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
+export interface OwnerTopUpOrderRecord extends TopUpOrderRecord {
+  username: string | null;
+  email: string | null;
+  current_general_exp: number;
+  current_season_track_exp: number;
+  current_season_id: string | null;
+  preview_comp_general_exp: number;
+  preview_comp_season_track_exp: number;
+}

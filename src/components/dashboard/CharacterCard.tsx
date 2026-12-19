@@ -28,8 +28,10 @@ import { getBoostAuraStyle, toRoman } from "@/lib/rarity";
 import {
   DAILY_GENERAL_EXP_CAP,
   EXP_PER_LEVEL,
+  getActiveSubscriptionTier,
   getItemCopyCount,
   getSeasonCountdown,
+  getSubscriptionDaysRemaining,
   getTodoStarStatus,
   MAX_LEVEL,
   STUDY_STAR_EXP,
@@ -104,9 +106,13 @@ export function CharacterCard() {
     : 1;
   const boostAura = getBoostAuraStyle(state.general.boost);
 
+  const nowForSub = effectiveNow || state.season.startTimestamp;
+  const activeSubTier = getActiveSubscriptionTier(state, nowForSub);
+  const activeSubDays = getSubscriptionDaysRemaining(state, nowForSub);
+
   const countdown = getSeasonCountdown(
     state.season.startTimestamp,
-    effectiveNow || state.season.startTimestamp
+    nowForSub
   );
 
   const generalPct = Math.min(100, (state.general.exp / EXP_PER_LEVEL) * 100);
@@ -287,6 +293,20 @@ export function CharacterCard() {
               {accountBadges.isFirstTrial && (
                 <span className="platinum-pearl-badge inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide">
                   {t.common.firstTrial}
+                </span>
+              )}
+              {activeSubTier !== "none" && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${
+                    activeSubTier === "legendary"
+                      ? "border-amber-300/70 bg-amber-500/20 text-amber-200"
+                      : activeSubTier === "premium"
+                      ? "border-purple-400/70 bg-purple-500/20 text-purple-200"
+                      : "border-sky-400/60 bg-sky-500/15 text-sky-200"
+                  }`}
+                >
+                  <Zap className="h-3 w-3" />
+                  {t.topUp.activeSubLabel(activeSubTier, activeSubDays)}
                 </span>
               )}
             </div>

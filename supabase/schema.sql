@@ -529,6 +529,7 @@ create table if not exists public.promo_codes (
   star2_crates int not null default 0 check (star2_crates >= 0),
   star3_crates int not null default 0 check (star3_crates >= 0),
   general_exp_units int not null default 0 check (general_exp_units >= 0),
+  standard_sub_days int not null default 0 check (standard_sub_days >= 0),
   starts_at timestamptz,
   expires_at timestamptz,
   max_uses int check (max_uses is null or max_uses > 0),
@@ -539,7 +540,7 @@ create table if not exists public.promo_codes (
   constraint promo_codes_nonempty_code check (length(trim(code)) >= 2),
   constraint promo_codes_uppercase_code check (code = upper(trim(code))),
   constraint promo_codes_has_reward check (
-    star1_crates > 0 or star2_crates > 0 or star3_crates > 0 or general_exp_units > 0
+    star1_crates > 0 or star2_crates > 0 or star3_crates > 0 or general_exp_units > 0 or standard_sub_days > 0
   ),
   constraint promo_codes_valid_window check (
     starts_at is null or expires_at is null or expires_at > starts_at

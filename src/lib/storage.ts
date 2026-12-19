@@ -5,8 +5,15 @@ import type {
   GameState,
   InboxMessage,
   InboxRewardPayload,
+  OwnerTopUpOrderRecord,
   PromoCodeRecord,
   PromoRedeemErrorCode,
+  StoreCurrency,
+  StorePricingConfig,
+  StoreSettings,
+  SubscriptionTier,
+  TopUpOrderRecord,
+  TopUpPackageId,
   UserRole,
 } from "@/types/game";
 import type { StudyHubState } from "@/types/study";
@@ -771,6 +778,7 @@ export interface CreatePromoCodeInput {
   star2Crates: number;
   star3Crates: number;
   generalExpUnits: number;
+  standardSubDays?: number;
   startsAt?: string | null;
   expiresAt?: string | null;
   maxUses?: number | null;
@@ -791,6 +799,7 @@ export async function rpcOwnerCreatePromoCode(
     p_starts_at: input.startsAt ?? null,
     p_expires_at: input.expiresAt ?? null,
     p_max_uses: input.maxUses ?? null,
+    p_standard_sub_days: input.standardSubDays ?? 0,
   });
   if (error) return { record: null, error: error.message };
   return { record: (data as PromoCodeRecord) ?? null };
@@ -818,4 +827,170 @@ export async function rpcOwnerDeletePromoCode(
   });
   if (error) return { ok: false, error: error.message };
   return { ok: true };
+}
+
+// ============================================================================
+// Top-Up Store, Receipt Storage, Orders & Direct Gift RPC Wrappers
+// ============================================================================
+
+export async function fetchStoreSettings(): Promise<{
+  settings: StoreSettings | null;
+  error?: string;
+}> {
+  if (!supabase) return { settings: null, error: "Supabase is not configured." };
+  const { data, error } = await supabase.rpc("get_store_settings");
+  if (error) return { settings: null, error: error.message };
+  return { settings: (data as StoreSettings) ?? null };
+}
+
+export async function uploadTopUpReceipt(
+  userId: string,
+  file: File
+): Promise<{ path: string | null; error?: string }> {
+  if (!supabase) return { path: null, error: "Supabase is not configured." };
+  if (file.size > 5 * 1024 * 1024) {
+    return { path: null, error: "Image must be 5 MB or smaller." };
+  }
+  const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const safeExt = ["jpg", "jpeg", "png", "webp", "heic", "heif"].includes(ext) ? ext : "png";
+  const path = `${userId}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${safeExt}`;
+
+  const { error } = await supabase.storage
+    .from("topup-receipts")
+    .upload(path, file, {
+      contentType: file.type || "image/png",
+      upsert: false,
+    });
+  if (error) return { path: null, error: error.message };
+  return { path };
+}
+
+export async function getSignedReceiptUrl(
+  receiptPath: string
+): Promise<string | null> {
+  if (!supabase || !receiptPath) return null;
+  const { data, error } = await supabase.storage
+    .from("topup-receipts")
+    .createSignedUrl(receiptPath, 300);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+
+export async function rpcSubmitTopUpOrder(input: {
+  packageId: TopUpPackageId;
+  currency: StoreCurrency;
+  instapayRef: string;
+  receiptPath: string;
+  generalExpNow: number;
+  seasonTrackExpNow: number;
+  seasonId: string;
+}): Promise<{ order: TopUpOrderRecord | null; error?: string }> {
+  if (!supabase) return { order: null, error: "Supabase is not configured." };
+  const { data, error } = await supabase.rpc("submit_topup_order", {
+    p_package_id: input.packageId,
+    p_currency: input.currency,
+    p_instapay_ref: input.instapayRef,
+    p_receipt_path: input.receiptPath,
+    p_general_exp_now: input.generalExpNow,
+    p_season_track_exp_now: input.seasonTrackExpNow,
+    p_season_id: input.seasonId,
+  });
+  if (error) return { order: null, error: error.message };
+  return { order: (data as TopUpOrderRecord) ?? null };
+}
+
+export async function rpcGetMyTopUpOrders(): Promise<{
+  orders: TopUpOrderRecord[];
+  error?: string;
+}> {
+  if (!supabase) return { orders: [], error: "Supabase is not configured." };
+  const { data, error } = await supabase.rpc("get_my_topup_orders");
+  if (error) return { orders: [], error: error.message };
+  return { orders: (data as TopUpOrderRecord[]) ?? [] };
+}
+
+export async function rpcOwnerUpdateStoreSettings(
+  instapayLink: string,
+  isStoreOpen: boolean,
+  pricingConfig: StorePricingConfig
+): Promise<{ settings: StoreSettings | null; error?: string }> {
+  if (!supabase) return { settings: null, error: "Supabase is not configured." };
+  const { data, error } = await supabase.rpc("owner_update_store_settings", {
+    p_instapay_link: instapayLink,
+    p_is_store_open: isStoreOpen,
+    p_pricing_config: pricingConfig,
+  });
+  if (error) return { settings: null, error: error.message };
+  return { settings: (data as StoreSettings) ?? null };
+}
+
+export async function rpcOwnerListTopUpOrders(): Promise<{
+  orders: OwnerTopUpOrderRecord[];
+  error?: string;
+}> {
+  if (!supabase) return { orders: [], error: "Supabase is not configured." };
+  const { data, error } = await supabase.rpc("owner_list_topup_orders");
+  if (error) return { orders: [], error: error.message };
+  return { orders: (data as OwnerTopUpOrderRecord[]) ?? [] };
+}
+
+export async function rpcOwnerApproveTopUpOrder(orderId: string): Promise<{
+  ok: boolean;
+  rewardPayload?: InboxRewardPayload;
+  error?: string;
+}> {
+  if (!supabase) return { ok: false, error: "Supabase is not configured." };
+  const { data, error } = await supabase.rpc("owner_approve_topup_order", {
+    p_order_id: orderId,
+  });
+  if (error) return { ok: false, error: error.message };
+  const parsed = data as { ok?: boolean; reward_payload?: InboxRewardPayload } | null;
+  return {
+    ok: Boolean(parsed?.ok),
+    rewardPayload: parsed?.reward_payload ?? {},
+  };
+}
+
+export async function rpcOwnerRejectTopUpOrder(
+  orderId: string,
+  reason: string
+): Promise<{ order: TopUpOrderRecord | null; error?: string }> {
+  if (!supabase) return { order: null, error: "Supabase is not configured." };
+  const { data, error } = await supabase.rpc("owner_reject_topup_order", {
+    p_order_id: orderId,
+    p_reason: reason,
+  });
+  if (error) return { order: null, error: error.message };
+  return { order: (data as TopUpOrderRecord) ?? null };
+}
+
+export async function rpcOwnerSendDirectGift(input: {
+  targetUserId: string;
+  titleEn: string;
+  titleAr: string;
+  bodyEn: string;
+  bodyAr: string;
+  star1Crates: number;
+  star2Crates: number;
+  star3Crates: number;
+  generalExpUnits: number;
+  subTier?: Exclude<SubscriptionTier, "none"> | "none";
+  subDays?: number;
+}): Promise<{ message: InboxMessage | null; error?: string }> {
+  if (!supabase) return { message: null, error: "Supabase is not configured." };
+  const { data, error } = await supabase.rpc("owner_send_direct_gift", {
+    p_target_user_id: input.targetUserId,
+    p_title_en: input.titleEn,
+    p_title_ar: input.titleAr,
+    p_body_en: input.bodyEn,
+    p_body_ar: input.bodyAr,
+    p_star1: input.star1Crates,
+    p_star2: input.star2Crates,
+    p_star3: input.star3Crates,
+    p_general_exp_units: input.generalExpUnits,
+    p_sub_tier: input.subTier && input.subTier !== "none" ? input.subTier : null,
+    p_sub_days: input.subDays ?? 0,
+  });
+  if (error) return { message: null, error: error.message };
+  return { message: (data as InboxMessage) ?? null };
 }

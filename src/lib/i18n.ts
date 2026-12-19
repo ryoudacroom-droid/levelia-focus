@@ -1,4 +1,4 @@
-import type { ExclusiveGroup, Rarity } from "@/types/game";
+import type { ExclusiveGroup, Rarity, SubscriptionTier } from "@/types/game";
 
 export type Language = "en" | "ar";
 
@@ -46,6 +46,8 @@ export interface Translations {
     studyHubShort: string;
     seasonCrates: string;
     seasonCratesShort: string;
+    topUp: string;
+    topUpShort: string;
     leaderboard: string;
     leaderboardShort: string;
     streakHistory: string;
@@ -517,9 +519,17 @@ export interface Translations {
     firstTrialTrioChip: string;
     generalExpChip: (exp: number) => string;
     crateChip: (count: number, star: 1 | 2 | 3) => string;
+    subChip: (tier: SubscriptionTier, days: number) => string;
+    compGeneralChip: (exp: number) => string;
+    compTrackChip: (exp: number) => string;
     claimedToastTitle: string;
     claimedAllToastTitle: (count: number) => string;
-    claimedToastDesc: (crates: number, genExp: number, firstTrial: boolean) => string;
+    claimedToastDesc: (
+      crates: number,
+      genExp: number,
+      firstTrial: boolean,
+      subSummary?: string | null
+    ) => string;
     generalOnlyNote: string;
   };
   redeemCode: {
@@ -544,6 +554,9 @@ export interface Translations {
   };
   ownerPromoCodes: {
     tabRoster: string;
+    tabOrders: string;
+    tabStoreSettings: string;
+    tabDirectGift: string;
     tabPromoCodes: string;
     createTitle: string;
     createSubtitle: string;
@@ -558,6 +571,9 @@ export interface Translations {
     star3Label: string;
     genExpUnitsLabel: string;
     genExpPreview: (totalExp: number) => string;
+    standardSubDaysLabel: string;
+    standardSubOnlyNote: string;
+    standardSubChip: (days: number) => string;
     startsAtLabel: string;
     expiresAtLabel: string;
     maxUsesLabel: string;
@@ -578,6 +594,56 @@ export interface Translations {
     deleteBtn: string;
     confirmDelete: string;
     rewardRequiredErr: string;
+  };
+  topUp: {
+    badge: string;
+    title: string;
+    subtitle: string;
+    activeSubLabel: (tier: SubscriptionTier, daysLeft: number) => string;
+    currencyEgp: string;
+    currencyUsd: string;
+    trustBannerTitle: string;
+    trustBannerBody: string;
+    storeClosedTitle: string;
+    storeClosedBody: string;
+    subsSectionTitle: string;
+    subsSectionSub: string;
+    monthly: string;
+    yearly: string;
+    yearlySavings: string;
+    perMonth: string;
+    perYear: string;
+    oneTime: string;
+    subBenefits: {
+      standard: string[];
+      premium: string[];
+      legendary: string[];
+    };
+    cratesSectionTitle: string;
+    cratesSectionSub: string;
+    buyBtn: string;
+    signInToBuy: string;
+    myOrdersTitle: string;
+    noOrdersYet: string;
+    statusPending: string;
+    statusApproved: string;
+    statusRejected: string;
+    rejectedReasonPrefix: string;
+    openInboxBtn: string;
+    checkoutTitle: string;
+    instapayStep1: string;
+    openInstapayBtn: string;
+    instapayNotSet: string;
+    instapayRefLabel: string;
+    instapayRefPlaceholder: string;
+    receiptLabel: string;
+    receiptHint: string;
+    submitOrderBtn: string;
+    submittingOrder: string;
+    orderSubmittedTitle: string;
+    orderSubmittedDesc: string;
+    loop2Badge: (loop: 1 | 2, level: number, max: number) => string;
+    topUpShortcutBtn: string;
   };
 }
 
@@ -620,6 +686,8 @@ export const I18N: Record<Language, Translations> = {
       studyHubShort: "Study",
       seasonCrates: "Season & Crates",
       seasonCratesShort: "Crates",
+      topUp: "Top-Up Store",
+      topUpShort: "Top-Up",
       leaderboard: "Leaderboard",
       leaderboardShort: "Ranks",
       streakHistory: "Streak History",
@@ -1290,16 +1358,28 @@ export const I18N: Record<Language, Translations> = {
       firstTrialTrioChip: "First Trial Trio",
       generalExpChip: (exp) => `+${exp} General EXP`,
       crateChip: (count, star) => `${count}× ${star}★ Crate`,
+      subChip: (tier, days) => {
+        const label =
+          tier === "legendary"
+            ? "2× Legendary EXP"
+            : tier === "premium"
+            ? "2× Premium EXP"
+            : "2× Standard EXP";
+        return `${label} · ${days}d`;
+      },
+      compGeneralChip: (exp) => `+${exp} Comp General EXP`,
+      compTrackChip: (exp) => `+${exp} Comp Track EXP`,
       claimedToastTitle: "Reward Claimed!",
       claimedAllToastTitle: (count) => `Claimed ${count} Inbox Rewards!`,
-      claimedToastDesc: (crates, genExp, firstTrial) => {
+      claimedToastDesc: (crates, genExp, firstTrial, subSummary) => {
         const parts: string[] = [];
         if (crates > 0) parts.push(`${crates} ${crates === 1 ? "crate" : "crates"}`);
         if (genExp > 0) parts.push(`+${genExp} General EXP (0 Season EXP)`);
+        if (subSummary) parts.push(subSummary);
         if (firstTrial) parts.push("First Trial Trio unlocked!");
         return parts.join(" • ") || "Saved to your account.";
       },
-      generalOnlyNote: "General EXP rewards never affect Weekly Season rankings.",
+      generalOnlyNote: "General EXP & Track compensation never inflate Weekly Season rankings.",
     },
     redeemCode: {
       title: "Redeem Promo Code",
@@ -1323,9 +1403,12 @@ export const I18N: Record<Language, Translations> = {
     },
     ownerPromoCodes: {
       tabRoster: "Player Roster",
+      tabOrders: "Top-Up Orders",
+      tabStoreSettings: "Store Settings",
+      tabDirectGift: "Direct Gift",
       tabPromoCodes: "Promo Codes",
       createTitle: "Create Promo Code",
-      createSubtitle: "Owner-only generator. General EXP units multiply by 10 and credit General Level ONLY.",
+      createSubtitle: "Owner-only generator. General EXP units multiply by 10 (General ONLY) and 2× days strictly grant Standard tier.",
       codeLabel: "Code Name",
       codePlaceholder: "e.g. RAMADAN26",
       titleEnLabel: "Sponsor / Gift Title (EN)",
@@ -1337,6 +1420,9 @@ export const I18N: Record<Language, Translations> = {
       star3Label: "3★ Crates",
       genExpUnitsLabel: "General EXP Units (×10)",
       genExpPreview: (totalExp) => `= +${totalExp} General EXP (0 Season EXP)`,
+      standardSubDaysLabel: "2× Standard EXP (Days)",
+      standardSubOnlyNote: "Promo codes grant Standard 2× ONLY (never Premium or Legendary).",
+      standardSubChip: (days) => `2× Standard · ${days}d`,
       startsAtLabel: "Starts At (Optional)",
       expiresAtLabel: "Expires At (Optional)",
       maxUsesLabel: "Max Uses (Optional)",
@@ -1356,7 +1442,81 @@ export const I18N: Record<Language, Translations> = {
       disableBtn: "Disable",
       deleteBtn: "Delete",
       confirmDelete: "Delete?",
-      rewardRequiredErr: "Please add at least 1 crate or 1 General EXP unit (×10).",
+      rewardRequiredErr: "Please add at least 1 crate, 1 General EXP unit (×10), or 1+ 2× Standard days.",
+    },
+    topUp: {
+      badge: "InstaPay Store",
+      title: "Top-Up & 2× EXP Subscriptions",
+      subtitle: "Unlock faster progression, Loop 2 season crates, or instant 3★ Jackpot Crates — delivered safely to your Rewards Inbox.",
+      activeSubLabel: (tier, daysLeft) => {
+        const name =
+          tier === "legendary"
+            ? "2× Legendary"
+            : tier === "premium"
+            ? "2× Premium"
+            : "2× Standard";
+        return `${name} · ${daysLeft}d left`;
+      },
+      currencyEgp: "EGP ج.م",
+      currencyUsd: "USD $",
+      trustBannerTitle: "Fast Review & Pending-Window EXP Protection",
+      trustBannerBody:
+        "Orders are reviewed daily from 9:00 AM to 10:00 PM (usually within 5–30 minutes) and delivered immediately to your Inbox. Any order placed after 10:00 PM is approved the next morning — and if your package includes 2× EXP, you are automatically compensated with double EXP for everything you earned while waiting.",
+      storeClosedTitle: "Store Temporarily Paused",
+      storeClosedBody: "New purchases are paused right now. Please check back soon — existing subscriptions continue normally.",
+      subsSectionTitle: "2× EXP Subscriptions",
+      subsSectionSub: "2× General EXP (hits 100/day with 50 effort) & 2× Season Crate Track (400/day) while Weekly Leaderboard stays fairly capped at 200/day for everyone.",
+      monthly: "Monthly",
+      yearly: "Yearly",
+      yearlySavings: "SAVE",
+      perMonth: "/ 30 days",
+      perYear: "/ 365 days",
+      oneTime: "one-time",
+      subBenefits: {
+        standard: [
+          "2× General EXP (hits 100/day cap with 50 base effort)",
+          "2× Season Crate Track speed (400/day, Loop 1 Lv. 100 in 2.5 days)",
+          "100 Season Crates max per week",
+          "Weekly Leaderboard stays fair (200/day cap)",
+        ],
+        premium: [
+          "Everything in Standard 2× EXP",
+          "Unlocks Loop 2 Crates: Lv. 1–50 (+50 extra crates)",
+          "150 Season Crates max per week",
+          "Guaranteed 2★ crates at Loop 2 Lv. 25 & Lv. 50",
+        ],
+        legendary: [
+          "Everything in Premium 2× EXP",
+          "Full Loop 2 Crates: Lv. 1–100 (+100 extra crates)",
+          "200 Season Crates max per week",
+          "Guaranteed 2★ at Loop 2 Lv. 25/50/75 & 3★ Jackpot at Lv. 100",
+        ],
+      },
+      cratesSectionTitle: "Instant 3★ Jackpot Crate Packs",
+      cratesSectionSub: "Delivered directly to your Rewards Inbox upon approval.",
+      buyBtn: "Order via InstaPay",
+      signInToBuy: "Please sign in to place a top-up order.",
+      myOrdersTitle: "My Orders",
+      noOrdersYet: "You haven't placed any orders yet.",
+      statusPending: "Pending Review",
+      statusApproved: "Approved",
+      statusRejected: "Rejected",
+      rejectedReasonPrefix: "Reason:",
+      openInboxBtn: "Claim in Inbox",
+      checkoutTitle: "Complete InstaPay Transfer",
+      instapayStep1: "Transfer the exact amount using the InstaPay link below, then enter your InstaPay username/reference and upload a clear receipt screenshot.",
+      openInstapayBtn: "Open InstaPay Payment Link",
+      instapayNotSet: "InstaPay payment link is not configured yet. Please contact the Owner.",
+      instapayRefLabel: "Your InstaPay Handle or Reference #",
+      instapayRefPlaceholder: "e.g. username@instapay or #123456",
+      receiptLabel: "Transfer Receipt Screenshot (max 5 MB)",
+      receiptHint: "Click to upload PNG, JPG, or WebP screenshot",
+      submitOrderBtn: "Submit Order",
+      submittingOrder: "Uploading...",
+      orderSubmittedTitle: "Order Submitted!",
+      orderSubmittedDesc: "We'll review your receipt shortly and deliver your reward to your Inbox.",
+      loop2Badge: (loop, level, max) => `Loop ${loop} · Lv. ${level}/${max}`,
+      topUpShortcutBtn: "Top-Up",
     },
   },
   ar: {
@@ -1397,6 +1557,8 @@ export const I18N: Record<Language, Translations> = {
       studyHubShort: "الدراسة",
       seasonCrates: "الموسم والصناديق",
       seasonCratesShort: "الصناديق",
+      topUp: "الشحن",
+      topUpShort: "الشحن",
       leaderboard: "المتصدرين",
       leaderboardShort: "الترتيب",
       streakHistory: "سجل الستريك",
@@ -2055,16 +2217,28 @@ export const I18N: Record<Language, Translations> = {
       firstTrialTrioChip: "First Trial Trio",
       generalExpChip: (exp) => `+${exp} General EXP`,
       crateChip: (count, star) => `${count}× صندوق ${star}★`,
+      subChip: (tier, days) => {
+        const label =
+          tier === "legendary"
+            ? "باقة 2× الأسطورية"
+            : tier === "premium"
+            ? "باقة 2× المميزة"
+            : "باقة 2× العادية";
+        return `${label} · ${days} ${days === 1 ? "يوم" : "أيام"}`;
+      },
+      compGeneralChip: (exp) => `+${exp} تعويض General EXP`,
+      compTrackChip: (exp) => `+${exp} تعويض Track EXP`,
       claimedToastTitle: "تم استلام المكافأة!",
       claimedAllToastTitle: (count) => `تم استلام ${count} مكافآت من الرسائل!`,
-      claimedToastDesc: (crates, genExp, firstTrial) => {
+      claimedToastDesc: (crates, genExp, firstTrial, subSummary) => {
         const parts: string[] = [];
         if (crates > 0) parts.push(`${crates} صناديق`);
         if (genExp > 0) parts.push(`+${genExp} General EXP (0 Season EXP)`);
+        if (subSummary) parts.push(subSummary);
         if (firstTrial) parts.push("تم فتح طقم First Trial Trio!");
         return parts.join(" • ") || "تم الحفظ في حسابك.";
       },
-      generalOnlyNote: "خبرة General EXP من المكافآت لا تؤثر على الترتيب الأسبوعي.",
+      generalOnlyNote: "خبرة General EXP وتعويضات الصناديق لا تؤثر على الترتيب الأسبوعي.",
     },
     redeemCode: {
       title: "تفعيل كود",
@@ -2088,9 +2262,12 @@ export const I18N: Record<Language, Translations> = {
     },
     ownerPromoCodes: {
       tabRoster: "قائمة اللاعبين",
+      tabOrders: "طلبات الشحن",
+      tabStoreSettings: "إعدادات المتجر",
+      tabDirectGift: "هدية مباشرة",
       tabPromoCodes: "إدارة الأكواد",
       createTitle: "إنشاء كود هدية جديد",
-      createSubtitle: "خاص بالمالك فقط. كل وحدة General EXP تساوي 10 وتُضاف للمستوى العام فقط.",
+      createSubtitle: "خاص بالمالك فقط. كل وحدة General EXP تساوي 10 للمستوى العام فقط، وأيام 2× تمنح الباقة العادية (Standard) حصراً.",
       codeLabel: "اسم الكود",
       codePlaceholder: "مثال: RAMADAN26",
       titleEnLabel: "عنوان الراعي / الهدية (EN)",
@@ -2102,6 +2279,9 @@ export const I18N: Record<Language, Translations> = {
       star3Label: "صناديق 3★",
       genExpUnitsLabel: "وحدات General EXP (×10)",
       genExpPreview: (totalExp) => `= +${totalExp} General EXP (0 Season EXP)`,
+      standardSubDaysLabel: "باقة 2× العادية (بالأيام)",
+      standardSubOnlyNote: "الأكواد تدعم باقة Standard 2× فقط (بدون Premium أو Legendary).",
+      standardSubChip: (days) => `2× Standard · ${days}d`,
       startsAtLabel: "يبدأ في (اختياري)",
       expiresAtLabel: "ينتهي في (اختياري)",
       maxUsesLabel: "الحد الأقصى للاستخدام (اختياري)",
@@ -2121,7 +2301,81 @@ export const I18N: Record<Language, Translations> = {
       disableBtn: "تعطيل",
       deleteBtn: "حذف",
       confirmDelete: "تأكيد؟",
-      rewardRequiredErr: "أضف صندوقاً واحداً أو وحدة General EXP (×10) على الأقل.",
+      rewardRequiredErr: "أضف صندوقاً أو وحدة General EXP (×10) أو أيام باقة 2× العادية على الأقل.",
+    },
+    topUp: {
+      badge: "متجر InstaPay",
+      title: "الشحن وباقات 2× EXP",
+      subtitle: "سرّع تقدمك وافتح صناديق الدورة الثانية (Loop 2) أو صناديق 3★ جاكبوت — تصل فوراً إلى صندوق الرسائل بعد الموافقة.",
+      activeSubLabel: (tier, daysLeft) => {
+        const name =
+          tier === "legendary"
+            ? "2× الأسطورية"
+            : tier === "premium"
+            ? "2× المميزة"
+            : "2× العادية";
+        return `${name} · متبقي ${daysLeft} يوم`;
+      },
+      currencyEgp: "EGP ج.م",
+      currencyUsd: "USD $",
+      trustBannerTitle: "مراجعة سريعة وحماية تعويض فترة الانتظار",
+      trustBannerBody:
+        "تتم مراجعة الطلبات يومياً من 9 صباحاً حتى 10 مساءً (غالباً خلال 5–30 دقيقة)، وتصل الباقة فوراً في الرسائل. أي طلب بعد 10 مساءً يُقبل صباح اليوم التالي — وإذا كانت باقتك تتضمن 2× EXP، يتم تعويضك تلقائياً بضعف كل الـ EXP الذي اكتسبته أثناء فترة الانتظار.",
+      storeClosedTitle: "المتجر متوقف مؤقتاً",
+      storeClosedBody: "تم إيقاف استقبال الطلبات الجديدة مؤقتاً. ستستمر الباقات المفعّلة حالياً بشكل طبيعي.",
+      subsSectionTitle: "باقات 2× EXP",
+      subsSectionSub: "ضعف General EXP (100/يوم بمجهود 50) وضعف مسار صناديق الموسم (400/يوم) مع بقاء لوحة المتصدرين الأسبوعية عادلة بحد 200/يوم للجميع.",
+      monthly: "شهري",
+      yearly: "سنوي",
+      yearlySavings: "وفّر",
+      perMonth: "/ 30 يوم",
+      perYear: "/ 365 يوم",
+      oneTime: "دفعة واحدة",
+      subBenefits: {
+        standard: [
+          "2× General EXP (تصل لحد 100/يوم بمجهود 50)",
+          "سرعة مضاعفة لمسار الصناديق (400/يوم — تصل لـ Lv. 100 خلال 2.5 يوم)",
+          "100 صندوق أسبوعياً كحد أقصى",
+          "لوحة المتصدرين الأسبوعية تبقى عادلة (حد 200/يوم للجميع)",
+        ],
+        premium: [
+          "كل مميزات باقة Standard 2× EXP",
+          "تفتح صناديق Loop 2: من Lv. 1 إلى Lv. 50 (+50 صندوق إضافي)",
+          "150 صندوق أسبوعياً كحد أقصى",
+          "صناديق 2★ مضمونة عند Loop 2 Lv. 25 و Lv. 50",
+        ],
+        legendary: [
+          "كل مميزات باقة Premium 2× EXP",
+          "كامل صناديق Loop 2: من Lv. 1 إلى Lv. 100 (+100 صندوق إضافي)",
+          "200 صندوق أسبوعياً كحد أقصى",
+          "صناديق 2★ مضمونة عند Loop 2 Lv. 25/50/75 وصندوق 3★ جاكبوت عند Lv. 100",
+        ],
+      },
+      cratesSectionTitle: "باقات صناديق 3★ جاكبوت الفورية",
+      cratesSectionSub: "تُرسل مباشرة إلى صندوق الرسائل فور الموافقة على الطلب.",
+      buyBtn: "اطلب عبر InstaPay",
+      signInToBuy: "يرجى تسجيل الدخول أولاً لإتمام طلب الشحن.",
+      myOrdersTitle: "طلباتي",
+      noOrdersYet: "لا توجد طلبات شحن حتى الآن.",
+      statusPending: "قيد المراجعة",
+      statusApproved: "تمت الموافقة",
+      statusRejected: "مرفوض",
+      rejectedReasonPrefix: "السبب:",
+      openInboxBtn: "استلم من الرسائل",
+      checkoutTitle: "إتمام التحويل عبر InstaPay",
+      instapayStep1: "حوّل المبلغ المطلوب عبر رابط InstaPay أدناه، ثم أدخل حسابك أو رقم العملية وارفع صورة واضحة للإيصال.",
+      openInstapayBtn: "فتح رابط الدفع InstaPay",
+      instapayNotSet: "لم يتم تعيين رابط InstaPay بعد. يرجى التواصل مع مالك الموقع.",
+      instapayRefLabel: "حساب InstaPay أو رقم العملية",
+      instapayRefPlaceholder: "مثال: username@instapay أو #123456",
+      receiptLabel: "صورة إيصال التحويل (الحد الأقصى 5MB)",
+      receiptHint: "اضغط لرفع صورة PNG أو JPG أو WebP",
+      submitOrderBtn: "إرسال الطلب",
+      submittingOrder: "جاري الرفع...",
+      orderSubmittedTitle: "تم إرسال الطلب بنجاح!",
+      orderSubmittedDesc: "سيتم مراجعة الإيصال وإرسال مكافأتك إلى صندوق الرسائل.",
+      loop2Badge: (loop, level, max) => `Loop ${loop} · Lv. ${level}/${max}`,
+      topUpShortcutBtn: "الشحن",
     },
   },
 };

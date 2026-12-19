@@ -815,6 +815,11 @@ export function OnboardingGuideModal({
                       ? "النسخ: 1★ (نسخة واحدة) • 2★ (C7 / R4 / E2 / L1) • 3★ (C30 / R18 / E9 / L4) مع حماية Anti-Max تُعيد توزيع نسب C/R/E الممتلئة بالتساوي وتحمي Legendary (E9 ← R18 ← C30 ← +40 General EXP)."
                       : "Copies: 1★ (1 copy) · 2★ (C7 / R4 / E2 / L1) · 3★ (C30 / R18 / E9 / L4) with Anti-Max equal redistribution across eligible rarities & maxed Legendary cascade (E9 → R18 → C30 → +40 Gen EXP)."}
                   </p>
+                  <p className="mt-1.5 text-[11px] text-purple-200/90">
+                    {isAr
+                      ? "باقات 2× EXP (الشحن): تمنح ضعف General EXP و400/يوم لمسار الصناديق وتفتح صناديق Loop 2 (Standard: 100 • Premium: 150 • Legendary: 200)، بينما تبقى لوحة المتصدرين الأسبوعية عادلة بحد 200/يوم للجميع."
+                      : "2× EXP Subscriptions (Top-Up): 2× General EXP & 400/day Crate Track + Loop 2 crates (Standard: 100 · Premium: 150 · Legendary: 200), while Weekly Leaderboards stay fairly capped at 200/day for everyone."}
+                  </p>
                 </div>
               </div>
 

@@ -212,12 +212,33 @@ export function InboxProvider({ children }: { children: ReactNode }) {
       }
 
       const ti = tRef.current.inbox;
+      const subSummary =
+        applied.subscriptionGranted && applied.subscriptionGranted.tier !== "none"
+          ? (() => {
+              const grantList = [
+                ...(res.rewardPayload.subscriptionGrant
+                  ? [res.rewardPayload.subscriptionGrant]
+                  : []),
+                ...(Array.isArray(res.rewardPayload.subscriptionGrants)
+                  ? res.rewardPayload.subscriptionGrants
+                  : []),
+              ];
+              const totalDays = grantList.reduce(
+                (acc, g) => acc + Math.max(0, g.days || 0),
+                0
+              );
+              return totalDays > 0
+                ? ti.subChip(applied.subscriptionGranted.tier, totalDays)
+                : null;
+            })()
+          : null;
       pushToast({
         title: ti.claimedToastTitle,
         description: ti.claimedToastDesc(
           applied.cratesAdded,
           applied.generalExpGranted,
-          Boolean(res.grantedFirstTrial || applied.grantsFirstTrial)
+          Boolean(res.grantedFirstTrial || applied.grantsFirstTrial),
+          subSummary
         ),
         tone: "crate",
       });
@@ -277,12 +298,33 @@ export function InboxProvider({ children }: { children: ReactNode }) {
     }
 
     const ti = tRef.current.inbox;
+    const subSummary =
+      applied.subscriptionGranted && applied.subscriptionGranted.tier !== "none"
+        ? (() => {
+            const grantList = [
+              ...(res.rewardPayload.subscriptionGrant
+                ? [res.rewardPayload.subscriptionGrant]
+                : []),
+              ...(Array.isArray(res.rewardPayload.subscriptionGrants)
+                ? res.rewardPayload.subscriptionGrants
+                : []),
+            ];
+            const totalDays = grantList.reduce(
+              (acc, g) => acc + Math.max(0, g.days || 0),
+              0
+            );
+            return totalDays > 0
+              ? ti.subChip(applied.subscriptionGranted.tier, totalDays)
+              : null;
+          })()
+        : null;
     pushToast({
       title: ti.claimedAllToastTitle(res.claimedCount),
       description: ti.claimedToastDesc(
         applied.cratesAdded,
         applied.generalExpGranted,
-        Boolean(res.grantedFirstTrial || applied.grantsFirstTrial)
+        Boolean(res.grantedFirstTrial || applied.grantsFirstTrial),
+        subSummary
       ),
       tone: "level",
     });

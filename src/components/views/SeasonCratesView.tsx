@@ -16,6 +16,7 @@ import {
   Shield,
   ShieldCheck,
   Sparkles,
+  Store,
   Tag,
   Ticket,
   Trophy,
@@ -44,9 +45,12 @@ import {
 } from "@/lib/rarity";
 import {
   EXP_PER_LEVEL,
+  getActiveSubscriptionTier,
   getCosmeticEvolutionProgress,
   getItemCopyCount,
   getSeasonCountdown,
+  getSeasonTrackInfo,
+  getSubscriptionDaysRemaining,
   MAX_ITEM_STACK,
   MAX_LEVEL,
   normalizeCrateType,
@@ -56,7 +60,7 @@ import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useInbox } from "@/store/useInboxStore";
 import { useLanguage } from "@/store/useLanguageStore";
-import type { CrateDropResult, ExclusiveGroup, ItemSlot } from "@/types/game";
+import type { CrateDropResult, ExclusiveGroup, ItemSlot, NavView } from "@/types/game";
 
 const MILESTONE_TRACK = [
   { level: 1, tier: 1 as const, badge: "1★" },
@@ -82,7 +86,11 @@ function getTrioIcon(group: ExclusiveGroup) {
   return Trophy;
 }
 
-export function SeasonCratesView() {
+export function SeasonCratesView({
+  onNavigate,
+}: {
+  onNavigate?: (view: NavView) => void;
+} = {}) {
   const {
     state,
     effectiveNow,
@@ -150,9 +158,14 @@ export function SeasonCratesView() {
     };
   }, []);
 
+  const nowForSub = effectiveNow || state.season.startTimestamp;
+  const activeSubTier = getActiveSubscriptionTier(state, nowForSub);
+  const activeSubDays = getSubscriptionDaysRemaining(state, nowForSub);
+  const trackInfo = getSeasonTrackInfo(state, nowForSub);
+
   const countdown = getSeasonCountdown(
     state.season.startTimestamp,
-    effectiveNow || state.season.startTimestamp
+    nowForSub
   );
   const seasonOverallPct = Math.min(
     100,
@@ -250,10 +263,40 @@ export function SeasonCratesView() {
 
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-400/40 bg-purple-500/15 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-purple-200">
-              <Zap className="h-3.5 w-3.5" />
-              {t.seasonCrates.seasonBadge(state.season.number)}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-400/40 bg-purple-500/15 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-purple-200">
+                <Zap className="h-3.5 w-3.5" />
+                {t.seasonCrates.seasonBadge(state.season.number)}
+              </span>
+              {activeSubTier !== "none" && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 font-mono text-[10px] font-bold text-amber-200">
+                  <Sparkles className="h-3 w-3" />
+                  {t.topUp.activeSubLabel(activeSubTier, activeSubDays)}
+                </span>
+              )}
+              {trackInfo.maxLoop2Level > 0 && (
+                <span
+                  dir="ltr"
+                  className="rounded-full border border-sky-400/45 bg-sky-500/15 px-2.5 py-1 font-mono text-[10px] font-bold text-sky-200"
+                >
+                  {t.topUp.loop2Badge(
+                    trackInfo.loop,
+                    trackInfo.level,
+                    trackInfo.loop === 2 ? trackInfo.maxLoop2Level : MAX_LEVEL
+                  )}
+                </span>
+              )}
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate("top-up")}
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-bold text-emerald-200 transition hover:bg-emerald-500/25"
+                >
+                  <Store className="h-3 w-3" />
+                  {t.topUp.topUpShortcutBtn}
+                </button>
+              )}
+            </div>
             <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-slate-100 sm:text-3xl">
               {t.seasonCrates.title}
             </h1>

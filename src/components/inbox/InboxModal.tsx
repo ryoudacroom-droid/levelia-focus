@@ -125,6 +125,40 @@ export function InboxModal() {
         Icon: Zap,
       });
     }
+    if ((p.compensationGeneralExp ?? 0) > 0) {
+      chips.push({
+        key: "comp-gen",
+        label: ti.compGeneralChip(p.compensationGeneralExp!),
+        cls: "border-teal-400/55 bg-teal-500/15 text-teal-200",
+        Icon: Zap,
+      });
+    }
+    if ((p.compensationSeasonTrackExp ?? 0) > 0) {
+      chips.push({
+        key: "comp-track",
+        label: ti.compTrackChip(p.compensationSeasonTrackExp!),
+        cls: "border-sky-400/55 bg-sky-500/15 text-sky-200",
+        Icon: Sparkles,
+      });
+    }
+    const subGrants = [
+      ...(p.subscriptionGrant ? [p.subscriptionGrant] : []),
+      ...(Array.isArray(p.subscriptionGrants) ? p.subscriptionGrants : []),
+    ];
+    subGrants.forEach((sg, idx) => {
+      if (!sg.tier || sg.days <= 0) return;
+      chips.push({
+        key: `sub-${idx}`,
+        label: ti.subChip(sg.tier, sg.days),
+        cls:
+          sg.tier === "legendary"
+            ? "border-amber-300/75 bg-amber-500/20 text-amber-100"
+            : sg.tier === "premium"
+            ? "border-purple-400/70 bg-purple-500/20 text-purple-100"
+            : "border-sky-400/65 bg-sky-500/15 text-sky-100",
+        Icon: Zap,
+      });
+    });
     if (
       Array.isArray(p.unlockCosmeticIds) &&
       p.unlockCosmeticIds.includes("ex-first-trial-title")

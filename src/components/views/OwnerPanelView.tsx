@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Award,
+  CreditCard,
   Crown,
+  Gift,
   Loader2,
   Megaphone,
   Minus,
@@ -13,11 +15,15 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Store,
   Ticket,
   Trophy,
   User,
 } from "lucide-react";
+import { OwnerDirectGiftSection } from "@/components/views/OwnerDirectGiftSection";
 import { OwnerPromoCodesSection } from "@/components/views/OwnerPromoCodesSection";
+import { OwnerStoreSettingsSection } from "@/components/views/OwnerStoreSettingsSection";
+import { OwnerTopUpOrdersSection } from "@/components/views/OwnerTopUpOrdersSection";
 import { formatTop3CountLabel, getTop3TierInfo } from "@/lib/items-catalog";
 import {
   fetchAllProfilesForOwner,
@@ -52,7 +58,10 @@ export function OwnerPanelView() {
   const [confirmResetId, setConfirmResetId] = useState<string | null>(null);
   const [firstTrialOpen, setFirstTrialOpen] = useState<boolean>(true);
   const [togglingFirstTrial, setTogglingFirstTrial] = useState(false);
-  const [ownerTab, setOwnerTab] = useState<"roster" | "promo">("roster");
+  const [ownerTab, setOwnerTab] = useState<
+    "roster" | "orders" | "store" | "gift" | "promo"
+  >("roster");
+  const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
 
   const currentSeasonId = useMemo(() => getCurrentWeekSeasonId(), []);
   const currentSeasonAlreadyAwarded = awardedSeasons.some(
@@ -303,11 +312,11 @@ export function OwnerPanelView() {
       </section>
 
       {/* Owner Panel Tab Switcher */}
-      <div className="inline-flex rounded-xl border border-slate-700/80 bg-slate-950/75 p-1">
+      <div className="flex flex-wrap gap-1 rounded-xl border border-slate-700/80 bg-slate-950/75 p-1">
         <button
           type="button"
           onClick={() => setOwnerTab("roster")}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition ${
+          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
             ownerTab === "roster"
               ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
               : "text-slate-400 hover:text-slate-200"
@@ -318,8 +327,49 @@ export function OwnerPanelView() {
         </button>
         <button
           type="button"
+          onClick={() => setOwnerTab("orders")}
+          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+            ownerTab === "orders"
+              ? "bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/50"
+              : "text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          <CreditCard className="h-3.5 w-3.5" />
+          {t.ownerPromoCodes.tabOrders}
+          {pendingOrdersCount > 0 && (
+            <span className="rounded-full bg-amber-400 px-1.5 py-px font-mono text-[9px] font-extrabold text-slate-950">
+              {pendingOrdersCount}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setOwnerTab("store")}
+          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+            ownerTab === "store"
+              ? "bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/50"
+              : "text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          <Store className="h-3.5 w-3.5" />
+          {t.ownerPromoCodes.tabStoreSettings}
+        </button>
+        <button
+          type="button"
+          onClick={() => setOwnerTab("gift")}
+          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+            ownerTab === "gift"
+              ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/50"
+              : "text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          <Gift className="h-3.5 w-3.5" />
+          {t.ownerPromoCodes.tabDirectGift}
+        </button>
+        <button
+          type="button"
           onClick={() => setOwnerTab("promo")}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition ${
+          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
             ownerTab === "promo"
               ? "bg-purple-500/20 text-purple-200 ring-1 ring-purple-400/50"
               : "text-slate-400 hover:text-slate-200"
@@ -330,7 +380,13 @@ export function OwnerPanelView() {
         </button>
       </div>
 
-      {ownerTab === "promo" ? (
+      {ownerTab === "orders" ? (
+        <OwnerTopUpOrdersSection onPendingCountChange={setPendingOrdersCount} />
+      ) : ownerTab === "store" ? (
+        <OwnerStoreSettingsSection />
+      ) : ownerTab === "gift" ? (
+        <OwnerDirectGiftSection profiles={profiles} />
+      ) : ownerTab === "promo" ? (
         <OwnerPromoCodesSection />
       ) : (
         <>

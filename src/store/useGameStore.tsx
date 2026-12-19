@@ -41,6 +41,7 @@ import type {
   GameState,
   InboxRewardPayload,
   ItemSlot,
+  SubscriptionState,
   TaskPriority,
   ToastMessage,
 } from "@/types/game";
@@ -82,6 +83,8 @@ interface GameContextValue {
     boostsGained: number;
     cosmeticsUnlocked: string[];
     grantsFirstTrial: boolean;
+    subscriptionGranted: SubscriptionState | null;
+    seasonTrackCompCrates: number;
   };
 }
 
