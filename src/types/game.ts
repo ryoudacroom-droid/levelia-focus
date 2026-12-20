@@ -207,6 +207,7 @@ export interface GameState {
     frameId: string | null;
     nameColorId: string | null;
   };
+  avatar?: AvatarState;
   dev: {
     simulatedDayOffset: number;
   };
@@ -413,6 +414,14 @@ export interface LiveLeaderboardCaller {
   user_id: string;
   rank: number;
   score: number;
+}
+
+export interface AvatarState {
+  selectedId: string | null;
+  hasPickedInitial: boolean;
+  lastChangedAt: number | null;
+  ownedIds: string[];
+  lowPowerMode?: boolean;
 }
 
 export interface LiveLeaderboardResponse<TEntry = Record<string, unknown>> {

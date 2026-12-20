@@ -11,6 +11,10 @@ import {
   type ReactNode,
 } from "react";
 import {
+  selectAvatarState,
+  toggleAvatarLowPowerState,
+} from "@/lib/avatars";
+import {
   applyInboxRewardPayload,
   applyStudyHubStars,
   carryOverYesterdayTasksState,
@@ -85,6 +89,12 @@ interface GameContextValue {
   openSingleCrate: (crateId?: string) => CrateDropResult | null;
   openAllUnopenedCrates: () => CrateDropResult[];
   equipCosmetic: (itemId: string | null, slot: ItemSlot) => void;
+  selectAvatar: (avatarId: string) => {
+    ok: boolean;
+    reason?: string;
+    remainingMs?: number;
+  };
+  toggleAvatarLowPower: () => void;
   applyInboxReward: (payload: InboxRewardPayload) => {
     state: GameState;
     cratesAdded: number;
@@ -633,6 +643,30 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [accountBadges, commit]
   );
 
+  const selectAvatar = useCallback(
+    (avatarId: string) => {
+      const now = Date.now();
+      const preview = selectAvatarState(stateRef.current, avatarId, now);
+      if (!preview.ok) {
+        return {
+          ok: false,
+          reason: preview.reason,
+          remainingMs: preview.remainingMs,
+        };
+      }
+      commit((prev) => {
+        const res = selectAvatarState(prev, avatarId, now);
+        return res.ok ? res.state : prev;
+      });
+      return { ok: true };
+    },
+    [commit]
+  );
+
+  const toggleAvatarLowPower = useCallback(() => {
+    commit((prev) => toggleAvatarLowPowerState(prev));
+  }, [commit]);
+
   const applyInboxReward = useCallback((payload: InboxRewardPayload) => {
     const now = Date.now();
     const base = stateRef.current;
@@ -680,6 +714,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openSingleCrate,
       openAllUnopenedCrates,
       equipCosmetic,
+      selectAvatar,
+      toggleAvatarLowPower,
       applyInboxReward,
     }),
     [
@@ -706,6 +742,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openSingleCrate,
       openAllUnopenedCrates,
       equipCosmetic,
+      selectAvatar,
+      toggleAvatarLowPower,
       applyInboxReward,
     ]
   );

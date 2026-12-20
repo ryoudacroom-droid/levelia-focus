@@ -769,6 +769,66 @@ const todayKey = formatDateKey(t0);
   console.log("Scenario 11 passed: carry-over copied 2 unfinished tasks with 0 EXP/streak, kept archive intact, deduplicated, and synced cleanly");
 }
 
+const {
+  AVATAR_CATALOG,
+  AVATAR_SWITCH_COOLDOWN_MS,
+  selectAvatarState,
+} = require(path.join(outDir, "lib", "avatars.js"));
+
+// Scenario 12: 3D Avatar initial free pick, 7-day switch cooldown, and cross-device sync merge
+{
+  assert.equal(AVATAR_CATALOG.length, 6, "Must have 6 starter avatars (3 male + 3 female)");
+  assert.equal(AVATAR_CATALOG.filter((a) => a.gender === "male").length, 3);
+  assert.equal(AVATAR_CATALOG.filter((a) => a.gender === "female").length, 3);
+
+  let g = createInitialGameState(t0);
+  // 1. Initial pick is FREE with NO cooldown
+  const firstPick = selectAvatarState(g, "female_scholar", t0);
+  assert.equal(firstPick.ok, true);
+  assert.equal(firstPick.state.avatar.selectedId, "female_scholar");
+  assert.equal(firstPick.state.avatar.hasPickedInitial, true);
+  assert.equal(firstPick.state.avatar.lastChangedAt, null);
+
+  // 2. First switch after initial pick works and starts 7-day cooldown
+  const tSwitch1 = t0 + 10_000;
+  const switch1 = selectAvatarState(firstPick.state, "male_guardian", tSwitch1);
+  assert.equal(switch1.ok, true);
+  assert.equal(switch1.state.avatar.selectedId, "male_guardian");
+  assert.equal(switch1.state.avatar.lastChangedAt, tSwitch1);
+
+  // 3. Attempting another switch 2 days later is blocked by 7-day cooldown
+  const blocked = selectAvatarState(switch1.state, "female_sage", tSwitch1 + 2 * 86_400_000);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.reason, "COOLDOWN");
+  assert.ok(blocked.remainingMs > 0);
+
+  // 4. Switching after 7 days succeeds
+  const afterCooldown = selectAvatarState(
+    switch1.state,
+    "female_sage",
+    tSwitch1 + AVATAR_SWITCH_COOLDOWN_MS + 1000
+  );
+  assert.equal(afterCooldown.ok, true);
+  assert.equal(afterCooldown.state.avatar.selectedId, "female_sage");
+
+  // 5. Cross-device merge unions ownedIds and keeps max lastChangedAt (no cooldown bypass)
+  const devA = {
+    ...switch1.state,
+    avatar: { ...switch1.state.avatar, ownedIds: ["shop_a"], lowPowerMode: true },
+  };
+  const devB = {
+    ...firstPick.state,
+    avatar: { ...firstPick.state.avatar, ownedIds: ["event_b"], lowPowerMode: false },
+  };
+  const merged = mergeGameStates(devA, devB, tSwitch1 + 5000);
+  assert.deepEqual(merged.avatar.ownedIds, ["event_b", "shop_a"]);
+  assert.equal(merged.avatar.lastChangedAt, tSwitch1);
+  assert.equal(merged.avatar.selectedId, "male_guardian");
+  assert.equal(merged.avatar.lowPowerMode, true, "Per-device lowPowerMode stays local");
+
+  console.log("Scenario 12 passed: 6 starter avatars, free initial pick, 7-day cooldown, and avatar sync merge verified");
+}
+
 console.log("ALL SYNC SIMULATIONS PASSED");
 } finally {
   fs.rmSync(outDir, { recursive: true, force: true });

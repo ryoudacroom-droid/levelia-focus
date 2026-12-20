@@ -684,6 +684,30 @@ export interface Translations {
     loop2Badge: (loop: 1 | 2, level: number, max: number) => string;
     topUpShortcutBtn: string;
   };
+  avatar: {
+    changeBtn: string;
+    pause3d: string;
+    resume3d: string;
+    modalTitle: string;
+    modalSubtitle: string;
+    filterAll: string;
+    filterMale: string;
+    filterFemale: string;
+    freeFirstPick: string;
+    cooldownActive: (time: string) => string;
+    weeklySwitchReady: string;
+    selectedBadge: string;
+    lockedBadge: string;
+    confirmBtn: string;
+    confirmFreeBtn: string;
+    dragHint: string;
+    auraTierLabel: (boost: number) => string;
+    comingSoonBanner: string;
+    switchedToastTitle: string;
+    switchedToastDesc: (name: string) => string;
+    cooldownToastTitle: string;
+    cooldownToastDesc: (time: string) => string;
+  };
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -1605,6 +1629,42 @@ export const I18N: Record<Language, Translations> = {
       loop2Badge: (loop, level, max) => `Loop ${loop} · Lv. ${level}/${max}`,
       topUpShortcutBtn: "Top-Up",
     },
+    avatar: {
+      changeBtn: "Change Avatar",
+      pause3d: "Power Saver",
+      resume3d: "Enable 3D",
+      modalTitle: "Choose Your 3D Character",
+      modalSubtitle:
+        "Faceless low-poly RPG avatars. Auras unlock exclusively through Character Boosts.",
+      filterAll: "All (6)",
+      filterMale: "Male (3)",
+      filterFemale: "Female · Modest (3)",
+      freeFirstPick: "First pick is FREE (no cooldown)",
+      cooldownActive: (time) => `Next switch available in ${time}`,
+      weeklySwitchReady: "Weekly switch ready (1 per 7 days)",
+      selectedBadge: "Equipped",
+      lockedBadge: "Locked",
+      confirmBtn: "Switch Character",
+      confirmFreeBtn: "Confirm First Character",
+      dragHint: "Drag to rotate 360°",
+      auraTierLabel: (boost) =>
+        boost >= 4
+          ? `Celestial Aura · Boost ${boost}`
+          : boost === 3
+          ? "Golden-Indigo Aura · Boost III"
+          : boost === 2
+          ? "Dual Crystal Aura · Boost II"
+          : boost === 1
+          ? "Cyan Ring Aura · Boost I"
+          : "Base Pedestal · Reach Boost I for Aura",
+      comingSoonBanner:
+        "More shop & event cartoon 3D characters coming soon!",
+      switchedToastTitle: "Character Updated",
+      switchedToastDesc: (name) => `Now representing ${name}.`,
+      cooldownToastTitle: "Weekly Cooldown Active",
+      cooldownToastDesc: (time) =>
+        `You can switch characters again in ${time}.`,
+    },
   },
   ar: {
     common: {
@@ -2513,6 +2573,41 @@ export const I18N: Record<Language, Translations> = {
       orderSubmittedDesc: "سيتم مراجعة الإيصال وإرسال مكافأتك إلى صندوق الرسائل.",
       loop2Badge: (loop, level, max) => `Loop ${loop} · Lv. ${level}/${max}`,
       topUpShortcutBtn: "الشحن",
+    },
+    avatar: {
+      changeBtn: "تغيير الشخصية",
+      pause3d: "توفير الطاقة",
+      resume3d: "تشغيل 3D",
+      modalTitle: "اختر شخصيتك ثلاثية الأبعاد",
+      modalSubtitle:
+        "شخصيات Low-Poly بدون ملامح وجه. الهالات تُفتح حصرياً عبر Character Boost.",
+      filterAll: "الكل (6)",
+      filterMale: "ذكور (3)",
+      filterFemale: "إناث محجبات (3)",
+      freeFirstPick: "الاختيار الأول مجاني بدون فترة انتظار",
+      cooldownActive: (time) => `التبديل القادم متاح بعد ${time}`,
+      weeklySwitchReady: "التبديل الأسبوعي متاح (مرة كل 7 أيام)",
+      selectedBadge: "مختارة",
+      lockedBadge: "مغلقة",
+      confirmBtn: "تبديل الشخصية",
+      confirmFreeBtn: "تأكيد الشخصية الأولى",
+      dragHint: "اسحب للتدوير 360°",
+      auraTierLabel: (boost) =>
+        boost >= 4
+          ? `الهالة السماوية · بوست ${boost}`
+          : boost === 3
+          ? "الهالة الذهبية النيلية · بوست III"
+          : boost === 2
+          ? "هالة البلورات المزدوجة · بوست II"
+          : boost === 1
+          ? "هالة الحلقة السماوية · بوست I"
+          : "القاعدة الأساسية · افتح الهالة عند Boost I",
+      comingSoonBanner:
+        "المزيد من شخصيات 3D الخاصة بالمتجر والفعاليات قريباً!",
+      switchedToastTitle: "تم تحديث الشخصية",
+      switchedToastDesc: (name) => `تم اختيار ${name} بنجاح.`,
+      cooldownToastTitle: "فترة الانتظار الأسبوعية نشطة",
+      cooldownToastDesc: (time) => `يمكنك تبديل شخصيتك مجدداً بعد ${time}.`,
     },
   },
 };

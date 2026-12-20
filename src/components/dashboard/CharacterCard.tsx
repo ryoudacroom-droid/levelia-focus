@@ -8,17 +8,24 @@ import {
   Crown,
   Flame,
   Megaphone,
+  Pause,
   Pencil,
+  Play,
   Shield,
   ShieldCheck,
+  Sparkles,
   Star,
   Trophy,
+  UserRound,
   X,
   Zap,
 } from "lucide-react";
+import { Avatar3DViewer } from "@/components/avatar/Avatar3DViewer";
+import { AvatarPickerModal } from "@/components/avatar/AvatarPickerModal";
 import { AvatarFrame } from "@/components/AvatarFrame";
 import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
+import { getAvatarById } from "@/lib/avatars";
 import {
   PRIORITY_HASHTAG_REGEX,
   PRIORITY_HASHTAG_SPLIT_REGEX,
@@ -72,12 +79,22 @@ function StarSlotIcon({ fill }: { fill: "full" | "half" | "empty" }) {
 }
 
 export function CharacterCard() {
-  const { state, effectiveNow, todayLog, todayTasks, setUsername } =
-    useGameStore();
+  const {
+    state,
+    effectiveNow,
+    todayLog,
+    todayTasks,
+    setUsername,
+    toggleAvatarLowPower,
+  } = useGameStore();
   const { accountBadges } = useAuth();
-  const { t } = useLanguage();
+  const { isAr, t } = useLanguage();
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState("");
+  const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
+
+  const selectedAvatar = getAvatarById(state.avatar?.selectedId);
+  const lowPowerMode = Boolean(state.avatar?.lowPowerMode);
 
   const bankedHalfStar: 0 | 0.5 = state.bankedHalfStar === 0.5 ? 0.5 : 0;
   const starStatus = getTodoStarStatus(todayTasks, bankedHalfStar);
@@ -486,6 +503,58 @@ export function CharacterCard() {
         </div>
       </div>
 
+      {/* 3D Character Stage + Controls */}
+      <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border border-slate-800/80 bg-gradient-to-b from-slate-900/70 via-slate-950/85 to-[#060913] p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <div className="flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row">
+          <div className="relative h-44 w-44 shrink-0 overflow-hidden rounded-2xl border border-slate-700/70 bg-slate-950/80 sm:h-40 sm:w-40">
+            <Avatar3DViewer
+              avatarId={selectedAvatar.id}
+              boost={state.general.boost}
+              lowPowerMode={lowPowerMode}
+            />
+          </div>
+          <div className="text-center sm:text-start">
+            <p className="text-sm font-extrabold text-slate-100">
+              {isAr ? selectedAvatar.nameAr : selectedAvatar.nameEn}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-400">
+              {isAr ? selectedAvatar.roleAr : selectedAvatar.roleEn}
+            </p>
+            <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-sky-200">
+              <Sparkles className="h-3 w-3" />
+              {t.avatar.auraTierLabel(state.general.boost)}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
+          <button
+            type="button"
+            onClick={toggleAvatarLowPower}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition ${
+              lowPowerMode
+                ? "border-amber-400/50 bg-amber-500/15 text-amber-200"
+                : "border-slate-700/80 bg-slate-900/80 text-slate-300 hover:text-slate-100"
+            }`}
+          >
+            {lowPowerMode ? (
+              <Play className="h-3.5 w-3.5" />
+            ) : (
+              <Pause className="h-3.5 w-3.5" />
+            )}
+            {lowPowerMode ? t.avatar.resume3d : t.avatar.pause3d}
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsAvatarModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/45 bg-sky-500/15 px-3.5 py-1.5 text-[11px] font-bold text-sky-200 transition hover:bg-sky-500/25"
+          >
+            <UserRound className="h-3.5 w-3.5" />
+            {t.avatar.changeBtn}
+          </button>
+        </div>
+      </div>
+
       {/* Daily To-Do 0-5★ Star Meter (Supports Half-Stars & Banking) */}
       <div className="mt-3.5 flex flex-col gap-2.5 rounded-xl border border-amber-400/25 bg-slate-950/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-3">
@@ -538,6 +607,13 @@ export function CharacterCard() {
           ) : null}
         </div>
       </div>
+
+      {isAvatarModalOpen && (
+        <AvatarPickerModal
+          open={isAvatarModalOpen}
+          onClose={() => setIsAvatarModalOpen(false)}
+        />
+      )}
     </section>
   );
 }

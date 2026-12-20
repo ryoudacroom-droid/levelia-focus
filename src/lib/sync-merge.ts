@@ -787,8 +787,61 @@ export function mergeGameStates(
     ? Math.max(local.lastModifiedAt ?? 0, remote.lastModifiedAt ?? 0)
     : undefined;
 
+  // Avatar merge:
+  // - ownedIds: sorted set union
+  // - hasPickedInitial: OR
+  // - lastChangedAt: monotonic max (prevents cooldown bypass across devices)
+  // - selectedId: side with greater lastChangedAt (tie -> hasPickedInitial -> newer)
+  // - lowPowerMode: local per-device preference
+  let mergedAvatar: GameState["avatar"] | undefined;
+  if (local.avatar !== undefined || remote.avatar !== undefined) {
+    const la = local.avatar;
+    const ra = remote.avatar;
+    const ownedSet = new Set<string>([
+      ...(la?.ownedIds ?? []),
+      ...(ra?.ownedIds ?? []),
+    ]);
+    const hasPickedInitial = Boolean(
+      la?.hasPickedInitial || ra?.hasPickedInitial
+    );
+    const lChanged =
+      typeof la?.lastChangedAt === "number" && Number.isFinite(la.lastChangedAt)
+        ? la.lastChangedAt
+        : null;
+    const rChanged =
+      typeof ra?.lastChangedAt === "number" && Number.isFinite(ra.lastChangedAt)
+        ? ra.lastChangedAt
+        : null;
+    const lastChangedAt =
+      lChanged !== null && rChanged !== null
+        ? Math.max(lChanged, rChanged)
+        : lChanged ?? rChanged;
+
+    let selectedId: string | null;
+    if ((lChanged ?? -1) > (rChanged ?? -1)) {
+      selectedId = la?.selectedId ?? ra?.selectedId ?? null;
+    } else if ((rChanged ?? -1) > (lChanged ?? -1)) {
+      selectedId = ra?.selectedId ?? la?.selectedId ?? null;
+    } else if (la?.hasPickedInitial && !ra?.hasPickedInitial) {
+      selectedId = la.selectedId ?? null;
+    } else if (ra?.hasPickedInitial && !la?.hasPickedInitial) {
+      selectedId = ra.selectedId ?? null;
+    } else {
+      selectedId = newer.avatar?.selectedId ?? primary.avatar?.selectedId ?? null;
+    }
+
+    mergedAvatar = {
+      selectedId,
+      hasPickedInitial,
+      lastChangedAt,
+      ownedIds: Array.from(ownedSet).sort(),
+      ...(la?.lowPowerMode !== undefined ? { lowPowerMode: la.lowPowerMode } : {}),
+    };
+  }
+
   let merged: GameState = {
     ...primary,
+    ...(mergedAvatar !== undefined ? { avatar: mergedAvatar } : {}),
     general: {
       ...primary.general,
       ...(highestRewardedGeneralLevel !== undefined

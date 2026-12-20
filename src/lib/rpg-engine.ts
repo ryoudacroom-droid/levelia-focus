@@ -1,3 +1,4 @@
+import { createDefaultAvatarState } from "./avatars";
 import {
   DEFAULT_ACCOUNT_BADGES,
   getCrateDropPool,
@@ -1191,6 +1192,7 @@ export function createInitialGameState(now: number = Date.now()): GameState {
     dev: {
       simulatedDayOffset: 0,
     },
+    avatar: createDefaultAvatarState(),
     rollbackNonce: 0,
   };
 }
