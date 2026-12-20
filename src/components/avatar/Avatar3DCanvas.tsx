@@ -2,7 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { getAvatarById, type AvatarCatalogItem } from "@/lib/avatars";
+
+function disposeObject3D(obj: THREE.Object3D) {
+  obj.traverse((child) => {
+    if (child instanceof THREE.Mesh) {
+      child.geometry.dispose();
+      if (Array.isArray(child.material)) {
+        child.material.forEach((m) => m.dispose());
+      } else {
+        child.material.dispose();
+      }
+    }
+  });
+}
 
 interface Avatar3DCanvasProps {
   avatarId: string | null | undefined;
@@ -575,8 +589,8 @@ export default function Avatar3DCanvas({
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 30);
-    camera.position.set(0, 1.25, 3.65);
-    camera.lookAt(0, 0.85, 0);
+    camera.position.set(0, 1.22, 3.75);
+    camera.lookAt(0, 0.86, 0);
 
     // Studio three-point lighting
     const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 0.95);
@@ -620,8 +634,12 @@ export default function Avatar3DCanvas({
     pedestalTopTrim.position.y = 0.005;
     rootGroup.add(pedestalTopTrim);
 
+    const characterAnchor = new THREE.Group();
+    rootGroup.add(characterAnchor);
+
     const { characterGroup, floatingProps } = buildCharacterMesh(item);
-    rootGroup.add(characterGroup);
+    characterAnchor.add(characterGroup);
+    let activeFloatingProps: THREE.Object3D[] = floatingProps;
 
     const { auraGroup, spinners, particles, waveRings, boostBook } =
       buildBoostAura(boost, item.palette.glow);
@@ -631,11 +649,59 @@ export default function Avatar3DCanvas({
     let userYaw = 0.22;
     let isDragging = false;
     let lastX = 0;
+    let isDisposed = false;
 
     const renderFrame = () => {
       rootGroup.rotation.y = userYaw;
       renderer.render(scene, camera);
     };
+
+    // Load external .glb model if provided (falls back seamlessly to procedural mesh while loading or on error)
+    if (item.glbUrl) {
+      const loader = new GLTFLoader();
+      loader.load(
+        item.glbUrl,
+        (gltf) => {
+          if (isDisposed) {
+            disposeObject3D(gltf.scene);
+            return;
+          }
+          const rawBox = new THREE.Box3().setFromObject(gltf.scene);
+          const rawSize = rawBox.getSize(new THREE.Vector3());
+          const scale = 1.68 / Math.max(rawSize.y, 0.001);
+          gltf.scene.scale.setScalar(scale);
+          gltf.scene.updateMatrixWorld(true);
+
+          const scaledBox = new THREE.Box3().setFromObject(gltf.scene);
+          const center = scaledBox.getCenter(new THREE.Vector3());
+          gltf.scene.position.set(-center.x, -scaledBox.min.y + 0.008, -center.z);
+
+          gltf.scene.traverse((child) => {
+            if (child instanceof THREE.Mesh) {
+              const mats = Array.isArray(child.material)
+                ? child.material
+                : [child.material];
+              for (const mat of mats) {
+                if (mat instanceof THREE.MeshStandardMaterial && !mat.normalMap) {
+                  mat.flatShading = true;
+                  mat.needsUpdate = true;
+                }
+              }
+            }
+          });
+
+          characterAnchor.remove(characterGroup);
+          disposeObject3D(characterGroup);
+          activeFloatingProps = [];
+          characterAnchor.add(gltf.scene);
+          renderFrame();
+        },
+        undefined,
+        () => {
+          // Keep procedural fallback silently if .glb fails to load
+        }
+      );
+    }
 
     const onPointerDown = (e: PointerEvent) => {
       isDragging = true;
@@ -688,9 +754,9 @@ export default function Avatar3DCanvas({
       rootGroup.rotation.y = userYaw;
 
       // Subtle breathing/floating motion
-      characterGroup.position.y = Math.sin(t * 1.8) * 0.028;
+      characterAnchor.position.y = Math.sin(t * 1.8) * 0.028;
 
-      floatingProps.forEach((prop, idx) => {
+      activeFloatingProps.forEach((prop, idx) => {
         prop.position.y += Math.sin(t * 2.4 + idx) * 0.0009;
         prop.rotation.y += 0.008;
       });
@@ -751,6 +817,7 @@ export default function Avatar3DCanvas({
     resizeObserver.observe(container);
 
     return () => {
+      isDisposed = true;
       if (rafId !== null) cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
@@ -758,16 +825,7 @@ export default function Avatar3DCanvas({
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
       renderer.domElement.removeEventListener("pointercancel", onPointerUp);
 
-      scene.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
-          obj.geometry.dispose();
-          if (Array.isArray(obj.material)) {
-            obj.material.forEach((m) => m.dispose());
-          } else {
-            obj.material.dispose();
-          }
-        }
-      });
+      disposeObject3D(scene);
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
