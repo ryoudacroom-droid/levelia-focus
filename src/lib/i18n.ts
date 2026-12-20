@@ -60,6 +60,8 @@ export interface Translations {
     syncing: string;
     syncingShort: string;
     syncError: string;
+    offlinePending: string;
+    offlineShort: string;
     errorShort: string;
     synced: string;
     syncedShort: string;
@@ -730,6 +732,8 @@ export const I18N: Record<Language, Translations> = {
       syncing: "Syncing...",
       syncingShort: "Syncing",
       syncError: "Sync Error",
+      offlinePending: "Offline — saved locally",
+      offlineShort: "Offline",
       errorShort: "Error",
       synced: "Synced ✓",
       syncedShort: "Synced",
@@ -1638,6 +1642,8 @@ export const I18N: Record<Language, Translations> = {
       syncing: "جاري المزامنة...",
       syncingShort: "مزامنة",
       syncError: "خطأ مزامنة",
+      offlinePending: "غير متصل — محفوظ محلياً",
+      offlineShort: "غير متصل",
       errorShort: "خطأ",
       synced: "متزامن ✓",
       syncedShort: "متزامن",

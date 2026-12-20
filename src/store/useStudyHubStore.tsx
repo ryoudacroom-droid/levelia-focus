@@ -26,6 +26,7 @@ import {
   calculateTodayStudyProgress,
   parseAndValidateStudyJson,
 } from "@/lib/study-validation";
+import { mergeStudyHubStates, stampHubChange } from "@/lib/sync-merge";
 import { useGameStore } from "@/store/useGameStore";
 import type {
   McqFileRecord,
@@ -43,6 +44,7 @@ interface StudyHubContextValue {
   todayProgress: TodayStudyProgress;
   earnedTodayStars: number;
   hydrateHubFromCloud: (cloudHub: StudyHubState) => void;
+  applyMergedHub: (remote: StudyHubState) => StudyHubState;
   createFolder: (section: StudySection, name: string) => StudyFolder | null;
   renameFolder: (folderId: string, name: string) => void;
   deleteFolder: (folderId: string) => void;
@@ -106,14 +108,27 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
   }, [hubState, isHubHydrated]);
 
   const commitHubState = useCallback((next: StudyHubState) => {
-    hubRef.current = next;
-    setHubState(next);
+    const stamped = stampHubChange(hubRef.current, next, Date.now());
+    hubRef.current = stamped;
+    setHubState(stamped);
   }, []);
 
   const hydrateHubFromCloud = useCallback((cloudHub: StudyHubState) => {
     hubRef.current = cloudHub;
     studyHubStorageAdapter.save(cloudHub);
     setHubState(cloudHub);
+  }, []);
+
+  const applyMergedHub = useCallback((remote: StudyHubState): StudyHubState => {
+    const now = Date.now();
+    const base = hubRef.current;
+    const merged = mergeStudyHubStates(base, remote, now);
+    hubRef.current = merged;
+    studyHubStorageAdapter.save(merged);
+    setHubState((prev) =>
+      prev === base ? merged : mergeStudyHubStates(prev, remote, now)
+    );
+    return merged;
   }, []);
 
   const createFolder = useCallback(
@@ -359,6 +374,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
 
   const resetMcqAttempts = useCallback(
     (fileId: string) => {
+      const now = Date.now();
       let title = "";
       const nextFiles = hubRef.current.files.map((file) => {
         if (file.id !== fileId || file.type !== "mcq") return file;
@@ -366,6 +382,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
         return {
           ...file,
           attempts: {},
+          progressResetAt: now,
         };
       });
       commitHubState({
@@ -385,6 +402,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
 
   const toggleStudyPageFinished = useCallback(
     (fileId: string, pageId: string) => {
+      const now = Date.now();
       let markedFinished = false;
       let pageLabel = "";
       const nextFiles = hubRef.current.files.map((file) => {
@@ -399,6 +417,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
           completedPageIds: exists
             ? file.completedPageIds.filter((id) => id !== pageId)
             : [...file.completedPageIds, pageId],
+          ...(exists ? { progressResetAt: now } : {}),
         };
       });
 
@@ -539,6 +558,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
       todayProgress,
       earnedTodayStars: todayLog.studyStars,
       hydrateHubFromCloud,
+      applyMergedHub,
       createFolder,
       renameFolder,
       deleteFolder,
@@ -556,6 +576,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
       todayProgress,
       todayLog.studyStars,
       hydrateHubFromCloud,
+      applyMergedHub,
       createFolder,
       renameFolder,
       deleteFolder,

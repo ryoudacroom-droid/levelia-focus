@@ -55,6 +55,7 @@ export interface StudyFolder {
   section: StudySection;
   name: string;
   createdAt: number;
+  updatedAt?: number;
 }
 
 export interface McqFileRecord {
@@ -69,6 +70,8 @@ export interface McqFileRecord {
   /** YYYY-MM-DD if assigned to a daily target, or null if archived */
   targetDate: string | null;
   createdAt: number;
+  updatedAt?: number;
+  progressResetAt?: number;
   sampleKey?: string;
 }
 
@@ -83,6 +86,8 @@ export interface StudyMaterialFileRecord {
   /** YYYY-MM-DD if assigned to a daily target, or null if archived */
   targetDate: string | null;
   createdAt: number;
+  updatedAt?: number;
+  progressResetAt?: number;
   sampleKey?: string;
 }
 
@@ -92,6 +97,9 @@ export interface StudyHubState {
   version: 1;
   folders: StudyFolder[];
   files: StudyFileRecord[];
+  deletedFolderIds?: Record<string, number>;
+  deletedFileIds?: Record<string, number>;
+  lastModifiedAt?: number;
 }
 
 export interface TodayStudyProgress {

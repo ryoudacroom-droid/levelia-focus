@@ -101,10 +101,18 @@ export interface DailyTask {
   title: string;
   completed: boolean;
   createdAt: number;
+  updatedAt?: number;
   estimatedSessions?: number;
   completedSessions?: number;
   completionStatus?: TaskCompletionStatus;
   priority?: TaskPriority;
+}
+
+export interface FocusSessionLog {
+  id: string;
+  date: string;
+  minutes: number;
+  completedAt: number;
 }
 
 export interface StreakState {
@@ -187,6 +195,10 @@ export interface GameState {
   dev: {
     simulatedDayOffset: number;
   };
+  lastModifiedAt?: number;
+  deletedTaskIds?: Record<string, number>;
+  consumedCrateIds?: Record<string, number>;
+  focusSessions?: FocusSessionLog[];
 }
 
 export interface ExpGrantSummary {

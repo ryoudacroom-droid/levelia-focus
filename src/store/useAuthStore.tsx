@@ -23,7 +23,13 @@ import {
 import type { AccountBadges } from "@/types/game";
 
 export type AuthMode = "loading" | "authenticated" | "guest";
-export type SyncStatus = "local" | "loading" | "syncing" | "synced" | "error";
+export type SyncStatus =
+  | "local"
+  | "loading"
+  | "syncing"
+  | "synced"
+  | "offline"
+  | "error";
 
 interface AuthResult {
   ok: boolean;

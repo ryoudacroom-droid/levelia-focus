@@ -1,0 +1,883 @@
+import {
+  awardGeneralExp,
+  createEmptyDailyLog,
+  formatDateKey,
+  getEffectiveNow,
+} from "./rpg-engine";
+import type {
+  Crate,
+  DailyLog,
+  DailyTask,
+  FocusSessionLog,
+  GameState,
+  InventoryEntry,
+  StreakState,
+  SubscriptionState,
+} from "@/types/game";
+import type {
+  StudyFileRecord,
+  StudyFolder,
+  StudyHubState,
+} from "@/types/study";
+
+export const TOMBSTONE_TTL_MS = 120 * 24 * 60 * 60 * 1000;
+
+/**
+ * Deterministic JSON serialization with recursively sorted object keys.
+ * Required for comparing local state with Postgres jsonb snapshots, which
+ * do not preserve object key order.
+ */
+export function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => (item === undefined ? "null" : stableStringify(item))).join(",")}]`;
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj)
+    .filter((k) => obj[k] !== undefined)
+    .sort();
+  const parts: string[] = [];
+  for (const key of keys) {
+    parts.push(`${JSON.stringify(key)}:${stableStringify(obj[key])}`);
+  }
+  return `{${parts.join(",")}}`;
+}
+
+function pruneTombstones(
+  map: Record<string, number> | undefined,
+  now: number
+): Record<string, number> | undefined {
+  if (!map) return undefined;
+  const cutoff = now - TOMBSTONE_TTL_MS;
+  const out: Record<string, number> = {};
+  let hasAny = false;
+  for (const [id, ts] of Object.entries(map)) {
+    if (typeof ts === "number" && Number.isFinite(ts) && ts >= cutoff) {
+      out[id] = ts;
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : undefined;
+}
+
+function mergeTombstones(
+  a: Record<string, number> | undefined,
+  b: Record<string, number> | undefined,
+  now: number
+): Record<string, number> | undefined {
+  if (!a && !b) return undefined;
+  const combined: Record<string, number> = {};
+  if (a) {
+    for (const [id, ts] of Object.entries(a)) {
+      if (typeof ts === "number" && Number.isFinite(ts)) {
+        combined[id] = Math.max(combined[id] ?? 0, ts);
+      }
+    }
+  }
+  if (b) {
+    for (const [id, ts] of Object.entries(b)) {
+      if (typeof ts === "number" && Number.isFinite(ts)) {
+        combined[id] = Math.max(combined[id] ?? 0, ts);
+      }
+    }
+  }
+  return pruneTombstones(combined, now);
+}
+
+function stripTaskUpdatedAt(task: DailyTask): Omit<DailyTask, "updatedAt"> {
+  const copy = { ...task };
+  delete copy.updatedAt;
+  return copy;
+}
+
+function stripFolderUpdatedAt(
+  folder: StudyFolder
+): Omit<StudyFolder, "updatedAt"> {
+  const copy = { ...folder };
+  delete copy.updatedAt;
+  return copy;
+}
+
+function stripFileUpdatedAt(
+  file: StudyFileRecord
+): Omit<StudyFileRecord, "updatedAt"> {
+  const copy = { ...file };
+  delete copy.updatedAt;
+  return copy;
+}
+
+/**
+ * Stamps item-level `updatedAt`, tombstones for deleted tasks/consumed crates,
+ * and `lastModifiedAt` when local game state changes.
+ */
+export function stampGameChange(
+  prev: GameState,
+  next: GameState,
+  now: number
+): GameState {
+  if (next === prev) return prev;
+
+  const prevTaskMap = new Map<string, DailyTask>();
+  for (const list of Object.values(prev.tasksByDate)) {
+    for (const task of list) {
+      prevTaskMap.set(task.id, task);
+    }
+  }
+
+  const nextTaskIds = new Set<string>();
+  const stampedTasksByDate: Record<string, DailyTask[]> = {};
+  for (const [dateKey, list] of Object.entries(next.tasksByDate)) {
+    stampedTasksByDate[dateKey] = list.map((task) => {
+      nextTaskIds.add(task.id);
+      const prevTask = prevTaskMap.get(task.id);
+      if (!prevTask) {
+        return { ...task, updatedAt: now };
+      }
+      const changed =
+        stableStringify(stripTaskUpdatedAt(prevTask)) !==
+        stableStringify(stripTaskUpdatedAt(task));
+      return changed ? { ...task, updatedAt: now } : task;
+    });
+  }
+
+  let deletedTaskIds: Record<string, number> | undefined =
+    next.deletedTaskIds || prev.deletedTaskIds
+      ? { ...(prev.deletedTaskIds ?? {}), ...(next.deletedTaskIds ?? {}) }
+      : undefined;
+
+  for (const id of prevTaskMap.keys()) {
+    if (!nextTaskIds.has(id)) {
+      deletedTaskIds = deletedTaskIds ?? {};
+      deletedTaskIds[id] = now;
+    }
+  }
+
+  const nextCrateIds = new Set(next.unopenedCrates.map((c) => c.id));
+  let consumedCrateIds: Record<string, number> | undefined =
+    next.consumedCrateIds || prev.consumedCrateIds
+      ? { ...(prev.consumedCrateIds ?? {}), ...(next.consumedCrateIds ?? {}) }
+      : undefined;
+
+  for (const crate of prev.unopenedCrates) {
+    if (!nextCrateIds.has(crate.id)) {
+      consumedCrateIds = consumedCrateIds ?? {};
+      consumedCrateIds[crate.id] = now;
+    }
+  }
+
+  return {
+    ...next,
+    tasksByDate: stampedTasksByDate,
+    lastModifiedAt: now,
+    ...(deletedTaskIds ? { deletedTaskIds } : {}),
+    ...(consumedCrateIds ? { consumedCrateIds } : {}),
+  };
+}
+
+/**
+ * Appends a completed Pomodoro focus session (deduplicated by unique `id`).
+ */
+export function appendFocusSession(
+  state: GameState,
+  session: FocusSessionLog
+): GameState {
+  const existing = state.focusSessions ?? [];
+  if (existing.some((s) => s.id === session.id)) {
+    return state;
+  }
+  return {
+    ...state,
+    focusSessions: [...existing, session],
+  };
+}
+
+/**
+ * Stamps item-level `updatedAt`, tombstones for deleted folders/files, and
+ * `lastModifiedAt` when local Study Hub state changes.
+ */
+export function stampHubChange(
+  prev: StudyHubState,
+  next: StudyHubState,
+  now: number
+): StudyHubState {
+  if (next === prev) return prev;
+
+  const prevFolderMap = new Map<string, StudyFolder>();
+  for (const folder of prev.folders) {
+    prevFolderMap.set(folder.id, folder);
+  }
+  const nextFolderIds = new Set<string>();
+  const stampedFolders = next.folders.map((folder) => {
+    nextFolderIds.add(folder.id);
+    const prevFolder = prevFolderMap.get(folder.id);
+    if (!prevFolder) {
+      return { ...folder, updatedAt: now };
+    }
+    const changed =
+      stableStringify(stripFolderUpdatedAt(prevFolder)) !==
+      stableStringify(stripFolderUpdatedAt(folder));
+    return changed ? { ...folder, updatedAt: now } : folder;
+  });
+
+  let deletedFolderIds: Record<string, number> | undefined =
+    next.deletedFolderIds || prev.deletedFolderIds
+      ? { ...(prev.deletedFolderIds ?? {}), ...(next.deletedFolderIds ?? {}) }
+      : undefined;
+  for (const id of prevFolderMap.keys()) {
+    if (!nextFolderIds.has(id)) {
+      deletedFolderIds = deletedFolderIds ?? {};
+      deletedFolderIds[id] = now;
+    }
+  }
+
+  const prevFileMap = new Map<string, StudyFileRecord>();
+  for (const file of prev.files) {
+    prevFileMap.set(file.id, file);
+  }
+  const nextFileIds = new Set<string>();
+  const stampedFiles = next.files.map((file) => {
+    nextFileIds.add(file.id);
+    const prevFile = prevFileMap.get(file.id);
+    if (!prevFile) {
+      return { ...file, updatedAt: now };
+    }
+    const changed =
+      stableStringify(stripFileUpdatedAt(prevFile)) !==
+      stableStringify(stripFileUpdatedAt(file));
+    return changed ? { ...file, updatedAt: now } : file;
+  });
+
+  let deletedFileIds: Record<string, number> | undefined =
+    next.deletedFileIds || prev.deletedFileIds
+      ? { ...(prev.deletedFileIds ?? {}), ...(next.deletedFileIds ?? {}) }
+      : undefined;
+  for (const id of prevFileMap.keys()) {
+    if (!nextFileIds.has(id)) {
+      deletedFileIds = deletedFileIds ?? {};
+      deletedFileIds[id] = now;
+    }
+  }
+
+  return {
+    ...next,
+    folders: stampedFolders,
+    files: stampedFiles,
+    lastModifiedAt: now,
+    ...(deletedFolderIds ? { deletedFolderIds } : {}),
+    ...(deletedFileIds ? { deletedFileIds } : {}),
+  };
+}
+
+function progressKey(s: GameState): number[] {
+  return [
+    s.general.allTimeExp ?? 0,
+    s.seasonTrackExp ?? 0,
+    s.season.totalExp ?? 0,
+    s.focusSessions?.length ?? 0,
+    s.lastModifiedAt ?? 0,
+  ];
+}
+
+function isStrictlyGreaterTuple(a: number[], b: number[]): boolean {
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const av = a[i] ?? 0;
+    const bv = b[i] ?? 0;
+    if (av !== bv) return av > bv;
+  }
+  return false;
+}
+
+function mergeStreak(a: StreakState, b: StreakState): StreakState {
+  const aDate = a.lastCompletedDate ?? "";
+  const bDate = b.lastCompletedDate ?? "";
+  let chosen: StreakState;
+  if (aDate !== bDate) {
+    chosen = aDate > bDate ? a : b;
+  } else {
+    chosen = a.current >= b.current ? a : b;
+  }
+  return {
+    current: chosen.current,
+    best: Math.max(a.best ?? 0, b.best ?? 0, chosen.current),
+    lastCompletedDate: chosen.lastCompletedDate,
+  };
+}
+
+function mergeSubscription(
+  a: SubscriptionState | undefined,
+  b: SubscriptionState | undefined
+): SubscriptionState | undefined {
+  if (!a && !b) return undefined;
+  if (!a) return b;
+  if (!b) return a;
+  const aExp = a.expiresAt ?? "";
+  const bExp = b.expiresAt ?? "";
+  if (aExp !== bExp) {
+    return aExp > bExp ? a : b;
+  }
+  return b;
+}
+
+function maxOptionalNumber(
+  a: number | undefined,
+  b: number | undefined
+): number | undefined {
+  if (a === undefined && b === undefined) return undefined;
+  return Math.max(a ?? 0, b ?? 0);
+}
+
+function mergeDailyLog(
+  date: string,
+  a: DailyLog | undefined,
+  b: DailyLog | undefined,
+  sessionMinutes: number,
+  sessionCount: number
+): DailyLog {
+  const base = createEmptyDailyLog(date);
+  const logA = a ?? base;
+  const logB = b ?? base;
+  const todoRawStars = maxOptionalNumber(logA.todoRawStars, logB.todoRawStars);
+  const seasonTrackExpEarned = maxOptionalNumber(
+    logA.seasonTrackExpEarned,
+    logB.seasonTrackExpEarned
+  );
+  return {
+    date,
+    generalExpEarned: Math.max(
+      logA.generalExpEarned ?? 0,
+      logB.generalExpEarned ?? 0
+    ),
+    seasonExpEarned: Math.max(
+      logA.seasonExpEarned ?? 0,
+      logB.seasonExpEarned ?? 0
+    ),
+    focusedMinutes: Math.max(
+      logA.focusedMinutes ?? 0,
+      logB.focusedMinutes ?? 0,
+      sessionMinutes
+    ),
+    pomodoroSessions: Math.max(
+      logA.pomodoroSessions ?? 0,
+      logB.pomodoroSessions ?? 0,
+      sessionCount
+    ),
+    pomodoroStreakDone: Boolean(
+      logA.pomodoroStreakDone || logB.pomodoroStreakDone
+    ),
+    tasksStreakDone: Boolean(logA.tasksStreakDone || logB.tasksStreakDone),
+    studyStars: Math.max(logA.studyStars ?? 0, logB.studyStars ?? 0),
+    studyStreakDone: Boolean(logA.studyStreakDone || logB.studyStreakDone),
+    ...(todoRawStars !== undefined ? { todoRawStars } : {}),
+    ...(seasonTrackExpEarned !== undefined ? { seasonTrackExpEarned } : {}),
+  };
+}
+
+/**
+ * Monotonic, deterministic, idempotent merge of two GameState snapshots.
+ * Never loses completed focus sessions, EXP, streaks, crates, or newer task edits.
+ */
+export function mergeGameStates(
+  local: GameState,
+  remote: GameState,
+  now: number
+): GameState {
+  const localWinsPrimary = isStrictlyGreaterTuple(
+    progressKey(local),
+    progressKey(remote)
+  );
+  const primary = localWinsPrimary ? local : remote;
+  const secondary = localWinsPrimary ? remote : local;
+
+  const localMod = local.lastModifiedAt ?? 0;
+  const remoteMod = remote.lastModifiedAt ?? 0;
+  const newer = localMod > remoteMod ? local : remote;
+
+  // Profile: keep newer non-Wanderer username, earliest createdAt
+  const username =
+    newer.profile.username && newer.profile.username !== "Wanderer"
+      ? newer.profile.username
+      : primary.profile.username;
+  const createdAt = Math.min(
+    local.profile.createdAt ?? now,
+    remote.profile.createdAt ?? now
+  );
+
+  // Tombstones (pruned)
+  const deletedTaskIds = mergeTombstones(
+    local.deletedTaskIds,
+    remote.deletedTaskIds,
+    now
+  );
+  const consumedCrateIds = mergeTombstones(
+    local.consumedCrateIds,
+    remote.consumedCrateIds,
+    now
+  );
+
+  // Focus sessions: union by unique id, sorted by completedAt, pruned
+  const hasAnySessions =
+    local.focusSessions !== undefined || remote.focusSessions !== undefined;
+  const cutoff = now - TOMBSTONE_TTL_MS;
+  const sessionMap = new Map<string, FocusSessionLog>();
+  for (const s of primary.focusSessions ?? []) {
+    if (s && s.id && s.completedAt >= cutoff) {
+      sessionMap.set(s.id, s);
+    }
+  }
+  const primarySessionIds = new Set(sessionMap.keys());
+  for (const s of secondary.focusSessions ?? []) {
+    if (s && s.id && !sessionMap.has(s.id) && s.completedAt >= cutoff) {
+      sessionMap.set(s.id, s);
+    }
+  }
+  const mergedSessions = Array.from(sessionMap.values()).sort(
+    (a, b) => a.completedAt - b.completedAt || a.id.localeCompare(b.id)
+  );
+
+  // Session minutes & counts per date from deduplicated history
+  const sessionMinutesByDate = new Map<string, number>();
+  const sessionCountByDate = new Map<string, number>();
+  for (const s of mergedSessions) {
+    sessionMinutesByDate.set(
+      s.date,
+      (sessionMinutesByDate.get(s.date) ?? 0) + s.minutes
+    );
+    sessionCountByDate.set(s.date, (sessionCountByDate.get(s.date) ?? 0) + 1);
+  }
+
+  // Daily history: union of date keys, monotonic max / OR, reconciled with sessions
+  const dateKeys = new Set<string>([
+    ...Object.keys(primary.dailyHistory ?? {}),
+    ...Object.keys(secondary.dailyHistory ?? {}),
+    ...sessionMinutesByDate.keys(),
+  ]);
+  const mergedDailyHistory: Record<string, DailyLog> = {};
+  for (const date of Array.from(dateKeys).sort()) {
+    mergedDailyHistory[date] = mergeDailyLog(
+      date,
+      primary.dailyHistory?.[date],
+      secondary.dailyHistory?.[date],
+      sessionMinutesByDate.get(date) ?? 0,
+      sessionCountByDate.get(date) ?? 0
+    );
+  }
+
+  // Tasks by date: union by id minus tombstones; conflict winner by updatedAt ?? createdAt (tie -> primary)
+  const taskDateKeys = new Set<string>([
+    ...Object.keys(primary.tasksByDate ?? {}),
+    ...Object.keys(secondary.tasksByDate ?? {}),
+  ]);
+  const mergedTasksByDate: Record<string, DailyTask[]> = {};
+  for (const date of Array.from(taskDateKeys).sort()) {
+    const pList = primary.tasksByDate?.[date] ?? [];
+    const sList = secondary.tasksByDate?.[date] ?? [];
+    const chosen = new Map<string, DailyTask>();
+    const order: string[] = [];
+
+    for (const task of pList) {
+      if (deletedTaskIds && deletedTaskIds[task.id] !== undefined) continue;
+      if (!chosen.has(task.id)) {
+        chosen.set(task.id, task);
+        order.push(task.id);
+      }
+    }
+
+    const secondaryOnly: DailyTask[] = [];
+    for (const task of sList) {
+      if (deletedTaskIds && deletedTaskIds[task.id] !== undefined) continue;
+      const existing = chosen.get(task.id);
+      if (!existing) {
+        chosen.set(task.id, task);
+        secondaryOnly.push(task);
+      } else {
+        const existingTs = existing.updatedAt ?? existing.createdAt ?? 0;
+        const candTs = task.updatedAt ?? task.createdAt ?? 0;
+        if (candTs > existingTs) {
+          chosen.set(task.id, task);
+        }
+      }
+    }
+
+    secondaryOnly.sort(
+      (a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || a.id.localeCompare(b.id)
+    );
+
+    const orderedIds = [...order, ...secondaryOnly.map((t) => t.id)];
+    mergedTasksByDate[date] = orderedIds.map((id) => chosen.get(id)!);
+  }
+
+  // Unopened crates: union by id minus consumed tombstones
+  const crateMap = new Map<string, Crate>();
+  for (const crate of primary.unopenedCrates ?? []) {
+    if (consumedCrateIds && consumedCrateIds[crate.id] !== undefined) continue;
+    if (!crateMap.has(crate.id)) crateMap.set(crate.id, crate);
+  }
+  for (const crate of secondary.unopenedCrates ?? []) {
+    if (consumedCrateIds && consumedCrateIds[crate.id] !== undefined) continue;
+    if (!crateMap.has(crate.id)) crateMap.set(crate.id, crate);
+  }
+  const mergedCrates = Array.from(crateMap.values()).sort(
+    (a, b) => (a.earnedAt ?? 0) - (b.earnedAt ?? 0) || a.id.localeCompare(b.id)
+  );
+
+  // Inventory: union by key; count = max, unlockedAt = min
+  const inventoryKeys = new Set<string>([
+    ...Object.keys(primary.inventory ?? {}),
+    ...Object.keys(secondary.inventory ?? {}),
+  ]);
+  const mergedInventory: Record<string, InventoryEntry> = {};
+  for (const key of Array.from(inventoryKeys).sort()) {
+    const pEntry = primary.inventory?.[key];
+    const sEntry = secondary.inventory?.[key];
+    if (pEntry && sEntry) {
+      mergedInventory[key] = {
+        itemId: pEntry.itemId,
+        count: Math.max(pEntry.count ?? 0, sEntry.count ?? 0),
+        unlockedAt: Math.min(pEntry.unlockedAt ?? now, sEntry.unlockedAt ?? now),
+      };
+    } else {
+      mergedInventory[key] = (pEntry ?? sEntry)!;
+    }
+  }
+
+  // itemCounts: per-key max
+  const hasItemCounts =
+    primary.itemCounts !== undefined || secondary.itemCounts !== undefined;
+  let mergedItemCounts: Record<string, number> | undefined;
+  if (hasItemCounts) {
+    mergedItemCounts = {};
+    const countKeys = new Set<string>([
+      ...Object.keys(primary.itemCounts ?? {}),
+      ...Object.keys(secondary.itemCounts ?? {}),
+    ]);
+    for (const key of Array.from(countKeys).sort()) {
+      mergedItemCounts[key] = Math.max(
+        primary.itemCounts?.[key] ?? 0,
+        secondary.itemCounts?.[key] ?? 0
+      );
+    }
+  }
+
+  // Subscription: later expiresAt wins
+  const subscription = mergeSubscription(
+    primary.subscription,
+    secondary.subscription
+  );
+
+  // Period leaderboard totals: max when period matches, else primary's
+  const monthlyGeneralExp =
+    primary.monthlyPeriodId &&
+    primary.monthlyPeriodId === secondary.monthlyPeriodId
+      ? Math.max(primary.monthlyGeneralExp ?? 0, secondary.monthlyGeneralExp ?? 0)
+      : primary.monthlyGeneralExp;
+  const yearlyGeneralExp =
+    primary.yearlyPeriodId &&
+    primary.yearlyPeriodId === secondary.yearlyPeriodId
+      ? Math.max(primary.yearlyGeneralExp ?? 0, secondary.yearlyGeneralExp ?? 0)
+      : primary.yearlyGeneralExp;
+  const seasonLeaderboardExp =
+    primary.seasonPeriodId &&
+    primary.seasonPeriodId === secondary.seasonPeriodId
+      ? Math.max(
+          primary.seasonLeaderboardExp ?? 0,
+          secondary.seasonLeaderboardExp ?? 0
+        )
+      : primary.seasonLeaderboardExp;
+
+  const loop1MaxCrateLevelAwarded = maxOptionalNumber(
+    primary.loop1MaxCrateLevelAwarded,
+    secondary.loop1MaxCrateLevelAwarded
+  );
+  const loop2MaxCrateLevelAwarded = maxOptionalNumber(
+    primary.loop2MaxCrateLevelAwarded,
+    secondary.loop2MaxCrateLevelAwarded
+  );
+
+  const hasLastModified =
+    local.lastModifiedAt !== undefined || remote.lastModifiedAt !== undefined;
+  const maxLastModified = hasLastModified
+    ? Math.max(local.lastModifiedAt ?? 0, remote.lastModifiedAt ?? 0)
+    : undefined;
+
+  let merged: GameState = {
+    ...primary,
+    profile: {
+      username,
+      createdAt,
+    },
+    equipped: { ...newer.equipped },
+    dev: { ...local.dev },
+    streaks: {
+      pomodoro: mergeStreak(local.streaks.pomodoro, remote.streaks.pomodoro),
+      tasks: mergeStreak(local.streaks.tasks, remote.streaks.tasks),
+      studyHub: mergeStreak(local.streaks.studyHub, remote.streaks.studyHub),
+    },
+    tasksByDate: mergedTasksByDate,
+    dailyHistory: mergedDailyHistory,
+    unopenedCrates: mergedCrates,
+    inventory: mergedInventory,
+  };
+
+  if (mergedItemCounts !== undefined) {
+    merged.itemCounts = mergedItemCounts;
+  }
+  if (subscription !== undefined) {
+    merged.subscription = subscription;
+  }
+  if (loop1MaxCrateLevelAwarded !== undefined) {
+    merged.loop1MaxCrateLevelAwarded = loop1MaxCrateLevelAwarded;
+  }
+  if (loop2MaxCrateLevelAwarded !== undefined) {
+    merged.loop2MaxCrateLevelAwarded = loop2MaxCrateLevelAwarded;
+  }
+  if (monthlyGeneralExp !== undefined) {
+    merged.monthlyGeneralExp = monthlyGeneralExp;
+  }
+  if (yearlyGeneralExp !== undefined) {
+    merged.yearlyGeneralExp = yearlyGeneralExp;
+  }
+  if (seasonLeaderboardExp !== undefined) {
+    merged.seasonLeaderboardExp = seasonLeaderboardExp;
+  }
+
+  // Delete stale optional fields before conditionally setting merged ones
+  delete merged.lastModifiedAt;
+  delete merged.deletedTaskIds;
+  delete merged.consumedCrateIds;
+  delete merged.focusSessions;
+
+  if (maxLastModified !== undefined) {
+    merged.lastModifiedAt = maxLastModified;
+  }
+  if (deletedTaskIds) {
+    merged.deletedTaskIds = deletedTaskIds;
+  }
+  if (consumedCrateIds) {
+    merged.consumedCrateIds = consumedCrateIds;
+  }
+  if (hasAnySessions) {
+    merged.focusSessions = mergedSessions;
+  }
+
+  // Session reconcile: if both sides track focusSessions, award EXP for today's
+  // secondary sessions missing from primary so concurrent offline sessions never lose EXP.
+  if (
+    local.focusSessions !== undefined &&
+    remote.focusSessions !== undefined
+  ) {
+    const todayKey = formatDateKey(getEffectiveNow(merged, now));
+    const missingTodaySessions = (secondary.focusSessions ?? []).filter(
+      (s) =>
+        s &&
+        s.id &&
+        !primarySessionIds.has(s.id) &&
+        s.date === todayKey &&
+        s.completedAt >= cutoff
+    );
+    for (const s of missingTodaySessions) {
+      const expUnits = Math.floor((s.minutes ?? 0) / 10);
+      if (expUnits > 0) {
+        merged = awardGeneralExp(merged, expUnits, now).state;
+      }
+    }
+    // Re-ensure merged focusSessions & dailyHistory stayed intact after awardGeneralExp
+    merged = {
+      ...merged,
+      focusSessions: mergedSessions,
+    };
+    if (maxLastModified !== undefined) {
+      merged.lastModifiedAt = maxLastModified;
+    }
+    if (deletedTaskIds) {
+      merged.deletedTaskIds = deletedTaskIds;
+    } else {
+      delete merged.deletedTaskIds;
+    }
+    if (consumedCrateIds) {
+      merged.consumedCrateIds = consumedCrateIds;
+    } else {
+      delete merged.consumedCrateIds;
+    }
+  }
+
+  return merged;
+}
+
+function mergeStudyFile(
+  winner: StudyFileRecord,
+  loser: StudyFileRecord
+): StudyFileRecord {
+  if (winner.type !== loser.type) {
+    return winner;
+  }
+  const loserTs = loser.updatedAt ?? loser.createdAt ?? 0;
+  const resetTakesPrecedence =
+    winner.progressResetAt !== undefined && winner.progressResetAt >= loserTs;
+
+  if (winner.type === "mcq" && loser.type === "mcq") {
+    const attempts = resetTakesPrecedence
+      ? { ...winner.attempts }
+      : { ...loser.attempts, ...winner.attempts };
+    const progressResetAt = maxOptionalNumber(
+      winner.progressResetAt,
+      loser.progressResetAt
+    );
+    return {
+      ...winner,
+      attempts,
+      ...(progressResetAt !== undefined ? { progressResetAt } : {}),
+    };
+  }
+
+  if (winner.type === "study" && loser.type === "study") {
+    const completedSet = new Set<string>(
+      resetTakesPrecedence
+        ? winner.completedPageIds
+        : [...winner.completedPageIds, ...loser.completedPageIds]
+    );
+    const completedPageIds = Array.from(completedSet);
+    const progressResetAt = maxOptionalNumber(
+      winner.progressResetAt,
+      loser.progressResetAt
+    );
+    return {
+      ...winner,
+      completedPageIds,
+      ...(progressResetAt !== undefined ? { progressResetAt } : {}),
+    };
+  }
+
+  return winner;
+}
+
+/**
+ * Monotonic, deterministic, idempotent merge of two StudyHubState snapshots.
+ */
+export function mergeStudyHubStates(
+  local: StudyHubState,
+  remote: StudyHubState,
+  now: number
+): StudyHubState {
+  const deletedFolderIds = mergeTombstones(
+    local.deletedFolderIds,
+    remote.deletedFolderIds,
+    now
+  );
+  const deletedFileIds = mergeTombstones(
+    local.deletedFileIds,
+    remote.deletedFileIds,
+    now
+  );
+
+  // Folders: union by id minus tombstones; winner = larger updatedAt ?? createdAt (tie -> remote)
+  const folderMap = new Map<string, StudyFolder>();
+  const folderOrder: string[] = [];
+  for (const folder of remote.folders ?? []) {
+    if (deletedFolderIds && deletedFolderIds[folder.id] !== undefined) continue;
+    if (!folderMap.has(folder.id)) {
+      folderMap.set(folder.id, folder);
+      folderOrder.push(folder.id);
+    }
+  }
+  for (const folder of local.folders ?? []) {
+    if (deletedFolderIds && deletedFolderIds[folder.id] !== undefined) continue;
+    const existing = folderMap.get(folder.id);
+    if (!existing) {
+      folderMap.set(folder.id, folder);
+      folderOrder.push(folder.id);
+    } else {
+      const existingTs = existing.updatedAt ?? existing.createdAt ?? 0;
+      const candTs = folder.updatedAt ?? folder.createdAt ?? 0;
+      if (candTs > existingTs) {
+        folderMap.set(folder.id, folder);
+      }
+    }
+  }
+  const mergedFolders = folderOrder.map((id) => folderMap.get(id)!);
+
+  // Files: union by id minus tombstones; winner = larger updatedAt ?? createdAt (tie -> remote)
+  const fileMap = new Map<string, StudyFileRecord>();
+  const fileOrder: string[] = [];
+  for (const file of remote.files ?? []) {
+    if (deletedFileIds && deletedFileIds[file.id] !== undefined) continue;
+    if (deletedFolderIds && deletedFolderIds[file.folderId] !== undefined) continue;
+    if (!fileMap.has(file.id)) {
+      fileMap.set(file.id, file);
+      fileOrder.push(file.id);
+    }
+  }
+  for (const file of local.files ?? []) {
+    if (deletedFileIds && deletedFileIds[file.id] !== undefined) continue;
+    if (deletedFolderIds && deletedFolderIds[file.folderId] !== undefined) continue;
+    const existing = fileMap.get(file.id);
+    if (!existing) {
+      fileMap.set(file.id, file);
+      fileOrder.push(file.id);
+    } else {
+      const existingTs = existing.updatedAt ?? existing.createdAt ?? 0;
+      const candTs = file.updatedAt ?? file.createdAt ?? 0;
+      const winner = candTs > existingTs ? file : existing;
+      const loser = candTs > existingTs ? existing : file;
+      fileMap.set(file.id, mergeStudyFile(winner, loser));
+    }
+  }
+  const mergedFiles = fileOrder.map((id) => fileMap.get(id)!);
+
+  const hasLastModified =
+    local.lastModifiedAt !== undefined || remote.lastModifiedAt !== undefined;
+  const maxLastModified = hasLastModified
+    ? Math.max(local.lastModifiedAt ?? 0, remote.lastModifiedAt ?? 0)
+    : undefined;
+
+  return {
+    version: 1,
+    folders: mergedFolders,
+    files: mergedFiles,
+    ...(deletedFolderIds ? { deletedFolderIds } : {}),
+    ...(deletedFileIds ? { deletedFileIds } : {}),
+    ...(maxLastModified !== undefined ? { lastModifiedAt: maxLastModified } : {}),
+  };
+}
+
+/**
+ * High-value progress fingerprint used to trigger immediate (non-debounced) sync
+ * on Pomodoro completion, EXP/level/crate changes, and MCQ/study progress.
+ */
+export function progressFingerprint(
+  game: GameState,
+  hub: StudyHubState,
+  now: number = Date.now()
+): string {
+  const todayKey = formatDateKey(getEffectiveNow(game, now));
+  const todayLog = game.dailyHistory[todayKey];
+  let inventorySum = 0;
+  for (const entry of Object.values(game.inventory ?? {})) {
+    inventorySum += entry.count ?? 0;
+  }
+  let mcqAttemptsCount = 0;
+  let completedPagesCount = 0;
+  for (const file of hub.files ?? []) {
+    if (file.type === "mcq") {
+      mcqAttemptsCount += Object.keys(file.attempts ?? {}).length;
+    } else {
+      completedPagesCount += file.completedPageIds?.length ?? 0;
+    }
+  }
+  return stableStringify({
+    allTimeExp: game.general.allTimeExp ?? 0,
+    boost: game.general.boost ?? 0,
+    seasonTotalExp: game.season.totalExp ?? 0,
+    seasonTrackExp: game.seasonTrackExp ?? 0,
+    crateCount: game.unopenedCrates.length,
+    inventorySum,
+    focusSessions: game.focusSessions?.length ?? 0,
+    todayPomodoroSessions: todayLog?.pomodoroSessions ?? 0,
+    todayStudyStars: todayLog?.studyStars ?? 0,
+    todayGeneralExp: todayLog?.generalExpEarned ?? 0,
+    mcqAttemptsCount,
+    completedPagesCount,
+  });
+}

@@ -31,6 +31,11 @@ import {
 } from "@/lib/rpg-engine";
 import { toRoman } from "@/lib/rarity";
 import { loadOrCreateInitialState, localStorageAdapter } from "@/lib/storage";
+import {
+  appendFocusSession,
+  mergeGameStates,
+  stampGameChange,
+} from "@/lib/sync-merge";
 import { useAuth } from "@/store/useAuthStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import type {
@@ -59,6 +64,7 @@ interface GameContextValue {
   pushToast: (toast: Omit<ToastMessage, "id">, durationMs?: number) => void;
   dismissToast: (id: string) => void;
   hydrateFromCloud: (cloudState: GameState) => GameState;
+  applyMergedState: (remote: GameState) => GameState;
   setUsername: (name: string) => void;
   completePomodoro: (
     focusedMinutes?: number,
@@ -255,6 +261,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [pushToast]
   );
 
+  const commit = useCallback((updater: (prev: GameState) => GameState) => {
+    setState((prev) => {
+      const next = updater(prev);
+      return next === prev ? prev : stampGameChange(prev, next, Date.now());
+    });
+  }, []);
+
   const hydrateFromCloud = useCallback((cloudState: GameState): GameState => {
     const now = Date.now();
     const { state: synced } = syncSeasonAndStreaks(cloudState, now);
@@ -264,14 +277,34 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return synced;
   }, []);
 
-  const setUsername = useCallback((name: string) => {
-    const trimmed = name.trim().slice(0, 24);
-    if (!trimmed) return;
-    setState((prev) => ({
-      ...prev,
-      profile: { ...prev.profile, username: trimmed },
-    }));
+  const applyMergedState = useCallback((remote: GameState): GameState => {
+    const now = Date.now();
+    const base = stateRef.current;
+    const merged = syncSeasonAndStreaks(
+      mergeGameStates(base, remote, now),
+      now
+    ).state;
+    stateRef.current = merged;
+    localStorageAdapter.save(merged);
+    setState((prev) =>
+      prev === base
+        ? merged
+        : syncSeasonAndStreaks(mergeGameStates(prev, remote, now), now).state
+    );
+    return merged;
   }, []);
+
+  const setUsername = useCallback(
+    (name: string) => {
+      const trimmed = name.trim().slice(0, 24);
+      if (!trimmed) return;
+      commit((prev) => ({
+        ...prev,
+        profile: { ...prev.profile, username: trimmed },
+      }));
+    },
+    [commit]
+  );
 
   const completePomodoro = useCallback(
     (
@@ -282,13 +315,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const targetTaskId =
         linkedTaskId !== undefined ? linkedTaskId : activeTaskId;
       const now = Date.now();
-      setState((prev) => {
+      commit((prev) => {
         const result = completePomodoroSession(
           prev,
           safeMinutes,
           now,
           targetTaskId
         );
+        const withSession = appendFocusSession(result.state, {
+          id: createId("session"),
+          date: formatDateKey(getEffectiveNow(prev, now)),
+          minutes: safeMinutes,
+          completedAt: now,
+        });
         const tt = tRef.current.toasts;
         const note = [
           result.incrementedTaskTitle
@@ -306,10 +345,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
             note
           );
         });
-        return result.state;
+        return withSession;
       });
     },
-    [activeTaskId, notifyExpSummary]
+    [activeTaskId, commit, notifyExpSummary]
   );
 
   const addTask = useCallback(
@@ -330,7 +369,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         )
       );
       const now = Date.now();
-      setState((prev) => {
+      commit((prev) => {
         const effectiveNow = getEffectiveNow(prev, now);
         const todayKey = formatDateKey(effectiveNow);
         const existing = prev.tasksByDate[todayKey] ?? [];
@@ -354,13 +393,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
         return syncTodoStarsForToday(withTask, now).state;
       });
     },
-    []
+    [commit]
   );
 
   const updateTaskPriority = useCallback(
     (taskId: string, priority: TaskPriority) => {
       const now = Date.now();
-      setState((prev) => {
+      commit((prev) => {
         const effectiveNow = getEffectiveNow(prev, now);
         const todayKey = formatDateKey(effectiveNow);
         const existing = prev.tasksByDate[todayKey] ?? [];
@@ -390,14 +429,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
         return starResult.state;
       });
     },
-    [notifyExpSummary]
+    [commit, notifyExpSummary]
   );
 
   const toggleTask = useCallback(
     (taskId: string) => {
       const now = Date.now();
       let completedNow = false;
-      setState((prev) => {
+      commit((prev) => {
         const effectiveNow = getEffectiveNow(prev, now);
         const todayKey = formatDateKey(effectiveNow);
         const existing = prev.tasksByDate[todayKey] ?? [];
@@ -451,14 +490,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setActiveTaskId((cur) => (cur === taskId ? null : cur));
       }
     },
-    [notifyExpSummary]
+    [commit, notifyExpSummary]
   );
 
   const deleteTask = useCallback(
     (taskId: string) => {
       const now = Date.now();
       setActiveTaskId((cur) => (cur === taskId ? null : cur));
-      setState((prev) => {
+      commit((prev) => {
         const effectiveNow = getEffectiveNow(prev, now);
         const todayKey = formatDateKey(effectiveNow);
         const existing = prev.tasksByDate[todayKey] ?? [];
@@ -496,14 +535,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
         return starResult.state;
       });
     },
-    [notifyExpSummary]
+    [commit, notifyExpSummary]
   );
 
   const setStudyStars = useCallback(
     (stars: 1 | 2 | 3 | 4 | 5) => {
       const now = Date.now();
       const tt = tRef.current.toasts;
-      setState((prev) => {
+      commit((prev) => {
         const result = applyStudyHubStars(prev, stars, now);
         if (!result.summary) {
           queueMicrotask(() => {
@@ -527,7 +566,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         return result.state;
       });
     },
-    [notifyExpSummary, pushToast]
+    [commit, notifyExpSummary, pushToast]
   );
 
   const notifyCrateDrops = useCallback(
@@ -572,10 +611,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const openSingleCrate = useCallback(
     (crateId?: string): CrateDropResult | null => {
       const now = Date.now();
-      const result = openCrate(stateRef.current, crateId, Math.random, now);
+      const base = stateRef.current;
+      const result = openCrate(base, crateId, Math.random, now);
       if (!result.drop) return null;
-      stateRef.current = result.state;
-      setState(result.state);
+      const stamped = stampGameChange(base, result.state, now);
+      stateRef.current = stamped;
+      setState(stamped);
       const drop = result.drop;
       queueMicrotask(() => notifyCrateDrops([drop]));
       return drop;
@@ -585,26 +626,31 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const openAllUnopenedCrates = useCallback((): CrateDropResult[] => {
     const now = Date.now();
-    const result = openAllCrates(stateRef.current, Math.random, now);
+    const base = stateRef.current;
+    const result = openAllCrates(base, Math.random, now);
     if (result.drops.length === 0) return [];
-    stateRef.current = result.state;
-    setState(result.state);
+    const stamped = stampGameChange(base, result.state, now);
+    stateRef.current = stamped;
+    setState(stamped);
     queueMicrotask(() => notifyCrateDrops(result.drops));
     return result.drops;
   }, [notifyCrateDrops]);
 
   const equipCosmetic = useCallback(
     (itemId: string | null, slot: ItemSlot) => {
-      setState((prev) => equipItem(prev, itemId, slot, accountBadges));
+      commit((prev) => equipItem(prev, itemId, slot, accountBadges));
     },
-    [accountBadges]
+    [accountBadges, commit]
   );
 
   const applyInboxReward = useCallback((payload: InboxRewardPayload) => {
-    const res = applyInboxRewardPayload(stateRef.current, payload, Date.now());
-    stateRef.current = res.state;
-    setState(res.state);
-    return res;
+    const now = Date.now();
+    const base = stateRef.current;
+    const res = applyInboxRewardPayload(base, payload, now);
+    const stamped = stampGameChange(base, res.state, now);
+    stateRef.current = stamped;
+    setState(stamped);
+    return { ...res, state: stamped };
   }, []);
 
   const effectiveNow = isHydrated ? getEffectiveNow(state, realNow) : 0;
@@ -632,6 +678,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       pushToast,
       dismissToast,
       hydrateFromCloud,
+      applyMergedState,
       setUsername,
       completePomodoro,
       addTask,
@@ -656,6 +703,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       pushToast,
       dismissToast,
       hydrateFromCloud,
+      applyMergedState,
       setUsername,
       completePomodoro,
       addTask,

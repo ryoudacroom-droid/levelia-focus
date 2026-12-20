@@ -313,6 +313,7 @@ export async function fetchCloudSave(userId: string): Promise<{
   profile: CloudProfileRow | null;
   gameState: GameState | null;
   studyHubState: StudyHubState | null;
+  updatedAt: string | null;
   exists: boolean;
   error?: string;
 }> {
@@ -321,6 +322,7 @@ export async function fetchCloudSave(userId: string): Promise<{
       profile: null,
       gameState: null,
       studyHubState: null,
+      updatedAt: null,
       exists: false,
       error: "Supabase is not configured.",
     };
@@ -329,7 +331,7 @@ export async function fetchCloudSave(userId: string): Promise<{
   const [saveRes, profileRes] = await Promise.all([
     supabase
       .from("user_saves")
-      .select("game_state, study_hub_state")
+      .select("game_state, study_hub_state, updated_at")
       .eq("user_id", userId)
       .maybeSingle(),
     supabase
@@ -344,6 +346,7 @@ export async function fetchCloudSave(userId: string): Promise<{
       profile: (profileRes.data as CloudProfileRow | null) ?? null,
       gameState: null,
       studyHubState: null,
+      updatedAt: null,
       exists: false,
       error: saveRes.error.message,
     };
@@ -354,6 +357,7 @@ export async function fetchCloudSave(userId: string): Promise<{
       profile: null,
       gameState: null,
       studyHubState: null,
+      updatedAt: null,
       exists: false,
       error: profileRes.error.message,
     };
@@ -364,6 +368,7 @@ export async function fetchCloudSave(userId: string): Promise<{
       profile: (profileRes.data as CloudProfileRow | null) ?? null,
       gameState: null,
       studyHubState: null,
+      updatedAt: null,
       exists: false,
     };
   }
@@ -376,6 +381,10 @@ export async function fetchCloudSave(userId: string): Promise<{
     studyHubState: isValidStudyHubState(saveRes.data.study_hub_state)
       ? saveRes.data.study_hub_state
       : null,
+    updatedAt:
+      typeof saveRes.data.updated_at === "string"
+        ? saveRes.data.updated_at
+        : null,
     exists: true,
   };
 }
@@ -385,12 +394,15 @@ export async function saveCloudSnapshot(
   authUsername: string,
   gameState: GameState,
   studyHubState: StudyHubState,
-  expectedResetNonce?: number
+  expectedResetNonce?: number,
+  expectedUpdatedAt?: string | null
 ): Promise<{
   ok: boolean;
   error?: string;
+  conflict?: boolean;
   staleResetNonce?: boolean;
   remoteResetNonce?: number;
+  updatedAt?: string | null;
   profile?: CloudProfileRow | null;
 }> {
   if (!supabase) {
@@ -419,17 +431,54 @@ export async function saveCloudSnapshot(
     }
   }
 
-  const { error: saveError } = await supabase.from("user_saves").upsert(
-    {
-      user_id: userId,
-      game_state: gameState,
-      study_hub_state: studyHubState,
-    },
-    { onConflict: "user_id" }
-  );
+  let savedUpdatedAt: string | null = null;
+  if (typeof expectedUpdatedAt === "string") {
+    // Optimistic concurrency guard: only update if no other device wrote in the meantime
+    const { data: updatedRows, error: saveError } = await supabase
+      .from("user_saves")
+      .update({
+        game_state: gameState,
+        study_hub_state: studyHubState,
+      })
+      .eq("user_id", userId)
+      .eq("updated_at", expectedUpdatedAt)
+      .select("updated_at");
 
-  if (saveError) {
-    return { ok: false, error: saveError.message };
+    if (saveError) {
+      return { ok: false, error: saveError.message };
+    }
+    if (!updatedRows || updatedRows.length === 0) {
+      return {
+        ok: false,
+        conflict: true,
+        error: "Cloud save updated on another device; retrying merge.",
+      };
+    }
+    savedUpdatedAt =
+      typeof updatedRows[0]?.updated_at === "string"
+        ? updatedRows[0].updated_at
+        : null;
+  } else {
+    const { data: upsertedSave, error: saveError } = await supabase
+      .from("user_saves")
+      .upsert(
+        {
+          user_id: userId,
+          game_state: gameState,
+          study_hub_state: studyHubState,
+        },
+        { onConflict: "user_id" }
+      )
+      .select("updated_at")
+      .maybeSingle();
+
+    if (saveError) {
+      return { ok: false, error: saveError.message };
+    }
+    savedUpdatedAt =
+      typeof upsertedSave?.updated_at === "string"
+        ? upsertedSave.updated_at
+        : null;
   }
 
   const desiredUsername =
@@ -515,6 +564,7 @@ export async function saveCloudSnapshot(
 
   return {
     ok: true,
+    updatedAt: savedUpdatedAt,
     profile: (upsertedProfile as CloudProfileRow | null) ?? null,
   };
 }

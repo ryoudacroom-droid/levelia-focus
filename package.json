@@ -8,7 +8,8 @@
     "build:cf": "next build",
     "deploy:cf": "npx wrangler pages deploy out --project-name levelia-focus",
     "preview": "npx serve out",
-    "lint": "eslint"
+    "lint": "eslint",
+    "verify:sync": "node verify-sync.cjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import {
   clearAllStorage,
-  fetchCloudProfile,
   fetchCloudSave,
   getLocalResetNonce,
   hasMeaningfulLocalProgress,
@@ -11,12 +10,32 @@ import {
   setLocalResetNonce,
   type CloudProfileRow,
 } from "@/lib/storage";
+import { progressFingerprint, stableStringify } from "@/lib/sync-merge";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
 import type { AccountBadges } from "@/types/game";
 
 const AUTO_SAVE_DEBOUNCE_MS = 1500;
+const RESUME_THROTTLE_MS = 3000;
+const MAX_CONFLICT_RETRIES = 3;
+
+type SyncReason =
+  | "boot"
+  | "progress"
+  | "edit"
+  | "resume"
+  | "online"
+  | "exit"
+  | "manual"
+  | "rerun";
+
+interface SyncResult {
+  ok: boolean;
+  offline?: boolean;
+  skipped?: boolean;
+  error?: string;
+}
 
 function toAccountBadges(profile: CloudProfileRow | null): AccountBadges {
   if (!profile) {
@@ -40,12 +59,17 @@ function toAccountBadges(profile: CloudProfileRow | null): AccountBadges {
 }
 
 /**
- * Server-authoritative Supabase Cloud Sync Bridge:
- * - ALWAYS fetches profiles + user_saves BEFORE enabling debounced auto-save.
- * - Compares cloud reset_nonce against localStorage; if cloud is newer, wipes
- *   stale local data and hydrates strictly from cloud.
- * - Checks reset_nonce & role/badge updates on tab focus/visibility change.
- * - Guards every auto-save write so stale open tabs cannot overwrite a reset.
+ * Safe cross-device Supabase Cloud Sync Bridge:
+ * - Always executes Pull -> Monotonic Merge -> Conditional Push (never blindly
+ *   overwrites cloud state with a stale local snapshot).
+ * - Uses single-flight locking + automatic follow-up rerun if local state
+ *   changes mid-sync.
+ * - Uses optimistic concurrency (`updated_at`) on `user_saves` updates.
+ * - Flushes immediately on high-value progress events (Pomodoro, EXP, crates,
+ *   MCQ/study progress), debounces routine edits (1.5s), re-pulls on focus /
+ *   visibilitychange(visible) / online, and best-effort flushes on hidden /
+ *   pagehide.
+ * - Preserves strict server-initiated account reset handling (`reset_nonce`).
  */
 export function CloudSyncBridge() {
   const {
@@ -58,16 +82,36 @@ export function CloudSyncBridge() {
     setAccountBadges,
     markSyncedNow,
   } = useAuth();
-  const { state, isHydrated, hydrateFromCloud, setUsername, pushToast } =
-    useGameStore();
-  const { hubState, isHubHydrated, hydrateHubFromCloud } = useStudyHub();
+  const {
+    state,
+    isHydrated,
+    hydrateFromCloud,
+    applyMergedState,
+    setUsername,
+    pushToast,
+  } = useGameStore();
+  const { hubState, isHubHydrated, hydrateHubFromCloud, applyMergedHub } =
+    useStudyHub();
 
-  const initializedUserKeyRef = useRef<string | null>(null);
+  const firstSyncDoneKeyRef = useRef<string | null>(null);
+  const bootedKeyRef = useRef<string | null>(null);
   const lastSyncedSignatureRef = useRef<string | null>(null);
+  const lastFingerprintRef = useRef<string | null>(null);
   const knownResetNonceRef = useRef<number>(0);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inFlightRef = useRef<Promise<SyncResult> | null>(null);
+  const rerunRef = useRef<boolean>(false);
+  const lastResumeAtRef = useRef<number>(0);
+
   const stateRef = useRef(state);
   const hubRef = useRef(hubState);
+  const userRef = useRef(user);
+  const authUsernameRef = useRef(authUsername);
+  const modeRef = useRef(mode);
+  const cloudReloadNonceRef = useRef(cloudReloadNonce);
+  const requestSyncRef = useRef<(reason: SyncReason) => Promise<SyncResult>>(
+    async () => ({ ok: false, skipped: true })
+  );
 
   useEffect(() => {
     stateRef.current = state;
@@ -77,6 +121,22 @@ export function CloudSyncBridge() {
     hubRef.current = hubState;
   }, [hubState]);
 
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  useEffect(() => {
+    authUsernameRef.current = authUsername;
+  }, [authUsername]);
+
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
+  useEffect(() => {
+    cloudReloadNonceRef.current = cloudReloadNonce;
+  }, [cloudReloadNonce]);
+
   const cancelPendingWrite = useCallback(() => {
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
@@ -84,17 +144,353 @@ export function CloudSyncBridge() {
     }
   }, []);
 
+  const performSync = useCallback(
+    async (reason: SyncReason): Promise<SyncResult> => {
+      const currentUser = userRef.current;
+      const currentMode = modeRef.current;
+      const currentAuthUsername = authUsernameRef.current;
+      const currentReloadNonce = cloudReloadNonceRef.current;
+
+      if (currentMode !== "authenticated" || !currentUser) {
+        return { ok: false, skipped: true };
+      }
+
+      const syncKey = `${currentUser.id}:${currentReloadNonce}`;
+      const isFirstForKey = firstSyncDoneKeyRef.current !== syncKey;
+
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        setSyncState("offline");
+        return { ok: false, offline: true };
+      }
+
+      setSyncState(isFirstForKey ? "loading" : "syncing");
+
+      const stillActive = () =>
+        modeRef.current === "authenticated" &&
+        userRef.current?.id === currentUser.id &&
+        cloudReloadNonceRef.current === currentReloadNonce;
+
+      for (let attempt = 0; attempt < MAX_CONFLICT_RETRIES; attempt += 1) {
+        const cloud = await fetchCloudSave(currentUser.id);
+        if (!stillActive()) return { ok: false, skipped: true };
+
+        if (cloud.error) {
+          const isOffline =
+            typeof navigator !== "undefined" && navigator.onLine === false;
+          setSyncState(isOffline ? "offline" : "error", cloud.error);
+          if (isFirstForKey && !isOffline && reason === "boot") {
+            pushToast(
+              {
+                title: "Cloud Sync Pending Setup",
+                description: cloud.error,
+                tone: "warning",
+              },
+              6000
+            );
+          }
+          return { ok: false, offline: isOffline, error: cloud.error };
+        }
+
+        const badges = toAccountBadges(cloud.profile);
+        setAccountBadges(badges);
+
+        const baselineNonce = isFirstForKey
+          ? getLocalResetNonce(currentUser.id)
+          : knownResetNonceRef.current;
+        const serverResetDetected = badges.resetNonce > baselineNonce;
+
+        // 1. Server-initiated account reset strictly replaces local state
+        if (cloud.exists && serverResetDetected) {
+          clearAllStorage();
+          let nextGame = stateRef.current;
+          const nextHub = cloud.studyHubState ?? hubRef.current;
+          if (cloud.gameState) {
+            nextGame = hydrateFromCloud(cloud.gameState);
+            stateRef.current = nextGame;
+          }
+          if (cloud.studyHubState) {
+            hydrateHubFromCloud(cloud.studyHubState);
+            hubRef.current = cloud.studyHubState;
+          }
+          knownResetNonceRef.current = badges.resetNonce;
+          setLocalResetNonce(currentUser.id, badges.resetNonce);
+          lastSyncedSignatureRef.current = stableStringify({
+            g: nextGame,
+            h: nextHub,
+          });
+          lastFingerprintRef.current = progressFingerprint(nextGame, nextHub);
+          firstSyncDoneKeyRef.current = syncKey;
+          markSyncedNow();
+          pushToast({
+            title: "Account Reset Applied from Cloud",
+            description:
+              "Stale local data was cleared to match your fresh cloud save.",
+            tone: "warning",
+          });
+          return { ok: true };
+        }
+
+        // 2. First-time cloud user: migrate local progress (unless reset occurred)
+        if (!cloud.exists) {
+          let localGame = stateRef.current;
+          const localHub = hubRef.current;
+          const hadLocalProgress =
+            !serverResetDetected &&
+            hasMeaningfulLocalProgress(localGame, localHub);
+
+          if (serverResetDetected) {
+            clearAllStorage();
+          }
+
+          if (localGame.profile.username === "Wanderer" && currentAuthUsername) {
+            localGame = {
+              ...localGame,
+              profile: { ...localGame.profile, username: currentAuthUsername },
+            };
+            setUsername(currentAuthUsername);
+          }
+
+          setSyncState("syncing");
+          const saved = await saveCloudSnapshot(
+            currentUser.id,
+            currentAuthUsername,
+            localGame,
+            localHub,
+            badges.resetNonce
+          );
+          if (!stillActive()) return { ok: false, skipped: true };
+
+          if (saved.staleResetNonce) {
+            continue;
+          }
+          if (!saved.ok) {
+            const isOffline =
+              typeof navigator !== "undefined" && navigator.onLine === false;
+            setSyncState(isOffline ? "offline" : "error", saved.error);
+            return {
+              ok: false,
+              offline: isOffline,
+              error: saved.error ?? "Cloud migration failed.",
+            };
+          }
+
+          const resolvedBadges = saved.profile
+            ? toAccountBadges(saved.profile)
+            : badges;
+          if (saved.profile) {
+            setAccountBadges(resolvedBadges);
+          }
+          knownResetNonceRef.current = resolvedBadges.resetNonce;
+          setLocalResetNonce(currentUser.id, resolvedBadges.resetNonce);
+          lastSyncedSignatureRef.current = stableStringify({
+            g: localGame,
+            h: localHub,
+          });
+          lastFingerprintRef.current = progressFingerprint(localGame, localHub);
+          firstSyncDoneKeyRef.current = syncKey;
+          markSyncedNow();
+          pushToast({
+            title: hadLocalProgress
+              ? "Local Progress Migrated to Cloud ✓"
+              : "Cloud Account Ready ✓",
+            description:
+              resolvedBadges.role === "owner"
+                ? "Welcome back, Owner! Owner Panel & Trio unlocked."
+                : hadLocalProgress
+                ? "Your levels, streaks, crates, and Study Hub are now backed up."
+                : "Progress auto-syncs safely across all your devices.",
+            tone: resolvedBadges.role === "owner" ? "level" : "info",
+          });
+          return { ok: true };
+        }
+
+        // 3. Normal path: Pull -> Monotonic Merge -> Conditional Push
+        const localGameBefore = stateRef.current;
+        const localHubBefore = hubRef.current;
+        const beforeLocalSig = stableStringify({
+          g: localGameBefore,
+          h: localHubBefore,
+        });
+        const cloudSig = stableStringify({
+          g: cloud.gameState,
+          h: cloud.studyHubState,
+        });
+
+        const finalGame = cloud.gameState
+          ? applyMergedState(cloud.gameState)
+          : localGameBefore;
+        const finalHub = cloud.studyHubState
+          ? applyMergedHub(cloud.studyHubState)
+          : localHubBefore;
+
+        const finalSig = stableStringify({ g: finalGame, h: finalHub });
+        const finalFp = progressFingerprint(finalGame, finalHub);
+        const remoteContributed = beforeLocalSig !== finalSig;
+
+        if (finalSig === cloudSig) {
+          knownResetNonceRef.current = badges.resetNonce;
+          setLocalResetNonce(currentUser.id, badges.resetNonce);
+          lastSyncedSignatureRef.current = finalSig;
+          lastFingerprintRef.current = finalFp;
+          firstSyncDoneKeyRef.current = syncKey;
+          markSyncedNow();
+
+          if (isFirstForKey) {
+            pushToast({
+              title: "Cloud Save Loaded ✓",
+              description: `Synced as ${currentAuthUsername}.`,
+              tone: "info",
+            });
+          } else if (remoteContributed) {
+            pushToast({
+              title: "Progress synced from another device ✓",
+              description: "Latest sessions and edits merged safely.",
+              tone: "info",
+            });
+          }
+          return { ok: true };
+        }
+
+        // Merged state has newer/additional data — push conditionally on updated_at
+        setSyncState("syncing");
+        const saved = await saveCloudSnapshot(
+          currentUser.id,
+          currentAuthUsername,
+          finalGame,
+          finalHub,
+          badges.resetNonce,
+          cloud.updatedAt
+        );
+        if (!stillActive()) return { ok: false, skipped: true };
+
+        if (saved.conflict || saved.staleResetNonce) {
+          // Another device wrote concurrently (or server reset happened): re-pull & merge
+          continue;
+        }
+
+        if (!saved.ok) {
+          const isOffline =
+            typeof navigator !== "undefined" && navigator.onLine === false;
+          setSyncState(isOffline ? "offline" : "error", saved.error);
+          return {
+            ok: false,
+            offline: isOffline,
+            error: saved.error ?? "Sync failed",
+          };
+        }
+
+        const resolvedBadges = saved.profile
+          ? toAccountBadges(saved.profile)
+          : badges;
+        if (saved.profile) {
+          setAccountBadges(resolvedBadges);
+        }
+        knownResetNonceRef.current = resolvedBadges.resetNonce;
+        setLocalResetNonce(currentUser.id, resolvedBadges.resetNonce);
+        lastSyncedSignatureRef.current = finalSig;
+        lastFingerprintRef.current = finalFp;
+        firstSyncDoneKeyRef.current = syncKey;
+        markSyncedNow();
+
+        if (isFirstForKey) {
+          pushToast({
+            title: "Cloud Save Loaded ✓",
+            description: `Synced as ${currentAuthUsername}.`,
+            tone: "info",
+          });
+        } else if (remoteContributed) {
+          pushToast({
+            title: "Progress synced from another device ✓",
+            description: "Latest sessions and edits merged safely.",
+            tone: "info",
+          });
+        }
+        return { ok: true };
+      }
+
+      const conflictMsg = "Sync conflict — please try again.";
+      setSyncState("error", conflictMsg);
+      return { ok: false, error: conflictMsg };
+    },
+    [
+      applyMergedHub,
+      applyMergedState,
+      hydrateFromCloud,
+      hydrateHubFromCloud,
+      markSyncedNow,
+      pushToast,
+      setAccountBadges,
+      setSyncState,
+      setUsername,
+    ]
+  );
+
+  const scheduleDebouncedSync = useCallback(() => {
+    cancelPendingWrite();
+    debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
+      void requestSyncRef.current("edit");
+    }, AUTO_SAVE_DEBOUNCE_MS);
+  }, [cancelPendingWrite]);
+
+  const requestSync = useCallback(
+    (reason: SyncReason): Promise<SyncResult> => {
+      if (inFlightRef.current) {
+        rerunRef.current = true;
+        return inFlightRef.current;
+      }
+
+      cancelPendingWrite();
+      const promise = performSync(reason);
+      inFlightRef.current = promise;
+
+      void promise.finally(() => {
+        inFlightRef.current = null;
+        const currentUser = userRef.current;
+        if (modeRef.current !== "authenticated" || !currentUser) {
+          rerunRef.current = false;
+          return;
+        }
+        if (rerunRef.current) {
+          rerunRef.current = false;
+          void requestSyncRef.current("rerun");
+          return;
+        }
+        const syncKey = `${currentUser.id}:${cloudReloadNonceRef.current}`;
+        if (firstSyncDoneKeyRef.current === syncKey) {
+          const curSig = stableStringify({
+            g: stateRef.current,
+            h: hubRef.current,
+          });
+          if (curSig !== lastSyncedSignatureRef.current) {
+            scheduleDebouncedSync();
+          }
+        }
+      });
+
+      return promise;
+    },
+    [cancelPendingWrite, performSync, scheduleDebouncedSync]
+  );
+
+  useEffect(() => {
+    requestSyncRef.current = requestSync;
+  }, [requestSync]);
+
   // Reset tracking when signed out
   useEffect(() => {
     if (mode !== "authenticated" || !user) {
-      initializedUserKeyRef.current = null;
+      firstSyncDoneKeyRef.current = null;
+      bootedKeyRef.current = null;
       lastSyncedSignatureRef.current = null;
+      lastFingerprintRef.current = null;
       knownResetNonceRef.current = 0;
+      rerunRef.current = false;
       cancelPendingWrite();
     }
   }, [mode, user, cancelPendingWrite]);
 
-  // Authoritative initial cloud load (runs on sign-in, reload, or forced cloud reload)
+  // 1. Authoritative initial Pull -> Merge -> Push on sign-in, reload, or forced reload
   useEffect(() => {
     if (
       mode !== "authenticated" ||
@@ -104,228 +500,13 @@ export function CloudSyncBridge() {
     ) {
       return;
     }
-
     const syncKey = `${user.id}:${cloudReloadNonce}`;
-    if (initializedUserKeyRef.current === syncKey) {
-      return;
-    }
+    if (bootedKeyRef.current === syncKey) return;
+    bootedKeyRef.current = syncKey;
+    void requestSync("boot");
+  }, [mode, user, cloudReloadNonce, isHydrated, isHubHydrated, requestSync]);
 
-    let cancelled = false;
-    initializedUserKeyRef.current = syncKey;
-    // Block auto-save until authoritative cloud fetch finishes
-    lastSyncedSignatureRef.current = null;
-    cancelPendingWrite();
-
-    const runInitialSync = async () => {
-      setSyncState("loading");
-      const cloud = await fetchCloudSave(user.id);
-      if (cancelled) return;
-
-      if (cloud.error) {
-        setSyncState("error", cloud.error);
-        pushToast(
-          {
-            title: "Cloud Sync Pending Setup",
-            description: cloud.error,
-            tone: "warning",
-          },
-          6000
-        );
-        return;
-      }
-
-      const badges = toAccountBadges(cloud.profile);
-      setAccountBadges(badges);
-
-      const localNonce = getLocalResetNonce(user.id);
-      const serverResetDetected = badges.resetNonce > localNonce;
-      knownResetNonceRef.current = badges.resetNonce;
-
-      if (cloud.exists) {
-        if (serverResetDetected) {
-          clearAllStorage();
-        }
-
-        let nextGame = stateRef.current;
-        const nextHub = cloud.studyHubState ?? hubRef.current;
-
-        if (cloud.gameState) {
-          nextGame = hydrateFromCloud(cloud.gameState);
-          stateRef.current = nextGame;
-        }
-        if (cloud.studyHubState) {
-          hydrateHubFromCloud(cloud.studyHubState);
-          hubRef.current = cloud.studyHubState;
-        }
-
-        setLocalResetNonce(user.id, badges.resetNonce);
-        lastSyncedSignatureRef.current = JSON.stringify({
-          g: nextGame,
-          h: nextHub,
-        });
-        markSyncedNow();
-
-        pushToast({
-          title: serverResetDetected
-            ? "Account Reset Applied from Cloud"
-            : "Cloud Save Loaded ✓",
-          description: serverResetDetected
-            ? "Stale local data was cleared to match your fresh cloud save."
-            : `Synced as ${authUsername}.`,
-          tone: serverResetDetected ? "warning" : "info",
-        });
-        return;
-      }
-
-      // First-time cloud user: migrate local progress (unless a server reset occurred)
-      let localGame = stateRef.current;
-      const localHub = hubRef.current;
-      const hadLocalProgress =
-        !serverResetDetected &&
-        hasMeaningfulLocalProgress(localGame, localHub);
-
-      if (serverResetDetected) {
-        clearAllStorage();
-      }
-
-      if (localGame.profile.username === "Wanderer" && authUsername) {
-        localGame = {
-          ...localGame,
-          profile: { ...localGame.profile, username: authUsername },
-        };
-        setUsername(authUsername);
-      }
-
-      setSyncState("syncing");
-      const saved = await saveCloudSnapshot(
-        user.id,
-        authUsername,
-        localGame,
-        localHub,
-        badges.resetNonce
-      );
-      if (cancelled) return;
-
-      if (!saved.ok) {
-        setSyncState("error", saved.error ?? "Cloud migration failed.");
-        return;
-      }
-
-      const resolvedBadges = saved.profile
-        ? toAccountBadges(saved.profile)
-        : badges;
-      if (saved.profile) {
-        setAccountBadges(resolvedBadges);
-        knownResetNonceRef.current = resolvedBadges.resetNonce;
-      }
-
-      setLocalResetNonce(user.id, resolvedBadges.resetNonce);
-      lastSyncedSignatureRef.current = JSON.stringify({
-        g: localGame,
-        h: localHub,
-      });
-      markSyncedNow();
-      pushToast({
-        title: hadLocalProgress
-          ? "Local Progress Migrated to Cloud ✓"
-          : "Cloud Account Ready ✓",
-        description:
-          resolvedBadges.role === "owner"
-            ? "Welcome back, Owner! Owner Panel & Trio unlocked."
-            : hadLocalProgress
-            ? "Your levels, streaks, crates, and Study Hub are now backed up."
-            : "Progress will auto-save to Supabase every 1.5s.",
-        tone: resolvedBadges.role === "owner" ? "level" : "info",
-      });
-    };
-
-    void runInitialSync();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    mode,
-    user,
-    authUsername,
-    cloudReloadNonce,
-    isHydrated,
-    isHubHydrated,
-    hydrateFromCloud,
-    hydrateHubFromCloud,
-    setUsername,
-    setSyncState,
-    setAccountBadges,
-    markSyncedNow,
-    cancelPendingWrite,
-    pushToast,
-  ]);
-
-  // Lightweight focus / visibility check for server resets & badge/role changes
-  useEffect(() => {
-    if (mode !== "authenticated" || !user) return;
-
-    const checkRemoteProfile = async () => {
-      if (document.visibilityState === "hidden") return;
-      const { profile } = await fetchCloudProfile(user.id);
-      if (!profile) return;
-      const remoteBadges = toAccountBadges(profile);
-      setAccountBadges(remoteBadges);
-
-      if (remoteBadges.resetNonce > knownResetNonceRef.current) {
-        cancelPendingWrite();
-        lastSyncedSignatureRef.current = null;
-        initializedUserKeyRef.current = null;
-        // Re-pull fresh cloud save strictly
-        const fresh = await fetchCloudSave(user.id);
-        if (fresh.exists) {
-          clearAllStorage();
-          let nextGame = stateRef.current;
-          const nextHub = fresh.studyHubState ?? hubRef.current;
-          if (fresh.gameState) {
-            nextGame = hydrateFromCloud(fresh.gameState);
-            stateRef.current = nextGame;
-          }
-          if (fresh.studyHubState) {
-            hydrateHubFromCloud(fresh.studyHubState);
-            hubRef.current = fresh.studyHubState;
-          }
-          knownResetNonceRef.current = remoteBadges.resetNonce;
-          setLocalResetNonce(user.id, remoteBadges.resetNonce);
-          initializedUserKeyRef.current = `${user.id}:${cloudReloadNonce}`;
-          lastSyncedSignatureRef.current = JSON.stringify({
-            g: nextGame,
-            h: nextHub,
-          });
-          markSyncedNow();
-          pushToast({
-            title: "Account Reset Applied from Cloud",
-            description: "Your device was synced to the fresh server reset.",
-            tone: "warning",
-          });
-        }
-      }
-    };
-
-    window.addEventListener("focus", checkRemoteProfile);
-    document.addEventListener("visibilitychange", checkRemoteProfile);
-    return () => {
-      window.removeEventListener("focus", checkRemoteProfile);
-      document.removeEventListener("visibilitychange", checkRemoteProfile);
-    };
-  }, [
-    mode,
-    user,
-    cloudReloadNonce,
-    cancelPendingWrite,
-    hydrateFromCloud,
-    hydrateHubFromCloud,
-    setAccountBadges,
-    markSyncedNow,
-    pushToast,
-  ]);
-
-  // Debounced auto-save (1.5s) whenever GameState or StudyHubState changes
+  // 2. Auto-sync on local changes: immediate on high-value progress, debounced (1.5s) on routine edits
   useEffect(() => {
     const syncKey = user ? `${user.id}:${cloudReloadNonce}` : null;
     if (
@@ -333,98 +514,102 @@ export function CloudSyncBridge() {
       !user ||
       !isHydrated ||
       !isHubHydrated ||
-      initializedUserKeyRef.current !== syncKey ||
-      lastSyncedSignatureRef.current === null
+      firstSyncDoneKeyRef.current !== syncKey
     ) {
       return;
     }
 
-    const signature = JSON.stringify({ g: state, h: hubState });
-    if (signature === lastSyncedSignatureRef.current) {
+    const curSig = stableStringify({ g: state, h: hubState });
+    if (curSig === lastSyncedSignatureRef.current) {
       return;
     }
 
-    cancelPendingWrite();
+    const curFp = progressFingerprint(state, hubState);
+    if (
+      lastFingerprintRef.current !== null &&
+      curFp !== lastFingerprintRef.current
+    ) {
+      // High-value progress event (Pomodoro, EXP, level, crate, MCQ/study progress): flush immediately
+      cancelPendingWrite();
+      void requestSync("progress");
+      return;
+    }
 
-    debounceTimerRef.current = setTimeout(() => {
-      debounceTimerRef.current = null;
-      const runSave = async () => {
-        setSyncState("syncing");
-        const res = await saveCloudSnapshot(
-          user.id,
-          authUsername,
-          stateRef.current,
-          hubRef.current,
-          knownResetNonceRef.current
-        );
-        if (res.staleResetNonce) {
-          // Remote reset happened while tab was open: discard local and re-hydrate
-          lastSyncedSignatureRef.current = null;
-          initializedUserKeyRef.current = null;
-          const fresh = await fetchCloudSave(user.id);
-          if (fresh.exists && fresh.profile) {
-            clearAllStorage();
-            const freshBadges = toAccountBadges(fresh.profile);
-            setAccountBadges(freshBadges);
-            knownResetNonceRef.current = freshBadges.resetNonce;
-            setLocalResetNonce(user.id, freshBadges.resetNonce);
-            let nextGame = stateRef.current;
-            const nextHub = fresh.studyHubState ?? hubRef.current;
-            if (fresh.gameState) {
-              nextGame = hydrateFromCloud(fresh.gameState);
-              stateRef.current = nextGame;
-            }
-            if (fresh.studyHubState) {
-              hydrateHubFromCloud(fresh.studyHubState);
-              hubRef.current = fresh.studyHubState;
-            }
-            initializedUserKeyRef.current = `${user.id}:${cloudReloadNonce}`;
-            lastSyncedSignatureRef.current = JSON.stringify({
-              g: nextGame,
-              h: nextHub,
-            });
-            markSyncedNow();
-            pushToast({
-              title: "Account Reset Applied from Cloud",
-              description: "Stale local changes were discarded.",
-              tone: "warning",
-            });
-          }
-          return;
-        }
-        if (!res.ok) {
-          setSyncState("error", res.error ?? "Sync failed");
-          return;
-        }
-        lastSyncedSignatureRef.current = JSON.stringify({
-          g: stateRef.current,
-          h: hubRef.current,
-        });
-        markSyncedNow();
-      };
-      void runSave();
-    }, AUTO_SAVE_DEBOUNCE_MS);
-
-    return cancelPendingWrite;
+    scheduleDebouncedSync();
   }, [
     mode,
     user,
-    authUsername,
     cloudReloadNonce,
     state,
     hubState,
     isHydrated,
     isHubHydrated,
     cancelPendingWrite,
-    hydrateFromCloud,
-    hydrateHubFromCloud,
-    setAccountBadges,
-    setSyncState,
-    markSyncedNow,
-    pushToast,
+    requestSync,
+    scheduleDebouncedSync,
   ]);
 
-  // Manual sync trigger from UI
+  // 3. Resume (focus / visibilitychange visible / online), offline status, and exit (hidden / pagehide)
+  useEffect(() => {
+    if (mode !== "authenticated" || !user) return;
+
+    const triggerResume = (isOnlineEvent: boolean) => {
+      if (document.visibilityState === "hidden") return;
+      const now = Date.now();
+      const curSig = stableStringify({ g: stateRef.current, h: hubRef.current });
+      const hasPending = curSig !== lastSyncedSignatureRef.current;
+      if (
+        !isOnlineEvent &&
+        !hasPending &&
+        now - lastResumeAtRef.current < RESUME_THROTTLE_MS
+      ) {
+        return;
+      }
+      lastResumeAtRef.current = now;
+      void requestSync(isOnlineEvent ? "online" : "resume");
+    };
+
+    const handleFocus = () => triggerResume(false);
+    const handleOnline = () => triggerResume(true);
+    const handleOffline = () => setSyncState("offline");
+
+    const triggerExitFlush = () => {
+      const syncKey = `${user.id}:${cloudReloadNonceRef.current}`;
+      if (firstSyncDoneKeyRef.current !== syncKey) return;
+      const curSig = stableStringify({ g: stateRef.current, h: hubRef.current });
+      if (curSig !== lastSyncedSignatureRef.current) {
+        void requestSync("exit");
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        triggerExitFlush();
+      } else {
+        triggerResume(false);
+      }
+    };
+
+    const handlePageHide = () => {
+      triggerExitFlush();
+    };
+
+    window.addEventListener("focus", handleFocus);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("pagehide", handlePageHide);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("pagehide", handlePageHide);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [mode, user, requestSync, setSyncState]);
+
+  // 4. Manual sync trigger from UI
   useEffect(() => {
     if (
       manualSyncNonce === 0 ||
@@ -438,36 +623,17 @@ export function CloudSyncBridge() {
 
     let cancelled = false;
     const runManual = async () => {
-      setSyncState("syncing");
-      const res = await saveCloudSnapshot(
-        user.id,
-        authUsername,
-        stateRef.current,
-        hubRef.current,
-        knownResetNonceRef.current
-      );
-      if (cancelled) return;
-      if (res.staleResetNonce) {
-        const fresh = await fetchCloudSave(user.id);
-        if (fresh.exists && fresh.profile) {
-          clearAllStorage();
-          const freshBadges = toAccountBadges(fresh.profile);
-          setAccountBadges(freshBadges);
-          knownResetNonceRef.current = freshBadges.resetNonce;
-          setLocalResetNonce(user.id, freshBadges.resetNonce);
-          if (fresh.gameState) hydrateFromCloud(fresh.gameState);
-          if (fresh.studyHubState) hydrateHubFromCloud(fresh.studyHubState);
-          markSyncedNow();
-          pushToast({
-            title: "Account Reset Applied from Cloud",
-            description: "Stale local changes were replaced.",
-            tone: "warning",
-          });
-        }
+      const res = await requestSync("manual");
+      if (cancelled || res.skipped) return;
+      if (res.offline) {
+        pushToast({
+          title: "Offline — saved locally",
+          description: "Will sync automatically when you reconnect.",
+          tone: "warning",
+        });
         return;
       }
       if (!res.ok) {
-        setSyncState("error", res.error ?? "Sync failed");
         pushToast({
           title: "Manual Sync Failed",
           description: res.error ?? "Check connection or Supabase schema.",
@@ -475,14 +641,9 @@ export function CloudSyncBridge() {
         });
         return;
       }
-      lastSyncedSignatureRef.current = JSON.stringify({
-        g: stateRef.current,
-        h: hubRef.current,
-      });
-      markSyncedNow();
       pushToast({
         title: "Synced to Cloud ✓",
-        description: "Latest stats and Study Hub saved.",
+        description: "Latest stats and Study Hub merged and saved.",
         tone: "info",
       });
     };
@@ -495,14 +656,9 @@ export function CloudSyncBridge() {
     manualSyncNonce,
     mode,
     user,
-    authUsername,
     isHydrated,
     isHubHydrated,
-    hydrateFromCloud,
-    hydrateHubFromCloud,
-    setAccountBadges,
-    setSyncState,
-    markSyncedNow,
+    requestSync,
     pushToast,
   ]);
 

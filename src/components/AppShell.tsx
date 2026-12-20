@@ -175,6 +175,15 @@ export function AppShell() {
         spin: true,
       };
     }
+    if (syncStatus === "offline") {
+      return {
+        label: t.nav.offlinePending,
+        short: t.nav.offlineShort,
+        cls: "border-amber-400/50 bg-amber-500/15 text-amber-300",
+        Icon: CloudOff,
+        spin: false,
+      };
+    }
     if (syncStatus === "error") {
       return {
         label: t.nav.syncError,
