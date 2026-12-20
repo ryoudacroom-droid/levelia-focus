@@ -11,7 +11,11 @@ import {
 } from "react";
 import type { User } from "@supabase/supabase-js";
 import { DEFAULT_ACCOUNT_BADGES } from "@/lib/items-catalog";
-import { getGuestPreference, setGuestPreference } from "@/lib/storage";
+import {
+  clearActiveTimerSession,
+  getGuestPreference,
+  setGuestPreference,
+} from "@/lib/storage";
 import {
   extractUsernameFromUser,
   isSupabaseConfigured,
@@ -243,6 +247,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLastSyncedAt(null);
     setAccountBadgesState(DEFAULT_ACCOUNT_BADGES);
     setGuestPreference(true);
+    clearActiveTimerSession();
   }, []);
 
   const continueAsGuest = useCallback(() => {

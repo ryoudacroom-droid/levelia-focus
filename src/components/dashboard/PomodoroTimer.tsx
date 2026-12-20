@@ -25,18 +25,85 @@ import {
   MIN_BREAK_MINUTES,
   MIN_FOCUS_MINUTES,
 } from "@/lib/rpg-engine";
+import {
+  ACTIVE_TIMER_SESSION_KEY,
+  clearActiveTimerSession,
+} from "@/lib/storage";
+import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
 
 type TimerMode = "focus" | "break";
 
 const POMODORO_PREFS_KEY = "levelia_focus_pomodoro_prefs_v1";
+const RECENT_EXPIRY_WINDOW_MS = 2 * 60_000;
 const FOCUS_PRESETS = [15, 25, 50, 90] as const;
 const BREAK_PRESETS = [5, 10, 15, 30] as const;
+
+let lastRestoredCompletionKey: string | null = null;
 
 interface PomodoroPrefs {
   focusMinutes: number;
   breakMinutes: number;
+}
+
+interface PersistedActiveTimer {
+  mode: TimerMode;
+  status: "running" | "paused";
+  durationMinutes: number;
+  startedAt: number | null;
+  endTime: number | null;
+  remainingSeconds: number;
+  selectedTaskId: string | null;
+}
+
+function loadActiveTimerSession(): PersistedActiveTimer | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(ACTIVE_TIMER_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedActiveTimer>;
+    if (
+      (parsed.mode !== "focus" && parsed.mode !== "break") ||
+      (parsed.status !== "running" && parsed.status !== "paused") ||
+      typeof parsed.durationMinutes !== "number" ||
+      !Number.isFinite(parsed.durationMinutes) ||
+      typeof parsed.remainingSeconds !== "number" ||
+      !Number.isFinite(parsed.remainingSeconds)
+    ) {
+      return null;
+    }
+    return {
+      mode: parsed.mode,
+      status: parsed.status,
+      durationMinutes: parsed.durationMinutes,
+      startedAt:
+        typeof parsed.startedAt === "number" && Number.isFinite(parsed.startedAt)
+          ? parsed.startedAt
+          : null,
+      endTime:
+        typeof parsed.endTime === "number" && Number.isFinite(parsed.endTime)
+          ? parsed.endTime
+          : null,
+      remainingSeconds: parsed.remainingSeconds,
+      selectedTaskId:
+        typeof parsed.selectedTaskId === "string" ? parsed.selectedTaskId : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveActiveTimerSession(data: PersistedActiveTimer) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      ACTIVE_TIMER_SESSION_KEY,
+      JSON.stringify(data)
+    );
+  } catch {
+    // Ignore storage errors gracefully
+  }
 }
 
 function loadPomodoroPrefs(): PomodoroPrefs {
@@ -126,8 +193,10 @@ function playChime() {
 }
 
 export function PomodoroTimer() {
+  const { user, accountBadges } = useAuth();
   const {
     state,
+    isHydrated,
     todayLog,
     todayTasks,
     activeTaskId,
@@ -157,19 +226,126 @@ export function PomodoroTimer() {
   const completedGuardRef = useRef(false);
   const activeSessionMinutesRef = useRef<number>(DEFAULT_FOCUS_MINUTES);
   const sessionStartedAtRef = useRef<number | null>(null);
+  const hasInitializedRef = useRef(false);
+  const prevUserIdRef = useRef<string | null>(null);
+  const prevResetNonceRef = useRef<number | null>(null);
 
-  // Hydrate saved duration preferences from localStorage on client mount
+  // Hydrate duration preferences + active sessionStorage timer once game store is hydrated
   useEffect(() => {
+    if (!isHydrated || hasInitializedRef.current) return;
+    hasInitializedRef.current = true;
+
+    const prefs = loadPomodoroPrefs();
+    const savedTimer = loadActiveTimerSession();
+    const now = Date.now();
+
+    let expiredRecentTimer: {
+      durationMinutes: number;
+      selectedTaskId: string | null;
+      startedAt: number;
+      completionKey: string;
+    } | null = null;
+
+    if (savedTimer && savedTimer.status === "running") {
+      if (savedTimer.endTime === null || savedTimer.endTime <= now) {
+        clearActiveTimerSession();
+        if (
+          savedTimer.mode === "focus" &&
+          savedTimer.endTime !== null &&
+          now - savedTimer.endTime <= RECENT_EXPIRY_WINDOW_MS
+        ) {
+          const durationMinutes = clampFocusMinutes(savedTimer.durationMinutes);
+          const startedAt =
+            savedTimer.startedAt ?? savedTimer.endTime - durationMinutes * 60_000;
+          expiredRecentTimer = {
+            durationMinutes,
+            selectedTaskId: savedTimer.selectedTaskId,
+            startedAt,
+            completionKey: `${savedTimer.startedAt ?? "na"}:${savedTimer.endTime}`,
+          };
+        }
+      }
+    }
+
     queueMicrotask(() => {
-      const saved = loadPomodoroPrefs();
-      setFocusMinutes(saved.focusMinutes);
-      setBreakMinutes(saved.breakMinutes);
-      setTotalSeconds(saved.focusMinutes * 60);
-      setRemainingSeconds(saved.focusMinutes * 60);
-      activeSessionMinutesRef.current = saved.focusMinutes;
+      setFocusMinutes(prefs.focusMinutes);
+      setBreakMinutes(prefs.breakMinutes);
       setPrefsHydrated(true);
+
+      if (savedTimer && savedTimer.status === "paused") {
+        const dur =
+          savedTimer.mode === "focus"
+            ? clampFocusMinutes(savedTimer.durationMinutes)
+            : clampBreakMinutes(savedTimer.durationMinutes);
+        const totalSec = dur * 60;
+        const rem = Math.min(totalSec, Math.max(1, savedTimer.remainingSeconds));
+        setMode(savedTimer.mode);
+        setTotalSeconds(totalSec);
+        setRemainingSeconds(rem);
+        activeSessionMinutesRef.current =
+          savedTimer.mode === "focus" ? dur : prefs.focusMinutes;
+        sessionStartedAtRef.current = savedTimer.startedAt;
+        targetEndRef.current = null;
+        completedGuardRef.current = false;
+        setIsRunning(false);
+        if (savedTimer.selectedTaskId) {
+          setActiveTaskId(savedTimer.selectedTaskId);
+        }
+        return;
+      }
+
+      if (
+        savedTimer &&
+        savedTimer.status === "running" &&
+        savedTimer.endTime !== null &&
+        savedTimer.endTime > now
+      ) {
+        const dur =
+          savedTimer.mode === "focus"
+            ? clampFocusMinutes(savedTimer.durationMinutes)
+            : clampBreakMinutes(savedTimer.durationMinutes);
+        const totalSec = dur * 60;
+        const rem = Math.min(
+          totalSec,
+          Math.max(1, Math.ceil((savedTimer.endTime - now) / 1000))
+        );
+        setMode(savedTimer.mode);
+        setTotalSeconds(totalSec);
+        setRemainingSeconds(rem);
+        activeSessionMinutesRef.current =
+          savedTimer.mode === "focus" ? dur : prefs.focusMinutes;
+        sessionStartedAtRef.current = savedTimer.startedAt;
+        targetEndRef.current = savedTimer.endTime;
+        completedGuardRef.current = false;
+        setIsRunning(true);
+        if (savedTimer.selectedTaskId) {
+          setActiveTaskId(savedTimer.selectedTaskId);
+        }
+        return;
+      }
+
+      // Idle reset (no active timer, or expired timer cleared)
+      setMode("focus");
+      setTotalSeconds(prefs.focusMinutes * 60);
+      setRemainingSeconds(prefs.focusMinutes * 60);
+      activeSessionMinutesRef.current = prefs.focusMinutes;
+      sessionStartedAtRef.current = null;
+      targetEndRef.current = null;
+      setIsRunning(false);
+
+      if (
+        expiredRecentTimer &&
+        lastRestoredCompletionKey !== expiredRecentTimer.completionKey
+      ) {
+        lastRestoredCompletionKey = expiredRecentTimer.completionKey;
+        completePomodoro(
+          expiredRecentTimer.durationMinutes,
+          expiredRecentTimer.selectedTaskId,
+          expiredRecentTimer.startedAt
+        );
+      }
     });
-  }, []);
+  }, [isHydrated, completePomodoro, setActiveTaskId]);
 
   // Persist user's preferred Focus and Break durations
   useEffect(() => {
@@ -179,10 +355,49 @@ export function PomodoroTimer() {
 
   const isSessionLocked = isRunning || remainingSeconds < totalSeconds;
 
+  // Keep selectedTaskId in sync inside sessionStorage while a session is active
+  useEffect(() => {
+    if (!hasInitializedRef.current || !isSessionLocked) return;
+    const existing = loadActiveTimerSession();
+    if (!existing) return;
+    if (existing.selectedTaskId !== activeTaskId) {
+      saveActiveTimerSession({ ...existing, selectedTaskId: activeTaskId });
+    }
+  }, [activeTaskId, isSessionLocked]);
+
+  // Clear active timer on sign-out or server-initiated account reset
+  useEffect(() => {
+    const currentUserId = user?.id ?? null;
+    const currentResetNonce = accountBadges.resetNonce;
+    const signedOut =
+      prevUserIdRef.current !== null && currentUserId === null;
+    const resetIncreased =
+      prevResetNonceRef.current !== null &&
+      currentResetNonce > prevResetNonceRef.current;
+
+    prevUserIdRef.current = currentUserId;
+    prevResetNonceRef.current = currentResetNonce;
+
+    if (!signedOut && !resetIncreased) return;
+
+    clearActiveTimerSession();
+    targetEndRef.current = null;
+    sessionStartedAtRef.current = null;
+    completedGuardRef.current = false;
+    queueMicrotask(() => {
+      setIsRunning(false);
+      setMode("focus");
+      setTotalSeconds(focusMinutes * 60);
+      setRemainingSeconds(focusMinutes * 60);
+      activeSessionMinutesRef.current = focusMinutes;
+    });
+  }, [user?.id, accountBadges.resetNonce, focusMinutes]);
+
   const handleTimerComplete = useCallback(
     (finishedMode: TimerMode) => {
       if (completedGuardRef.current) return;
       completedGuardRef.current = true;
+      clearActiveTimerSession();
       setIsRunning(false);
       targetEndRef.current = null;
 
@@ -230,6 +445,7 @@ export function PomodoroTimer() {
   const switchMode = (nextMode: TimerMode) => {
     const mins = nextMode === "focus" ? focusMinutes : breakMinutes;
     const duration = mins * 60;
+    clearActiveTimerSession();
     setIsRunning(false);
     targetEndRef.current = null;
     completedGuardRef.current = false;
@@ -265,28 +481,52 @@ export function PomodoroTimer() {
   const handleStartPause = () => {
     if (isRunning) {
       const end = targetEndRef.current;
-      if (end) {
-        setRemainingSeconds(Math.max(0, (end - Date.now()) / 1000));
-      }
+      const pausedRemaining = end
+        ? Math.max(0, (end - Date.now()) / 1000)
+        : remainingSeconds;
+      setRemainingSeconds(pausedRemaining);
       targetEndRef.current = null;
       setIsRunning(false);
+      saveActiveTimerSession({
+        mode,
+        status: "paused",
+        durationMinutes:
+          mode === "focus" ? activeSessionMinutesRef.current : breakMinutes,
+        startedAt: sessionStartedAtRef.current,
+        endTime: null,
+        remainingSeconds: pausedRemaining,
+        selectedTaskId: activeTaskId,
+      });
     } else {
       completedGuardRef.current = false;
       const isFreshStart = remainingSeconds >= totalSeconds - 0.1;
+      const now = Date.now();
       if (mode === "focus" && isFreshStart) {
         activeSessionMinutesRef.current = focusMinutes;
-        sessionStartedAtRef.current = Date.now();
+        sessionStartedAtRef.current = now;
       }
       const nextSeconds =
         remainingSeconds <= 0.1 ? totalSeconds : remainingSeconds;
+      const endTime = now + nextSeconds * 1000;
       setRemainingSeconds(nextSeconds);
-      targetEndRef.current = Date.now() + nextSeconds * 1000;
+      targetEndRef.current = endTime;
       setIsRunning(true);
+      saveActiveTimerSession({
+        mode,
+        status: "running",
+        durationMinutes:
+          mode === "focus" ? activeSessionMinutesRef.current : breakMinutes,
+        startedAt: sessionStartedAtRef.current,
+        endTime,
+        remainingSeconds: nextSeconds,
+        selectedTaskId: activeTaskId,
+      });
     }
   };
 
   const handleReset = () => {
     const duration = (mode === "focus" ? focusMinutes : breakMinutes) * 60;
+    clearActiveTimerSession();
     setIsRunning(false);
     targetEndRef.current = null;
     completedGuardRef.current = false;

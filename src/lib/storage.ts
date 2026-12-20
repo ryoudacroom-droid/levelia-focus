@@ -31,6 +31,7 @@ export const STORAGE_KEY = "levelia_focus_state_v1";
 export const STUDY_HUB_STORAGE_KEY = "levelia_focus_hub_v1";
 export const GUEST_MODE_KEY = "levelia_focus_guest_mode_v1";
 export const LAST_RESET_NONCE_KEY = "levelia_focus_reset_nonce_v1";
+export const ACTIVE_TIMER_SESSION_KEY = "levelia_active_timer_v1";
 
 /**
  * Clean persistence interface keeping localStorage as instant cache & guest
@@ -269,9 +270,19 @@ export const studyHubStorageAdapter: StudyHubStorageAdapter = {
   },
 };
 
+export function clearActiveTimerSession() {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(ACTIVE_TIMER_SESSION_KEY);
+  } catch {
+    // Ignore storage errors gracefully
+  }
+}
+
 export function clearAllStorage() {
   localStorageAdapter.clear();
   studyHubStorageAdapter.clear();
+  clearActiveTimerSession();
 }
 
 export function loadOrCreateInitialState(now: number = Date.now()): GameState {
