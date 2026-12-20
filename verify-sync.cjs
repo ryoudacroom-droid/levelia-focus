@@ -92,15 +92,27 @@ function syncDevice(device, cloud, now) {
   return { pushed, mergedGame, mergedHub };
 }
 
-function complete25MinPomodoro(game, now, sessionId) {
-  const res = completePomodoroSession(game, 25, now, null);
+function completePomodoroWithWindow(game, minutes, startedAt, endedAt, sessionId) {
+  const res = completePomodoroSession(game, minutes, endedAt, null);
   const withSession = appendFocusSession(res.state, {
     id: sessionId,
-    date: formatDateKey(getEffectiveNow(game, now)),
-    minutes: 25,
-    completedAt: now,
+    date: formatDateKey(getEffectiveNow(game, endedAt)),
+    minutes,
+    completedAt: endedAt,
+    startedAt,
+    endedAt,
   });
-  return stampGameChange(game, withSession, now);
+  return stampGameChange(game, withSession, endedAt);
+}
+
+function complete25MinPomodoro(game, now, sessionId) {
+  return completePomodoroWithWindow(
+    game,
+    25,
+    now - 25 * 60 * 1000,
+    now,
+    sessionId
+  );
 }
 
 const t0 = Date.UTC(2026, 11, 20, 9, 0, 0);
@@ -171,7 +183,7 @@ const todayKey = formatDateKey(t0);
   );
 }
 
-// Scenario 3: Concurrent offline 25m sessions on A and B from the same base
+// Scenario 3: Non-overlapping offline 25m sessions on A (10:00-10:25) and B (11:00-11:25) from the same base
 {
   const baseGame = createInitialGameState(t0);
   const baseHub = createInitialHub(t0);
@@ -181,14 +193,16 @@ const todayKey = formatDateKey(t0);
   const deviceA = { game: clone(baseGame), hub: clone(baseHub) };
   const deviceB = { game: clone(baseGame), hub: clone(baseHub) };
 
-  const t1 = t0 + 25 * 60 * 1000;
-  const t2 = t1 + 5000;
-  deviceA.game = complete25MinPomodoro(deviceA.game, t1, "sess-concurrent-a");
-  deviceB.game = complete25MinPomodoro(deviceB.game, t2, "sess-concurrent-b");
+  const aStart = Date.UTC(2026, 11, 20, 10, 0, 0);
+  const aEnd = Date.UTC(2026, 11, 20, 10, 25, 0);
+  const bStart = Date.UTC(2026, 11, 20, 11, 0, 0);
+  const bEnd = Date.UTC(2026, 11, 20, 11, 25, 0);
+  deviceA.game = completePomodoroWithWindow(deviceA.game, 25, aStart, aEnd, "sess-offline-a");
+  deviceB.game = completePomodoroWithWindow(deviceB.game, 25, bStart, bEnd, "sess-offline-b");
   const expectedMinExp = deviceA.game.general.allTimeExp + Math.floor(25 / 10);
 
-  syncDevice(deviceA, cloud, t1);
-  syncDevice(deviceB, cloud, t2);
+  syncDevice(deviceA, cloud, aEnd);
+  syncDevice(deviceB, cloud, bEnd);
 
   assert.equal(cloud.game.dailyHistory[todayKey].focusedMinutes, 50);
   assert.equal(cloud.game.dailyHistory[todayKey].pomodoroSessions, 2);
@@ -198,7 +212,7 @@ const todayKey = formatDateKey(t0);
     `Expected EXP >= ${expectedMinExp}, got ${cloud.game.general.allTimeExp}`
   );
   console.log(
-    `Scenario 3 passed: concurrent offline sessions merged to 50m, 2 sessions, ${cloud.game.general.allTimeExp} EXP`
+    `Scenario 3 passed: non-overlapping offline sessions merged to 50m, 2 sessions, ${cloud.game.general.allTimeExp} EXP`
   );
 }
 
@@ -338,6 +352,103 @@ const todayKey = formatDateKey(t0);
   assert.deepEqual(cloud.hub.files.find((f) => f.id === "mcq-1").attempts, { q1: 0 });
   assert.deepEqual(cloud.hub.files.find((f) => f.id === "mcq-b").attempts, { n1: 1 });
   console.log("Scenario 6 passed: Study Hub MCQ attempts + new file kept, deleted file stayed deleted");
+}
+
+// Scenario 7: Simultaneous Overlap Anti-Farming (commutativity, idempotency, asymmetric duration, 60s tolerance)
+{
+  // 7a: Equal 25m overlap — Device A 10:00-10:25 vs Device B 10:05-10:30
+  {
+    const baseGame = createInitialGameState(t0);
+    baseGame.focusSessions = [];
+    const deviceA = { game: clone(baseGame) };
+    const deviceB = { game: clone(baseGame) };
+
+    const aStart = Date.UTC(2026, 11, 20, 10, 0, 0);
+    const aEnd = Date.UTC(2026, 11, 20, 10, 25, 0);
+    const bStart = Date.UTC(2026, 11, 20, 10, 5, 0);
+    const bEnd = Date.UTC(2026, 11, 20, 10, 30, 0);
+    const tNow = bEnd + 5000;
+
+    deviceA.game = completePomodoroWithWindow(deviceA.game, 25, aStart, aEnd, "sess-overlap-a");
+    deviceB.game = completePomodoroWithWindow(deviceB.game, 25, bStart, bEnd, "sess-overlap-b");
+    const expA = deviceA.game.general.allTimeExp;
+
+    const mAB = mergeGameStates(deviceA.game, deviceB.game, tNow);
+    const mBA = mergeGameStates(deviceB.game, deviceA.game, tNow);
+    assert.equal(stableStringify(mAB), stableStringify(mBA), "7a merge must be commutative");
+    assert.equal(mAB.focusSessions.length, 1, "7a must keep exactly 1 session");
+    assert.equal(mAB.focusSessions[0].id, "sess-overlap-a", "7a earlier startedAt must win tie");
+    assert.equal(mAB.dailyHistory[todayKey].focusedMinutes, 25, "7a must not double-count minutes");
+    assert.equal(mAB.dailyHistory[todayKey].pomodoroSessions, 1, "7a must not double-count sessions");
+    assert.equal(mAB.general.allTimeExp, expA, "7a must not double-count EXP");
+
+    assert.equal(
+      stableStringify(mergeGameStates(mAB, deviceA.game, tNow)),
+      stableStringify(mAB),
+      "7a merge(mAB, A) must be idempotent"
+    );
+    assert.equal(
+      stableStringify(mergeGameStates(mAB, deviceB.game, tNow)),
+      stableStringify(mAB),
+      "7a merge(mAB, B) must be idempotent"
+    );
+    console.log(
+      `Scenario 7a passed: equal 25m overlap deduped to sess-overlap-a (25m, 1 session, ${mAB.general.allTimeExp} EXP, commutative & idempotent)`
+    );
+  }
+
+  // 7b: Asymmetric overlap — Device A 10:00-10:50 (50m) vs Device B 10:05-10:30 (25m)
+  {
+    const baseGame = createInitialGameState(t0);
+    baseGame.focusSessions = [];
+    const deviceA = { game: clone(baseGame) };
+    const deviceB = { game: clone(baseGame) };
+
+    const aStart = Date.UTC(2026, 11, 20, 10, 0, 0);
+    const aEnd = Date.UTC(2026, 11, 20, 10, 50, 0);
+    const bStart = Date.UTC(2026, 11, 20, 10, 5, 0);
+    const bEnd = Date.UTC(2026, 11, 20, 10, 30, 0);
+    const tNow = aEnd + 5000;
+
+    deviceA.game = completePomodoroWithWindow(deviceA.game, 50, aStart, aEnd, "sess-long-50");
+    deviceB.game = completePomodoroWithWindow(deviceB.game, 25, bStart, bEnd, "sess-short-25");
+    const expA50 = deviceA.game.general.allTimeExp;
+
+    const mAB = mergeGameStates(deviceA.game, deviceB.game, tNow);
+    const mBA = mergeGameStates(deviceB.game, deviceA.game, tNow);
+    assert.equal(stableStringify(mAB), stableStringify(mBA), "7b merge must be commutative");
+    assert.equal(mAB.focusSessions.length, 1, "7b must keep exactly 1 session");
+    assert.equal(mAB.focusSessions[0].id, "sess-long-50", "7b longer 50m session must win");
+    assert.equal(mAB.dailyHistory[todayKey].focusedMinutes, 50, "7b focusedMinutes must be 50");
+    assert.equal(mAB.dailyHistory[todayKey].pomodoroSessions, 1, "7b pomodoroSessions must be 1");
+    assert.equal(mAB.general.allTimeExp, expA50, "7b must not double-count EXP");
+    console.log(
+      `Scenario 7b passed: asymmetric 50m vs 25m overlap kept 50m winner (50m, 1 session, ${mAB.general.allTimeExp} EXP)`
+    );
+  }
+
+  // 7c: 60s tolerance for back-to-back sessions — 30s overlap must NOT collide
+  {
+    const baseGame = createInitialGameState(t0);
+    baseGame.focusSessions = [];
+    const deviceA = { game: clone(baseGame) };
+    const deviceB = { game: clone(baseGame) };
+
+    const aStart = Date.UTC(2026, 11, 20, 10, 0, 0);
+    const aEnd = Date.UTC(2026, 11, 20, 10, 25, 0);
+    const bStart = Date.UTC(2026, 11, 20, 10, 24, 30);
+    const bEnd = Date.UTC(2026, 11, 20, 10, 49, 30);
+    const tNow = bEnd + 5000;
+
+    deviceA.game = completePomodoroWithWindow(deviceA.game, 25, aStart, aEnd, "sess-b2b-a");
+    deviceB.game = completePomodoroWithWindow(deviceB.game, 25, bStart, bEnd, "sess-b2b-b");
+
+    const merged = mergeGameStates(deviceA.game, deviceB.game, tNow);
+    assert.equal(merged.focusSessions.length, 2, "7c 30s overlap must preserve both sessions");
+    assert.equal(merged.dailyHistory[todayKey].focusedMinutes, 50, "7c focusedMinutes must be 50");
+    assert.equal(merged.dailyHistory[todayKey].pomodoroSessions, 2, "7c pomodoroSessions must be 2");
+    console.log("Scenario 7c passed: 30s back-to-back skew preserved both sessions (50m, 2 sessions)");
+  }
 }
 
 console.log("ALL SYNC SIMULATIONS PASSED");

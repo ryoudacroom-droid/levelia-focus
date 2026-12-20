@@ -21,6 +21,77 @@ import type {
 } from "@/types/study";
 
 export const TOMBSTONE_TTL_MS = 120 * 24 * 60 * 60 * 1000;
+export const SESSION_OVERLAP_TOLERANCE_MS = 60_000;
+
+export function getSessionBounds(session: FocusSessionLog): {
+  startedAt: number;
+  endedAt: number;
+} {
+  const endedAt =
+    typeof session.endedAt === "number" && Number.isFinite(session.endedAt)
+      ? session.endedAt
+      : session.completedAt;
+  const startedAt =
+    typeof session.startedAt === "number" && Number.isFinite(session.startedAt)
+      ? session.startedAt
+      : endedAt - session.minutes * 60_000;
+  return { startedAt, endedAt };
+}
+
+export function sessionsOverlap(
+  a: FocusSessionLog,
+  b: FocusSessionLog
+): boolean {
+  const ba = getSessionBounds(a);
+  const bb = getSessionBounds(b);
+  return (
+    Math.min(ba.endedAt, bb.endedAt) - Math.max(ba.startedAt, bb.startedAt) >
+    SESSION_OVERLAP_TOLERANCE_MS
+  );
+}
+
+/**
+ * Deterministically deduplicates overlapping focus sessions (anti-farming for
+ * simultaneous timers on laptop + mobile). Input-order independent:
+ *  1. Longer `minutes`, then longer interval duration (`endedAt - startedAt`)
+ *  2. Earlier `startedAt`
+ *  3. Lexicographically smaller `id`
+ */
+export function deduplicateOverlappingSessions(
+  sessions: FocusSessionLog[]
+): {
+  kept: FocusSessionLog[];
+  droppedByWinner: Map<string, FocusSessionLog[]>;
+} {
+  const sorted = [...sessions].sort((a, b) => {
+    if ((b.minutes ?? 0) !== (a.minutes ?? 0)) {
+      return (b.minutes ?? 0) - (a.minutes ?? 0);
+    }
+    const ba = getSessionBounds(a);
+    const bb = getSessionBounds(b);
+    const durDiff = bb.endedAt - bb.startedAt - (ba.endedAt - ba.startedAt);
+    if (durDiff !== 0) return durDiff;
+    if (ba.startedAt !== bb.startedAt) return ba.startedAt - bb.startedAt;
+    return a.id.localeCompare(b.id);
+  });
+
+  const kept: FocusSessionLog[] = [];
+  const droppedByWinner = new Map<string, FocusSessionLog[]>();
+
+  for (const candidate of sorted) {
+    const winner = kept.find((existing) => sessionsOverlap(candidate, existing));
+    if (winner) {
+      const list = droppedByWinner.get(winner.id) ?? [];
+      list.push(candidate);
+      droppedByWinner.set(winner.id, list);
+    } else {
+      kept.push(candidate);
+    }
+  }
+
+  kept.sort((a, b) => a.completedAt - b.completedAt || a.id.localeCompare(b.id));
+  return { kept, droppedByWinner };
+}
 
 /**
  * Deterministic JSON serialization with recursively sorted object keys.
@@ -331,18 +402,32 @@ function maxOptionalNumber(
 
 function mergeDailyLog(
   date: string,
-  a: DailyLog | undefined,
-  b: DailyLog | undefined,
-  sessionMinutes: number,
-  sessionCount: number
+  primaryLog: DailyLog | undefined,
+  secondaryLog: DailyLog | undefined,
+  primarySessionMinutes: number,
+  primarySessionCount: number,
+  secondarySessionMinutes: number,
+  secondarySessionCount: number,
+  dedupedSessionMinutes: number,
+  dedupedSessionCount: number
 ): DailyLog {
   const base = createEmptyDailyLog(date);
-  const logA = a ?? base;
-  const logB = b ?? base;
+  const logA = primaryLog ?? base;
+  const logB = secondaryLog ?? base;
   const todoRawStars = maxOptionalNumber(logA.todoRawStars, logB.todoRawStars);
   const seasonTrackExpEarned = maxOptionalNumber(
     logA.seasonTrackExpEarned,
     logB.seasonTrackExpEarned
+  );
+  const legacyMinutes = Math.max(
+    0,
+    (logA.focusedMinutes ?? 0) - primarySessionMinutes,
+    (logB.focusedMinutes ?? 0) - secondarySessionMinutes
+  );
+  const legacySessions = Math.max(
+    0,
+    (logA.pomodoroSessions ?? 0) - primarySessionCount,
+    (logB.pomodoroSessions ?? 0) - secondarySessionCount
   );
   return {
     date,
@@ -354,16 +439,8 @@ function mergeDailyLog(
       logA.seasonExpEarned ?? 0,
       logB.seasonExpEarned ?? 0
     ),
-    focusedMinutes: Math.max(
-      logA.focusedMinutes ?? 0,
-      logB.focusedMinutes ?? 0,
-      sessionMinutes
-    ),
-    pomodoroSessions: Math.max(
-      logA.pomodoroSessions ?? 0,
-      logB.pomodoroSessions ?? 0,
-      sessionCount
-    ),
+    focusedMinutes: legacyMinutes + dedupedSessionMinutes,
+    pomodoroSessions: legacySessions + dedupedSessionCount,
     pomodoroStreakDone: Boolean(
       logA.pomodoroStreakDone || logB.pomodoroStreakDone
     ),
@@ -384,10 +461,18 @@ export function mergeGameStates(
   remote: GameState,
   now: number
 ): GameState {
-  const localWinsPrimary = isStrictlyGreaterTuple(
-    progressKey(local),
-    progressKey(remote)
-  );
+  const localKey = progressKey(local);
+  const remoteKey = progressKey(remote);
+  let localWinsPrimary: boolean;
+  if (isStrictlyGreaterTuple(localKey, remoteKey)) {
+    localWinsPrimary = true;
+  } else if (isStrictlyGreaterTuple(remoteKey, localKey)) {
+    localWinsPrimary = false;
+  } else {
+    localWinsPrimary =
+      stableStringify(local.focusSessions ?? []) >
+      stableStringify(remote.focusSessions ?? []);
+  }
   const primary = localWinsPrimary ? local : remote;
   const secondary = localWinsPrimary ? remote : local;
 
@@ -417,25 +502,62 @@ export function mergeGameStates(
     now
   );
 
-  // Focus sessions: union by unique id, sorted by completedAt, pruned
+  // Focus sessions: union by unique id, pruned, then deduplicate overlapping intervals
   const hasAnySessions =
     local.focusSessions !== undefined || remote.focusSessions !== undefined;
   const cutoff = now - TOMBSTONE_TTL_MS;
+  const hasExplicitBounds = (s: FocusSessionLog) =>
+    (typeof s.startedAt === "number" && Number.isFinite(s.startedAt) ? 1 : 0) +
+    (typeof s.endedAt === "number" && Number.isFinite(s.endedAt) ? 1 : 0);
+
+  const primaryMinutesByDate = new Map<string, number>();
+  const primaryCountByDate = new Map<string, number>();
+  const secondaryMinutesByDate = new Map<string, number>();
+  const secondaryCountByDate = new Map<string, number>();
+
   const sessionMap = new Map<string, FocusSessionLog>();
+  const primarySessionIds = new Set<string>();
   for (const s of primary.focusSessions ?? []) {
     if (s && s.id && s.completedAt >= cutoff) {
-      sessionMap.set(s.id, s);
+      const existing = sessionMap.get(s.id);
+      if (!existing) {
+        sessionMap.set(s.id, s);
+        primarySessionIds.add(s.id);
+        primaryMinutesByDate.set(
+          s.date,
+          (primaryMinutesByDate.get(s.date) ?? 0) + s.minutes
+        );
+        primaryCountByDate.set(
+          s.date,
+          (primaryCountByDate.get(s.date) ?? 0) + 1
+        );
+      } else if (hasExplicitBounds(s) > hasExplicitBounds(existing)) {
+        sessionMap.set(s.id, s);
+      }
     }
   }
-  const primarySessionIds = new Set(sessionMap.keys());
+  const seenSecondaryIds = new Set<string>();
   for (const s of secondary.focusSessions ?? []) {
-    if (s && s.id && !sessionMap.has(s.id) && s.completedAt >= cutoff) {
-      sessionMap.set(s.id, s);
+    if (s && s.id && s.completedAt >= cutoff) {
+      if (!seenSecondaryIds.has(s.id)) {
+        seenSecondaryIds.add(s.id);
+        secondaryMinutesByDate.set(
+          s.date,
+          (secondaryMinutesByDate.get(s.date) ?? 0) + s.minutes
+        );
+        secondaryCountByDate.set(
+          s.date,
+          (secondaryCountByDate.get(s.date) ?? 0) + 1
+        );
+      }
+      const existing = sessionMap.get(s.id);
+      if (!existing || hasExplicitBounds(s) > hasExplicitBounds(existing)) {
+        sessionMap.set(s.id, s);
+      }
     }
   }
-  const mergedSessions = Array.from(sessionMap.values()).sort(
-    (a, b) => a.completedAt - b.completedAt || a.id.localeCompare(b.id)
-  );
+  const { kept: mergedSessions, droppedByWinner } =
+    deduplicateOverlappingSessions(Array.from(sessionMap.values()));
 
   // Session minutes & counts per date from deduplicated history
   const sessionMinutesByDate = new Map<string, number>();
@@ -448,7 +570,7 @@ export function mergeGameStates(
     sessionCountByDate.set(s.date, (sessionCountByDate.get(s.date) ?? 0) + 1);
   }
 
-  // Daily history: union of date keys, monotonic max / OR, reconciled with sessions
+  // Daily history: union of date keys, monotonic max / OR, reconciled with deduped sessions
   const dateKeys = new Set<string>([
     ...Object.keys(primary.dailyHistory ?? {}),
     ...Object.keys(secondary.dailyHistory ?? {}),
@@ -460,6 +582,10 @@ export function mergeGameStates(
       date,
       primary.dailyHistory?.[date],
       secondary.dailyHistory?.[date],
+      primaryMinutesByDate.get(date) ?? 0,
+      primaryCountByDate.get(date) ?? 0,
+      secondaryMinutesByDate.get(date) ?? 0,
+      secondaryCountByDate.get(date) ?? 0,
       sessionMinutesByDate.get(date) ?? 0,
       sessionCountByDate.get(date) ?? 0
     );
@@ -662,14 +788,15 @@ export function mergeGameStates(
     merged.focusSessions = mergedSessions;
   }
 
-  // Session reconcile: if both sides track focusSessions, award EXP for today's
-  // secondary sessions missing from primary so concurrent offline sessions never lose EXP.
+  // Session reconcile: if both sides track focusSessions, award EXP delta for
+  // today's winning secondary sessions so non-overlapping offline sessions keep
+  // full EXP and overlapping simultaneous sessions never double-count.
   if (
     local.focusSessions !== undefined &&
     remote.focusSessions !== undefined
   ) {
     const todayKey = formatDateKey(getEffectiveNow(merged, now));
-    const missingTodaySessions = (secondary.focusSessions ?? []).filter(
+    const winningSecondaryToday = mergedSessions.filter(
       (s) =>
         s &&
         s.id &&
@@ -677,10 +804,16 @@ export function mergeGameStates(
         s.date === todayKey &&
         s.completedAt >= cutoff
     );
-    for (const s of missingTodaySessions) {
-      const expUnits = Math.floor((s.minutes ?? 0) / 10);
-      if (expUnits > 0) {
-        merged = awardGeneralExp(merged, expUnits, now).state;
+    for (const s of winningSecondaryToday) {
+      const droppedPrimaryExp = (droppedByWinner.get(s.id) ?? [])
+        .filter((d) => primarySessionIds.has(d.id) && d.date === todayKey)
+        .reduce((sum, d) => sum + Math.floor((d.minutes ?? 0) / 10), 0);
+      const deltaExp = Math.max(
+        0,
+        Math.floor((s.minutes ?? 0) / 10) - droppedPrimaryExp
+      );
+      if (deltaExp > 0) {
+        merged = awardGeneralExp(merged, deltaExp, now).state;
       }
     }
     // Re-ensure merged focusSessions & dailyHistory stayed intact after awardGeneralExp

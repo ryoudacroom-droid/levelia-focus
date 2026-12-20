@@ -156,6 +156,7 @@ export function PomodoroTimer() {
   const targetEndRef = useRef<number | null>(null);
   const completedGuardRef = useRef(false);
   const activeSessionMinutesRef = useRef<number>(DEFAULT_FOCUS_MINUTES);
+  const sessionStartedAtRef = useRef<number | null>(null);
 
   // Hydrate saved duration preferences from localStorage on client mount
   useEffect(() => {
@@ -189,12 +190,15 @@ export function PomodoroTimer() {
 
       if (finishedMode === "focus") {
         const completedMins = clampFocusMinutes(activeSessionMinutesRef.current);
-        completePomodoro(completedMins, activeTaskId);
+        const startedAt = sessionStartedAtRef.current ?? undefined;
+        sessionStartedAtRef.current = null;
+        completePomodoro(completedMins, activeTaskId, startedAt);
         const resetSec = focusMinutes * 60;
         setTotalSeconds(resetSec);
         setRemainingSeconds(resetSec);
         activeSessionMinutesRef.current = focusMinutes;
       } else {
+        sessionStartedAtRef.current = null;
         setMode("focus");
         const resetSec = focusMinutes * 60;
         setTotalSeconds(resetSec);
@@ -229,6 +233,7 @@ export function PomodoroTimer() {
     setIsRunning(false);
     targetEndRef.current = null;
     completedGuardRef.current = false;
+    sessionStartedAtRef.current = null;
     setMode(nextMode);
     setTotalSeconds(duration);
     setRemainingSeconds(duration);
@@ -270,6 +275,7 @@ export function PomodoroTimer() {
       const isFreshStart = remainingSeconds >= totalSeconds - 0.1;
       if (mode === "focus" && isFreshStart) {
         activeSessionMinutesRef.current = focusMinutes;
+        sessionStartedAtRef.current = Date.now();
       }
       const nextSeconds =
         remainingSeconds <= 0.1 ? totalSeconds : remainingSeconds;
@@ -284,6 +290,7 @@ export function PomodoroTimer() {
     setIsRunning(false);
     targetEndRef.current = null;
     completedGuardRef.current = false;
+    sessionStartedAtRef.current = null;
     setTotalSeconds(duration);
     setRemainingSeconds(duration);
     if (mode === "focus") {

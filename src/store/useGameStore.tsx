@@ -68,7 +68,8 @@ interface GameContextValue {
   setUsername: (name: string) => void;
   completePomodoro: (
     focusedMinutes?: number,
-    linkedTaskId?: string | null
+    linkedTaskId?: string | null,
+    startedAt?: number
   ) => void;
   addTask: (
     title: string,
@@ -309,12 +310,20 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const completePomodoro = useCallback(
     (
       focusedMinutes: number = DEFAULT_FOCUS_MINUTES,
-      linkedTaskId?: string | null
+      linkedTaskId?: string | null,
+      startedAt?: number
     ) => {
       const safeMinutes = clampFocusMinutes(focusedMinutes);
       const targetTaskId =
         linkedTaskId !== undefined ? linkedTaskId : activeTaskId;
       const now = Date.now();
+      const endedAt = now;
+      const resolvedStartedAt =
+        typeof startedAt === "number" &&
+        Number.isFinite(startedAt) &&
+        startedAt <= endedAt
+          ? startedAt
+          : endedAt - safeMinutes * 60_000;
       commit((prev) => {
         const result = completePomodoroSession(
           prev,
@@ -326,7 +335,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
           id: createId("session"),
           date: formatDateKey(getEffectiveNow(prev, now)),
           minutes: safeMinutes,
-          completedAt: now,
+          completedAt: endedAt,
+          startedAt: resolvedStartedAt,
+          endedAt,
         });
         const tt = tRef.current.toasts;
         const note = [

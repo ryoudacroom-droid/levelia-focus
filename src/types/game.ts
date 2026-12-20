@@ -113,6 +113,8 @@ export interface FocusSessionLog {
   date: string;
   minutes: number;
   completedAt: number;
+  startedAt?: number;
+  endedAt?: number;
 }
 
 export interface StreakState {
