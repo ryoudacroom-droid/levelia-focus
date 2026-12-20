@@ -857,6 +857,18 @@ export function OnboardingGuideModal({
                         : "Evolves across 5 apex tiers with Top 3 finishes (1–9, 10–24, 25–50, 51–100, 100+)."}
                     </p>
                   </div>
+                  <div className="rounded-lg border border-emerald-400/35 bg-emerald-950/20 px-3 py-2 sm:col-span-2">
+                    <span className="font-bold text-emerald-200">
+                      {isAr
+                        ? "الترتيب العالمي RANK() ومكافآت الشهري والأسبوعي"
+                        : "Standard Competition RANK() & Automated Period Rewards"}
+                    </span>
+                    <p className="mt-1 text-slate-300">
+                      {isAr
+                        ? "جميع القوائم تستخدم RANK() (المتعادلون يتشاركون المركز والمكافأة، والمركز التالي يقفز بعددهم). الجينرال الشهري (حد 100/يوم من المذاكرة فقط): #1 الأسطورية 30د • #2 المميزة 30د • #3 العادية 30د + 100 صندوق 1★ • #4–#10,000 صناديق 1★ (75 ← 10). الموسمي الأسبوعي (حد 200/يوم): #1–#3 شارة Top 3 فقط (0 صناديق) • #4–#10,000 صناديق 1★ (25 ← 5) مع الهبوط الذكي عند عدم تحقيق أقل EXP."
+                        : "All leaderboards use RANK() (ties share rank & reward; next lower rank skips). Monthly General (100/day study EXP only): #1 Legendary 30d · #2 Premium 30d · #3 Standard 30d + 100× 1★ · #4–#10,000 get 75 → 10 1★ crates. Weekly Season (200/day): #1–#3 Top 3 prestige ONLY (0 crates) · #4–#10,000 get 25 → 5 1★ crates with smart downward fallback if Min EXP isn't met."}
+                    </p>
+                  </div>
                   <div className="rounded-lg border border-sky-400/35 bg-sky-950/20 px-3 py-2 sm:col-span-2">
                     <span className="font-bold text-sky-200">
                       {isAr

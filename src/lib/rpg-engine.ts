@@ -23,6 +23,8 @@ import type {
   InboxRewardPayload,
   ItemRarity,
   ItemSlot,
+  LeaderboardRewardBracket,
+  LeaderboardType,
   PromoCodeRecord,
   PromoValidationStatus,
   Rarity,
@@ -44,6 +46,390 @@ export const DAILY_SEASON_TRACK_CAP_2X = 400;
 export const SEASON_EXP_MULTIPLIER = 2;
 export const SEASON_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 export const DAY_MS = 24 * 60 * 60 * 1000;
+
+// ============================================================================
+// UTC Period Helpers, Standard Competition Ranking (RANK()) & Reward Brackets
+// ============================================================================
+
+export function getUtcWeekSeasonId(timestamp: number = Date.now()): string {
+  const date = new Date(timestamp);
+  const utcDate = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+  );
+  const dayNum = utcDate.getUTCDay() || 7;
+  utcDate.setUTCDate(utcDate.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(utcDate.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(
+    ((utcDate.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7
+  );
+  return `${utcDate.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+}
+
+export function getUtcPreviousWeekSeasonId(timestamp: number = Date.now()): string {
+  return getUtcWeekSeasonId(timestamp - 7 * DAY_MS);
+}
+
+export function getUtcMonthPeriodId(timestamp: number = Date.now()): string {
+  const d = new Date(timestamp);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+export function getUtcPreviousMonthPeriodId(timestamp: number = Date.now()): string {
+  const d = new Date(timestamp);
+  const prevEnd = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 0);
+  return getUtcMonthPeriodId(prevEnd);
+}
+
+export function getUtcYearPeriodId(timestamp: number = Date.now()): string {
+  return String(new Date(timestamp).getUTCFullYear());
+}
+
+export function getUtcWeekCountdown(nowMs: number): {
+  remainingMs: number;
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  formatted: string;
+} {
+  const d = new Date(nowMs);
+  const utcDay = d.getUTCDay() || 7; // Mon=1..Sun=7
+  const daysUntilNextMonday = 8 - utcDay;
+  const endMs = Date.UTC(
+    d.getUTCFullYear(),
+    d.getUTCMonth(),
+    d.getUTCDate() + daysUntilNextMonday,
+    0,
+    0,
+    0
+  );
+  const remainingMs = Math.max(0, endMs - nowMs);
+  const totalSeconds = Math.floor(remainingMs / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return {
+    remainingMs,
+    days,
+    hours,
+    minutes,
+    seconds,
+    formatted: `${days}d ${String(hours).padStart(2, "0")}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`,
+  };
+}
+
+export function getUtcMonthCountdown(nowMs: number): {
+  remainingMs: number;
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  formatted: string;
+} {
+  const d = new Date(nowMs);
+  const endMs = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, 0, 0, 0);
+  const remainingMs = Math.max(0, endMs - nowMs);
+  const totalSeconds = Math.floor(remainingMs / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return {
+    remainingMs,
+    days,
+    hours,
+    minutes,
+    seconds,
+    formatted: `${days}d ${String(hours).padStart(2, "0")}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`,
+  };
+}
+
+/**
+ * Standard Competition Ranking (SQL RANK()):
+ * - Tied scores share the exact same rank.
+ * - Next lower score skips ranks equal to the number of tied players above it.
+ *   Example: scores [3000 (×10), 2990 (×20), 2980] -> ranks [1 (×10), 11 (×20), 31].
+ */
+export function assignStandardCompetitionRanks<T>(
+  items: readonly T[],
+  getScore: (item: T) => number
+): Array<T & { rank: number; score: number }> {
+  const enriched = items.map((item) => ({
+    item,
+    score: Math.max(0, Math.floor(getScore(item) || 0)),
+  }));
+  enriched.sort((a, b) => b.score - a.score);
+
+  const result: Array<T & { rank: number; score: number }> = [];
+  for (let i = 0; i < enriched.length; i += 1) {
+    const cur = enriched[i];
+    const rank =
+      i > 0 && cur.score === enriched[i - 1].score ? result[i - 1].rank : i + 1;
+    result.push({
+      ...cur.item,
+      rank,
+      score: cur.score,
+    });
+  }
+  return result;
+}
+
+export const MONTHLY_GENERAL_REWARD_BRACKETS: readonly LeaderboardRewardBracket[] = [
+  {
+    id: "m_r1",
+    minRank: 1,
+    maxRank: 1,
+    minExp: 1000,
+    subscriptionGrant: { tier: "legendary", days: 30 },
+    star1Crates: 0,
+    labelEn: "2× Legendary Sub (30d)",
+    labelAr: "باقة 2× الأسطورية (30 يوماً)",
+    rankRangeLabel: "#1",
+  },
+  {
+    id: "m_r2",
+    minRank: 2,
+    maxRank: 2,
+    minExp: 800,
+    subscriptionGrant: { tier: "premium", days: 30 },
+    star1Crates: 0,
+    labelEn: "2× Premium Sub (30d)",
+    labelAr: "باقة 2× المميزة (30 يوماً)",
+    rankRangeLabel: "#2",
+  },
+  {
+    id: "m_r3",
+    minRank: 3,
+    maxRank: 3,
+    minExp: 600,
+    subscriptionGrant: { tier: "standard", days: 30 },
+    star1Crates: 100,
+    labelEn: "2× Standard (30d) + 100× 1★ Crates",
+    labelAr: "باقة 2× العادية (30 يوماً) + 100 صندوق 1★",
+    rankRangeLabel: "#3",
+  },
+  {
+    id: "m_r4_10",
+    minRank: 4,
+    maxRank: 10,
+    minExp: 500,
+    star1Crates: 75,
+    labelEn: "75× 1★ Crates",
+    labelAr: "75 صندوق 1★",
+    rankRangeLabel: "#4 – #10",
+  },
+  {
+    id: "m_r11_50",
+    minRank: 11,
+    maxRank: 50,
+    minExp: 400,
+    star1Crates: 60,
+    labelEn: "60× 1★ Crates",
+    labelAr: "60 صندوق 1★",
+    rankRangeLabel: "#11 – #50",
+  },
+  {
+    id: "m_r51_100",
+    minRank: 51,
+    maxRank: 100,
+    minExp: 400,
+    star1Crates: 50,
+    labelEn: "50× 1★ Crates",
+    labelAr: "50 صندوق 1★",
+    rankRangeLabel: "#51 – #100",
+  },
+  {
+    id: "m_r101_1000",
+    minRank: 101,
+    maxRank: 1000,
+    minExp: 300,
+    star1Crates: 30,
+    labelEn: "30× 1★ Crates",
+    labelAr: "30 صندوق 1★",
+    rankRangeLabel: "#101 – #1,000",
+  },
+  {
+    id: "m_r1001_5000",
+    minRank: 1001,
+    maxRank: 5000,
+    minExp: 250,
+    star1Crates: 20,
+    labelEn: "20× 1★ Crates",
+    labelAr: "20 صندوق 1★",
+    rankRangeLabel: "#1,001 – #5,000",
+  },
+  {
+    id: "m_r5001_10000",
+    minRank: 5001,
+    maxRank: 10000,
+    minExp: 200,
+    star1Crates: 10,
+    labelEn: "10× 1★ Crates",
+    labelAr: "10 صناديق 1★",
+    rankRangeLabel: "#5,001 – #10,000",
+  },
+];
+
+export const WEEKLY_SEASON_REWARD_BRACKETS: readonly LeaderboardRewardBracket[] = [
+  {
+    id: "w_r1",
+    minRank: 1,
+    maxRank: 1,
+    minExp: 500,
+    star1Crates: 0,
+    top3BadgeOnly: true,
+    labelEn: "Top 3 Badge Only (0 Crates)",
+    labelAr: "شارة Top 3 فقط (بدون صناديق)",
+    rankRangeLabel: "#1",
+  },
+  {
+    id: "w_r2",
+    minRank: 2,
+    maxRank: 2,
+    minExp: 400,
+    star1Crates: 0,
+    top3BadgeOnly: true,
+    labelEn: "Top 3 Badge Only (0 Crates)",
+    labelAr: "شارة Top 3 فقط (بدون صناديق)",
+    rankRangeLabel: "#2",
+  },
+  {
+    id: "w_r3",
+    minRank: 3,
+    maxRank: 3,
+    minExp: 300,
+    star1Crates: 0,
+    top3BadgeOnly: true,
+    labelEn: "Top 3 Badge Only (0 Crates)",
+    labelAr: "شارة Top 3 فقط (بدون صناديق)",
+    rankRangeLabel: "#3",
+  },
+  {
+    id: "w_r4_10",
+    minRank: 4,
+    maxRank: 10,
+    minExp: 250,
+    star1Crates: 25,
+    labelEn: "25× 1★ Crates",
+    labelAr: "25 صندوق 1★",
+    rankRangeLabel: "#4 – #10",
+  },
+  {
+    id: "w_r11_50",
+    minRank: 11,
+    maxRank: 50,
+    minExp: 200,
+    star1Crates: 20,
+    labelEn: "20× 1★ Crates",
+    labelAr: "20 صندوق 1★",
+    rankRangeLabel: "#11 – #50",
+  },
+  {
+    id: "w_r51_100",
+    minRank: 51,
+    maxRank: 100,
+    minExp: 200,
+    star1Crates: 15,
+    labelEn: "15× 1★ Crates",
+    labelAr: "15 صندوق 1★",
+    rankRangeLabel: "#51 – #100",
+  },
+  {
+    id: "w_r101_1000",
+    minRank: 101,
+    maxRank: 1000,
+    minExp: 150,
+    star1Crates: 10,
+    labelEn: "10× 1★ Crates",
+    labelAr: "10 صناديق 1★",
+    rankRangeLabel: "#101 – #1,000",
+  },
+  {
+    id: "w_r1001_5000",
+    minRank: 1001,
+    maxRank: 5000,
+    minExp: 125,
+    star1Crates: 7,
+    labelEn: "7× 1★ Crates",
+    labelAr: "7 صناديق 1★",
+    rankRangeLabel: "#1,001 – #5,000",
+  },
+  {
+    id: "w_r5001_10000",
+    minRank: 5001,
+    maxRank: 10000,
+    minExp: 100,
+    star1Crates: 5,
+    labelEn: "5× 1★ Crates",
+    labelAr: "5 صناديق 1★",
+    rankRangeLabel: "#5,001 – #10,000",
+  },
+];
+
+export function resolveLeaderboardBracket(
+  brackets: readonly LeaderboardRewardBracket[],
+  rank: number,
+  exp: number
+): LeaderboardRewardBracket | null {
+  if (!Number.isFinite(rank) || rank < 1 || rank > 10000) return null;
+  if (!Number.isFinite(exp) || exp < 0) return null;
+  for (const bracket of brackets) {
+    if (rank <= bracket.maxRank && exp >= bracket.minExp) {
+      return bracket;
+    }
+  }
+  return null;
+}
+
+export function resolveMonthlyGeneralReward(
+  rank: number,
+  exp: number
+): LeaderboardRewardBracket | null {
+  return resolveLeaderboardBracket(MONTHLY_GENERAL_REWARD_BRACKETS, rank, exp);
+}
+
+export function resolveWeeklySeasonReward(
+  rank: number,
+  exp: number
+): LeaderboardRewardBracket | null {
+  return resolveLeaderboardBracket(WEEKLY_SEASON_REWARD_BRACKETS, rank, exp);
+}
+
+export function getNextBracketHint(
+  boardType: Exclude<LeaderboardType, "yearly_general">,
+  rank: number,
+  exp: number
+): { target: LeaderboardRewardBracket; expNeeded: number; rankNeeded: number } | null {
+  const brackets =
+    boardType === "monthly_general"
+      ? MONTHLY_GENERAL_REWARD_BRACKETS
+      : WEEKLY_SEASON_REWARD_BRACKETS;
+  const current = resolveLeaderboardBracket(brackets, rank, exp);
+  const currentIdx = current ? brackets.findIndex((b) => b.id === current.id) : brackets.length;
+  if (currentIdx === 0) return null;
+  const target = brackets[currentIdx - 1];
+  return {
+    target,
+    expNeeded: Math.max(0, target.minExp - exp),
+    rankNeeded: Math.max(0, rank - target.maxRank),
+  };
+}
+
+function sumDailyHistoryPeriodExp(
+  dailyHistory: Record<string, DailyLog>,
+  prefix: string,
+  field: "generalExpEarned" | "seasonExpEarned",
+  dailyCap: number
+): number {
+  let sum = 0;
+  for (const [dateKey, log] of Object.entries(dailyHistory)) {
+    if (!dateKey.startsWith(prefix)) continue;
+    const raw = typeof log?.[field] === "number" ? log[field] : 0;
+    sum += Math.max(0, Math.min(dailyCap, Math.floor(raw)));
+  }
+  return sum;
+}
 
 export function getActiveSubscriptionTier(
   state: Pick<GameState, "subscription">,
@@ -775,6 +1161,12 @@ export function createInitialGameState(now: number = Date.now()): GameState {
     seasonTrackLevelExp: 0,
     loop1MaxCrateLevelAwarded: 1,
     loop2MaxCrateLevelAwarded: 0,
+    monthlyGeneralExp: 0,
+    monthlyPeriodId: getUtcMonthPeriodId(now),
+    yearlyGeneralExp: 0,
+    yearlyPeriodId: getUtcYearPeriodId(now),
+    seasonLeaderboardExp: 0,
+    seasonPeriodId: getUtcWeekSeasonId(now),
     inventory: {
       [STARTER_ITEM_IDS.titleId]: {
         itemId: STARTER_ITEM_IDS.titleId,
@@ -945,6 +1337,54 @@ export function syncSeasonAndStreaks(
     cratesChanged = true;
   }
 
+  // Period-scoped leaderboard counters (UTC month, year, ISO week)
+  const curMonthId = getUtcMonthPeriodId(effectiveNow);
+  const curYearId = getUtcYearPeriodId(effectiveNow);
+  const curWeekId = getUtcWeekSeasonId(effectiveNow);
+  let periodFieldsChanged = false;
+
+  let nextMonthlyPeriodId = state.monthlyPeriodId ?? curMonthId;
+  let nextMonthlyGeneralExp =
+    typeof state.monthlyGeneralExp === "number" && Number.isFinite(state.monthlyGeneralExp)
+      ? Math.max(0, Math.floor(state.monthlyGeneralExp))
+      : sumDailyHistoryPeriodExp(state.dailyHistory, curMonthId, "generalExpEarned", DAILY_GENERAL_EXP_CAP);
+  if (state.monthlyPeriodId === undefined || state.monthlyGeneralExp === undefined) {
+    periodFieldsChanged = true;
+  }
+  if (nextMonthlyPeriodId !== curMonthId) {
+    nextMonthlyPeriodId = curMonthId;
+    nextMonthlyGeneralExp = 0;
+    periodFieldsChanged = true;
+  }
+
+  let nextYearlyPeriodId = state.yearlyPeriodId ?? curYearId;
+  let nextYearlyGeneralExp =
+    typeof state.yearlyGeneralExp === "number" && Number.isFinite(state.yearlyGeneralExp)
+      ? Math.max(0, Math.floor(state.yearlyGeneralExp))
+      : sumDailyHistoryPeriodExp(state.dailyHistory, curYearId, "generalExpEarned", DAILY_GENERAL_EXP_CAP);
+  if (state.yearlyPeriodId === undefined || state.yearlyGeneralExp === undefined) {
+    periodFieldsChanged = true;
+  }
+  if (nextYearlyPeriodId !== curYearId) {
+    nextYearlyPeriodId = curYearId;
+    nextYearlyGeneralExp = 0;
+    periodFieldsChanged = true;
+  }
+
+  let nextSeasonPeriodId = state.seasonPeriodId ?? curWeekId;
+  let nextSeasonLeaderboardExp =
+    typeof state.seasonLeaderboardExp === "number" && Number.isFinite(state.seasonLeaderboardExp)
+      ? Math.max(0, Math.floor(state.seasonLeaderboardExp))
+      : nextSeason.totalExp;
+  if (state.seasonPeriodId === undefined || state.seasonLeaderboardExp === undefined) {
+    periodFieldsChanged = true;
+  }
+  if (nextSeasonPeriodId !== curWeekId) {
+    nextSeasonPeriodId = curWeekId;
+    nextSeasonLeaderboardExp = 0;
+    periodFieldsChanged = true;
+  }
+
   if (
     !seasonReset &&
     !streaksChanged &&
@@ -952,7 +1392,8 @@ export function syncSeasonAndStreaks(
     !halfStarChanged &&
     !tasksNormalized &&
     !itemCountsChanged &&
-    !cratesChanged
+    !cratesChanged &&
+    !periodFieldsChanged
   ) {
     return { state, seasonReset: false };
   }
@@ -973,6 +1414,12 @@ export function syncSeasonAndStreaks(
       seasonTrackLevelExp: nextSeasonTrackLevelExp,
       loop1MaxCrateLevelAwarded: nextLoop1Max,
       loop2MaxCrateLevelAwarded: nextLoop2Max,
+      monthlyGeneralExp: nextMonthlyGeneralExp,
+      monthlyPeriodId: nextMonthlyPeriodId,
+      yearlyGeneralExp: nextYearlyGeneralExp,
+      yearlyPeriodId: nextYearlyPeriodId,
+      seasonLeaderboardExp: nextSeasonLeaderboardExp,
+      seasonPeriodId: nextSeasonPeriodId,
       streaks: streaksChanged
         ? {
             pomodoro: {
@@ -1112,6 +1559,16 @@ export function awardGeneralExp(
       : todayTrackEarned + grantedTrackExp,
   };
 
+  const curMonthId = getUtcMonthPeriodId(effectiveNow);
+  const curYearId = getUtcYearPeriodId(effectiveNow);
+  const curWeekId = getUtcWeekSeasonId(effectiveNow);
+  const prevMonthly =
+    state.monthlyPeriodId === curMonthId ? state.monthlyGeneralExp ?? 0 : 0;
+  const prevYearly =
+    state.yearlyPeriodId === curYearId ? state.yearlyGeneralExp ?? 0 : 0;
+  const prevSeasonLb =
+    state.seasonPeriodId === curWeekId ? state.seasonLeaderboardExp ?? state.season.totalExp : 0;
+
   const preTrackState: GameState = {
     ...state,
     general: {
@@ -1126,6 +1583,12 @@ export function awardGeneralExp(
       exp: newSeasonExp,
       totalExp: state.season.totalExp + grantedSeasonExp,
     },
+    monthlyPeriodId: curMonthId,
+    monthlyGeneralExp: options.bypassDailyCap ? prevMonthly : prevMonthly + grantedGeneralExp,
+    yearlyPeriodId: curYearId,
+    yearlyGeneralExp: options.bypassDailyCap ? prevYearly : prevYearly + grantedGeneralExp,
+    seasonPeriodId: curWeekId,
+    seasonLeaderboardExp: options.bypassDailyCap ? prevSeasonLb : prevSeasonLb + grantedSeasonExp,
     dailyHistory: {
       ...state.dailyHistory,
       [todayKey]: updatedLog,

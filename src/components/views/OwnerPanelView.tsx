@@ -29,18 +29,21 @@ import {
   fetchAllProfilesForOwner,
   fetchAwardedSeasons,
   fetchFirstTrialOpen,
+  fetchLeaderboardSettlements,
   rpcOwnerAwardSeasonTop3,
   rpcOwnerResetUser,
   rpcOwnerSetFirstTrialOpen,
   rpcOwnerSetUserBadges,
+  rpcSettleMonthlyLeaderboard,
+  rpcSettleWeeklyLeaderboard,
   type AwardedSeasonRow,
   type CloudProfileRow,
 } from "@/lib/storage";
-import { getCurrentWeekSeasonId } from "@/lib/supabase";
+import { getUtcMonthPeriodId, getUtcWeekSeasonId } from "@/lib/rpg-engine";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
-import type { UserRole } from "@/types/game";
+import type { LeaderboardSettlementRow, UserRole } from "@/types/game";
 
 export function OwnerPanelView() {
   const { user, accountBadges, triggerCloudReload } = useAuth();
@@ -58,12 +61,16 @@ export function OwnerPanelView() {
   const [confirmResetId, setConfirmResetId] = useState<string | null>(null);
   const [firstTrialOpen, setFirstTrialOpen] = useState<boolean>(true);
   const [togglingFirstTrial, setTogglingFirstTrial] = useState(false);
+  const [monthlySettlements, setMonthlySettlements] = useState<LeaderboardSettlementRow[]>([]);
+  const [weeklySettlements, setWeeklySettlements] = useState<LeaderboardSettlementRow[]>([]);
+  const [settlingBoard, setSettlingBoard] = useState<"weekly" | "monthly" | null>(null);
   const [ownerTab, setOwnerTab] = useState<
     "roster" | "orders" | "store" | "gift" | "promo"
   >("roster");
   const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
 
-  const currentSeasonId = useMemo(() => getCurrentWeekSeasonId(), []);
+  const currentSeasonId = useMemo(() => getUtcWeekSeasonId(), []);
+  const currentMonthId = useMemo(() => getUtcMonthPeriodId(), []);
   const currentSeasonAlreadyAwarded = awardedSeasons.some(
     (s) => s.season_id === currentSeasonId
   );
@@ -74,10 +81,11 @@ export function OwnerPanelView() {
     if (!isOwner) return;
     setLoading(true);
     setError(null);
-    const [pRes, aRes, ftOpen] = await Promise.all([
+    const [pRes, aRes, ftOpen, sRes] = await Promise.all([
       fetchAllProfilesForOwner(),
       fetchAwardedSeasons(),
       fetchFirstTrialOpen(),
+      fetchLeaderboardSettlements(),
     ]);
     if (pRes.error) {
       setError(pRes.error);
@@ -86,6 +94,10 @@ export function OwnerPanelView() {
     }
     if (!aRes.error) {
       setAwardedSeasons(aRes.rows);
+    }
+    if (!sRes.error) {
+      setMonthlySettlements(sRes.monthly);
+      setWeeklySettlements(sRes.weekly);
     }
     setFirstTrialOpen(ftOpen);
     setLoading(false);
@@ -182,6 +194,47 @@ export function OwnerPanelView() {
         : "Future sign-ups will no longer receive the trio. Existing owners keep it permanently.",
       tone: "info",
     });
+  };
+
+  const handleSettleWeekly = async () => {
+    setSettlingBoard("weekly");
+    const res = await rpcSettleWeeklyLeaderboard(currentSeasonId);
+    setSettlingBoard(null);
+    if (!res.ok) {
+      pushToast({ title: "Weekly Settlement Failed", description: res.error, tone: "warning" });
+      return;
+    }
+    pushToast({
+      title: res.alreadySettled
+        ? `Weekly ${res.seasonId} Already Settled`
+        : `Settled Weekly ${res.seasonId}!`,
+      description: res.alreadySettled
+        ? "No duplicate rewards were issued."
+        : `Delivered rewards to ${res.rewardedCount ?? 0} qualified players.`,
+      tone: "level",
+    });
+    await loadData();
+    triggerCloudReload();
+  };
+
+  const handleSettleMonthly = async () => {
+    setSettlingBoard("monthly");
+    const res = await rpcSettleMonthlyLeaderboard(currentMonthId);
+    setSettlingBoard(null);
+    if (!res.ok) {
+      pushToast({ title: "Monthly Settlement Failed", description: res.error, tone: "warning" });
+      return;
+    }
+    pushToast({
+      title: res.alreadySettled
+        ? `Monthly ${res.monthId} Already Settled`
+        : `Settled Monthly ${res.monthId}!`,
+      description: res.alreadySettled
+        ? "No duplicate rewards were issued."
+        : `Delivered rewards to ${res.rewardedCount ?? 0} qualified players.`,
+      tone: "level",
+    });
+    await loadData();
   };
 
   const handleAwardTop3 = async () => {
@@ -681,6 +734,57 @@ export function OwnerPanelView() {
                 </div>
               );
             })}
+          </div>
+        )}
+      </section>
+
+      {/* Leaderboard Reward Settlement Controls */}
+      <section className="rpg-panel rounded-2xl border border-amber-400/35 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-extrabold text-slate-100">
+              {t.leaderboard.settlementHistoryTitle}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-400">
+              {currentSeasonId} • {currentMonthId} (RANK() + Min EXP fallback)
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={settlingBoard !== null}
+              onClick={() => void handleSettleWeekly()}
+              className="rounded-xl border border-purple-400/50 bg-purple-500/15 px-3.5 py-2 text-xs font-bold text-purple-200 transition hover:bg-purple-500/25 disabled:opacity-45"
+            >
+              {settlingBoard === "weekly" ? "..." : t.leaderboard.settleWeeklyBtn}
+            </button>
+            <button
+              type="button"
+              disabled={settlingBoard !== null}
+              onClick={() => void handleSettleMonthly()}
+              className="rounded-xl border border-amber-400/55 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-45"
+            >
+              {settlingBoard === "monthly" ? "..." : t.leaderboard.settleMonthlyBtn}
+            </button>
+          </div>
+        </div>
+        {(weeklySettlements.length > 0 || monthlySettlements.length > 0) && (
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {[...monthlySettlements, ...weeklySettlements].slice(0, 6).map((s) => (
+              <div
+                key={`${s.board_type}-${s.period_id}`}
+                className="rounded-xl border border-slate-700/80 bg-slate-950/60 px-3 py-2 text-xs"
+              >
+                <div className="flex items-center justify-between font-mono font-bold">
+                  <span className={s.board_type === "monthly_general" ? "text-amber-300" : "text-purple-300"}>
+                    {s.period_id}
+                  </span>
+                  <span className="text-[10px] text-emerald-300">
+                    {t.leaderboard.settledRewardsCount(s.rewarded_count)}
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </section>

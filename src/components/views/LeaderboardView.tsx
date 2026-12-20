@@ -1,11 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Calendar,
+  ChevronDown,
+  ChevronUp,
+  Clock,
   Cloud,
   CloudOff,
   Crown,
   Flame,
+  Gift,
   Loader2,
   LogIn,
   Medal,
@@ -13,6 +18,7 @@ import {
   RefreshCw,
   Shield,
   ShieldCheck,
+  Sparkles,
   Trophy,
   Zap,
 } from "lucide-react";
@@ -25,20 +31,42 @@ import {
   resolveCatalogItem,
 } from "@/lib/items-catalog";
 import { toRoman } from "@/lib/rarity";
-import { getItemCopyCount } from "@/lib/rpg-engine";
+import {
+  assignStandardCompetitionRanks,
+  getItemCopyCount,
+  getNextBracketHint,
+  getUtcMonthCountdown,
+  getUtcMonthPeriodId,
+  getUtcWeekCountdown,
+  getUtcWeekSeasonId,
+  getUtcYearPeriodId,
+  MONTHLY_GENERAL_REWARD_BRACKETS,
+  resolveMonthlyGeneralReward,
+  resolveWeeklySeasonReward,
+  WEEKLY_SEASON_REWARD_BRACKETS,
+} from "@/lib/rpg-engine";
 import { SAMPLE_RIVALS } from "@/lib/sample-rivals";
-import { fetchLiveLeaderboard, type CloudProfileRow } from "@/lib/storage";
-import { getCurrentWeekSeasonId } from "@/lib/supabase";
+import {
+  fetchLiveLeaderboard,
+  rpcSettleMonthlyLeaderboard,
+  rpcSettleWeeklyLeaderboard,
+  type RankedCloudProfileRow,
+} from "@/lib/storage";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
+import { useInbox } from "@/store/useInboxStore";
 import { useLanguage } from "@/store/useLanguageStore";
-import type { UserRole } from "@/types/game";
-
-type BoardTab = "season" | "all-time";
+import type {
+  LeaderboardType,
+  LiveLeaderboardResponse,
+  UserRole,
+} from "@/types/game";
 
 interface BoardRow {
   id: string;
   isUser: boolean;
+  rank: number;
+  score: number;
   username: string;
   boost: number;
   generalLevel: number;
@@ -59,32 +87,67 @@ interface BoardRow {
 }
 
 export function LeaderboardView() {
-  const { state } = useGameStore();
-  const { t } = useLanguage();
-  const { user, mode, isSupabaseConfigured, lastSyncedAt, accountBadges, openAuthModal } =
-    useAuth();
+  const { state, effectiveNow } = useGameStore();
+  const { refreshInbox } = useInbox();
+  const { isAr, t } = useLanguage();
+  const {
+    user,
+    mode,
+    isSupabaseConfigured,
+    lastSyncedAt,
+    accountBadges,
+    openAuthModal,
+  } = useAuth();
 
-  const [tab, setTab] = useState<BoardTab>("season");
-  const [liveRows, setLiveRows] = useState<CloudProfileRow[] | null>(null);
+  const [tab, setTab] = useState<LeaderboardType>("weekly_season");
+  const [liveData, setLiveData] = useState<LiveLeaderboardResponse<RankedCloudProfileRow> | null>(null);
   const [liveLoading, setLiveLoading] = useState(false);
   const [liveError, setLiveError] = useState<string | null>(null);
+  const [showRewardsTable, setShowRewardsTable] = useState(true);
+  const settledCheckRef = useRef(false);
 
-  const canUseLive = mode === "authenticated" && Boolean(user) && isSupabaseConfigured;
-  const currentSeasonId = useMemo(() => getCurrentWeekSeasonId(), []);
+  const canUseLive =
+    mode === "authenticated" && Boolean(user) && isSupabaseConfigured;
+
+  const clockNow = effectiveNow || state.season.startTimestamp;
+  const currentPeriodId = useMemo(() => {
+    if (tab === "weekly_season") return getUtcWeekSeasonId(clockNow);
+    if (tab === "monthly_general") return getUtcMonthPeriodId(clockNow);
+    return getUtcYearPeriodId(clockNow);
+  }, [tab, clockNow]);
+
+  // Best-effort automatic settlement of completed past week/month periods
+  useEffect(() => {
+    if (!canUseLive || settledCheckRef.current) return;
+    settledCheckRef.current = true;
+    const runAutoSettle = async () => {
+      const [wRes, mRes] = await Promise.all([
+        rpcSettleWeeklyLeaderboard(),
+        rpcSettleMonthlyLeaderboard(),
+      ]);
+      const anyNew =
+        (wRes.ok && !wRes.alreadySettled && (wRes.rewardedCount ?? 0) > 0) ||
+        (mRes.ok && !mRes.alreadySettled && (mRes.rewardedCount ?? 0) > 0);
+      if (anyNew) {
+        await refreshInbox();
+      }
+    };
+    void runAutoSettle();
+  }, [canUseLive, refreshInbox]);
 
   const loadLive = useCallback(async () => {
     if (!canUseLive) return;
     setLiveLoading(true);
     setLiveError(null);
-    const res = await fetchLiveLeaderboard(tab, currentSeasonId);
-    if (res.error) {
-      setLiveError(res.error);
-      setLiveRows(null);
+    const res = await fetchLiveLeaderboard(tab);
+    if (res.error || !res.response) {
+      setLiveError(res.error ?? "Failed to load leaderboard.");
+      setLiveData(null);
     } else {
-      setLiveRows(res.rows);
+      setLiveData(res.response);
     }
     setLiveLoading(false);
-  }, [canUseLive, tab, currentSeasonId]);
+  }, [canUseLive, tab]);
 
   useEffect(() => {
     if (!canUseLive) return;
@@ -93,8 +156,7 @@ export function LeaderboardView() {
     });
   }, [canUseLive, loadLive, lastSyncedAt]);
 
-  const { pomodoro: pomodoroStreakState } = state.streaks;
-  const userPomodoroStreak = pomodoroStreakState.current;
+  const userPomodoroStreak = state.streaks.pomodoro.current;
   const userEquippedTitleCount = state.equipped.titleId
     ? getItemCopyCount(state, state.equipped.titleId)
     : 1;
@@ -105,11 +167,36 @@ export function LeaderboardView() {
     ? getItemCopyCount(state, state.equipped.nameColorId)
     : 1;
 
-  const isShowingLive = canUseLive && liveRows !== null && !liveError;
+  const isShowingLive = canUseLive && liveData !== null && !liveError;
+
+  const userLocalScore = useMemo(() => {
+    if (tab === "weekly_season") {
+      const weekId = getUtcWeekSeasonId(clockNow);
+      return state.seasonPeriodId === weekId
+        ? Math.max(state.seasonLeaderboardExp ?? 0, state.season.totalExp)
+        : state.season.totalExp;
+    }
+    if (tab === "monthly_general") {
+      const monthId = getUtcMonthPeriodId(clockNow);
+      return state.monthlyPeriodId === monthId ? state.monthlyGeneralExp ?? 0 : 0;
+    }
+    const yearId = getUtcYearPeriodId(clockNow);
+    return state.yearlyPeriodId === yearId ? state.yearlyGeneralExp ?? 0 : 0;
+  }, [
+    tab,
+    clockNow,
+    state.seasonPeriodId,
+    state.seasonLeaderboardExp,
+    state.season.totalExp,
+    state.monthlyPeriodId,
+    state.monthlyGeneralExp,
+    state.yearlyPeriodId,
+    state.yearlyGeneralExp,
+  ]);
 
   const rows = useMemo<BoardRow[]>(() => {
-    if (isShowingLive && liveRows) {
-      return liveRows.map((p) => {
+    if (isShowingLive && liveData) {
+      return liveData.entries.map((p) => {
         const isCurrentUser = Boolean(user && p.id === user.id);
         const parsedTitle = parseEncodedCosmeticId(p.equipped_title);
         const parsedFrame = parseEncodedCosmeticId(p.equipped_frame);
@@ -117,6 +204,8 @@ export function LeaderboardView() {
         return {
           id: p.id,
           isUser: isCurrentUser,
+          rank: p.rank,
+          score: p.score,
           username: p.username,
           boost: p.boost_count,
           generalLevel: p.general_level,
@@ -143,7 +232,7 @@ export function LeaderboardView() {
       });
     }
 
-    const userRow: BoardRow = {
+    const baseUser = {
       id: "current-user",
       isUser: true,
       username: state.profile.username,
@@ -152,6 +241,7 @@ export function LeaderboardView() {
       generalExp: state.general.exp,
       seasonLevel: state.season.level,
       seasonExp: state.season.exp,
+      score: userLocalScore,
       titleId: state.equipped.titleId,
       titleCount: userEquippedTitleCount,
       frameId: state.equipped.frameId,
@@ -165,7 +255,7 @@ export function LeaderboardView() {
       pomodoroStreak: userPomodoroStreak,
     };
 
-    const rivalRows: BoardRow[] = SAMPLE_RIVALS.map((r) => ({
+    const rivalItems = SAMPLE_RIVALS.map((r) => ({
       id: r.id,
       isUser: false,
       username: r.username,
@@ -174,6 +264,12 @@ export function LeaderboardView() {
       generalExp: r.generalExp,
       seasonLevel: r.seasonLevel,
       seasonExp: r.seasonExp,
+      score:
+        tab === "weekly_season"
+          ? r.seasonTotalExp
+          : tab === "monthly_general"
+          ? r.monthlyGeneralExp ?? 0
+          : r.yearlyGeneralExp ?? r.allTimeExp,
       titleId: r.titleId,
       titleCount: 1,
       frameId: r.frameId,
@@ -187,21 +283,10 @@ export function LeaderboardView() {
       pomodoroStreak: r.pomodoroStreak,
     }));
 
-    const combined = [...rivalRows, userRow];
-    combined.sort((a, b) => {
-      if (tab === "season") {
-        if (b.seasonLevel !== a.seasonLevel) return b.seasonLevel - a.seasonLevel;
-        if (b.seasonExp !== a.seasonExp) return b.seasonExp - a.seasonExp;
-        return b.generalLevel - a.generalLevel;
-      }
-      if (b.boost !== a.boost) return b.boost - a.boost;
-      if (b.generalLevel !== a.generalLevel) return b.generalLevel - a.generalLevel;
-      return b.generalExp - a.generalExp;
-    });
-    return combined;
+    return assignStandardCompetitionRanks([...rivalItems, baseUser], (x) => x.score);
   }, [
     isShowingLive,
-    liveRows,
+    liveData,
     user,
     state.profile.username,
     state.general.boost,
@@ -220,10 +305,58 @@ export function LeaderboardView() {
     userEquippedTitleCount,
     userEquippedFrameCount,
     userEquippedNameColorCount,
+    userLocalScore,
     tab,
   ]);
 
-  const userRank = rows.findIndex((r) => r.isUser) + 1;
+  const userStanding = useMemo(() => {
+    if (isShowingLive && liveData?.caller) {
+      return {
+        rank: liveData.caller.rank,
+        score: liveData.caller.score,
+        total: liveData.total_players,
+      };
+    }
+    const found = rows.find((r) => r.isUser);
+    return {
+      rank: found?.rank ?? 0,
+      score: found?.score ?? 0,
+      total: rows.length,
+    };
+  }, [isShowingLive, liveData, rows]);
+
+  const activeBrackets =
+    tab === "weekly_season"
+      ? WEEKLY_SEASON_REWARD_BRACKETS
+      : tab === "monthly_general"
+      ? MONTHLY_GENERAL_REWARD_BRACKETS
+      : [];
+
+  const qualifiedBracket = useMemo(() => {
+    if (userStanding.rank < 1) return null;
+    if (tab === "weekly_season") {
+      return resolveWeeklySeasonReward(userStanding.rank, userStanding.score);
+    }
+    if (tab === "monthly_general") {
+      return resolveMonthlyGeneralReward(userStanding.rank, userStanding.score);
+    }
+    return null;
+  }, [tab, userStanding.rank, userStanding.score]);
+
+  const nextHint = useMemo(() => {
+    if (tab === "yearly_general" || userStanding.rank < 1) return null;
+    return getNextBracketHint(tab, userStanding.rank, userStanding.score);
+  }, [tab, userStanding.rank, userStanding.score]);
+
+  const resetCountdown =
+    tab === "weekly_season"
+      ? getUtcWeekCountdown(clockNow)
+      : tab === "monthly_general"
+      ? getUtcMonthCountdown(clockNow)
+      : null;
+
+  const dailyCapValue =
+    tab === "weekly_season" ? 200 : tab === "monthly_general" ? 100 : null;
 
   return (
     <div className="space-y-5 animate-float-in">
@@ -271,11 +404,17 @@ export function LeaderboardView() {
               {isShowingLive ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
                   <Cloud className="h-3 w-3" />
-                  {t.leaderboard.liveSupabase(currentSeasonId)}
+                  {t.leaderboard.liveSupabase(liveData?.period_id ?? currentPeriodId)}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-400">
                   {t.leaderboard.sampleRivals}
+                </span>
+              )}
+              {dailyCapValue !== null && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-purple-400/40 bg-purple-500/15 px-2.5 py-1 font-mono text-[10px] font-bold text-purple-200">
+                  <Zap className="h-3 w-3" />
+                  {t.leaderboard.dailyCapBadge(dailyCapValue)}
                 </span>
               )}
             </div>
@@ -283,10 +422,19 @@ export function LeaderboardView() {
               {t.leaderboard.title}
             </h1>
             <p className="mt-1 text-xs text-slate-400 sm:text-sm">
-              {isShowingLive
-                ? t.leaderboard.liveSubtitle
-                : t.leaderboard.demoSubtitle}
+              {t.leaderboard.rankTieHint}
             </p>
+            {resetCountdown && (
+              <p className="mt-1.5 inline-flex items-center gap-1.5 font-mono text-xs text-sky-300">
+                <Clock className="h-3.5 w-3.5" />
+                <span>
+                  {t.leaderboard.periodResetIn}{" "}
+                  <span dir="ltr" className="font-bold">
+                    {resetCountdown.formatted}
+                  </span>
+                </span>
+              </p>
+            )}
           </div>
 
           <div className="flex items-center gap-3">
@@ -310,23 +458,26 @@ export function LeaderboardView() {
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                 {t.leaderboard.yourRank}
               </p>
-              <p dir="ltr" className="mt-0.5 font-mono text-2xl font-extrabold text-amber-300">
-                {userRank > 0 ? `#${userRank}` : "—"}
+              <p
+                dir="ltr"
+                className="mt-0.5 font-mono text-2xl font-extrabold text-amber-300"
+              >
+                {userStanding.rank > 0 ? `#${userStanding.rank}` : "—"}
               </p>
               <p className="text-[10px] text-slate-500">
-                {t.leaderboard.ofPlayers(rows.length)}
+                {t.leaderboard.ofPlayers(userStanding.total)}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Two Tabs */}
-        <div className="mt-5 inline-flex rounded-xl border border-slate-700/80 bg-slate-950/70 p-1">
+        {/* 3 Leaderboard Tabs */}
+        <div className="mt-5 flex flex-wrap gap-1 rounded-xl border border-slate-700/80 bg-slate-950/70 p-1">
           <button
             type="button"
-            onClick={() => setTab("season")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition sm:text-sm ${
-              tab === "season"
+            onClick={() => setTab("weekly_season")}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
+              tab === "weekly_season"
                 ? "bg-purple-500/20 text-purple-200 ring-1 ring-purple-400/50"
                 : "text-slate-400 hover:text-slate-200"
             }`}
@@ -336,18 +487,166 @@ export function LeaderboardView() {
           </button>
           <button
             type="button"
-            onClick={() => setTab("all-time")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition sm:text-sm ${
-              tab === "all-time"
+            onClick={() => setTab("monthly_general")}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
+              tab === "monthly_general"
+                ? "bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/50"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <Calendar className="h-4 w-4" />
+            {t.leaderboard.monthlyGeneral}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("yearly_general")}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
+              tab === "yearly_general"
                 ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
                 : "text-slate-400 hover:text-slate-200"
             }`}
           >
             <Shield className="h-4 w-4" />
-            {t.leaderboard.allTimeGeneral}
+            {t.leaderboard.yearlyGeneral}
           </button>
         </div>
       </section>
+
+      {/* Reward Status & Full Bracket Table (Weekly Season & Monthly General) */}
+      {tab !== "yearly_general" && (
+        <section className="rpg-panel overflow-hidden rounded-2xl border border-amber-400/30">
+          <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-200">
+                  <Gift className="h-4 w-4 text-amber-300" />
+                  {tab === "weekly_season"
+                    ? t.leaderboard.rewardStatusWeeklyTitle
+                    : t.leaderboard.rewardStatusMonthlyTitle}
+                </span>
+                <span
+                  dir="ltr"
+                  className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200"
+                >
+                  #{userStanding.rank || "—"} • {userStanding.score} EXP
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-slate-400">
+                  {t.leaderboard.yourCurrentReward}:
+                </span>
+                {qualifiedBracket ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/55 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-extrabold text-emerald-200">
+                    <Sparkles className="h-3 w-3" />
+                    {isAr ? qualifiedBracket.labelAr : qualifiedBracket.labelEn}
+                  </span>
+                ) : (
+                  <span className="text-xs font-semibold text-slate-400">
+                    {t.leaderboard.notQualifiedYet}
+                  </span>
+                )}
+              </div>
+
+              <p className="text-[11px] text-sky-300/90">
+                {nextHint
+                  ? t.leaderboard.nextBracketHint(
+                      nextHint.target.rankRangeLabel,
+                      nextHint.expNeeded,
+                      nextHint.rankNeeded
+                    )
+                  : t.leaderboard.highestBracketReached}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowRewardsTable((v) => !v)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/90 px-3.5 py-2 text-xs font-bold text-slate-200 transition hover:border-amber-400/50 hover:text-amber-200"
+            >
+              {showRewardsTable ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
+              {showRewardsTable
+                ? t.leaderboard.hideRewardsTable
+                : t.leaderboard.showRewardsTable}
+            </button>
+          </div>
+
+          {showRewardsTable && (
+            <div className="border-t border-slate-800/80 bg-slate-950/60 px-5 py-4">
+              <p className="mb-3 text-[11px] leading-relaxed text-slate-400">
+                {tab === "weekly_season"
+                  ? t.leaderboard.tableFallbackNoteWeekly
+                  : t.leaderboard.tableFallbackNoteMonthly}
+              </p>
+              <div className="overflow-x-auto rounded-xl border border-slate-800/80">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-800 bg-slate-900/80 text-slate-400">
+                      <th className="px-3.5 py-2 text-start font-semibold">
+                        {t.leaderboard.tableColBracket}
+                      </th>
+                      <th className="px-3.5 py-2 text-center font-semibold">
+                        {t.leaderboard.tableColMinExp}
+                      </th>
+                      <th className="px-3.5 py-2 text-end font-semibold">
+                        {t.leaderboard.tableColReward}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60">
+                    {activeBrackets.map((b) => {
+                      const isCurrent = qualifiedBracket?.id === b.id;
+                      const isWeeklyTop3 = tab === "weekly_season" && b.top3BadgeOnly;
+                      const isMonthlyRank3 = tab === "monthly_general" && b.id === "m_r3";
+                      return (
+                        <tr
+                          key={b.id}
+                          className={
+                            isCurrent
+                              ? "bg-emerald-500/12 text-emerald-100"
+                              : "text-slate-300"
+                          }
+                        >
+                          <td className="px-3.5 py-2 font-mono font-bold">
+                            <span dir="ltr" className="inline-flex items-center gap-2">
+                              {b.rankRangeLabel}
+                              {isCurrent && (
+                                <span className="rounded bg-emerald-400 px-1.5 py-px font-sans text-[9px] font-extrabold text-slate-950">
+                                  {t.leaderboard.qualifiedBadge}
+                                </span>
+                              )}
+                            </span>
+                          </td>
+                          <td dir="ltr" className="px-3.5 py-2 text-center font-mono text-amber-200">
+                            ≥ {b.minExp} EXP
+                          </td>
+                          <td className="px-3.5 py-2 text-end font-semibold">
+                            <span>{isAr ? b.labelAr : b.labelEn}</span>
+                            {isWeeklyTop3 && (
+                              <span className="ms-1.5 text-[10px] text-amber-300/80">
+                                ({t.leaderboard.weeklyTop3NoCratesNote})
+                              </span>
+                            )}
+                            {isMonthlyRank3 && (
+                              <span className="ms-1.5 text-[10px] text-amber-300/85">
+                                ({t.leaderboard.rank3ExclusiveNote})
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Standings List */}
       <section className="rpg-panel overflow-hidden rounded-2xl">
@@ -358,9 +657,7 @@ export function LeaderboardView() {
             {isShowingLive ? t.leaderboard.colBoost : t.leaderboard.colStreak}
           </span>
           <span className="col-span-3 text-end">
-            {tab === "season"
-              ? t.leaderboard.colSeasonLevel
-              : t.leaderboard.colGeneralLevel}
+            {t.leaderboard.colPeriodExp}
           </span>
         </div>
 
@@ -375,27 +672,39 @@ export function LeaderboardView() {
           </div>
         ) : (
           <div className="divide-y divide-slate-800/70">
-            {rows.map((row, idx) => {
-              const rank = idx + 1;
+            {rows.map((row) => {
+              const rank = row.rank;
               const titleItem = resolveCatalogItem(row.titleId, row.top3Finishes);
               const frameItem = resolveCatalogItem(row.frameId, row.top3Finishes);
               const colorItem = resolveCatalogItem(row.nameColorId, row.top3Finishes);
 
               const rankBadge =
                 rank === 1 ? (
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-400/70 bg-amber-500/20 text-amber-300 shadow-[0_0_16px_-4px_rgba(251,191,36,0.6)]">
-                    <Crown className="h-4 w-4" />
+                  <span
+                    title="#1"
+                    className="flex h-8 min-w-8 items-center justify-center gap-0.5 rounded-lg border border-amber-400/70 bg-amber-500/20 px-1.5 font-mono text-xs font-extrabold text-amber-300 shadow-[0_0_16px_-4px_rgba(251,191,36,0.6)]"
+                  >
+                    <Crown className="h-3.5 w-3.5" />1
                   </span>
                 ) : rank === 2 ? (
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300/50 bg-slate-300/15 text-slate-200">
-                    <Medal className="h-4 w-4" />
+                  <span
+                    title="#2"
+                    className="flex h-8 min-w-8 items-center justify-center gap-0.5 rounded-lg border border-slate-300/50 bg-slate-300/15 px-1.5 font-mono text-xs font-extrabold text-slate-200"
+                  >
+                    <Medal className="h-3.5 w-3.5" />2
                   </span>
                 ) : rank === 3 ? (
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-orange-500/55 bg-orange-500/15 text-orange-300">
-                    <Medal className="h-4 w-4" />
+                  <span
+                    title="#3"
+                    className="flex h-8 min-w-8 items-center justify-center gap-0.5 rounded-lg border border-orange-500/55 bg-orange-500/15 px-1.5 font-mono text-xs font-extrabold text-orange-300"
+                  >
+                    <Medal className="h-3.5 w-3.5" />3
                   </span>
                 ) : (
-                  <span className="flex h-8 w-8 items-center justify-center font-mono text-sm font-bold text-slate-500">
+                  <span
+                    dir="ltr"
+                    className="flex h-8 min-w-8 items-center justify-center font-mono text-sm font-bold text-slate-500"
+                  >
                     #{rank}
                   </span>
                 );
@@ -409,7 +718,7 @@ export function LeaderboardView() {
                       : "hover:bg-slate-800/35"
                   }`}
                 >
-                  {/* Rank */}
+                  {/* Rank (Standard Competition RANK()) */}
                   <div className="col-span-2 flex items-center sm:col-span-1">
                     {rankBadge}
                   </div>
@@ -456,9 +765,12 @@ export function LeaderboardView() {
                           </span>
                         )}
                         {row.top3Finishes > 0 && (
-                          <span dir="ltr" className="inline-flex items-center gap-0.5 rounded-full border border-amber-400/60 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-200">
-                            <Trophy className="h-2.5 w-2.5" />
-                            ×{formatTop3CountLabel(row.top3Finishes)}
+                          <span
+                            dir="ltr"
+                            className="inline-flex items-center gap-0.5 rounded-full border border-amber-400/60 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-200"
+                          >
+                            <Trophy className="h-2.5 w-2.5" />×
+                            {formatTop3CountLabel(row.top3Finishes)}
                           </span>
                         )}
                         {row.isFirstTrial && (
@@ -493,34 +805,34 @@ export function LeaderboardView() {
                           : t.leaderboard.base}
                       </span>
                     ) : (
-                      <span dir="ltr" className="inline-flex items-center gap-1 text-orange-300">
+                      <span
+                        dir="ltr"
+                        className="inline-flex items-center gap-1 text-orange-300"
+                      >
                         <Flame className="h-3.5 w-3.5" />
                         {row.pomodoroStreak ?? 0}d
                       </span>
                     )}
                   </div>
 
-                  {/* Score / Level */}
+                  {/* Score */}
                   <div className="col-span-3 text-end" dir="ltr">
-                    {tab === "season" ? (
-                      <>
-                        <p className="font-mono text-sm font-extrabold text-purple-300 sm:text-base">
-                          Lv. {row.seasonLevel}
-                        </p>
-                        <p className="font-mono text-[10px] text-slate-400">
-                          {row.seasonExp} / 10 EXP
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <p className="font-mono text-sm font-extrabold text-sky-300 sm:text-base">
-                          Lv. {row.generalLevel}
-                        </p>
-                        <p className="font-mono text-[10px] text-slate-400">
-                          {row.generalExp} / 10 EXP
-                        </p>
-                      </>
-                    )}
+                    <p
+                      className={`font-mono text-sm font-extrabold sm:text-base ${
+                        tab === "weekly_season"
+                          ? "text-purple-300"
+                          : tab === "monthly_general"
+                          ? "text-amber-300"
+                          : "text-sky-300"
+                      }`}
+                    >
+                      {row.score.toLocaleString()} EXP
+                    </p>
+                    <p className="font-mono text-[10px] text-slate-400">
+                      {tab === "weekly_season"
+                        ? `Lv. ${row.seasonLevel}`
+                        : `Gen Lv. ${row.generalLevel}`}
+                    </p>
                   </div>
                 </div>
               );

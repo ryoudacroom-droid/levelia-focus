@@ -12,6 +12,7 @@ import {
   Mail,
   Sparkles,
   Ticket,
+  Trophy,
   X,
   Zap,
 } from "lucide-react";
@@ -168,6 +169,14 @@ export function InboxModal() {
         label: ti.firstTrialTrioChip,
         cls: "platinum-pearl-badge",
         Icon: Award,
+      });
+    }
+    if (p.top3Awarded) {
+      chips.push({
+        key: "top3",
+        label: ti.top3AwardedChip,
+        cls: "border-amber-300/75 bg-amber-500/20 text-amber-100",
+        Icon: Trophy,
       });
     }
     return chips;

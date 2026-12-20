@@ -1,10 +1,19 @@
 import { encodeCosmeticIdWithCount } from "./items-catalog";
-import { createInitialGameState, getItemCopyCount } from "./rpg-engine";
-import { getCurrentWeekSeasonId, supabase } from "./supabase";
+import {
+  createInitialGameState,
+  getItemCopyCount,
+  getUtcMonthPeriodId,
+  getUtcWeekSeasonId,
+  getUtcYearPeriodId,
+} from "./rpg-engine";
+import { supabase } from "./supabase";
 import type {
   GameState,
   InboxMessage,
   InboxRewardPayload,
+  LeaderboardSettlementRow,
+  LeaderboardType,
+  LiveLeaderboardResponse,
   OwnerTopUpOrderRecord,
   PromoCodeRecord,
   PromoRedeemErrorCode,
@@ -48,6 +57,11 @@ export interface CloudProfileRow {
   season_level: number;
   season_exp: number;
   season_id: string;
+  season_leaderboard_exp?: number;
+  monthly_general_exp?: number;
+  monthly_period_id?: string;
+  yearly_general_exp?: number;
+  yearly_period_id?: string;
   equipped_title: string | null;
   equipped_frame: string | null;
   equipped_name_color: string | null;
@@ -75,7 +89,7 @@ export interface AwardedSeasonRow {
 }
 
 export const PROFILE_SELECT_COLS =
-  "id, username, general_level, general_exp, boost_count, season_level, season_exp, season_id, equipped_title, equipped_frame, equipped_name_color, role, is_promoter, is_first_trial, top3_finishes, reset_nonce, updated_at";
+  "id, username, general_level, general_exp, boost_count, season_level, season_exp, season_id, season_leaderboard_exp, monthly_general_exp, monthly_period_id, yearly_general_exp, yearly_period_id, equipped_title, equipped_frame, equipped_name_color, role, is_promoter, is_first_trial, top3_finishes, reset_nonce, updated_at";
 
 export function isValidGameState(value: unknown): value is GameState {
   if (!value || typeof value !== "object") return false;
@@ -423,6 +437,24 @@ export async function saveCloudSnapshot(
       ? gameState.profile.username.trim().slice(0, 24)
       : authUsername;
 
+  const nowMs = Date.now();
+  const curWeekId = getUtcWeekSeasonId(nowMs);
+  const curMonthId = getUtcMonthPeriodId(nowMs);
+  const curYearId = getUtcYearPeriodId(nowMs);
+
+  const syncedSeasonLbExp =
+    gameState.seasonPeriodId === curWeekId
+      ? Math.max(0, Math.floor(gameState.seasonLeaderboardExp ?? gameState.season.totalExp))
+      : gameState.season.totalExp;
+  const syncedMonthlyExp =
+    gameState.monthlyPeriodId === curMonthId
+      ? Math.max(0, Math.floor(gameState.monthlyGeneralExp ?? 0))
+      : 0;
+  const syncedYearlyExp =
+    gameState.yearlyPeriodId === curYearId
+      ? Math.max(0, Math.floor(gameState.yearlyGeneralExp ?? 0))
+      : 0;
+
   const baseProfile = {
     id: userId,
     username: desiredUsername || authUsername || `player_${userId.slice(0, 6)}`,
@@ -431,7 +463,12 @@ export async function saveCloudSnapshot(
     boost_count: gameState.general.boost,
     season_level: gameState.season.level,
     season_exp: gameState.season.exp,
-    season_id: getCurrentWeekSeasonId(),
+    season_id: curWeekId,
+    season_leaderboard_exp: syncedSeasonLbExp,
+    monthly_general_exp: syncedMonthlyExp,
+    monthly_period_id: curMonthId,
+    yearly_general_exp: syncedYearlyExp,
+    yearly_period_id: curYearId,
     equipped_title: encodeCosmeticIdWithCount(
       gameState.equipped.titleId,
       gameState.equipped.titleId
@@ -482,36 +519,146 @@ export async function saveCloudSnapshot(
   };
 }
 
+export interface RankedCloudProfileRow extends CloudProfileRow {
+  rank: number;
+  score: number;
+}
+
 export async function fetchLiveLeaderboard(
-  mode: "season" | "all-time",
-  seasonId: string
-): Promise<{ rows: CloudProfileRow[]; error?: string }> {
+  boardType: LeaderboardType
+): Promise<{
+  response: LiveLeaderboardResponse<RankedCloudProfileRow> | null;
+  error?: string;
+}> {
   if (!supabase) {
-    return { rows: [], error: "Supabase is not configured." };
+    return { response: null, error: "Supabase is not configured." };
   }
 
-  let query = supabase.from("profiles").select(PROFILE_SELECT_COLS);
+  const { data, error } = await supabase.rpc("get_leaderboard", {
+    p_board_type: boardType,
+  });
 
-  if (mode === "season") {
-    query = query
-      .eq("season_id", seasonId)
-      .order("season_level", { ascending: false })
-      .order("season_exp", { ascending: false })
-      .limit(50);
-  } else {
-    query = query
-      .order("boost_count", { ascending: false })
-      .order("general_level", { ascending: false })
-      .order("general_exp", { ascending: false })
-      .limit(50);
-  }
-
-  const { data, error } = await query;
   if (error) {
-    return { rows: [], error: error.message };
+    return { response: null, error: error.message };
   }
 
-  return { rows: (data as CloudProfileRow[]) ?? [] };
+  return {
+    response: (data as LiveLeaderboardResponse<RankedCloudProfileRow>) ?? null,
+  };
+}
+
+export async function rpcSettleMonthlyLeaderboard(
+  monthId?: string
+): Promise<{
+  ok: boolean;
+  alreadySettled?: boolean;
+  monthId?: string;
+  rewardedCount?: number;
+  error?: string;
+}> {
+  if (!supabase) {
+    return { ok: false, error: "Supabase is not configured." };
+  }
+  const { data, error } = await supabase.rpc("settle_monthly_leaderboard_rewards", {
+    p_month_id: monthId ?? null,
+  });
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  const payload = data as {
+    ok?: boolean;
+    already_settled?: boolean;
+    month_id?: string;
+    rewarded_count?: number;
+  };
+  return {
+    ok: Boolean(payload?.ok),
+    alreadySettled: Boolean(payload?.already_settled),
+    monthId: payload?.month_id,
+    rewardedCount: payload?.rewarded_count ?? 0,
+  };
+}
+
+export async function rpcSettleWeeklyLeaderboard(
+  seasonId?: string
+): Promise<{
+  ok: boolean;
+  alreadySettled?: boolean;
+  seasonId?: string;
+  rewardedCount?: number;
+  error?: string;
+}> {
+  if (!supabase) {
+    return { ok: false, error: "Supabase is not configured." };
+  }
+  const { data, error } = await supabase.rpc("settle_weekly_leaderboard_rewards", {
+    p_season_id: seasonId ?? null,
+  });
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  const payload = data as {
+    ok?: boolean;
+    already_settled?: boolean;
+    season_id?: string;
+    rewarded_count?: number;
+  };
+  return {
+    ok: Boolean(payload?.ok),
+    alreadySettled: Boolean(payload?.already_settled),
+    seasonId: payload?.season_id,
+    rewardedCount: payload?.rewarded_count ?? 0,
+  };
+}
+
+export async function fetchLeaderboardSettlements(): Promise<{
+  monthly: LeaderboardSettlementRow[];
+  weekly: LeaderboardSettlementRow[];
+  error?: string;
+}> {
+  if (!supabase) {
+    return { monthly: [], weekly: [], error: "Supabase is not configured." };
+  }
+  const [mRes, wRes] = await Promise.all([
+    supabase
+      .from("monthly_leaderboard_settlements")
+      .select("month_id, rewarded_count, top3_summary, settled_at")
+      .order("settled_at", { ascending: false })
+      .limit(12),
+    supabase
+      .from("weekly_leaderboard_settlements")
+      .select("season_id, rewarded_count, top3_summary, settled_at")
+      .order("settled_at", { ascending: false })
+      .limit(12),
+  ]);
+  if (mRes.error) return { monthly: [], weekly: [], error: mRes.error.message };
+  if (wRes.error) return { monthly: [], weekly: [], error: wRes.error.message };
+  return {
+    monthly: ((mRes.data ?? []) as Array<{
+      month_id: string;
+      rewarded_count: number;
+      top3_summary: LeaderboardSettlementRow["top3_summary"];
+      settled_at: string;
+    }>).map((r) => ({
+      period_id: r.month_id,
+      board_type: "monthly_general" as const,
+      rewarded_count: r.rewarded_count,
+      top3_summary: r.top3_summary ?? [],
+      settled_at: r.settled_at,
+    })),
+    weekly: ((wRes.data ?? []) as Array<{
+      season_id: string;
+      rewarded_count: number;
+      top3_summary: LeaderboardSettlementRow["top3_summary"];
+      settled_at: string;
+    }>).map((r) => ({
+      period_id: r.season_id,
+      board_type: "weekly_season" as const,
+      rewarded_count: r.rewarded_count,
+      top3_summary: r.top3_summary ?? [],
+      settled_at: r.settled_at,
+    })),
+  };
 }
 
 // ============================================================================

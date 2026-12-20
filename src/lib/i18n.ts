@@ -273,16 +273,42 @@ export interface Translations {
     yourRank: string;
     ofPlayers: (count: number) => string;
     weeklySeason: string;
+    monthlyGeneral: string;
+    yearlyGeneral: string;
     allTimeGeneral: string;
+    dailyCapBadge: (cap: number) => string;
+    periodResetIn: string;
+    rankTieHint: string;
     colRank: string;
     colPlayer: string;
     colBoost: string;
     colStreak: string;
     colSeasonLevel: string;
     colGeneralLevel: string;
+    colPeriodExp: string;
     loadingLive: string;
     emptySeason: string;
     base: string;
+    rewardStatusWeeklyTitle: string;
+    rewardStatusMonthlyTitle: string;
+    yourCurrentReward: string;
+    notQualifiedYet: string;
+    nextBracketHint: (label: string, expNeed: number, rankNeed: number) => string;
+    highestBracketReached: string;
+    showRewardsTable: string;
+    hideRewardsTable: string;
+    tableColBracket: string;
+    tableColMinExp: string;
+    tableColReward: string;
+    tableFallbackNoteWeekly: string;
+    tableFallbackNoteMonthly: string;
+    qualifiedBadge: string;
+    rank3ExclusiveNote: string;
+    weeklyTop3NoCratesNote: string;
+    settleMonthlyBtn: string;
+    settleWeeklyBtn: string;
+    settlementHistoryTitle: string;
+    settledRewardsCount: (count: number) => string;
   };
   history: {
     title: string;
@@ -522,6 +548,7 @@ export interface Translations {
     subChip: (tier: SubscriptionTier, days: number) => string;
     compGeneralChip: (exp: number) => string;
     compTrackChip: (exp: number) => string;
+    top3AwardedChip: string;
     claimedToastTitle: string;
     claimedAllToastTitle: (count: number) => string;
     claimedToastDesc: (
@@ -986,17 +1013,50 @@ export const I18N: Record<Language, Translations> = {
       ofPlayers: (count) =>
         `of ${count} ${count === 1 ? "player" : "players"}`,
       weeklySeason: "Weekly Season",
-      allTimeGeneral: "All-Time General",
+      monthlyGeneral: "Monthly General",
+      yearlyGeneral: "Annual General",
+      allTimeGeneral: "Annual General",
+      dailyCapBadge: (cap) => `Fair Cap: ${cap} EXP/day`,
+      periodResetIn: "Resets in",
+      rankTieHint: "RANK(): Ties share the exact same rank & reward",
       colRank: "Rank",
       colPlayer: "Player",
       colBoost: "Boost",
       colStreak: "Streak",
       colSeasonLevel: "Season Level",
       colGeneralLevel: "General Level",
+      colPeriodExp: "Period EXP",
       loadingLive: "Loading live rankings...",
       emptySeason:
-        "No players ranked for this season yet. Earn EXP to claim #1!",
+        "No players ranked for this period yet. Earn EXP to claim #1!",
       base: "Base",
+      rewardStatusWeeklyTitle: "Your Weekly Reward Status",
+      rewardStatusMonthlyTitle: "Your Monthly Reward Status",
+      yourCurrentReward: "Currently Qualified",
+      notQualifiedYet: "Not yet qualified — keep studying!",
+      nextBracketHint: (label, expNeed, rankNeed) => {
+        const parts: string[] = [];
+        if (expNeed > 0) parts.push(`+${expNeed} EXP`);
+        if (rankNeed > 0) parts.push(`climb ${rankNeed} ${rankNeed === 1 ? "rank" : "ranks"}`);
+        return `Next (${label}): ${parts.join(" & ")}`;
+      },
+      highestBracketReached: "Highest reward bracket qualified!",
+      showRewardsTable: "View Full Rewards & Min-EXP Table",
+      hideRewardsTable: "Hide Rewards Table",
+      tableColBracket: "Rank (RANK())",
+      tableColMinExp: "Min EXP",
+      tableColReward: "Reward",
+      tableFallbackNoteWeekly:
+        "Smart Downward Fallback: If you miss your rank's Min EXP, you receive the highest lower bracket whose Min EXP you meet. Below 100 EXP or Rank > 10,000 = no reward.",
+      tableFallbackNoteMonthly:
+        "Smart Downward Fallback: Study General EXP ONLY (100/day cap; Overflow/Promo/Gift excluded). If you miss your rank's Min EXP, you drop to the highest lower bracket satisfied. Below 200 EXP or Rank > 10,000 = no reward.",
+      qualifiedBadge: "Qualified",
+      rank3ExclusiveNote: "100 crates are for Rank #3 ONLY",
+      weeklyTop3NoCratesNote: "Ranks #1–#3 receive Top 3 status ONLY (0 crates)",
+      settleMonthlyBtn: "Settle Monthly Rewards",
+      settleWeeklyBtn: "Settle Weekly Rewards",
+      settlementHistoryTitle: "Recent Leaderboard Settlements",
+      settledRewardsCount: (count) => `${count} rewarded`,
     },
     history: {
       title: "Streak History",
@@ -1369,6 +1429,7 @@ export const I18N: Record<Language, Translations> = {
       },
       compGeneralChip: (exp) => `+${exp} Comp General EXP`,
       compTrackChip: (exp) => `+${exp} Comp Track EXP`,
+      top3AwardedChip: "Top 3 Prestige +1 (0 Crates)",
       claimedToastTitle: "Reward Claimed!",
       claimedAllToastTitle: (count) => `Claimed ${count} Inbox Rewards!`,
       claimedToastDesc: (crates, genExp, firstTrial, subSummary) => {
@@ -1851,17 +1912,50 @@ export const I18N: Record<Language, Translations> = {
       demoSubtitle: "لقبك وإطارك ولون اسمك وشارة البوست تظهر مباشرة.",
       yourRank: "ترتيبك",
       ofPlayers: (count) => `من أصل ${count} ${count === 1 ? "لاعب" : "لاعبين"}`,
-      weeklySeason: "الموسم الأسبوعي",
-      allTimeGeneral: "الترتيب العام",
+      weeklySeason: "الموسمي الأسبوعي",
+      monthlyGeneral: "الجينرال الشهري",
+      yearlyGeneral: "الجينرال السنوي",
+      allTimeGeneral: "الجينرال السنوي",
+      dailyCapBadge: (cap) => `حد عادل: ${cap} EXP/يوم`,
+      periodResetIn: "يتصفّر خلال",
+      rankTieHint: "RANK(): المتعادلون يتشاركون نفس المركز ونفس المكافأة",
       colRank: "المركز",
       colPlayer: "اللاعب",
       colBoost: "بوست",
       colStreak: "ستريك",
       colSeasonLevel: "مستوى الموسم",
       colGeneralLevel: "المستوى العام",
+      colPeriodExp: "خبرة الفترة",
       loadingLive: "جاري تحميل الترتيب المباشر...",
-      emptySeason: "لا يوجد لاعبون في هذا الموسم بعد. اكسب EXP لتتصدر!",
+      emptySeason: "لا يوجد لاعبون في هذه الفترة بعد. اكسب EXP لتتصدر!",
       base: "أساسي",
+      rewardStatusWeeklyTitle: "حالة مكافأتك الأسبوعية",
+      rewardStatusMonthlyTitle: "حالة مكافأتك الشهرية",
+      yourCurrentReward: "المكافأة المؤهل لها حالياً",
+      notQualifiedYet: "غير مؤهل بعد — واصل المذاكرة!",
+      nextBracketHint: (label, expNeed, rankNeed) => {
+        const parts: string[] = [];
+        if (expNeed > 0) parts.push(`+${expNeed} EXP`);
+        if (rankNeed > 0) parts.push(`تقدّم ${rankNeed} ${rankNeed === 1 ? "مركز" : "مراكز"}`);
+        return `الدرجة التالية (${label}): ${parts.join(" و ")}`;
+      },
+      highestBracketReached: "أنت مؤهل لأعلى فئة مكافآت!",
+      showRewardsTable: "عرض جدول المكافآت والحد الأدنى للخبرة",
+      hideRewardsTable: "إخفاء جدول المكافآت",
+      tableColBracket: "المركز (RANK())",
+      tableColMinExp: "أقل EXP",
+      tableColReward: "المكافأة",
+      tableFallbackNoteWeekly:
+        "الهبوط الذكي: إذا لم تحقق الحد الأدنى لمركزك، تحصل تلقائياً على أعلى فئة أدنى حققت شرطها. أقل من 100 EXP أو بعد المركز 10,000 = بدون مكافأة.",
+      tableFallbackNoteMonthly:
+        "الهبوط الذكي: يُحسب General EXP من المذاكرة فقط (حد 100/يوم؛ لا تُحسب مكافآت الفائض أو الأكواد أو الهدايا). أقل من 200 EXP أو بعد المركز 10,000 = بدون مكافأة.",
+      qualifiedBadge: "مؤهل",
+      rank3ExclusiveNote: "الـ 100 صندوق للمركز #3 فقط",
+      weeklyTop3NoCratesNote: "المراكز #1–#3 تحصل على شارة Top 3 فقط (0 صناديق)",
+      settleMonthlyBtn: "توزيع مكافآت الشهر",
+      settleWeeklyBtn: "توزيع مكافآت الأسبوع",
+      settlementHistoryTitle: "سجل تسويات لوحة المتصدرين",
+      settledRewardsCount: (count) => `${count} مكافأة`,
     },
     history: {
       title: "سجل الستريك",
@@ -2228,6 +2322,7 @@ export const I18N: Record<Language, Translations> = {
       },
       compGeneralChip: (exp) => `+${exp} تعويض General EXP`,
       compTrackChip: (exp) => `+${exp} تعويض Track EXP`,
+      top3AwardedChip: "Top 3 رصيد +1 (بدون صناديق)",
       claimedToastTitle: "تم استلام المكافأة!",
       claimedAllToastTitle: (count) => `تم استلام ${count} مكافآت من الرسائل!`,
       claimedToastDesc: (crates, genExp, firstTrial, subSummary) => {

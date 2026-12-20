@@ -173,6 +173,12 @@ export interface GameState {
   seasonTrackLevelExp?: number;
   loop1MaxCrateLevelAwarded?: number;
   loop2MaxCrateLevelAwarded?: number;
+  monthlyGeneralExp?: number;
+  monthlyPeriodId?: string;
+  yearlyGeneralExp?: number;
+  yearlyPeriodId?: string;
+  seasonLeaderboardExp?: number;
+  seasonPeriodId?: string;
   equipped: {
     titleId: string | null;
     frameId: string | null;
@@ -211,6 +217,8 @@ export interface RivalPlayer {
   seasonLevel: number;
   seasonExp: number;
   seasonTotalExp: number;
+  monthlyGeneralExp?: number;
+  yearlyGeneralExp?: number;
   titleId: string;
   frameId: string;
   nameColorId: string;
@@ -229,6 +237,7 @@ export interface InboxRewardPayload {
   subscriptionGrants?: SubscriptionGrant[];
   compensationGeneralExp?: number;
   compensationSeasonTrackExp?: number;
+  top3Awarded?: boolean;
 }
 
 export interface InboxMessage {
@@ -339,4 +348,49 @@ export interface OwnerTopUpOrderRecord extends TopUpOrderRecord {
   current_season_id: string | null;
   preview_comp_general_exp: number;
   preview_comp_season_track_exp: number;
+}
+
+export type LeaderboardType = "weekly_season" | "monthly_general" | "yearly_general";
+
+export interface LeaderboardRewardBracket {
+  id: string;
+  minRank: number;
+  maxRank: number;
+  minExp: number;
+  subscriptionGrant?: SubscriptionGrant;
+  star1Crates: number;
+  top3BadgeOnly?: boolean;
+  labelEn: string;
+  labelAr: string;
+  rankRangeLabel: string;
+}
+
+export interface LeaderboardSettlementRow {
+  period_id: string;
+  board_type: "monthly_general" | "weekly_season";
+  rewarded_count: number;
+  settled_at: string;
+  top3_summary: Array<{
+    rank: number;
+    user_id: string;
+    username: string;
+    score: number;
+    sub_tier?: string | null;
+    crates?: number;
+    top3_only?: boolean;
+  }>;
+}
+
+export interface LiveLeaderboardCaller {
+  user_id: string;
+  rank: number;
+  score: number;
+}
+
+export interface LiveLeaderboardResponse<TEntry = Record<string, unknown>> {
+  board_type: LeaderboardType;
+  period_id: string;
+  total_players: number;
+  entries: TEntry[];
+  caller: LiveLeaderboardCaller | null;
 }

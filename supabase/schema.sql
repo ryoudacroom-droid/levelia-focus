@@ -14,6 +14,11 @@ create table if not exists public.profiles (
   season_level int not null default 1,
   season_exp int not null default 0,
   season_id text not null default 'season-1',
+  season_leaderboard_exp int not null default 0,
+  monthly_general_exp int not null default 0,
+  monthly_period_id text not null default to_char(now() at time zone 'UTC', 'YYYY-MM'),
+  yearly_general_exp int not null default 0,
+  yearly_period_id text not null default to_char(now() at time zone 'UTC', 'YYYY'),
   equipped_title text,
   equipped_frame text,
   equipped_name_color text,
@@ -31,7 +36,12 @@ alter table public.profiles
   add column if not exists is_promoter boolean not null default false,
   add column if not exists is_first_trial boolean not null default false,
   add column if not exists top3_finishes int not null default 0,
-  add column if not exists reset_nonce int not null default 0;
+  add column if not exists reset_nonce int not null default 0,
+  add column if not exists season_leaderboard_exp int not null default 0,
+  add column if not exists monthly_general_exp int not null default 0,
+  add column if not exists monthly_period_id text not null default to_char(now() at time zone 'UTC', 'YYYY-MM'),
+  add column if not exists yearly_general_exp int not null default 0,
+  add column if not exists yearly_period_id text not null default to_char(now() at time zone 'UTC', 'YYYY');
 
 do $$
 begin
