@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { Capacitor } from "@capacitor/core";
 import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
   Cloud,
   Crown,
+  Download,
   Flame,
   Gift,
   LayoutGrid,
@@ -86,9 +88,16 @@ export function OnboardingGuideModal({
   onClose,
   onSwitchMode,
 }: OnboardingGuideModalProps) {
-  const { lang, setLang, isAr, dir } = useLanguage();
+  const { lang, setLang, isAr, dir, t } = useLanguage();
   const [step, setStep] = useState(0);
   const [activeTab, setActiveTab] = useState<GuideTabId>("pomodoro");
+  const [isNativeApp, setIsNativeApp] = useState(false);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      setIsNativeApp(Capacitor.isNativePlatform());
+    });
+  }, []);
 
   const handleLangChange = (next: "en" | "ar") => {
     setLang(next);
@@ -299,7 +308,7 @@ export function OnboardingGuideModal({
 
     return createPortal(
       <div
-        className="fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md sm:p-4"
+        className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/85 backdrop-blur-md sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-label={isAr ? "جولة الترحيب في Levelia Focus" : "Levelia Focus Welcome Tour"}
@@ -442,7 +451,7 @@ export function OnboardingGuideModal({
   // mode === "guide"
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/85 backdrop-blur-md sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={isAr ? "دليل استخدام Levelia Focus" : "How Levelia Focus Works"}
@@ -937,6 +946,29 @@ export function OnboardingGuideModal({
 
           {activeTab === "install" && (
             <div className="space-y-4">
+              {!isNativeApp && (
+                <div className="flex flex-col gap-3 rounded-xl border border-emerald-400/45 bg-emerald-950/20 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 font-bold text-emerald-200">
+                      <Download className="h-4 w-4 text-emerald-300" />
+                      {t.nav.downloadAndroidApk}
+                    </div>
+                    <p className="mt-1 text-xs text-slate-300">
+                      {t.nav.downloadAndroidApkSub}
+                    </p>
+                  </div>
+                  <a
+                    href="https://github.com/ryoudacroom-7900/levelia-focus/releases/latest/download/Levelia-Focus.apk"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-300 px-4 py-2 text-xs font-extrabold text-slate-950 transition hover:from-emerald-300 hover:to-teal-200"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {t.nav.downloadAndroidApkShort}
+                  </a>
+                </div>
+              )}
+
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-700/70 bg-slate-950/60 p-4">
                   <div className="flex items-center gap-2 font-bold text-slate-100">

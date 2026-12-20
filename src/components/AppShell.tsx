@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import {
   BookOpen,
   Cloud,
   CloudOff,
   Crown,
+  Download,
   Gift,
   HelpCircle,
   History,
@@ -43,10 +45,20 @@ import { useInbox } from "@/store/useInboxStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import type { NavView } from "@/types/game";
 
+export const ANDROID_APK_DOWNLOAD_URL =
+  "https://github.com/ryoudacroom-7900/levelia-focus/releases/latest/download/Levelia-Focus.apk";
+
 export function AppShell() {
   const [activeView, setActiveView] = useState<NavView>("dashboard");
   const [guideModalMode, setGuideModalMode] = useState<GuideModalMode>("closed");
+  const [isNativeApp, setIsNativeApp] = useState(false);
   const hasCheckedOnboardingRef = useRef(false);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      setIsNativeApp(Capacitor.isNativePlatform());
+    });
+  }, []);
   const { state, isHydrated, todayLog } = useGameStore();
   const { unclaimedCount, openInbox } = useInbox();
   const { lang, setLang, t } = useLanguage();
@@ -363,11 +375,23 @@ export function AppShell() {
               />
             </div>
           </div>
+
+          {!isNativeApp && (
+            <a
+              href={ANDROID_APK_DOWNLOAD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-3 py-2 text-[11px] font-bold text-emerald-200 transition hover:border-emerald-400/60 hover:bg-emerald-500/20"
+            >
+              <Download className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{t.nav.downloadAndroidApk}</span>
+            </a>
+          )}
         </div>
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-800/80 bg-[#080d1a]/90 px-3.5 py-2.5 backdrop-blur-xl lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-800/80 bg-[#080d1a]/90 px-3.5 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-xl lg:hidden">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-400/50 bg-sky-500/15">
             <Sparkles className="h-4 w-4 text-sky-300" />
@@ -406,6 +430,20 @@ export function AppShell() {
             <HelpCircle className="h-3 w-3" />
             <span className="hidden sm:inline">{t.common.guide}</span>
           </button>
+
+          {!isNativeApp && (
+            <a
+              href={ANDROID_APK_DOWNLOAD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t.nav.downloadAndroidApk}
+              title={t.nav.downloadAndroidApk}
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-emerald-500/15 px-2 py-1 text-[10px] font-bold text-emerald-200 transition hover:bg-emerald-500/25"
+            >
+              <Download className="h-3 w-3" />
+              <span className="hidden sm:inline">{t.nav.downloadAndroidApkShort}</span>
+            </a>
+          )}
 
           <button
             type="button"
@@ -454,7 +492,7 @@ export function AppShell() {
       </header>
 
       {/* Main Content Area */}
-      <main className="min-w-0 flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6">
+      <main className="min-w-0 flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6">
         <div className="mx-auto max-w-6xl">
           {/* Desktop Top Header */}
           <div className="mb-5 hidden items-center justify-between gap-3 lg:flex">
@@ -517,7 +555,7 @@ export function AppShell() {
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className={`fixed inset-x-0 bottom-0 z-30 flex items-center justify-around overflow-x-auto border-t border-slate-800/90 bg-[#080d1a]/95 px-1 py-1.5 backdrop-blur-xl lg:hidden`}
+        className={`fixed inset-x-0 bottom-0 z-30 flex items-center justify-around overflow-x-auto border-t border-slate-800/90 bg-[#080d1a]/95 px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl lg:hidden`}
       >
         {visibleNavItems.map(({ id, shortLabel, Icon }) => {
           const active = activeView === id;

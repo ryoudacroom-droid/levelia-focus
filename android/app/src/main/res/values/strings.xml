@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Levelia Focus</string>
+    <string name="title_activity_main">Levelia Focus</string>
+    <string name="package_name">com.levelia.focus</string>
+    <string name="custom_url_scheme">com.levelia.focus</string>
+</resources>

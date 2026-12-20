@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Cairo, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { CloudSyncBridge } from "@/components/CloudSyncBridge";
+import { NativeAndroidBridge } from "@/components/NativeAndroidBridge";
 import { AuthProvider } from "@/store/useAuthStore";
 import { GameProvider } from "@/store/useGameStore";
 import { InboxProvider } from "@/store/useInboxStore";
@@ -58,6 +59,7 @@ export const viewport: Viewport = {
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -76,6 +78,7 @@ export default function RootLayout({
             <GameProvider>
               <StudyHubProvider>
                 <InboxProvider>
+                  <NativeAndroidBridge />
                   <CloudSyncBridge />
                   {children}
                 </InboxProvider>

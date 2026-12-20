@@ -69,6 +69,9 @@ export interface Translations {
     dailyCap: string;
     openGuideAria: string;
     langToggleAria: string;
+    downloadAndroidApk: string;
+    downloadAndroidApkShort: string;
+    downloadAndroidApkSub: string;
   };
   auth: {
     cloudSubtitle: string;
@@ -736,6 +739,9 @@ export const I18N: Record<Language, Translations> = {
       dailyCap: "Daily Cap",
       openGuideAria: "Open Levelia Focus Guide",
       langToggleAria: "Switch language",
+      downloadAndroidApk: "Download Android App (APK)",
+      downloadAndroidApkShort: "APK",
+      downloadAndroidApkSub: "Direct install for Android — auto-updates with every release.",
     },
     auth: {
       cloudSubtitle: "Cloud Sync & Live Leaderboard",
@@ -1641,6 +1647,9 @@ export const I18N: Record<Language, Translations> = {
       dailyCap: "الحد اليومي",
       openGuideAria: "افتح دليل Levelia Focus",
       langToggleAria: "تغيير اللغة",
+      downloadAndroidApk: "تحميل تطبيق الأندرويد (APK)",
+      downloadAndroidApkShort: "APK",
+      downloadAndroidApkSub: "تثبيت مباشر على الأندرويد مع تحديث تلقائي دائم.",
     },
     auth: {
       cloudSubtitle: "مزامنة سحابية ولوحة متصدرين مباشرة",

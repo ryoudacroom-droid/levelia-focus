@@ -509,7 +509,7 @@ export function TopUpView() {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md sm:p-4"
+            className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/85 backdrop-blur-md sm:p-4"
             role="dialog"
             aria-modal="true"
             dir={dir}

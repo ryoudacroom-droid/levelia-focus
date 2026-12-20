@@ -149,7 +149,7 @@ export function CrateRevealModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/90 p-3 backdrop-blur-md sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/90 backdrop-blur-md sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={sc.revealModalTitle}
