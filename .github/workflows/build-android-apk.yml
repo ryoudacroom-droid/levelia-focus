@@ -82,9 +82,9 @@ jobs:
           make_latest: "true"
           prerelease: false
           body: |
-            Direct Android APK download for **Levelia Focus** (Live URL mode — auto-updates whenever Vercel deploys).
+            Direct Android APK download for **Levelia Focus** (Live URL mode — auto-updates whenever Cloudflare Pages deploys).
 
             - **Direct download:** `https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk`
             - **Package ID:** `com.levelia.focus`
-            - **Live URL:** `https://levelia-focus.vercel.app`
+            - **Live URL:** `https://levelia-focus.pages.dev`
           files: Levelia-Focus.apk

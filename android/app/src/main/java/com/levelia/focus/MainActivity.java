@@ -14,7 +14,7 @@ import java.net.URISyntaxException;
 
 public class MainActivity extends BridgeActivity {
 
-    private static final String APP_HOST = "levelia-focus.vercel.app";
+    private static final String APP_HOST = "levelia-focus.pages.dev";
     private static final String OFFLINE_PAGE = "file:///android_asset/offline.html";
 
     @Override

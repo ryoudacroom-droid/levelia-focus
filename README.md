@@ -19,3 +19,11 @@ Gamified Daily Organizer, Study Hub, Weekly RPG Arena, and Live Leaderboard buil
    npm install
    npm run dev
    ```
+
+## Deployment (Cloudflare Pages)
+Levelia Focus builds as a static export (`output: "export"`) for **Cloudflare Pages** (`https://levelia-focus.pages.dev`).
+- **Project name:** `levelia-focus`
+- **Build command:** `npm run build` (or `npm run build:cf`)
+- **Build output directory:** `out`
+- **Environment variables:** Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NODE_VERSION=20` in the Cloudflare Pages project settings (values are baked in at build time).
+- **Direct deploy via Wrangler:** `npm run deploy:cf`

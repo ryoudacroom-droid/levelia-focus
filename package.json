@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "build:cf": "next build",
+    "deploy:cf": "npx wrangler pages deploy out --project-name levelia-focus",
+    "preview": "npx serve out",
     "lint": "eslint"
   },
   "dependencies": {

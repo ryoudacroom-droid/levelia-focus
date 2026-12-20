@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: "Levelia Focus",
   webDir: "public",
   server: {
-    url: "https://levelia-focus.vercel.app",
+    url: "https://levelia-focus.pages.dev",
     cleartext: false,
     androidScheme: "https",
   },
