@@ -1,5 +1,11 @@
 import { createDefaultAvatarState } from "./avatars";
 import {
+  awardPomodoroFocusPoints,
+  checkSeasonCompletionFocusPoints,
+  CRATE_FOCUS_POINTS,
+  syncDaily5StarFocusPoints,
+} from "./focus-points";
+import {
   DEFAULT_ACCOUNT_BADGES,
   getCrateDropPool,
   getItemById,
@@ -268,9 +274,10 @@ export const WEEKLY_SEASON_REWARD_BRACKETS: readonly LeaderboardRewardBracket[] 
     maxRank: 1,
     minExp: 500,
     star1Crates: 0,
+    focusPoints: 300,
     top3BadgeOnly: true,
-    labelEn: "Top 3 Badge Only (0 Crates)",
-    labelAr: "شارة Top 3 فقط (بدون صناديق)",
+    labelEn: "300 Focus Points + Top 3 Badge",
+    labelAr: "300 نقطة تركيز + شارة Top 3",
     rankRangeLabel: "#1",
   },
   {
@@ -279,9 +286,10 @@ export const WEEKLY_SEASON_REWARD_BRACKETS: readonly LeaderboardRewardBracket[] 
     maxRank: 2,
     minExp: 400,
     star1Crates: 0,
+    focusPoints: 200,
     top3BadgeOnly: true,
-    labelEn: "Top 3 Badge Only (0 Crates)",
-    labelAr: "شارة Top 3 فقط (بدون صناديق)",
+    labelEn: "200 Focus Points + Top 3 Badge",
+    labelAr: "200 نقطة تركيز + شارة Top 3",
     rankRangeLabel: "#2",
   },
   {
@@ -290,70 +298,22 @@ export const WEEKLY_SEASON_REWARD_BRACKETS: readonly LeaderboardRewardBracket[] 
     maxRank: 3,
     minExp: 300,
     star1Crates: 0,
+    focusPoints: 150,
     top3BadgeOnly: true,
-    labelEn: "Top 3 Badge Only (0 Crates)",
-    labelAr: "شارة Top 3 فقط (بدون صناديق)",
+    labelEn: "150 Focus Points + Top 3 Badge",
+    labelAr: "150 نقطة تركيز + شارة Top 3",
     rankRangeLabel: "#3",
   },
   {
-    id: "w_r4_10",
+    id: "w_r4_100",
     minRank: 4,
-    maxRank: 10,
-    minExp: 250,
-    star1Crates: 25,
-    labelEn: "25× 1★ Crates",
-    labelAr: "25 صندوق 1★",
-    rankRangeLabel: "#4 – #10",
-  },
-  {
-    id: "w_r11_50",
-    minRank: 11,
-    maxRank: 50,
-    minExp: 200,
-    star1Crates: 20,
-    labelEn: "20× 1★ Crates",
-    labelAr: "20 صندوق 1★",
-    rankRangeLabel: "#11 – #50",
-  },
-  {
-    id: "w_r51_100",
-    minRank: 51,
     maxRank: 100,
-    minExp: 200,
-    star1Crates: 15,
-    labelEn: "15× 1★ Crates",
-    labelAr: "15 صندوق 1★",
-    rankRangeLabel: "#51 – #100",
-  },
-  {
-    id: "w_r101_1000",
-    minRank: 101,
-    maxRank: 1000,
     minExp: 150,
-    star1Crates: 10,
-    labelEn: "10× 1★ Crates",
-    labelAr: "10 صناديق 1★",
-    rankRangeLabel: "#101 – #1,000",
-  },
-  {
-    id: "w_r1001_5000",
-    minRank: 1001,
-    maxRank: 5000,
-    minExp: 125,
-    star1Crates: 7,
-    labelEn: "7× 1★ Crates",
-    labelAr: "7 صناديق 1★",
-    rankRangeLabel: "#1,001 – #5,000",
-  },
-  {
-    id: "w_r5001_10000",
-    minRank: 5001,
-    maxRank: 10000,
-    minExp: 100,
-    star1Crates: 5,
-    labelEn: "5× 1★ Crates",
-    labelAr: "5 صناديق 1★",
-    rankRangeLabel: "#5,001 – #10,000",
+    star1Crates: 0,
+    focusPoints: 75,
+    labelEn: "+75 Focus Points",
+    labelAr: "+75 نقطة تركيز",
+    rankRangeLabel: "#4 – #100",
   },
 ];
 
@@ -1130,6 +1090,10 @@ export function createInitialGameState(now: number = Date.now()): GameState {
     bankedHalfStar: 0,
     halfStarRolloverDate: todayKey,
     focusPoints: 0,
+    focusPointsSpent: 0,
+    focusPointsDaily: {},
+    focusPointsWeekly: {},
+    claimedAchievementIds: [],
     streaks: {
       pomodoro: { current: 0, best: 0, lastCompletedDate: null },
       tasks: { current: 0, best: 0, lastCompletedDate: null },
@@ -1890,8 +1854,17 @@ export function completePomodoroSession(
     realNow
   );
 
+  const isoWeekKey = getCurrentSeason(effectiveNow).seasonId;
+  const ptsRes = awardPomodoroFocusPoints(
+    awardedState,
+    safeMinutes,
+    todayKey,
+    isoWeekKey
+  );
+  const seasonPtsRes = checkSeasonCompletionFocusPoints(ptsRes.state, isoWeekKey);
+
   return {
-    state: awardedState,
+    state: seasonPtsRes.state,
     summary,
     streakAwarded,
     studyExpRequested,
@@ -2103,6 +2076,8 @@ export function syncTodoStarsForToday(
     },
   };
 
+  const isoWeekKey = getCurrentSeason(effectiveNow).seasonId;
+
   // Upgrade path (only when explicitly allowed, never on task creation/edit)
   if (
     allowAward &&
@@ -2114,8 +2089,16 @@ export function syncTodoStarsForToday(
       status.effectiveWholeStars as 1 | 2 | 3 | 4 | 5,
       realNow
     );
+    const ptsRes = syncDaily5StarFocusPoints(
+      res.state,
+      status.effectiveWholeStars,
+      todayKey,
+      isoWeekKey,
+      { allowAward: true }
+    );
+    const seasonPtsRes = checkSeasonCompletionFocusPoints(ptsRes.state, isoWeekKey);
     return {
-      state: res.state,
+      state: seasonPtsRes.state,
       summary: res.summary,
       newStarTier: status.effectiveWholeStars,
       streakAwarded: res.streakAwarded,
@@ -2124,15 +2107,23 @@ export function syncTodoStarsForToday(
     };
   }
 
-  // Rollback path (when live stars drop below previously awarded stars/streaks)
+  // Rollback path (when live stars drop below previously awarded stars/streaks or 5/5★ bonus)
   const prevStars = todayLog.studyStars;
   const shouldRevokeStars = status.effectiveWholeStars < prevStars;
   const shouldRevokeStudyStreak =
     status.effectiveWholeStars < 1 && todayLog.studyStreakDone;
   const shouldRevokeTasksStreak =
     status.effectiveWholeStars < 1 && todayLog.tasksStreakDone;
+  const shouldRevoke5StarBonus =
+    status.effectiveWholeStars < 5 &&
+    Boolean(workingState.focusPointsDaily?.[todayKey]?.daily5StarAwarded);
 
-  if (shouldRevokeStars || shouldRevokeStudyStreak || shouldRevokeTasksStreak) {
+  if (
+    shouldRevokeStars ||
+    shouldRevokeStudyStreak ||
+    shouldRevokeTasksStreak ||
+    shouldRevoke5StarBonus
+  ) {
     let deductGeneral = 0;
     let deductSeason = 0;
     let deductTrack = 0;
@@ -2237,8 +2228,16 @@ export function syncTodoStarsForToday(
       },
     };
 
+    const ptsRevoke = syncDaily5StarFocusPoints(
+      workingState,
+      status.effectiveWholeStars,
+      todayKey,
+      isoWeekKey,
+      { allowAward: false }
+    );
+
     return {
-      state: workingState,
+      state: ptsRevoke.state,
       summary: null,
       newStarTier: status.effectiveWholeStars,
       streakAwarded: false,
@@ -2247,8 +2246,16 @@ export function syncTodoStarsForToday(
     };
   }
 
+  const ptsCheck = syncDaily5StarFocusPoints(
+    workingState,
+    status.effectiveWholeStars,
+    todayKey,
+    isoWeekKey,
+    { allowAward }
+  );
+
   return {
-    state: workingState,
+    state: ptsCheck.state,
     summary: null,
     newStarTier: todayLog.studyStars,
     streakAwarded: false,
@@ -2564,8 +2571,10 @@ export function openCrate(
       ? overflowCopies * getOverflowDuplicateExp(effectiveRarity)
       : 0;
 
+  const focusPointsEarned = CRATE_FOCUS_POINTS[finalStar] ?? 2;
   let nextState: GameState = {
     ...state,
+    focusPoints: Math.max(0, Math.floor(state.focusPoints ?? 0)) + focusPointsEarned,
     unopenedCrates: remainingCrates,
     inventory: nextInventory,
     itemCounts: nextItemCounts,
@@ -2598,6 +2607,7 @@ export function openCrate(
       totalCopiesRolled,
       allocations,
       copiesGranted,
+      focusPointsEarned,
       overflowCopies,
       overflowBonusExp,
       item: primary ? primary.item : fallbackItem,
@@ -2729,6 +2739,7 @@ export function applyInboxRewardPayload(
   state: GameState;
   cratesAdded: number;
   generalExpGranted: number;
+  focusPointsGranted: number;
   boostsGained: number;
   cosmeticsUnlocked: string[];
   avatarsUnlocked: string[];
@@ -2856,8 +2867,10 @@ export function applyInboxRewardPayload(
     }
   }
 
+  const focusPointsGranted = Math.max(0, Math.floor(payload.focusPoints ?? 0));
   let nextState: GameState = {
     ...inputState,
+    focusPoints: Math.max(0, Math.floor(inputState.focusPoints ?? 0)) + focusPointsGranted,
     subscription: nextSub,
     avatar: nextAvatar,
     unopenedCrates:
@@ -2893,6 +2906,7 @@ export function applyInboxRewardPayload(
     state: nextState,
     cratesAdded: newCrates.length + seasonTrackCompCrates,
     generalExpGranted,
+    focusPointsGranted,
     boostsGained,
     cosmeticsUnlocked,
     avatarsUnlocked,

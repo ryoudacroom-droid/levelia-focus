@@ -844,6 +844,165 @@ const {
   console.log("Scenario 12 passed: 6 starter avatars, free initial pick, 7-day cooldown, and avatar sync merge verified");
 }
 
+const {
+  awardPomodoroFocusPoints,
+  awardStudyHubFocusPoints,
+  checkSeasonCompletionFocusPoints,
+  claimAchievementState,
+  CRATE_FOCUS_POINTS,
+  getDailyFocusPointsSummary,
+  syncDaily5StarFocusPoints,
+} = require(path.join(outDir, "lib", "focus-points.js"));
+const { WEEKLY_SEASON_REWARD_BRACKETS } = require(path.join(outDir, "lib", "rpg-engine.js"));
+
+// Scenario 13: Pomodoro Focus Points formula (3x25m = 45 pts, 350m = 100 pts cap)
+{
+  let g = createInitialGameState(t0);
+  const dk = formatDateKey(t0);
+  const wk = getCurrentSeason(t0).seasonId;
+  for (let i = 0; i < 3; i += 1) {
+    g = awardPomodoroFocusPoints(g, 25, dk, wk).state;
+  }
+  assert.equal(g.focusPoints, 45, "3 x 25m should grant 15 base + 30 bonus = 45 pts");
+  g = awardPomodoroFocusPoints(g, 275, dk, wk).state;
+  assert.equal(g.focusPoints, 100, "350m total should reach exact 100 pts cap");
+  g = awardPomodoroFocusPoints(g, 50, dk, wk).state;
+  assert.equal(g.focusPoints, 100, "Extra minutes must stay clamped at 100 pts/day");
+  console.log("Scenario 13 passed: Pomodoro Focus Points (3x25m=45, 350m=100 cap) verified");
+}
+
+// Scenario 14: Study Hub base 50 + over-limit +5 stacking cleanly to 205 pts/day
+{
+  let g = createInitialGameState(t0);
+  const dk = formatDateKey(t0);
+  const wk = getCurrentSeason(t0).seasonId;
+  g = awardPomodoroFocusPoints(g, 25, dk, wk).state;
+  g = awardPomodoroFocusPoints(g, 25, dk, wk).state;
+  g = awardPomodoroFocusPoints(g, 25, dk, wk).state;
+  g = awardPomodoroFocusPoints(g, 275, dk, wk).state; // 100 exact cap
+  g = awardStudyHubFocusPoints(g, "upload_study", dk, wk, "f1").state; // +10
+  g = awardStudyHubFocusPoints(g, "upload_study", dk, wk, "f2").state; // duplicate slot ignored
+  g = awardStudyHubFocusPoints(g, "upload_mcq", dk, wk, "f3").state; // +10
+  g = awardStudyHubFocusPoints(g, "complete_study", dk, wk, "f1").state; // +15
+  g = awardStudyHubFocusPoints(g, "complete_mcq", dk, wk, "f3").state; // +15 -> 50 base
+  assert.equal(g.focusPoints, 150);
+  // Over-limit: 6 unique extra completions -> capped at +5
+  for (let i = 1; i <= 6; i += 1) {
+    g = awardStudyHubFocusPoints(g, "complete_study", dk, wk, `extra_${i}`).state;
+  }
+  // Duplicate fileId must not double-count
+  g = awardStudyHubFocusPoints(g, "complete_study", dk, wk, "extra_1").state;
+  assert.equal(g.focusPoints, 155);
+  g = syncDaily5StarFocusPoints(g, 5, dk, wk, { allowAward: true }).state; // +50
+  const sum = getDailyFocusPointsSummary(g, dk);
+  assert.equal(sum.totalEarned, 205, "True daily max must equal 205 pts");
+  assert.equal(g.focusPoints, 205);
+  console.log("Scenario 14 passed: Study Hub 50 base + 5 over-limit stacked to 205 pts/day max");
+}
+
+// Scenario 15: Daily 5/5* +50 pts grant & full rollback with rollbackNonce + sync protection
+{
+  let g = createInitialGameState(t0);
+  const dk = formatDateKey(t0);
+  // Add 3 core tasks and complete all -> 5/5*
+  g.tasksByDate[dk] = [
+    { id: "t1", title: "A", completed: true, createdAt: t0, priority: "do" },
+    { id: "t2", title: "B", completed: true, createdAt: t0, priority: "schedule" },
+    { id: "t3", title: "C", completed: true, createdAt: t0, priority: "delegate" },
+  ];
+  g = syncTodoStarsForToday(g, t0, { allowAward: true }).state;
+  assert.equal(g.focusPoints, 50, "5/5* should award +50 Focus Points");
+  assert.equal(g.focusPointsDaily[dk].daily5StarAwarded, true);
+  const remoteBeforeRollback = JSON.parse(JSON.stringify(g));
+
+  // Uncheck 1 task -> drops below 5/5*, revokes 50 pts & bumps rollbackNonce
+  g.tasksByDate[dk] = g.tasksByDate[dk].map((t) =>
+    t.id === "t3" ? { ...t, completed: false } : t
+  );
+  g = syncTodoStarsForToday(g, t0 + 5000, { allowAward: false }).state;
+  assert.equal(g.focusPoints, 0, "Revoked 5/5* must drop points back to 0");
+  assert.equal(g.focusPointsDaily[dk].daily5StarAwarded, false);
+  assert.ok((g.rollbackNonce ?? 0) > (remoteBeforeRollback.rollbackNonce ?? 0));
+
+  const merged = mergeGameStates(g, remoteBeforeRollback, t0 + 6000);
+  assert.equal(merged.focusPoints, 0, "Stale remote must NOT resurrect revoked 50 pts");
+  assert.equal(merged.focusPointsDaily[dk].daily5StarAwarded, false);
+  const dummyHub = { version: 1, folders: [], files: [] };
+  assert.equal(
+    didRemoteContributeChanges(g, remoteBeforeRollback, merged, dummyHub, dummyHub),
+    false,
+    "Must NOT fire false remote toast"
+  );
+  console.log("Scenario 15 passed: Daily 5/5* +50 pts grant, rollback, rollbackNonce & sync verified");
+}
+
+// Scenario 16: Weekly streaks (3x50), Weekly Season (+75 & 300/200/150/+75), Crates (2/4/7), Achievements (50->300)
+{
+  const wk = getCurrentSeason(t0).seasonId;
+  const dk = formatDateKey(t0);
+  let g = createInitialGameState(t0);
+  g.streaks.pomodoro.current = 7;
+  g.streaks.tasks.current = 7;
+  g.streaks.studyHub.current = 7;
+  g = awardPomodoroFocusPoints(g, 5, dk, wk).state; // 1 base + 50 weekly
+  g = syncDaily5StarFocusPoints(g, 1, dk, wk).state; // +50 weekly
+  g = awardStudyHubFocusPoints(g, "upload_study", dk, wk, "w1").state; // +10 base + 50 weekly
+  assert.equal(g.focusPoints, 161);
+  // Repeat must NOT double-pay weekly streaks
+  g = awardPomodoroFocusPoints(g, 5, dk, wk).state; // +1 base only
+  assert.equal(g.focusPoints, 162);
+
+  // Weekly Season completion (+75 once)
+  g.season.level = 100;
+  g = checkSeasonCompletionFocusPoints(g, wk).state;
+  g = checkSeasonCompletionFocusPoints(g, wk).state;
+  assert.equal(g.focusPoints, 237);
+
+  // Verify replaced Weekly Leaderboard Focus Points brackets
+  assert.equal(WEEKLY_SEASON_REWARD_BRACKETS.find((b) => b.id === "w_r1").focusPoints, 300);
+  assert.equal(WEEKLY_SEASON_REWARD_BRACKETS.find((b) => b.id === "w_r2").focusPoints, 200);
+  assert.equal(WEEKLY_SEASON_REWARD_BRACKETS.find((b) => b.id === "w_r3").focusPoints, 150);
+  assert.equal(WEEKLY_SEASON_REWARD_BRACKETS.find((b) => b.id === "w_r4_100").focusPoints, 75);
+
+  // Crate points constants
+  assert.equal(CRATE_FOCUS_POINTS[1], 2);
+  assert.equal(CRATE_FOCUS_POINTS[2], 4);
+  assert.equal(CRATE_FOCUS_POINTS[3], 7);
+
+  // Achievements one-time claim
+  for (let i = 0; i < 7; i += 1) {
+    const d = `2026-11-0${i + 1}`;
+    g.dailyHistory[d] = { ...g.dailyHistory[dk], date: d, focusedMinutes: 25, pomodoroSessions: 1 };
+  }
+  const c1 = claimAchievementState(g, "days_7");
+  assert.equal(c1.ok, true);
+  assert.equal(c1.pointsAwarded, 50);
+  const c2 = claimAchievementState(c1.state, "days_7");
+  assert.equal(c2.ok, false);
+  assert.equal(c2.reason, "ALREADY_CLAIMED");
+  console.log("Scenario 16 passed: Weekly streaks, season completion, leaderboard brackets, crates & achievements verified");
+}
+
+// Scenario 17: Safe avatar purchase deduction across sync-merge (no double-spend or point resurrection)
+{
+  const base = { ...createInitialGameState(t0), focusPoints: 3000, focusPointsSpent: 0 };
+  const bought = purchaseAvatarWithPointsState(base, "formal_girl", 2500);
+  assert.equal(bought.ok, true);
+  assert.equal(bought.state.focusPoints, 500);
+  assert.equal(bought.state.focusPointsSpent, 2500);
+
+  // Device B was stale (3000 balance, 0 spent) and earned 45 pts offline
+  const devB = { ...base, focusPoints: 3045, focusPointsSpent: 0 };
+  const merged = mergeGameStates(bought.state, devB, t0 + 1000);
+  assert.equal(merged.focusPointsSpent, 2500);
+  assert.equal(merged.focusPoints, 545, "Must keep BOTH the 2500 deduction AND Device B's +45 earned pts");
+  assert.ok(merged.avatar.ownedIds.includes("formal_girl"));
+  const mergedReverse = mergeGameStates(devB, bought.state, t0 + 1000);
+  assert.equal(mergedReverse.focusPoints, 545);
+  assert.equal(mergedReverse.focusPointsSpent, 2500);
+  console.log("Scenario 17 passed: Safe avatar purchase merge prevented resurrection & kept concurrent earnings");
+}
+
 console.log("ALL SYNC SIMULATIONS PASSED");
 } finally {
   fs.rmSync(outDir, { recursive: true, force: true });

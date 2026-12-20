@@ -5,8 +5,10 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Coins,
   Crown,
   Flame,
+  Info,
   Megaphone,
   Pause,
   Pencil,
@@ -21,7 +23,8 @@ import {
   Zap,
 } from "lucide-react";
 import { Avatar3DViewer } from "@/components/avatar/Avatar3DViewer";
-import { AvatarPickerModal } from "@/components/avatar/AvatarPickerModal";
+import { AvatarPickerModal, type AvatarModalTab } from "@/components/avatar/AvatarPickerModal";
+import { FocusPointsModal } from "@/components/dashboard/FocusPointsModal";
 import { AvatarFrame } from "@/components/AvatarFrame";
 import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
@@ -92,6 +95,9 @@ export function CharacterCard() {
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
+  const [avatarModalTab, setAvatarModalTab] = useState<AvatarModalTab>("avatars");
+  const [isPointsModalOpen, setIsPointsModalOpen] = useState(false);
+  const focusPoints = Math.max(0, Math.floor(state.focusPoints ?? 0));
 
   const selectedAvatar = getAvatarById(state.avatar?.selectedId);
   const lowPowerMode = Boolean(state.avatar?.lowPowerMode);
@@ -506,7 +512,7 @@ export function CharacterCard() {
       {/* 3D Character Stage + Controls */}
       <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border border-slate-800/80 bg-gradient-to-b from-slate-900/70 via-slate-950/85 to-[#060913] p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
         <div className="flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row">
-          <div className="relative h-44 w-44 shrink-0 overflow-hidden rounded-2xl border border-slate-700/70 bg-slate-950/80 sm:h-40 sm:w-40">
+          <div className="relative h-48 w-44 shrink-0 overflow-hidden rounded-2xl border border-slate-700/70 bg-slate-950/80 sm:h-48 sm:w-44">
             <Avatar3DViewer
               avatarId={selectedAvatar.id}
               boost={state.general.boost}
@@ -520,10 +526,21 @@ export function CharacterCard() {
             <p className="mt-0.5 text-[11px] text-slate-400">
               {isAr ? selectedAvatar.roleAr : selectedAvatar.roleEn}
             </p>
-            <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-sky-200">
-              <Sparkles className="h-3 w-3" />
-              {t.avatar.auraTierLabel(state.general.boost)}
-            </span>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
+              <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-sky-200">
+                <Sparkles className="h-3 w-3" />
+                {t.avatar.auraTierLabel(state.general.boost)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsPointsModalOpen(true)}
+                className="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-200 transition hover:bg-amber-500/25"
+              >
+                <Coins className="h-3 w-3" />
+                {focusPoints.toLocaleString()} {isAr ? "نقطة" : "pts"}
+                <Info className="h-3 w-3 opacity-75" />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -546,7 +563,21 @@ export function CharacterCard() {
           </button>
           <button
             type="button"
-            onClick={() => setIsAvatarModalOpen(true)}
+            onClick={() => {
+              setAvatarModalTab("auras");
+              setIsAvatarModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-purple-400/45 bg-purple-500/15 px-3 py-1.5 text-[11px] font-bold text-purple-200 transition hover:bg-purple-500/25"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {isAr ? "الهالات" : "Auras"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAvatarModalTab("avatars");
+              setIsAvatarModalOpen(true);
+            }}
             className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/45 bg-sky-500/15 px-3.5 py-1.5 text-[11px] font-bold text-sky-200 transition hover:bg-sky-500/25"
           >
             <UserRound className="h-3.5 w-3.5" />
@@ -611,7 +642,14 @@ export function CharacterCard() {
       {isAvatarModalOpen && (
         <AvatarPickerModal
           open={isAvatarModalOpen}
+          initialTab={avatarModalTab}
           onClose={() => setIsAvatarModalOpen(false)}
+        />
+      )}
+      {isPointsModalOpen && (
+        <FocusPointsModal
+          open={isPointsModalOpen}
+          onClose={() => setIsPointsModalOpen(false)}
         />
       )}
     </section>

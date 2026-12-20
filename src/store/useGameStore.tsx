@@ -16,6 +16,11 @@ import {
   toggleAvatarLowPowerState,
 } from "@/lib/avatars";
 import {
+  awardStudyHubFocusPoints,
+  claimAchievementState,
+  type StudyHubPointsEvent,
+} from "@/lib/focus-points";
+import {
   applyInboxRewardPayload,
   applyStudyHubStars,
   carryOverYesterdayTasksState,
@@ -28,6 +33,7 @@ import {
   DEFAULT_FOCUS_MINUTES,
   equipItem,
   formatDateKey,
+  getCurrentSeason,
   getEffectiveNow,
   getTaskCompletionStatus,
   openAllCrates,
@@ -103,10 +109,13 @@ interface GameContextValue {
     reason?: string;
   };
   toggleAvatarLowPower: () => void;
+  recordStudyHubPointsEvent: (event: StudyHubPointsEvent, fileId?: string) => number;
+  claimAchievement: (achievementId: string) => { ok: boolean; pointsAwarded: number; reason?: string };
   applyInboxReward: (payload: InboxRewardPayload) => {
     state: GameState;
     cratesAdded: number;
     generalExpGranted: number;
+    focusPointsGranted: number;
     boostsGained: number;
     cosmeticsUnlocked: string[];
     avatarsUnlocked: string[];
@@ -695,6 +704,38 @@ export function GameProvider({ children }: { children: ReactNode }) {
     commit((prev) => toggleAvatarLowPowerState(prev));
   }, [commit]);
 
+  const recordStudyHubPointsEvent = useCallback(
+    (event: StudyHubPointsEvent, fileId?: string) => {
+      const now = Date.now();
+      const effNow = getEffectiveNow(stateRef.current, now);
+      const dateKey = formatDateKey(effNow);
+      const weekKey = getCurrentSeason(effNow).seasonId;
+      let earned = 0;
+      commit((prev) => {
+        const res = awardStudyHubFocusPoints(prev, event, dateKey, weekKey, fileId);
+        earned = res.pointsEarned + res.streakWeeklyPoints;
+        return earned > 0 || res.state !== prev ? res.state : prev;
+      });
+      return earned;
+    },
+    [commit]
+  );
+
+  const claimAchievement = useCallback(
+    (achievementId: string) => {
+      const preview = claimAchievementState(stateRef.current, achievementId);
+      if (!preview.ok) {
+        return { ok: false, pointsAwarded: 0, reason: preview.reason };
+      }
+      commit((prev) => {
+        const res = claimAchievementState(prev, achievementId);
+        return res.ok ? res.state : prev;
+      });
+      return { ok: true, pointsAwarded: preview.pointsAwarded };
+    },
+    [commit]
+  );
+
   const applyInboxReward = useCallback((payload: InboxRewardPayload) => {
     const now = Date.now();
     const base = stateRef.current;
@@ -745,6 +786,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       selectAvatar,
       purchaseAvatarWithPoints,
       toggleAvatarLowPower,
+      recordStudyHubPointsEvent,
+      claimAchievement,
       applyInboxReward,
     }),
     [
@@ -774,6 +817,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       selectAvatar,
       purchaseAvatarWithPoints,
       toggleAvatarLowPower,
+      recordStudyHubPointsEvent,
+      claimAchievement,
       applyInboxReward,
     ]
   );

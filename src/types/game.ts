@@ -81,6 +81,7 @@ export interface CrateDropResult {
   copiesGranted: number;
   overflowCopies: number;
   overflowBonusExp: number;
+  focusPointsEarned?: number;
   /** Primary item summary (first allocation, or representative maxed item when all overflowed) */
   item: CatalogItem;
   isDuplicate: boolean;
@@ -154,6 +155,25 @@ export interface InventoryEntry {
   unlockedAt: number;
 }
 
+export interface FocusPointsDailyLedger {
+  pomodoroMinutes: number;
+  pomodoroBonusSessions: number;
+  pomodoroPoints: number;
+  studyUploadDone: boolean;
+  mcqUploadDone: boolean;
+  studyCompleteDone: boolean;
+  mcqCompleteDone: boolean;
+  studyHubBasePoints: number;
+  studyHubOverLimitPoints: number;
+  studyHubRewardedFileIds?: string[];
+  daily5StarAwarded: boolean;
+}
+
+export interface FocusPointsWeeklyLedger {
+  claimedStreakTracks: Array<"pomodoro" | "tasks" | "studyHub">;
+  seasonCompletionClaimed: boolean;
+}
+
 export interface GameState {
   version: 1;
   profile: {
@@ -209,6 +229,10 @@ export interface GameState {
   };
   avatar?: AvatarState;
   focusPoints?: number;
+  focusPointsSpent?: number;
+  focusPointsDaily?: Record<string, FocusPointsDailyLedger>;
+  focusPointsWeekly?: Record<string, FocusPointsWeeklyLedger>;
+  claimedAchievementIds?: string[];
   dev: {
     simulatedDayOffset: number;
   };
@@ -262,6 +286,7 @@ export interface InboxRewardPayload {
   star2Crates?: number;
   star3Crates?: number;
   generalExp?: number;
+  focusPoints?: number;
   unlockCosmeticIds?: string[];
   unlockAvatarIds?: string[];
   subscriptionGrant?: SubscriptionGrant;
@@ -398,6 +423,7 @@ export interface LeaderboardRewardBracket {
   minExp: number;
   subscriptionGrant?: SubscriptionGrant;
   star1Crates: number;
+  focusPoints?: number;
   top3BadgeOnly?: boolean;
   labelEn: string;
   labelAr: string;

@@ -839,25 +839,149 @@ export function mergeGameStates(
     };
   }
 
+  // Claimed achievements: monotonic union (never re-claimable)
+  const hasClaimedAch =
+    local.claimedAchievementIds !== undefined ||
+    remote.claimedAchievementIds !== undefined;
+  const mergedClaimedAchievements = hasClaimedAch
+    ? Array.from(
+        new Set<string>([
+          ...(local.claimedAchievementIds ?? []),
+          ...(remote.claimedAchievementIds ?? []),
+        ])
+      ).sort()
+    : undefined;
+
+  // Daily Focus Points ledgers
+  const hasDailyPts =
+    local.focusPointsDaily !== undefined || remote.focusPointsDaily !== undefined;
+  let mergedFocusPointsDaily: GameState["focusPointsDaily"] | undefined;
+  if (hasDailyPts) {
+    const ld = local.focusPointsDaily ?? {};
+    const rd = remote.focusPointsDaily ?? {};
+    const allDates = new Set<string>([...Object.keys(ld), ...Object.keys(rd)]);
+    mergedFocusPointsDaily = {};
+    for (const dk of allDates) {
+      const a = ld[dk];
+      const b = rd[dk];
+      if (a && !b) {
+        mergedFocusPointsDaily[dk] = a;
+      } else if (b && !a) {
+        mergedFocusPointsDaily[dk] = b;
+      } else if (a && b) {
+        const primaryDay = hasRollbackWinner
+          ? primary.focusPointsDaily?.[dk] ?? a
+          : a;
+        const secondaryDay = primaryDay === a ? b : a;
+        const rewardedIds = Array.from(
+          new Set<string>([
+            ...(a.studyHubRewardedFileIds ?? []),
+            ...(b.studyHubRewardedFileIds ?? []),
+          ])
+        ).sort();
+        mergedFocusPointsDaily[dk] = {
+          pomodoroMinutes: Math.max(a.pomodoroMinutes, b.pomodoroMinutes),
+          pomodoroBonusSessions: Math.max(
+            a.pomodoroBonusSessions,
+            b.pomodoroBonusSessions
+          ),
+          pomodoroPoints: Math.max(a.pomodoroPoints, b.pomodoroPoints),
+          studyUploadDone: Boolean(a.studyUploadDone || b.studyUploadDone),
+          mcqUploadDone: Boolean(a.mcqUploadDone || b.mcqUploadDone),
+          studyCompleteDone: Boolean(a.studyCompleteDone || b.studyCompleteDone),
+          mcqCompleteDone: Boolean(a.mcqCompleteDone || b.mcqCompleteDone),
+          studyHubBasePoints: Math.max(a.studyHubBasePoints, b.studyHubBasePoints),
+          studyHubOverLimitPoints: Math.max(
+            a.studyHubOverLimitPoints,
+            b.studyHubOverLimitPoints
+          ),
+          studyHubRewardedFileIds: rewardedIds,
+          daily5StarAwarded: hasRollbackWinner
+            ? Boolean(primaryDay.daily5StarAwarded)
+            : Boolean(primaryDay.daily5StarAwarded || secondaryDay.daily5StarAwarded),
+        };
+      }
+    }
+  }
+
+  // Weekly Focus Points ledgers
+  const hasWeeklyPts =
+    local.focusPointsWeekly !== undefined || remote.focusPointsWeekly !== undefined;
+  let mergedFocusPointsWeekly: GameState["focusPointsWeekly"] | undefined;
+  if (hasWeeklyPts) {
+    const lw = local.focusPointsWeekly ?? {};
+    const rw = remote.focusPointsWeekly ?? {};
+    const allWeeks = new Set<string>([...Object.keys(lw), ...Object.keys(rw)]);
+    mergedFocusPointsWeekly = {};
+    for (const wk of allWeeks) {
+      const a = lw[wk];
+      const b = rw[wk];
+      if (a && !b) mergedFocusPointsWeekly[wk] = a;
+      else if (b && !a) mergedFocusPointsWeekly[wk] = b;
+      else if (a && b) {
+        mergedFocusPointsWeekly[wk] = {
+          claimedStreakTracks: Array.from(
+            new Set<"pomodoro" | "tasks" | "studyHub">([
+              ...(a.claimedStreakTracks ?? []),
+              ...(b.claimedStreakTracks ?? []),
+            ])
+          ).sort(),
+          seasonCompletionClaimed: Boolean(
+            a.seasonCompletionClaimed || b.seasonCompletionClaimed
+          ),
+        };
+      }
+    }
+  }
+
+  // Focus Points balance merge using lifetimeEarned - totalSpent identity
+  // (prevents resurrecting spent points OR losing concurrent earnings across devices,
+  // while honoring rollbackWinner when a 5/5★ bonus is intentionally revoked)
   const localPoints = Math.max(0, Math.floor(local.focusPoints ?? 0));
   const remotePoints = Math.max(0, Math.floor(remote.focusPoints ?? 0));
-  const localOwnedLen = local.avatar?.ownedIds?.length ?? 0;
-  const remoteOwnedLen = remote.avatar?.ownedIds?.length ?? 0;
+  const localSpent = Math.max(0, Math.floor(local.focusPointsSpent ?? 0));
+  const remoteSpent = Math.max(0, Math.floor(remote.focusPointsSpent ?? 0));
+  const mergedSpent = Math.max(localSpent, remoteSpent);
+
   let mergedFocusPoints: number | undefined;
-  if (local.focusPoints !== undefined || remote.focusPoints !== undefined) {
-    if (localOwnedLen > remoteOwnedLen && localPoints < remotePoints) {
-      mergedFocusPoints = localPoints;
-    } else if (remoteOwnedLen > localOwnedLen && remotePoints < localPoints) {
-      mergedFocusPoints = remotePoints;
+  let mergedFocusPointsSpent: number | undefined;
+  if (
+    local.focusPoints !== undefined ||
+    remote.focusPoints !== undefined ||
+    local.focusPointsSpent !== undefined ||
+    remote.focusPointsSpent !== undefined
+  ) {
+    if (hasRollbackWinner) {
+      const primaryPoints = Math.max(0, Math.floor(primary.focusPoints ?? 0));
+      const primarySpent = Math.max(0, Math.floor(primary.focusPointsSpent ?? 0));
+      const extraSpent = Math.max(0, mergedSpent - primarySpent);
+      mergedFocusPoints = Math.max(0, primaryPoints - extraSpent);
     } else {
-      mergedFocusPoints = Math.max(localPoints, remotePoints);
+      const lifetimeEarned = Math.max(
+        localPoints + localSpent,
+        remotePoints + remoteSpent
+      );
+      mergedFocusPoints = Math.max(0, lifetimeEarned - mergedSpent);
     }
+    mergedFocusPointsSpent = mergedSpent;
   }
 
   let merged: GameState = {
     ...primary,
     ...(mergedAvatar !== undefined ? { avatar: mergedAvatar } : {}),
     ...(mergedFocusPoints !== undefined ? { focusPoints: mergedFocusPoints } : {}),
+    ...(mergedFocusPointsSpent !== undefined
+      ? { focusPointsSpent: mergedFocusPointsSpent }
+      : {}),
+    ...(mergedFocusPointsDaily !== undefined
+      ? { focusPointsDaily: mergedFocusPointsDaily }
+      : {}),
+    ...(mergedFocusPointsWeekly !== undefined
+      ? { focusPointsWeekly: mergedFocusPointsWeekly }
+      : {}),
+    ...(mergedClaimedAchievements !== undefined
+      ? { claimedAchievementIds: mergedClaimedAchievements }
+      : {}),
     general: {
       ...primary.general,
       ...(highestRewardedGeneralLevel !== undefined

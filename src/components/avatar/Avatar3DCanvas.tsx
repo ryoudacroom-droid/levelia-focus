@@ -316,157 +316,328 @@ function buildCharacterMesh(item: AvatarCatalogItem): {
   return { characterGroup, floatingProps };
 }
 
+const TARGET_CHAR_HEIGHT = 1.8;
+
+function normalizeCharacterToPedestal(obj: THREE.Object3D) {
+  obj.scale.setScalar(1);
+  obj.position.set(0, 0, 0);
+  obj.updateMatrixWorld(true);
+  const rawBox = new THREE.Box3().setFromObject(obj);
+  const rawSize = rawBox.getSize(new THREE.Vector3());
+  const scale = TARGET_CHAR_HEIGHT / Math.max(rawSize.y, 0.001);
+  obj.scale.setScalar(scale);
+  obj.updateMatrixWorld(true);
+  const scaledBox = new THREE.Box3().setFromObject(obj);
+  const center = scaledBox.getCenter(new THREE.Vector3());
+  obj.position.set(-center.x, -scaledBox.min.y, -center.z);
+  obj.updateMatrixWorld(true);
+}
+
+function frameCameraToShowcase(
+  camera: THREE.PerspectiveCamera,
+  width: number,
+  height: number,
+  tier: number
+) {
+  const aspect = Math.max(0.4, width / Math.max(1, height));
+  camera.aspect = aspect;
+  // Tight yet generous vertical & horizontal bounds covering pedestal + character + upper halo
+  const yMin = -0.22;
+  const yMax = tier >= 9 ? 2.28 : tier >= 6 ? 2.18 : 2.08;
+  const centerY = (yMin + yMax) / 2;
+  const halfH = (yMax - yMin) / 2;
+  const halfW = tier >= 7 ? 1.18 : 1.05;
+
+  const vFovRad = THREE.MathUtils.degToRad(camera.fov);
+  const tanHalfV = Math.tan(vFovRad / 2);
+  const tanHalfH = tanHalfV * aspect;
+
+  const distV = halfH / tanHalfV;
+  const distH = halfW / tanHalfH;
+  const dist = Math.max(distV, distH) * 1.12;
+
+  camera.position.set(0, centerY + 0.16, dist);
+  camera.lookAt(0, centerY, 0);
+  camera.updateProjectionMatrix();
+}
+
 function buildBoostAura(
   boost: number,
   glowColor: string
 ): {
   auraGroup: THREE.Group;
-  spinners: Array<{ obj: THREE.Object3D; speed: number }>;
-  particles: Array<{ mesh: THREE.Mesh; baseAngle: number; radius: number; speed: number; offset: number }>;
+  spinners: Array<{ obj: THREE.Object3D; speed: number; axis?: "x" | "y" | "z" }>;
+  particles: Array<{ mesh: THREE.Mesh; baseAngle: number; radius: number; speed: number; offset: number; height?: number }>;
   waveRings: THREE.Mesh[];
   boostBook: THREE.Object3D | null;
 } {
+  const tier = Math.min(10, Math.max(0, Math.floor(boost)));
   const auraGroup = new THREE.Group();
-  const spinners: Array<{ obj: THREE.Object3D; speed: number }> = [];
+  const spinners: Array<{ obj: THREE.Object3D; speed: number; axis?: "x" | "y" | "z" }> = [];
   const particles: Array<{
     mesh: THREE.Mesh;
     baseAngle: number;
     radius: number;
     speed: number;
     offset: number;
+    height?: number;
   }> = [];
   const waveRings: THREE.Mesh[] = [];
   let boostBook: THREE.Object3D | null = null;
 
-  const cyanHex = "#22d3ee";
-  const goldHex = "#fbbf24";
-  const indigoHex = "#818cf8";
-
-  // Boost 1+: glowing cyan pedestal energy ring + rising sparkles
-  if (boost >= 1) {
-    const ring1 = new THREE.Mesh(
-      new THREE.TorusGeometry(0.84, 0.025, 6, 24),
-      makeMat(cyanHex, {
-        emissive: cyanHex,
-        emissiveIntensity: 1.3,
-        roughness: 0.2,
-      })
-    );
-    ring1.rotation.x = Math.PI / 2;
-    ring1.position.y = 0.02;
-    auraGroup.add(ring1);
-    spinners.push({ obj: ring1, speed: 0.45 });
+  if (tier === 0) {
+    return { auraGroup, spinners, particles, waveRings, boostBook };
   }
 
-  // Boost 2+: dual counter-rotating ring + orbiting low-poly crystal shards
-  if (boost >= 2) {
-    const ring2 = new THREE.Mesh(
-      new THREE.TorusGeometry(0.98, 0.018, 6, 12),
-      makeMat(boost >= 3 ? goldHex : "#7dd3fc", {
-        emissive: boost >= 3 ? goldHex : cyanHex,
-        emissiveIntensity: 1.15,
-        roughness: 0.25,
-      })
-    );
-    ring2.rotation.x = Math.PI / 2;
-    ring2.position.y = 0.14;
-    auraGroup.add(ring2);
-    spinners.push({ obj: ring2, speed: -0.65 });
+  const cyanHex = "#22d3ee";
+  const blueHex = "#3b82f6";
+  const electricHex = "#38bdf8";
+  const indigoHex = "#818cf8";
+  const goldHex = "#fbbf24";
+  const amberHex = "#f59e0b";
+  const violetHex = "#a855f7";
+  const magentaHex = "#e879f9";
+  const frostHex = "#e0f2fe";
+  const crimsonHex = "#f43f5e";
+  const mythicGold = "#fde047";
 
+  const addFlatRing = (
+    radius: number,
+    tube: number,
+    y: number,
+    color: string,
+    speed: number,
+    segs = 28,
+    emissiveInt = 1.25
+  ) => {
+    const r = new THREE.Mesh(
+      new THREE.TorusGeometry(radius, tube, 6, segs),
+      makeMat(color, { emissive: color, emissiveIntensity: emissiveInt, roughness: 0.2 })
+    );
+    r.rotation.x = Math.PI / 2;
+    r.position.y = y;
+    auraGroup.add(r);
+    spinners.push({ obj: r, speed, axis: "z" });
+    return r;
+  };
+
+  const addWave = (radius: number, color: string, opacity = 0.55) => {
+    const w = new THREE.Mesh(
+      new THREE.TorusGeometry(radius, 0.018, 6, 28),
+      makeMat(color, { emissive: color, emissiveIntensity: 1.3, transparent: true, opacity })
+    );
+    w.rotation.x = Math.PI / 2;
+    w.position.y = 0.015;
+    auraGroup.add(w);
+    waveRings.push(w);
+  };
+
+  // Tier-specific signature base ring
+  const primaryRingColor =
+    tier === 10
+      ? mythicGold
+      : tier === 9
+      ? crimsonHex
+      : tier === 8
+      ? frostHex
+      : tier === 7
+      ? violetHex
+      : tier === 6
+      ? amberHex
+      : tier === 5
+      ? electricHex
+      : tier === 4
+      ? goldHex
+      : tier === 3
+      ? indigoHex
+      : tier === 2
+      ? blueHex
+      : cyanHex;
+
+  // Boost 1+: Crisp glowing pedestal ring
+  addFlatRing(0.84, 0.024, 0.02, primaryRingColor, 0.45, 24, 1.3);
+
+  // Boost 2+: Dual counter-rotating ring + orbiting crystal shards
+  if (tier >= 2) {
+    addFlatRing(0.96, 0.018, 0.12, tier >= 7 ? magentaHex : tier >= 6 ? goldHex : cyanHex, -0.65, 16, 1.15);
     const shardPivot = new THREE.Group();
-    const shardCount = boost >= 4 ? 6 : 4;
+    const shardCount = tier >= 10 ? 8 : tier >= 7 ? 6 : 4;
     for (let i = 0; i < shardCount; i += 1) {
+      const col =
+        tier === 10
+          ? i % 3 === 0 ? mythicGold : i % 3 === 1 ? cyanHex : violetHex
+          : tier === 9
+          ? i % 2 === 0 ? crimsonHex : goldHex
+          : tier === 8
+          ? i % 2 === 0 ? frostHex : cyanHex
+          : tier === 7
+          ? i % 2 === 0 ? violetHex : magentaHex
+          : tier === 6
+          ? amberHex
+          : i % 2 === 0 ? primaryRingColor : glowColor;
       const shard = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.068, 0),
-        makeMat(i % 2 === 0 ? goldHex : cyanHex, {
-          emissive: i % 2 === 0 ? (boost >= 3 ? goldHex : cyanHex) : glowColor,
-          emissiveIntensity: 1.25,
-          roughness: 0.15,
-        })
+        new THREE.OctahedronGeometry(tier >= 8 ? 0.078 : 0.062, 0),
+        makeMat(col, { emissive: col, emissiveIntensity: 1.3, roughness: 0.15 })
       );
-      const angle = (i / shardCount) * Math.PI * 2;
-      shard.position.set(Math.cos(angle) * 0.92, 0.52 + (i % 2) * 0.25, Math.sin(angle) * 0.92);
-      shard.scale.set(0.7, 1.45, 0.7);
+      const a = (i / shardCount) * Math.PI * 2;
+      shard.position.set(Math.cos(a) * 0.94, 0.56 + (i % 2) * 0.34, Math.sin(a) * 0.94);
+      shard.scale.set(0.65, 1.48, 0.65);
       shardPivot.add(shard);
     }
     auraGroup.add(shardPivot);
-    spinners.push({ obj: shardPivot, speed: 0.55 });
+    spinners.push({ obj: shardPivot, speed: tier >= 5 ? 0.85 : 0.55, axis: "y" });
   }
 
-  // Boost 3+: golden-indigo floating luminous open low-poly book
-  if (boost >= 3) {
-    const auraRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.72, 0.022, 6, 16),
-      makeMat(indigoHex, {
-        emissive: indigoHex,
-        emissiveIntensity: 1.1,
-        roughness: 0.2,
+  // Boost 3+: Translucent vertical prestige light column + ground rune glow
+  if (tier >= 3 && tier !== 7) {
+    const colColor = tier === 9 ? crimsonHex : tier === 8 ? frostHex : tier >= 6 ? goldHex : indigoHex;
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.66, 0.82, 2.2, 12, 1, true),
+      makeMat(colColor, {
+        emissive: colColor,
+        emissiveIntensity: 0.5,
+        transparent: true,
+        opacity: tier >= 9 ? 0.14 : 0.09,
+        roughness: 0.9,
       })
     );
-    auraRing.rotation.x = Math.PI / 2.2;
-    auraRing.position.y = 0.9;
-    auraGroup.add(auraRing);
-    spinners.push({ obj: auraRing, speed: 0.35 });
+    beam.position.y = 1.05;
+    beam.material.side = THREE.DoubleSide;
+    auraGroup.add(beam);
+  }
 
+  // Boost 4+: Luminous orbiting open low-poly tome
+  if (tier === 4 || tier === 10) {
     boostBook = buildLowPolyBook("#312e81", goldHex, true);
-    boostBook.position.set(-0.62, 1.28, 0.22);
+    boostBook.position.set(-0.68, 1.3, 0.22);
     boostBook.rotation.set(0.24, 0.45, -0.06);
-    boostBook.scale.setScalar(1.1);
+    boostBook.scale.setScalar(1.05);
     auraGroup.add(boostBook);
   }
 
-  // Boost 4+: multi-ring celestial gold/cyan halo behind the head + pulsing waves
-  if (boost >= 4) {
-    const haloOuter = new THREE.Mesh(
-      new THREE.TorusGeometry(0.56, 0.022, 6, 20),
-      makeMat(goldHex, {
-        emissive: goldHex,
-        emissiveIntensity: 1.5,
-        roughness: 0.15,
+  // Boost 5+: Tilted high-energy orbital arcs & pulsing ripple
+  if (tier >= 5) {
+    const arcA = new THREE.Mesh(
+      new THREE.TorusGeometry(0.88, 0.017, 6, 28),
+      makeMat(tier === 9 ? crimsonHex : tier === 8 ? frostHex : tier === 7 ? magentaHex : electricHex, {
+        emissive: tier === 9 ? crimsonHex : tier === 8 ? frostHex : tier === 7 ? magentaHex : electricHex,
+        emissiveIntensity: 1.35,
       })
     );
-    haloOuter.position.set(0, 1.38, -0.34);
-    auraGroup.add(haloOuter);
-    spinners.push({ obj: haloOuter, speed: 0.35 });
+    arcA.position.y = 0.96;
+    arcA.rotation.set(1.15, 0.45, 0);
+    auraGroup.add(arcA);
+    spinners.push({ obj: arcA, speed: 0.95, axis: "z" });
 
-    const haloInner = new THREE.Mesh(
-      new THREE.TorusGeometry(0.41, 0.015, 6, 8),
-      makeMat(cyanHex, {
-        emissive: cyanHex,
-        emissiveIntensity: 1.4,
-        roughness: 0.15,
-      })
-    );
-    haloInner.position.set(0, 1.38, -0.34);
-    auraGroup.add(haloInner);
-    spinners.push({ obj: haloInner, speed: -0.55 });
-
-    const wave1 = new THREE.Mesh(
-      new THREE.TorusGeometry(0.75, 0.016, 6, 24),
-      makeMat(goldHex, {
-        emissive: goldHex,
-        emissiveIntensity: 1.2,
-        transparent: true,
-        opacity: 0.55,
-      })
-    );
-    wave1.rotation.x = Math.PI / 2;
-    wave1.position.y = 0.01;
-    auraGroup.add(wave1);
-    waveRings.push(wave1);
+    addWave(0.76, primaryRingColor, 0.55);
   }
 
-  // Rising low-poly sparkles scaled strictly by boost level
-  const particleCount =
-    boost >= 4 ? 26 : boost === 3 ? 18 : boost === 2 ? 14 : boost === 1 ? 10 : 0;
+  // Boost 6+: Sacred-geometry / lotus halo ring behind character
+  if (tier >= 6) {
+    const haloColor =
+      tier === 10 ? mythicGold : tier === 9 ? crimsonHex : tier === 8 ? frostHex : tier === 7 ? violetHex : amberHex;
+    const haloOuter = new THREE.Mesh(
+      new THREE.TorusGeometry(0.58, 0.022, 6, tier === 6 ? 12 : 24),
+      makeMat(haloColor, { emissive: haloColor, emissiveIntensity: 1.5, roughness: 0.15 })
+    );
+    haloOuter.position.set(0, 1.46, -0.34);
+    auraGroup.add(haloOuter);
+    spinners.push({ obj: haloOuter, speed: 0.4, axis: "z" });
+
+    const innerGeo = tier === 6 || tier === 9 ? 6 : 8;
+    const haloInner = new THREE.Mesh(
+      new THREE.TorusGeometry(0.42, 0.015, 6, innerGeo),
+      makeMat(tier === 10 ? cyanHex : tier === 9 ? goldHex : tier === 7 ? magentaHex : frostHex, {
+        emissive: tier === 10 ? cyanHex : tier === 9 ? goldHex : tier === 7 ? magentaHex : frostHex,
+        emissiveIntensity: 1.45,
+        roughness: 0.15,
+      })
+    );
+    haloInner.position.set(0, 1.46, -0.34);
+    auraGroup.add(haloInner);
+    spinners.push({ obj: haloInner, speed: -0.65, axis: "z" });
+  }
+
+  // Boost 7: Galactic cross-swirl ring
+  if (tier === 7 || tier === 10) {
+    const swirl = new THREE.Mesh(
+      new THREE.TorusGeometry(1.06, 0.015, 6, 32),
+      makeMat(tier === 10 ? violetHex : magentaHex, {
+        emissive: tier === 10 ? violetHex : magentaHex,
+        emissiveIntensity: 1.35,
+      })
+    );
+    swirl.position.y = 0.92;
+    swirl.rotation.set(1.28, -0.65, 0.25);
+    auraGroup.add(swirl);
+    spinners.push({ obj: swirl, speed: -0.8, axis: "z" });
+  }
+
+  // Boost 8+: Floating crystalline prisms around shoulders
+  if (tier === 8 || tier === 10) {
+    const prismPivot = new THREE.Group();
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i / 4) * Math.PI * 2;
+      const prism = new THREE.Mesh(
+        new THREE.ConeGeometry(0.055, 0.22, 4),
+        makeMat(tier === 10 ? cyanHex : frostHex, {
+          emissive: tier === 10 ? cyanHex : frostHex,
+          emissiveIntensity: 1.45,
+          transparent: true,
+          opacity: 0.85,
+        })
+      );
+      prism.position.set(Math.cos(a) * 0.68, 1.34 + (i % 2) * 0.18, Math.sin(a) * 0.68);
+      prism.rotation.z = Math.PI;
+      prismPivot.add(prism);
+    }
+    auraGroup.add(prismPivot);
+    spinners.push({ obj: prismPivot, speed: 0.55, axis: "y" });
+  }
+
+  // Boost 9+: Molten gold & crimson crown spikes behind head + second shockwave
+  if (tier >= 9) {
+    const crown = new THREE.Group();
+    crown.position.set(0, 1.46, -0.34);
+    const spikeCount = tier === 10 ? 12 : 8;
+    for (let i = 0; i < spikeCount; i += 1) {
+      const a = (i / spikeCount) * Math.PI * 2;
+      const col = tier === 10 ? (i % 2 === 0 ? mythicGold : cyanHex) : i % 2 === 0 ? goldHex : crimsonHex;
+      const sp = new THREE.Mesh(
+        new THREE.ConeGeometry(0.036, 0.18, 4),
+        makeMat(col, { emissive: col, emissiveIntensity: 1.55 })
+      );
+      sp.position.set(Math.cos(a) * 0.69, Math.sin(a) * 0.69, 0);
+      sp.rotation.z = a - Math.PI / 2;
+      crown.add(sp);
+    }
+    auraGroup.add(crown);
+    spinners.push({ obj: crown, speed: 0.3, axis: "z" });
+    addWave(0.95, tier === 10 ? violetHex : goldHex, 0.45);
+  }
+
+  // Rising low-poly sparkles/embers/stardust scaled by tier
+  const particleCount = Math.min(38, 8 + tier * 3);
   for (let i = 0; i < particleCount; i += 1) {
     const color =
-      boost >= 3 ? (i % 2 === 0 ? goldHex : cyanHex) : i % 3 === 0 ? "#e0f2fe" : cyanHex;
+      tier === 10
+        ? i % 3 === 0 ? mythicGold : i % 3 === 1 ? cyanHex : violetHex
+        : tier === 9
+        ? i % 2 === 0 ? crimsonHex : goldHex
+        : tier === 8
+        ? i % 2 === 0 ? frostHex : cyanHex
+        : tier === 7
+        ? i % 2 === 0 ? violetHex : magentaHex
+        : tier === 6
+        ? i % 2 === 0 ? amberHex : mythicGold
+        : tier >= 3
+        ? i % 2 === 0 ? goldHex : primaryRingColor
+        : i % 3 === 0 ? frostHex : primaryRingColor;
     const mesh = new THREE.Mesh(
-      new THREE.OctahedronGeometry(boost >= 3 ? 0.036 : 0.03, 0),
+      new THREE.OctahedronGeometry(tier >= 7 ? 0.038 : 0.03, 0),
       makeMat(color, {
         emissive: color,
-        emissiveIntensity: 1.35,
+        emissiveIntensity: 1.4,
         transparent: true,
         opacity: 0.9,
       })
@@ -475,9 +646,10 @@ function buildBoostAura(
     particles.push({
       mesh,
       baseAngle: (i / Math.max(1, particleCount)) * Math.PI * 2,
-      radius: 0.55 + (i % 4) * 0.13,
-      speed: 0.25 + (i % 3) * 0.08,
+      radius: 0.56 + (i % 4) * 0.14,
+      speed: (tier >= 5 ? 0.34 : 0.24) + (i % 3) * 0.08,
       offset: i / Math.max(1, particleCount),
+      height: tier >= 9 ? 2.15 : 1.95,
     });
   }
 
@@ -588,25 +760,30 @@ export default function Avatar3DCanvas({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 30);
-    camera.position.set(0, 1.22, 3.75);
-    camera.lookAt(0, 0.86, 0);
+    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 40);
+    const tier = Math.min(10, Math.max(0, Math.floor(boost)));
+    frameCameraToShowcase(camera, width, height, tier);
 
-    // Studio three-point lighting
-    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 0.95);
+    // Studio three-point lighting scaled subtly for higher Boost tiers
+    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 1.0);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
-    keyLight.position.set(2.8, 4.2, 3.5);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.38);
+    keyLight.position.set(2.8, 4.4, 3.8);
     scene.add(keyLight);
 
-    const rimIntensity = boost >= 4 ? 2.1 : boost >= 2 ? 1.55 : 1.1;
-    const rimLight = new THREE.DirectionalLight(
-      new THREE.Color(boost >= 3 ? "#fbbf24" : item.palette.glow),
-      rimIntensity
-    );
-    rimLight.position.set(-2.6, 2.2, -2.8);
+    const rimIntensity = tier >= 9 ? 2.4 : tier >= 6 ? 2.0 : tier >= 3 ? 1.65 : 1.15;
+    const rimColor =
+      tier === 10 ? "#fde047" : tier === 9 ? "#f43f5e" : tier === 8 ? "#e0f2fe" : tier === 7 ? "#c084fc" : tier >= 3 ? "#fbbf24" : item.palette.glow;
+    const rimLight = new THREE.DirectionalLight(new THREE.Color(rimColor), rimIntensity);
+    rimLight.position.set(-2.6, 2.3, -2.8);
     scene.add(rimLight);
+
+    if (tier >= 10) {
+      const coolFill = new THREE.DirectionalLight(new THREE.Color("#22d3ee"), 1.35);
+      coolFill.position.set(2.6, 1.8, -2.6);
+      scene.add(coolFill);
+    }
 
     const rootGroup = new THREE.Group();
     scene.add(rootGroup);
@@ -638,6 +815,7 @@ export default function Avatar3DCanvas({
     rootGroup.add(characterAnchor);
 
     const { characterGroup, floatingProps } = buildCharacterMesh(item);
+    normalizeCharacterToPedestal(characterGroup);
     characterAnchor.add(characterGroup);
     let activeFloatingProps: THREE.Object3D[] = floatingProps;
 
@@ -666,15 +844,7 @@ export default function Avatar3DCanvas({
             disposeObject3D(gltf.scene);
             return;
           }
-          const rawBox = new THREE.Box3().setFromObject(gltf.scene);
-          const rawSize = rawBox.getSize(new THREE.Vector3());
-          const scale = 1.68 / Math.max(rawSize.y, 0.001);
-          gltf.scene.scale.setScalar(scale);
-          gltf.scene.updateMatrixWorld(true);
-
-          const scaledBox = new THREE.Box3().setFromObject(gltf.scene);
-          const center = scaledBox.getCenter(new THREE.Vector3());
-          gltf.scene.position.set(-center.x, -scaledBox.min.y + 0.008, -center.z);
+          normalizeCharacterToPedestal(gltf.scene);
 
           gltf.scene.traverse((child) => {
             if (child instanceof THREE.Mesh) {
@@ -694,6 +864,7 @@ export default function Avatar3DCanvas({
           disposeObject3D(characterGroup);
           activeFloatingProps = [];
           characterAnchor.add(gltf.scene);
+          frameCameraToShowcase(camera, container.clientWidth || width, container.clientHeight || height, tier);
           renderFrame();
         },
         undefined,
@@ -762,10 +933,12 @@ export default function Avatar3DCanvas({
       });
 
       for (const s of spinners) {
-        s.obj.rotation.z += s.speed * 0.014;
-        if (s.obj instanceof THREE.Group) {
-          s.obj.rotation.z = 0;
+        if (s.axis === "y" || s.obj instanceof THREE.Group) {
           s.obj.rotation.y += s.speed * 0.014;
+        } else if (s.axis === "x") {
+          s.obj.rotation.x += s.speed * 0.014;
+        } else {
+          s.obj.rotation.z += s.speed * 0.014;
         }
       }
 
@@ -787,7 +960,7 @@ export default function Avatar3DCanvas({
         const angle = p.baseAngle + t * 0.35;
         p.mesh.position.set(
           Math.cos(angle) * p.radius,
-          0.12 + progress * 1.85,
+          0.12 + progress * (p.height ?? 1.85),
           Math.sin(angle) * p.radius
         );
         p.mesh.rotation.y += 0.04;
@@ -806,8 +979,7 @@ export default function Avatar3DCanvas({
       for (const entry of entries) {
         const nw = Math.max(120, Math.floor(entry.contentRect.width));
         const nh = Math.max(120, Math.floor(entry.contentRect.height));
-        camera.aspect = nw / nh;
-        camera.updateProjectionMatrix();
+        frameCameraToShowcase(camera, nw, nh, tier);
         renderer.setSize(nw, nh);
         if (lowPowerMode) {
           renderFrame();

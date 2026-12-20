@@ -68,7 +68,7 @@ interface StudyHubContextValue {
 const StudyHubContext = createContext<StudyHubContextValue | null>(null);
 
 export function StudyHubProvider({ children }: { children: ReactNode }) {
-  const { todayKey, todayLog, effectiveNow, pushToast } = useGameStore();
+  const { todayKey, todayLog, effectiveNow, pushToast, recordStudyHubPointsEvent } = useGameStore();
 
   const [hubState, setHubState] = useState<StudyHubState>(() =>
     createInitialStudyHubState(0)
@@ -269,6 +269,10 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
         files: [createdFile, ...current.files],
       };
       commitHubState(next);
+      recordStudyHubPointsEvent(
+        createdFile.type === "mcq" ? "upload_mcq" : "upload_study",
+        createdFile.id
+      );
 
       pushToast({
         title: `Imported "${createdFile.title}"`,
@@ -285,7 +289,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
 
       return { ok: true, file: createdFile };
     },
-    [commitHubState, pushToast]
+    [commitHubState, pushToast, recordStudyHubPointsEvent]
   );
 
   const deleteFile = useCallback(
@@ -342,6 +346,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
   const answerMcqQuestion = useCallback(
     (fileId: string, questionId: string, optionIndex: number) => {
       let changed = false;
+      let completedFileId: string | null = null;
       const nextFiles = hubRef.current.files.map((file) => {
         if (file.id !== fileId || file.type !== "mcq") return file;
         if (file.attempts[questionId] !== undefined) return file;
@@ -354,12 +359,20 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
           return file;
         }
         changed = true;
+        const nextAttempts = {
+          ...file.attempts,
+          [questionId]: optionIndex,
+        };
+        if (
+          file.questions.length > 0 &&
+          Object.keys(file.attempts).length < file.questions.length &&
+          Object.keys(nextAttempts).length >= file.questions.length
+        ) {
+          completedFileId = file.id;
+        }
         return {
           ...file,
-          attempts: {
-            ...file.attempts,
-            [questionId]: optionIndex,
-          },
+          attempts: nextAttempts,
         };
       });
 
@@ -368,8 +381,11 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
         ...hubRef.current,
         files: nextFiles,
       });
+      if (completedFileId) {
+        recordStudyHubPointsEvent("complete_mcq", completedFileId);
+      }
     },
-    [commitHubState]
+    [commitHubState, recordStudyHubPointsEvent]
   );
 
   const resetMcqAttempts = useCallback(
@@ -404,6 +420,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
     (fileId: string, pageId: string) => {
       const now = Date.now();
       let markedFinished = false;
+      let completedFileId: string | null = null;
       let pageLabel = "";
       const nextFiles = hubRef.current.files.map((file) => {
         if (file.id !== fileId || file.type !== "study") return file;
@@ -412,11 +429,20 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
         pageLabel = `Page ${page.pageNumber}: ${page.heading}`;
         const exists = file.completedPageIds.includes(pageId);
         markedFinished = !exists;
+        const nextIds = exists
+          ? file.completedPageIds.filter((id) => id !== pageId)
+          : [...file.completedPageIds, pageId];
+        if (
+          !exists &&
+          file.pages.length > 0 &&
+          file.completedPageIds.length < file.pages.length &&
+          nextIds.length >= file.pages.length
+        ) {
+          completedFileId = file.id;
+        }
         return {
           ...file,
-          completedPageIds: exists
-            ? file.completedPageIds.filter((id) => id !== pageId)
-            : [...file.completedPageIds, pageId],
+          completedPageIds: nextIds,
           ...(exists ? { progressResetAt: now } : {}),
         };
       });
@@ -426,6 +452,10 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
         ...hubRef.current,
         files: nextFiles,
       });
+
+      if (completedFileId) {
+        recordStudyHubPointsEvent("complete_study", completedFileId);
+      }
 
       if (markedFinished) {
         pushToast(
@@ -438,7 +468,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
         );
       }
     },
-    [commitHubState, pushToast]
+    [commitHubState, pushToast, recordStudyHubPointsEvent]
   );
 
   const loadSamplePack = useCallback(() => {

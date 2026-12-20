@@ -35,6 +35,29 @@ export interface AvatarCatalogItem {
 
 export const DEFAULT_AVATAR_ID = "male_scholar";
 export const AVATAR_SWITCH_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+export const MAX_BOOST_AURA_TIER = 10;
+
+export interface BoostAuraMeta {
+  tier: number;
+  nameEn: string;
+  nameAr: string;
+  descEn: string;
+  descAr: string;
+  accentHex: string;
+}
+
+export const BOOST_AURAS: readonly BoostAuraMeta[] = [
+  { tier: 1, nameEn: "Awakened", nameAr: "شرارة البداية", descEn: "Glowing cyan pedestal ring & rising embers", descAr: "حلقة قاعدة سماوية مضيئة وشرارات صاعدة", accentHex: "#22d3ee" },
+  { tier: 2, nameEn: "Focused", nameAr: "تركيز مزدوج", descEn: "Dual counter-rotating blue rings & crystal shards", descAr: "حلقتان زرقاوان متعاكستان وشظايا كريستال", accentHex: "#3b82f6" },
+  { tier: 3, nameEn: "Ascended", nameAr: "الارتقاء", descEn: "Indigo & gold aura with spotlight light column", descAr: "هالة نيلية وذهبية مع عمود ضوء سماوي", accentHex: "#818cf8" },
+  { tier: 4, nameEn: "Knowledge Keeper", nameAr: "حارس المعرفة", descEn: "Warm gold & sapphire aura with orbiting luminous tome", descAr: "هالة ذهبية وياقوتية مع كتاب مضيء دائر", accentHex: "#fbbf24" },
+  { tier: 5, nameEn: "Blue Tempest", nameAr: "الرعد الأزرق", descEn: "Tilted electric-blue orbital arcs & pedestal ripple", descAr: "أقواس طاقة كهربائية مائلة وموجة قاعدة نابضة", accentHex: "#38bdf8" },
+  { tier: 6, nameEn: "Solar Lotus", nameAr: "اللوتس الذهبي", descEn: "Radiant amber-gold sacred-geometry lotus halo", descAr: "هالة لوتس هندسية ذهبية مشعّة خلف الشخصية", accentHex: "#f59e0b" },
+  { tier: 7, nameEn: "Astral Void", nameAr: "البُعد الكوني", descEn: "Violet & magenta galactic swirl with 3D starfield", descAr: "دوامة مجرية بنفسجية ونجوم ثلاثية الأبعاد", accentHex: "#c084fc" },
+  { tier: 8, nameEn: "Polar Star", nameAr: "النجم القطبي", descEn: "Frost-white crystalline halo & floating ice prisms", descAr: "هالة جليدية بلورية ومناشير ثلجية عائمة", accentHex: "#e0f2fe" },
+  { tier: 9, nameEn: "Royal Ember", nameAr: "اللهب الملكي", descEn: "Crimson & molten-gold crown halo with dual shockwaves", descAr: "تاج لهب قرمزي وذهبي مع موجات صدمية مزدوجة", accentHex: "#f43f5e" },
+  { tier: 10, nameEn: "Mythic Sovereign", nameAr: "الأسطوري", descEn: "Tri-color celestial concentric halos & stardust vortex", descAr: "هالات سماوية ثلاثية الألوان ودوامة غبار نجمي", accentHex: "#fde047" },
+];
 
 export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   // Male Starters (unlocked by default)
@@ -479,6 +502,7 @@ export function purchaseAvatarWithPointsState(
     state: {
       ...state,
       focusPoints: balance - cost,
+      focusPointsSpent: Math.max(0, Math.floor(state.focusPointsSpent ?? 0)) + cost,
       avatar: {
         ...current,
         ownedIds: nextOwned,
