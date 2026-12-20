@@ -40,13 +40,12 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/levelia-focus.svg", type: "image/svg+xml" },
+      { url: "/levelia-app.png", sizes: "512x512", type: "image/png" },
     ],
     apple: [
       {
-        url: "/icons/apple-touch-icon.png",
+        url: "/levelia-app.png",
         sizes: "180x180",
         type: "image/png",
       },
@@ -55,7 +54,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#060913",
+  themeColor: "#0E0F12",
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
@@ -72,7 +71,7 @@ export default function RootLayout({
       lang="en"
       className={`${inter.variable} ${cairo.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="min-h-screen bg-[#060913] font-sans text-slate-100 antialiased selection:bg-sky-500/30 selection:text-sky-100">
+      <body className="min-h-screen bg-[#0E0F12] font-sans text-[#F4F5F7] antialiased selection:bg-[#E5A93C]/25 selection:text-[#F4F5F7]">
         <LanguageProvider>
           <AuthProvider>
             <GameProvider>

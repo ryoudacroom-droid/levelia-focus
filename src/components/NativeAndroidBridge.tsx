@@ -17,7 +17,7 @@ export function NativeAndroidBridge() {
     if (!Capacitor.isNativePlatform()) return;
 
     void StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
-    void StatusBar.setBackgroundColor({ color: "#060913" }).catch(() => {});
+    void StatusBar.setBackgroundColor({ color: "#0E0F12" }).catch(() => {});
 
     let handle: PluginListenerHandle | null = null;
     let cancelled = false;

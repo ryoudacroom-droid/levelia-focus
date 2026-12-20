@@ -10,7 +10,17 @@ import { PomodoroTimer } from "@/components/dashboard/PomodoroTimer";
 
 const TODO_VIEW_STORAGE_KEY = "levelia_focus_todo_view";
 
-export function DashboardView() {
+interface DashboardViewProps {
+  onOpenSeasons?: (section: "exclusive" | "titles" | "frames") => void;
+  onOpenStore?: (section: "treasury") => void;
+  onOpenOwnerPanel?: () => void;
+}
+
+export function DashboardView({
+  onOpenSeasons,
+  onOpenStore,
+  onOpenOwnerPanel,
+}: DashboardViewProps = {}) {
   const [todoView, setTodoView] = useState<TodoViewMode>("list");
 
   useEffect(() => {
@@ -38,9 +48,13 @@ export function DashboardView() {
   const isMatrix = todoView === "matrix";
 
   return (
-    <div className="space-y-5 animate-float-in">
-      <CharacterCard />
-      <div className="grid gap-5 lg:grid-cols-12">
+    <div className="space-y-4 animate-float-in">
+      <CharacterCard
+        onOpenSeasons={onOpenSeasons}
+        onOpenStore={onOpenStore}
+        onOpenOwnerPanel={onOpenOwnerPanel}
+      />
+      <div className="grid gap-4 lg:grid-cols-12">
         <div className={isMatrix ? "lg:col-span-12" : "lg:col-span-7"}>
           <PomodoroTimer />
         </div>

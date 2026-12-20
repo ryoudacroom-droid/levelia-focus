@@ -1,28 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import {
+  Bell,
   BookOpen,
   Cloud,
   CloudOff,
+  Coins,
   Crown,
   Download,
   Gift,
   HelpCircle,
   History,
-  LayoutDashboard,
+  Home,
   Loader2,
   LogIn,
   LogOut,
-  Mail,
   Shield,
-  Sparkles,
   Store,
   Trophy,
   User,
 } from "lucide-react";
 import { AuthModal } from "@/components/auth/AuthModal";
+import { FocusPointsModal } from "@/components/dashboard/FocusPointsModal";
 import {
   ONBOARDING_SEEN_KEY,
   OnboardingGuideModal,
@@ -33,10 +34,13 @@ import { ToastStack } from "@/components/ToastStack";
 import { DashboardView } from "@/components/views/DashboardView";
 import { LeaderboardView } from "@/components/views/LeaderboardView";
 import { OwnerPanelView } from "@/components/views/OwnerPanelView";
-import { SeasonCratesView } from "@/components/views/SeasonCratesView";
+import {
+  SeasonCratesView,
+  type SeasonsDeepLinkTarget,
+} from "@/components/views/SeasonCratesView";
 import { StreakHistoryView } from "@/components/views/StreakHistoryView";
 import { StudyHubView } from "@/components/views/StudyHubView";
-import { TopUpView } from "@/components/views/TopUpView";
+import { TopUpView, type StoreDeepLinkTarget } from "@/components/views/TopUpView";
 import { toRoman } from "@/lib/rarity";
 import { DAILY_GENERAL_EXP_CAP } from "@/lib/rpg-engine";
 import { useAuth } from "@/store/useAuthStore";
@@ -51,14 +55,23 @@ export const ANDROID_APK_DOWNLOAD_URL =
 export function AppShell() {
   const [activeView, setActiveView] = useState<NavView>("dashboard");
   const [guideModalMode, setGuideModalMode] = useState<GuideModalMode>("closed");
+  const [isPointsModalOpen, setIsPointsModalOpen] = useState(false);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isNativeApp, setIsNativeApp] = useState(false);
+  const [seasonsTarget, setSeasonsTarget] =
+    useState<SeasonsDeepLinkTarget | null>(null);
+  const [storeTarget, setStoreTarget] = useState<StoreDeepLinkTarget | null>(
+    null
+  );
   const hasCheckedOnboardingRef = useRef(false);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     queueMicrotask(() => {
       setIsNativeApp(Capacitor.isNativePlatform());
     });
   }, []);
+
   const { state, isHydrated, todayLog } = useGameStore();
   const { unclaimedCount, openInbox } = useInbox();
   const { lang, setLang, t } = useLanguage();
@@ -74,17 +87,53 @@ export function AppShell() {
     triggerManualSync,
   } = useAuth();
 
-  const navItems: Array<{
+  const navigateToSeasons = useCallback(
+    (section: "exclusive" | "titles" | "frames") => {
+      setSeasonsTarget({ section, nonce: Date.now() });
+      setActiveView("season-crates");
+    },
+    []
+  );
+
+  const navigateToStore = useCallback((section: "treasury") => {
+    setStoreTarget({ section, nonce: Date.now() });
+    setActiveView("top-up");
+  }, []);
+
+  // Close profile dropdown on outside click or Escape
+  useEffect(() => {
+    if (!isProfileMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        profileMenuRef.current &&
+        !profileMenuRef.current.contains(e.target as Node)
+      ) {
+        setIsProfileMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsProfileMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isProfileMenuOpen]);
+
+  // Exact 5 primary tabs in required left-to-right order (Home centered)
+  const primaryNavItems: Array<{
     id: NavView;
     label: string;
     shortLabel: string;
-    Icon: typeof LayoutDashboard;
+    Icon: typeof Home;
   }> = [
     {
-      id: "dashboard",
-      label: t.nav.dashboard,
-      shortLabel: t.nav.dashboardShort,
-      Icon: LayoutDashboard,
+      id: "top-up",
+      label: t.nav.topUp,
+      shortLabel: t.nav.topUpShort,
+      Icon: Store,
     },
     {
       id: "study-hub",
@@ -93,28 +142,22 @@ export function AppShell() {
       Icon: BookOpen,
     },
     {
+      id: "dashboard",
+      label: t.nav.dashboard,
+      shortLabel: t.nav.dashboardShort,
+      Icon: Home,
+    },
+    {
       id: "season-crates",
       label: t.nav.seasonCrates,
       shortLabel: t.nav.seasonCratesShort,
       Icon: Gift,
     },
     {
-      id: "top-up",
-      label: t.nav.topUp,
-      shortLabel: t.nav.topUpShort,
-      Icon: Store,
-    },
-    {
       id: "leaderboard",
       label: t.nav.leaderboard,
       shortLabel: t.nav.leaderboardShort,
       Icon: Trophy,
-    },
-    {
-      id: "streak-history",
-      label: t.nav.streakHistory,
-      shortLabel: t.nav.streakHistoryShort,
-      Icon: History,
     },
   ];
 
@@ -141,27 +184,42 @@ export function AppShell() {
   }, [isHydrated, mode, isAuthModalOpen]);
 
   const isOwner = mode === "authenticated" && accountBadges.role === "owner";
-  const visibleNavItems = isOwner
-    ? [
-        ...navItems,
-        {
-          id: "owner-panel" as NavView,
-          label: t.nav.ownerPanel,
-          shortLabel: t.nav.ownerPanelShort,
-          Icon: Crown,
-        },
-      ]
-    : navItems;
+
+  const sidebarNavItems: Array<{
+    id: NavView;
+    label: string;
+    shortLabel: string;
+    Icon: typeof Home;
+  }> = [
+    ...primaryNavItems,
+    {
+      id: "streak-history",
+      label: t.nav.streakHistory,
+      shortLabel: t.nav.streakHistoryShort,
+      Icon: History,
+    },
+    ...(isOwner
+      ? [
+          {
+            id: "owner-panel" as NavView,
+            label: t.nav.ownerPanel,
+            shortLabel: t.nav.ownerPanelShort,
+            Icon: Crown,
+          },
+        ]
+      : []),
+  ];
 
   const crateCount = state.unopenedCrates.length;
-  const activeNavMeta = visibleNavItems.find((item) => item.id === activeView);
+  const focusPoints = Math.max(0, Math.floor(state.focusPoints ?? 0));
+  const activeNavMeta = sidebarNavItems.find((item) => item.id === activeView);
 
   const syncMeta = (() => {
     if (mode !== "authenticated" || syncStatus === "local") {
       return {
         label: t.nav.localMode,
         short: t.nav.localShort,
-        cls: "border-slate-700 bg-slate-900/90 text-slate-400",
+        cls: "border-[#262A33] bg-[#1D2028] text-[#9CA3AF]",
         Icon: CloudOff,
         spin: false,
       };
@@ -170,7 +228,7 @@ export function AppShell() {
       return {
         label: syncStatus === "loading" ? t.nav.loading : t.nav.syncing,
         short: t.nav.syncingShort,
-        cls: "border-sky-400/45 bg-sky-500/15 text-sky-300",
+        cls: "border-[#E5A93C]/40 bg-[#E5A93C]/10 text-[#E5A93C]",
         Icon: Loader2,
         spin: true,
       };
@@ -179,7 +237,7 @@ export function AppShell() {
       return {
         label: t.nav.offlinePending,
         short: t.nav.offlineShort,
-        cls: "border-amber-400/50 bg-amber-500/15 text-amber-300",
+        cls: "border-[#E5A93C]/40 bg-[#E5A93C]/10 text-[#E5A93C]",
         Icon: CloudOff,
         spin: false,
       };
@@ -188,7 +246,7 @@ export function AppShell() {
       return {
         label: t.nav.syncError,
         short: t.nav.errorShort,
-        cls: "border-rose-400/50 bg-rose-500/15 text-rose-300",
+        cls: "border-rose-500/40 bg-rose-500/10 text-rose-300",
         Icon: CloudOff,
         spin: false,
       };
@@ -196,7 +254,7 @@ export function AppShell() {
     return {
       label: t.nav.synced,
       short: t.nav.syncedShort,
-      cls: "border-emerald-400/45 bg-emerald-500/15 text-emerald-300",
+      cls: "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]",
       Icon: Cloud,
       spin: false,
     };
@@ -204,65 +262,235 @@ export function AppShell() {
 
   const SyncIcon = syncMeta.Icon;
 
-  const renderLangToggle = (compact = false) => (
-    <div
-      role="group"
-      aria-label={t.nav.langToggleAria}
-      className="inline-flex shrink-0 items-center rounded-full border border-slate-700/80 bg-slate-900/90 p-0.5"
+  const renderBrand = (showWordmark = true) => (
+    <button
+      type="button"
+      onClick={() => setActiveView("dashboard")}
+      className="flex items-center gap-2.5 text-start transition-opacity hover:opacity-90"
+      aria-label="Levelia Focus Home"
     >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/levelia-focus.svg"
+        alt="Levelia Focus"
+        className="h-8 w-auto shrink-0 sm:h-9"
+      />
+      {showWordmark && (
+        <span className="flex flex-col leading-none">
+          <span className="text-[15px] font-extrabold tracking-tight text-[#F4F5F7] leading-tight sm:text-base">
+            Levelia
+          </span>
+          <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#E5A93C] sm:text-[10px]">
+            FOCUS
+          </span>
+        </span>
+      )}
+    </button>
+  );
+
+  const renderHeaderControls = () => (
+    <div className="flex items-center gap-2">
+      {/* Focus Points pill */}
       <button
         type="button"
-        onClick={() => setLang("en")}
-        aria-pressed={lang === "en"}
-        className={`rounded-full font-bold transition ${
-          compact ? "px-1.5 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]"
-        } ${
-          lang === "en"
-            ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
-            : "text-slate-400 hover:text-slate-200"
-        }`}
+        onClick={() => setIsPointsModalOpen(true)}
+        aria-label={`Focus Points: ${focusPoints.toLocaleString()}`}
+        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#262A33] bg-[#16181D] px-3 font-mono text-xs font-bold text-[#F4F5F7] transition-colors hover:bg-[#1D2028]"
       >
-        EN
+        <Coins className="h-3.5 w-3.5 text-[#E5A93C]" />
+        <span dir="ltr">{focusPoints.toLocaleString()}</span>
       </button>
+
+      {/* Inbox / Rewards Notification Bell */}
       <button
         type="button"
-        onClick={() => setLang("ar")}
-        aria-pressed={lang === "ar"}
-        className={`rounded-full font-bold transition ${
-          compact ? "px-1.5 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]"
-        } ${
-          lang === "ar"
-            ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
-            : "text-slate-400 hover:text-slate-200"
-        }`}
+        onClick={openInbox}
+        aria-label={t.inbox.headerAria}
+        title={t.inbox.headerBtn}
+        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:bg-[#1D2028] hover:text-[#F4F5F7]"
       >
-        عربي
+        <Bell className="h-4 w-4" />
+        {unclaimedCount > 0 && (
+          <span
+            className="absolute end-1.5 top-1.5 h-2 w-2 rounded-full bg-[#E5A93C]"
+            aria-hidden="true"
+          />
+        )}
       </button>
+
+      {/* Compact Profile / Menu Dropdown */}
+      <div className="relative" ref={profileMenuRef}>
+        <button
+          type="button"
+          onClick={() => setIsProfileMenuOpen((v) => !v)}
+          aria-expanded={isProfileMenuOpen}
+          aria-haspopup="menu"
+          aria-label="Account and menu"
+          className={`flex h-9 w-9 items-center justify-center rounded-full border bg-[#16181D] text-[#F4F5F7] transition-colors hover:bg-[#1D2028] ${
+            isProfileMenuOpen ? "border-[#E5A93C]" : "border-[#262A33]"
+          }`}
+        >
+          <User className="h-4 w-4 text-[#9CA3AF]" />
+        </button>
+
+        {isProfileMenuOpen && (
+          <div
+            role="menu"
+            className="absolute end-0 top-11 z-50 w-60 rounded-2xl border border-[#262A33] bg-[#16181D] p-2 shadow-xl"
+          >
+            {/* Account Header */}
+            <div className="border-b border-[#262A33] px-2.5 pb-2.5 pt-1">
+              <p className="truncate text-xs font-bold text-[#F4F5F7]">
+                {mode === "authenticated" ? authUsername : t.common.guest}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#6B7280]">
+                {mode === "authenticated"
+                  ? state.profile.username
+                  : t.nav.localMode}
+              </p>
+            </div>
+
+            {/* Language Switcher */}
+            <div className="flex items-center justify-between px-2.5 py-2">
+              <span className="text-[11px] font-medium text-[#9CA3AF]">
+                {lang === "ar" ? "اللغة" : "Language"}
+              </span>
+              <div
+                role="group"
+                aria-label={t.nav.langToggleAria}
+                className="inline-flex items-center rounded-lg border border-[#262A33] bg-[#0E0F12] p-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => setLang("en")}
+                  aria-pressed={lang === "en"}
+                  className={`rounded-md px-2 py-1 text-[10px] font-bold transition-colors ${
+                    lang === "en"
+                      ? "bg-[#E5A93C] text-[#0E0F12]"
+                      : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLang("ar")}
+                  aria-pressed={lang === "ar"}
+                  className={`rounded-md px-2 py-1 text-[10px] font-bold transition-colors ${
+                    lang === "ar"
+                      ? "bg-[#E5A93C] text-[#0E0F12]"
+                      : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  }`}
+                >
+                  عربي
+                </button>
+              </div>
+            </div>
+
+            {/* Cloud Sync Status */}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setIsProfileMenuOpen(false);
+                if (mode === "authenticated") {
+                  triggerManualSync();
+                } else {
+                  openAuthModal("signin");
+                }
+              }}
+              title={syncError ?? t.nav.clickToSync}
+              className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium text-[#F4F5F7] transition-colors hover:bg-[#1D2028]"
+            >
+              <span className="flex items-center gap-2">
+                <SyncIcon
+                  className={`h-3.5 w-3.5 ${
+                    syncMeta.spin ? "animate-spin" : ""
+                  }`}
+                />
+                {mode === "authenticated" ? t.nav.clickToSync : t.nav.localMode}
+              </span>
+              <span
+                className={`rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold ${syncMeta.cls}`}
+              >
+                {syncMeta.short}
+              </span>
+            </button>
+
+            {/* Help / Guide */}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setIsProfileMenuOpen(false);
+                setGuideModalMode("guide");
+              }}
+              className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-[#F4F5F7] transition-colors hover:bg-[#1D2028]"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-[#9CA3AF]" />
+              {t.common.guide}
+            </button>
+
+            {/* Android APK Download (web only) */}
+            {!isNativeApp && (
+              <a
+                href={ANDROID_APK_DOWNLOAD_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setIsProfileMenuOpen(false)}
+                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-[#4ADE80] transition-colors hover:bg-[#1D2028]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {t.nav.downloadAndroidApk}
+              </a>
+            )}
+
+            <div className="my-1 border-t border-[#262A33]" />
+
+            {/* Auth Action */}
+            {mode === "authenticated" ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsProfileMenuOpen(false);
+                  void signOut();
+                }}
+                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-rose-400 transition-colors hover:bg-[#1D2028]"
+              >
+                <LogOut className="h-3.5 w-3.5 rtl:rotate-180" />
+                {t.nav.signOut}
+              </button>
+            ) : (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsProfileMenuOpen(false);
+                  openAuthModal("signin");
+                }}
+                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-[#E5A93C] transition-colors hover:bg-[#1D2028]"
+              >
+                <LogIn className="h-3.5 w-3.5 rtl:rotate-180" />
+                {t.nav.signInSync}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen lg:flex">
-      {/* Desktop Left/Start Sidebar */}
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-e lg:border-slate-800/80 lg:bg-[#080d1a]/96">
-        {/* Brand Header */}
-        <div className="flex items-center gap-3 border-b border-slate-800/80 px-5 py-5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/50 bg-gradient-to-br from-sky-500/25 via-indigo-500/20 to-purple-500/25 shadow-[0_0_20px_-4px_rgba(56,189,248,0.5)]">
-            <Sparkles className="h-5 w-5 text-sky-300" />
-          </div>
-          <div>
-            <p className="text-sm font-extrabold tracking-tight text-slate-100">
-              Levelia Focus
-            </p>
-            <p className="font-mono text-[10px] uppercase tracking-widest text-slate-500">
-              {t.nav.tagline}
-            </p>
-          </div>
+    <div className="min-h-screen bg-[#0E0F12] text-[#F4F5F7] lg:flex">
+      {/* Desktop Sidebar (Matte Carbon & Warm Amber) */}
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-e lg:border-[#262A33] lg:bg-[#0E0F12]">
+        <div className="flex h-16 items-center border-b border-[#262A33] px-5">
+          {renderBrand(true)}
         </div>
 
-        {/* Navigation Links */}
-        <nav className="flex-1 space-y-1.5 p-3" aria-label="Primary navigation">
-          {visibleNavItems.map(({ id, label, Icon }) => {
+        <nav className="flex-1 space-y-1 p-3" aria-label="Primary navigation">
+          {sidebarNavItems.map(({ id, label, Icon }) => {
             const active = activeView === id;
             const showCrateBadge = id === "season-crates" && crateCount > 0;
             return (
@@ -271,24 +499,24 @@ export function AppShell() {
                 type="button"
                 onClick={() => setActiveView(id)}
                 aria-current={active ? "page" : undefined}
-                className={`group flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                className={`group flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
                   active
-                    ? "border border-sky-400/40 bg-sky-500/15 text-sky-200 shadow-[0_0_20px_-8px_rgba(56,189,248,0.55)]"
-                    : "border border-transparent text-slate-400 hover:bg-slate-800/50 hover:text-slate-100"
+                    ? "border border-[#E5A93C]/35 bg-[#1D2028] text-[#E5A93C]"
+                    : "border border-transparent text-[#9CA3AF] hover:bg-[#16181D] hover:text-[#F4F5F7]"
                 }`}
               >
                 <span className="flex items-center gap-3">
                   <Icon
-                    className={`h-4 w-4 transition ${
+                    className={`h-4 w-4 transition-colors ${
                       active
-                        ? "text-sky-300"
-                        : "text-slate-500 group-hover:text-slate-300"
+                        ? "text-[#E5A93C]"
+                        : "text-[#6B7280] group-hover:text-[#F4F5F7]"
                     }`}
                   />
                   {label}
                 </span>
                 {showCrateBadge && (
-                  <span className="rounded-full bg-amber-400 px-2 py-0.5 font-mono text-[10px] font-extrabold text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.65)]">
+                  <span className="rounded-full bg-[#E5A93C] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#0E0F12]">
                     {crateCount}
                   </span>
                 )}
@@ -297,84 +525,33 @@ export function AppShell() {
           })}
         </nav>
 
-        {/* Compact Status & Account Footer */}
-        <div className="space-y-2.5 border-t border-slate-800/80 p-4">
-          {/* Account & Sync Panel */}
-          <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-800 text-slate-300">
-                  <User className="h-3.5 w-3.5" />
-                </div>
-                <span className="truncate text-xs font-bold text-slate-200">
-                  {mode === "authenticated" ? authUsername : t.common.guest}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={
-                  mode === "authenticated"
-                    ? triggerManualSync
-                    : () => openAuthModal("signin")
-                }
-                title={syncError ?? t.nav.clickToSync}
-                className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold transition ${syncMeta.cls}`}
-              >
-                <SyncIcon
-                  className={`h-2.5 w-2.5 ${syncMeta.spin ? "animate-spin" : ""}`}
-                />
-                {syncMeta.label}
-              </button>
-            </div>
-
-            {mode === "authenticated" ? (
-              <button
-                type="button"
-                onClick={() => void signOut()}
-                className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/80 py-1.5 text-[11px] font-semibold text-slate-400 transition hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-200"
-              >
-                <LogOut className="h-3 w-3 rtl:rotate-180" />
-                {t.nav.signOut}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => openAuthModal("signin")}
-                className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-sky-400/40 bg-sky-500/15 py-1.5 text-[11px] font-bold text-sky-200 transition hover:bg-sky-500/25"
-              >
-                <LogIn className="h-3 w-3 rtl:rotate-180" />
-                {t.nav.signInSync}
-              </button>
-            )}
-          </div>
-
-          {/* Level & Cap */}
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+        {/* Compact Status Footer */}
+        <div className="border-t border-[#262A33] p-4">
+          <div className="rounded-xl border border-[#262A33] bg-[#16181D] p-3">
             <div className="flex items-center justify-between text-[11px]">
-              <span className="flex items-center gap-1.5 font-semibold text-slate-300">
-                <Shield className="h-3.5 w-3.5 text-sky-400" />
+              <span className="flex items-center gap-1.5 font-semibold text-[#F4F5F7]">
+                <Shield className="h-3.5 w-3.5 text-[#E5A93C]" />
                 <span dir="ltr">Lv. {state.general.level}</span>
               </span>
               {state.general.boost > 0 && (
-                <span className="inline-flex items-center gap-0.5 font-mono text-[10px] font-bold text-amber-300">
+                <span className="inline-flex items-center gap-0.5 font-mono text-[10px] font-bold text-[#E5A93C]">
                   <Crown className="h-3 w-3" />
                   {toRoman(state.general.boost)}
                 </span>
               )}
-              <span className="font-mono text-purple-300" dir="ltr">
+              <span className="font-mono text-[#9CA3AF]" dir="ltr">
                 SZN {state.season.level}
               </span>
             </div>
-            <div className="mt-2.5 flex items-center justify-between font-mono text-[10px] text-slate-400">
+            <div className="mt-2.5 flex items-center justify-between font-mono text-[10px] text-[#6B7280]">
               <span>{t.nav.dailyCap}</span>
-              <span dir="ltr">
+              <span dir="ltr" className="text-[#9CA3AF]">
                 {todayLog.generalExpEarned}/{DAILY_GENERAL_EXP_CAP}
               </span>
             </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-800">
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#262A33]">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300"
+                className="h-full rounded-full bg-[#E5A93C] transition-all duration-300"
                 style={{
                   width: `${Math.min(
                     100,
@@ -384,190 +561,75 @@ export function AppShell() {
               />
             </div>
           </div>
-
-          {!isNativeApp && (
-            <a
-              href={ANDROID_APK_DOWNLOAD_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-3 py-2 text-[11px] font-bold text-emerald-200 transition hover:border-emerald-400/60 hover:bg-emerald-500/20"
-            >
-              <Download className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{t.nav.downloadAndroidApk}</span>
-            </a>
-          )}
         </div>
       </aside>
 
-      {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-800/80 bg-[#080d1a]/96 px-3.5 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] lg:hidden">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-400/50 bg-sky-500/15">
-            <Sparkles className="h-4 w-4 text-sky-300" />
-          </div>
-          <span className="text-sm font-extrabold tracking-tight text-slate-100">
-            Levelia Focus
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {renderLangToggle(true)}
-
-          <button
-            type="button"
-            onClick={openInbox}
-            aria-label={t.inbox.headerAria}
-            title={t.inbox.headerBtn}
-            className="relative inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-bold text-slate-300 transition hover:border-amber-400/50 hover:text-amber-200"
-          >
-            <Mail className="h-3 w-3 text-amber-300" />
-            <span className="hidden sm:inline">{t.inbox.headerBtn}</span>
-            {unclaimedCount > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 font-mono text-[9px] font-extrabold text-slate-950">
-                {unclaimedCount > 9 ? "9+" : unclaimedCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setGuideModalMode("guide")}
-            aria-label={t.nav.openGuideAria}
-            title={t.common.guide}
-            className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-bold text-slate-300 transition hover:border-sky-400/50 hover:text-sky-200"
-          >
-            <HelpCircle className="h-3 w-3" />
-            <span className="hidden sm:inline">{t.common.guide}</span>
-          </button>
-
-          {!isNativeApp && (
-            <a
-              href={ANDROID_APK_DOWNLOAD_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t.nav.downloadAndroidApk}
-              title={t.nav.downloadAndroidApk}
-              className="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-emerald-500/15 px-2 py-1 text-[10px] font-bold text-emerald-200 transition hover:bg-emerald-500/25"
-            >
-              <Download className="h-3 w-3" />
-              <span className="hidden sm:inline">{t.nav.downloadAndroidApkShort}</span>
-            </a>
-          )}
-
-          <button
-            type="button"
-            onClick={
-              mode === "authenticated"
-                ? triggerManualSync
-                : () => openAuthModal("signin")
-            }
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 font-mono text-[10px] font-bold ${syncMeta.cls}`}
-            title={syncError ?? syncMeta.label}
-          >
-            <SyncIcon
-              className={`h-3 w-3 ${syncMeta.spin ? "animate-spin" : ""}`}
-            />
-            <span className="hidden sm:inline">{syncMeta.short}</span>
-          </button>
-
-          {mode === "authenticated" ? (
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              aria-label={t.nav.signOut}
-              title={`${t.nav.signOut} (${authUsername})`}
-              className="rounded-full border border-slate-700 bg-slate-900 p-1.5 text-slate-400 hover:text-rose-300"
-            >
-              <LogOut className="h-3.5 w-3.5 rtl:rotate-180" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => openAuthModal("signin")}
-              aria-label={t.auth.signIn}
-              className="rounded-full border border-sky-400/45 bg-sky-500/15 p-1.5 text-sky-300"
-            >
-              <LogIn className="h-3.5 w-3.5 rtl:rotate-180" />
-            </button>
-          )}
-
-          <span
-            dir="ltr"
-            className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 font-mono text-[10px] font-semibold text-emerald-300"
-          >
-            {todayLog.generalExpEarned}/{DAILY_GENERAL_EXP_CAP}
-          </span>
-        </div>
-      </header>
-
-      {/* Main Content Area */}
-      <main className="min-w-0 flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6">
-        <div className="mx-auto max-w-6xl">
-          {/* Desktop Top Header */}
-          <div className="mb-5 hidden items-center justify-between gap-3 lg:flex">
-            <p className="text-sm font-bold tracking-tight text-slate-300">
+      {/* Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Minimal Top Header Bar (Mobile & Desktop) */}
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#262A33] bg-[#0E0F12] px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] lg:h-16 lg:px-8 lg:py-0">
+          <div className="flex items-center gap-3">
+            <div className="lg:hidden">{renderBrand(true)}</div>
+            <p className="hidden text-sm font-bold tracking-tight text-[#F4F5F7] lg:block">
               {activeNavMeta?.label ?? t.nav.dashboard}
             </p>
-            <div className="flex items-center gap-2">
-              {renderLangToggle(false)}
-              <button
-                type="button"
-                onClick={openInbox}
-                aria-label={t.inbox.headerAria}
-                className="relative inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/80 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-amber-400/50 hover:bg-amber-500/10 hover:text-amber-200"
-              >
-                <Mail className="h-3.5 w-3.5 text-amber-300" />
-                {t.inbox.headerBtn}
-                {unclaimedCount > 0 && (
-                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 font-mono text-[9px] font-extrabold text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.7)]">
-                    {unclaimedCount > 9 ? "9+" : unclaimedCount}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setGuideModalMode("guide")}
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/80 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-sky-400/50 hover:bg-sky-500/10 hover:text-sky-200"
-              >
-                <HelpCircle className="h-3.5 w-3.5 text-sky-300" />
-                {t.common.guide}
-              </button>
-            </div>
           </div>
+          {renderHeaderControls()}
+        </header>
 
-          {!isHydrated ? (
-            <div className="space-y-5">
-              <div className="rpg-panel h-52 animate-pulse rounded-2xl" />
-              <div className="grid gap-5 lg:grid-cols-12">
-                <div className="rpg-panel h-96 animate-pulse rounded-2xl lg:col-span-7" />
-                <div className="rpg-panel h-96 animate-pulse rounded-2xl lg:col-span-5" />
+        {/* Main Content Area */}
+        <main className="min-w-0 flex-1 px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6">
+          <div className="mx-auto max-w-5xl">
+            {!isHydrated ? (
+              <div className="space-y-4">
+                <div className="rpg-panel h-72 animate-pulse rounded-2xl" />
+                <div className="grid gap-4 lg:grid-cols-12">
+                  <div className="rpg-panel h-96 animate-pulse rounded-2xl lg:col-span-7" />
+                  <div className="rpg-panel h-96 animate-pulse rounded-2xl lg:col-span-5" />
+                </div>
               </div>
-            </div>
-          ) : (
-            <>
-              {activeView === "dashboard" && <DashboardView />}
-              {activeView === "study-hub" && (
-                <StudyHubView onNavigate={setActiveView} />
-              )}
-              {activeView === "season-crates" && (
-                <SeasonCratesView onNavigate={setActiveView} />
-              )}
-              {activeView === "top-up" && <TopUpView />}
-              {activeView === "leaderboard" && <LeaderboardView />}
-              {activeView === "streak-history" && <StreakHistoryView />}
-              {activeView === "owner-panel" && isOwner && <OwnerPanelView />}
-            </>
-          )}
-        </div>
-      </main>
+            ) : (
+              <>
+                {activeView === "dashboard" && (
+                  <DashboardView
+                    onOpenSeasons={navigateToSeasons}
+                    onOpenStore={navigateToStore}
+                    onOpenOwnerPanel={() => setActiveView("owner-panel")}
+                  />
+                )}
+                {activeView === "study-hub" && (
+                  <StudyHubView onNavigate={setActiveView} />
+                )}
+                {activeView === "season-crates" && (
+                  <SeasonCratesView
+                    onNavigate={setActiveView}
+                    onOpenStore={navigateToStore}
+                    initialTarget={seasonsTarget}
+                    onConsumeTarget={() => setSeasonsTarget(null)}
+                  />
+                )}
+                {activeView === "top-up" && (
+                  <TopUpView initialTarget={storeTarget} />
+                )}
+                {activeView === "leaderboard" && (
+                  <LeaderboardView onNavigate={setActiveView} />
+                )}
+                {activeView === "streak-history" && <StreakHistoryView />}
+                {activeView === "owner-panel" && isOwner && <OwnerPanelView />}
+              </>
+            )}
+          </div>
+        </main>
+      </div>
 
-      {/* Mobile Bottom Tab Bar */}
+      {/* Mobile 5-Tab Bottom Navigation Bar (Exact Order: Store, Study, Home, Seasons, Ranks) */}
       <nav
         aria-label="Mobile navigation"
-        className={`fixed inset-x-0 bottom-0 z-30 flex items-center justify-around overflow-x-auto border-t border-slate-800/90 bg-[#080d1a]/98 px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden`}
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[#262A33] bg-[#0E0F12] px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
       >
-        {visibleNavItems.map(({ id, shortLabel, Icon }) => {
+        {primaryNavItems.map(({ id, shortLabel, Icon }) => {
           const active = activeView === id;
+          const isCenter = id === "dashboard";
           const showCrateBadge = id === "season-crates" && crateCount > 0;
           return (
             <button
@@ -575,14 +637,16 @@ export function AppShell() {
               type="button"
               onClick={() => setActiveView(id)}
               aria-current={active ? "page" : undefined}
-              className={`relative flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold transition ${
-                active ? "text-sky-300" : "text-slate-500 hover:text-slate-300"
+              className={`relative flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold transition-colors ${
+                active
+                  ? "text-[#E5A93C]"
+                  : "text-[#6B7280] hover:text-[#9CA3AF]"
               }`}
             >
               <span className="relative">
-                <Icon className="h-5 w-5" />
+                <Icon className={isCenter ? "h-[22px] w-[22px]" : "h-5 w-5"} />
                 {showCrateBadge && (
-                  <span className="absolute -end-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 font-mono text-[9px] font-extrabold text-slate-950">
+                  <span className="absolute -end-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E5A93C] px-1 font-mono text-[9px] font-extrabold text-[#0E0F12]">
                     {crateCount > 9 ? "9+" : crateCount}
                   </span>
                 )}
@@ -593,9 +657,15 @@ export function AppShell() {
         })}
       </nav>
 
-      {/* Global Auth Gate, Inbox Modal, Guide Modal & Toast Stack */}
+      {/* Global Modals & Toasts */}
       <AuthModal />
       <InboxModal />
+      {isPointsModalOpen && (
+        <FocusPointsModal
+          open={isPointsModalOpen}
+          onClose={() => setIsPointsModalOpen(false)}
+        />
+      )}
       <OnboardingGuideModal
         mode={guideModalMode}
         onClose={() => setGuideModalMode("closed")}

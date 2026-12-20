@@ -65,69 +65,69 @@ const PRIORITY_STYLES: Record<TaskPriority, PriorityStyle> = {
     key: "do",
     quadrant: "Q1",
     pillIdle:
-      "border-rose-500/30 bg-rose-500/5 text-rose-300/80 hover:border-rose-400/60 hover:bg-rose-500/15",
+      "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:border-rose-400/60 hover:text-rose-300",
     pillActive:
-      "border-rose-400/80 bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/40",
+      "border-rose-400/70 bg-rose-500/15 text-rose-300",
     badge:
-      "border-rose-500/40 bg-rose-500/15 text-rose-200 hover:border-rose-400/80 hover:bg-rose-500/25",
-    cardBorder: "border-rose-500/35",
-    cardBg: "bg-rose-950/15",
+      "border-rose-500/35 bg-rose-500/10 text-rose-300 hover:border-rose-400/70",
+    cardBorder: "border-rose-500/30",
+    cardBg: "bg-[#0E0F12]",
     headerAccent: "text-rose-300",
     dot: "bg-rose-400",
-    countBadge: "border-rose-500/35 bg-rose-500/15 text-rose-200",
+    countBadge: "border-rose-500/30 bg-rose-500/10 text-rose-300",
     quickAddBtn:
-      "border-rose-500/35 bg-rose-500/10 text-rose-200 hover:border-rose-400/70 hover:bg-rose-500/20",
+      "border-[#262A33] bg-[#16181D] text-rose-300 hover:border-rose-400/60",
   },
   schedule: {
     key: "schedule",
     quadrant: "Q2",
     pillIdle:
-      "border-cyan-500/30 bg-cyan-500/5 text-cyan-300/80 hover:border-cyan-400/60 hover:bg-cyan-500/15",
+      "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:border-[#E5A93C]/60 hover:text-[#E5A93C]",
     pillActive:
-      "border-cyan-400/80 bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/40",
+      "border-[#E5A93C]/70 bg-[#E5A93C]/15 text-[#E5A93C]",
     badge:
-      "border-cyan-500/40 bg-cyan-500/15 text-cyan-200 hover:border-cyan-400/80 hover:bg-cyan-500/25",
-    cardBorder: "border-cyan-500/35",
-    cardBg: "bg-cyan-950/15",
-    headerAccent: "text-cyan-300",
-    dot: "bg-cyan-400",
-    countBadge: "border-cyan-500/35 bg-cyan-500/15 text-cyan-200",
+      "border-[#E5A93C]/35 bg-[#E5A93C]/10 text-[#E5A93C] hover:border-[#E5A93C]/70",
+    cardBorder: "border-[#E5A93C]/30",
+    cardBg: "bg-[#0E0F12]",
+    headerAccent: "text-[#E5A93C]",
+    dot: "bg-[#E5A93C]",
+    countBadge: "border-[#E5A93C]/30 bg-[#E5A93C]/10 text-[#E5A93C]",
     quickAddBtn:
-      "border-cyan-500/35 bg-cyan-500/10 text-cyan-200 hover:border-cyan-400/70 hover:bg-cyan-500/20",
+      "border-[#262A33] bg-[#16181D] text-[#E5A93C] hover:border-[#E5A93C]/60",
   },
   delegate: {
     key: "delegate",
     quadrant: "Q3",
     pillIdle:
-      "border-amber-500/30 bg-amber-500/5 text-amber-300/80 hover:border-amber-400/60 hover:bg-amber-500/15",
+      "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:border-[#4ADE80]/60 hover:text-[#4ADE80]",
     pillActive:
-      "border-amber-400/80 bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/40",
+      "border-[#4ADE80]/70 bg-[#4ADE80]/15 text-[#4ADE80]",
     badge:
-      "border-amber-500/40 bg-amber-500/15 text-amber-200 hover:border-amber-400/80 hover:bg-amber-500/25",
-    cardBorder: "border-amber-500/35",
-    cardBg: "bg-amber-950/15",
-    headerAccent: "text-amber-300",
-    dot: "bg-amber-400",
-    countBadge: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+      "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80] hover:border-[#4ADE80]/70",
+    cardBorder: "border-[#4ADE80]/30",
+    cardBg: "bg-[#0E0F12]",
+    headerAccent: "text-[#4ADE80]",
+    dot: "bg-[#4ADE80]",
+    countBadge: "border-[#4ADE80]/30 bg-[#4ADE80]/10 text-[#4ADE80]",
     quickAddBtn:
-      "border-amber-500/35 bg-amber-500/10 text-amber-200 hover:border-amber-400/70 hover:bg-amber-500/20",
+      "border-[#262A33] bg-[#16181D] text-[#4ADE80] hover:border-[#4ADE80]/60",
   },
   eliminate: {
     key: "eliminate",
     quadrant: "Q4",
     pillIdle:
-      "border-slate-600/40 bg-slate-800/40 text-slate-300/80 hover:border-slate-400/60 hover:bg-slate-700/50",
+      "border-[#262A33] bg-[#0E0F12] text-[#6B7280] hover:border-[#6B7280] hover:text-[#9CA3AF]",
     pillActive:
-      "border-slate-400/80 bg-slate-700/60 text-slate-100 ring-1 ring-slate-400/40",
+      "border-[#6B7280] bg-[#1D2028] text-[#F4F5F7]",
     badge:
-      "border-slate-600/60 bg-slate-800/70 text-slate-300 hover:border-slate-400/80 hover:bg-slate-700/70",
-    cardBorder: "border-slate-700/70",
-    cardBg: "bg-slate-900/40",
-    headerAccent: "text-slate-300",
-    dot: "bg-slate-400",
-    countBadge: "border-slate-700 bg-slate-800/80 text-slate-300",
+      "border-[#262A33] bg-[#1D2028] text-[#9CA3AF] hover:border-[#6B7280]",
+    cardBorder: "border-[#262A33]",
+    cardBg: "bg-[#0E0F12]",
+    headerAccent: "text-[#9CA3AF]",
+    dot: "bg-[#6B7280]",
+    countBadge: "border-[#262A33] bg-[#1D2028] text-[#9CA3AF]",
     quickAddBtn:
-      "border-slate-700 bg-slate-800/60 text-slate-300 hover:border-slate-500 hover:bg-slate-800",
+      "border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:border-[#6B7280]",
   },
 };
 
@@ -151,18 +151,18 @@ function getStatusBadge(
   if (status === "early") {
     return {
       label: labels.early,
-      cls: "border-sky-400/50 bg-sky-500/15 text-sky-200",
+      cls: "border-[#E5A93C]/40 bg-[#E5A93C]/10 text-[#E5A93C]",
     };
   }
   if (status === "overtime") {
     return {
       label: labels.overtime,
-      cls: "border-amber-400/50 bg-amber-500/15 text-amber-200",
+      cls: "border-rose-400/40 bg-rose-500/10 text-rose-300",
     };
   }
   return {
     label: labels.onTarget,
-    cls: "border-emerald-400/50 bg-emerald-500/15 text-emerald-200",
+    cls: "border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]",
   };
 }
 
@@ -197,24 +197,24 @@ function TaskItemRow({
 
   return (
     <div
-      className={`group flex items-start gap-2.5 rounded-xl border transition ${
+      className={`group flex items-start gap-2.5 rounded-xl border transition-colors ${
         compact ? "px-2.5 py-2" : "px-3 py-2.5"
       } ${
         task.completed
-          ? "border-emerald-500/30 bg-emerald-950/15"
+          ? "border-[#4ADE80]/25 bg-[#4ADE80]/5"
           : isLinked
-          ? "border-sky-400/60 bg-sky-500/10 shadow-[0_0_16px_-6px_rgba(56,189,248,0.45)]"
-          : "border-slate-700/70 bg-slate-900/60 hover:border-slate-600"
+          ? "border-[#E5A93C] bg-[#1D2028]"
+          : "border-[#262A33] bg-[#0E0F12] hover:border-[#6B7280]"
       }`}
     >
       <button
         type="button"
         onClick={onToggle}
         aria-label={task.title}
-        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
+        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
           task.completed
-            ? "border-emerald-400 bg-emerald-500 text-slate-950"
-            : "border-slate-500 bg-slate-950/60 text-transparent hover:border-sky-400"
+            ? "border-[#4ADE80] bg-[#4ADE80] text-[#0E0F12]"
+            : "border-[#6B7280] bg-[#16181D] text-transparent hover:border-[#E5A93C]"
         }`}
       >
         <Check className="h-3.5 w-3.5 stroke-[3]" />
@@ -224,8 +224,8 @@ function TaskItemRow({
         <button
           type="button"
           onClick={onToggle}
-          className={`w-full break-words text-start text-sm font-medium transition ${
-            task.completed ? "text-slate-400 line-through" : "text-slate-100"
+          className={`w-full break-words text-start text-sm font-medium transition-colors ${
+            task.completed ? "text-[#6B7280] line-through" : "text-[#F4F5F7]"
           }`}
         >
           {task.title}
@@ -269,8 +269,8 @@ function TaskItemRow({
             <span
               className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
                 isOvertime
-                  ? "border-amber-400/50 bg-amber-500/15 text-amber-200"
-                  : "border-slate-700/80 bg-slate-950/70 text-slate-400"
+                  ? "border-[#E5A93C]/40 bg-[#E5A93C]/10 text-[#E5A93C]"
+                  : "border-[#262A33] bg-[#16181D] text-[#9CA3AF]"
               }`}
             >
               {t.tasks.sessionCount(done, est, isOvertime)}
@@ -285,10 +285,10 @@ function TaskItemRow({
             type="button"
             onClick={onLinkToggle}
             title={isLinked ? t.tasks.linkedTitle : t.tasks.linkTitle}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition ${
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition-colors ${
               isLinked
-                ? "border-sky-400/70 bg-sky-400 text-slate-950"
-                : "border-slate-700 bg-slate-950/70 text-sky-300 hover:border-sky-400/60 hover:bg-sky-500/15"
+                ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
+                : "border-[#262A33] bg-[#16181D] text-[#E5A93C] hover:border-[#E5A93C]/70"
             }`}
           >
             <Play className="h-2.5 w-2.5 fill-current" />
@@ -300,7 +300,7 @@ function TaskItemRow({
           type="button"
           onClick={onDelete}
           aria-label={t.common.delete}
-          className="rounded-lg p-1.5 text-slate-600 transition hover:bg-rose-500/15 hover:text-rose-300"
+          className="rounded-lg p-1.5 text-[#6B7280] transition-colors hover:bg-rose-500/15 hover:text-rose-300"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
@@ -448,17 +448,17 @@ export const DailyTasks = memo(function DailyTasks({
           <div
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
               todayLog.tasksStreakDone
-                ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-300"
-                : "border-slate-700 bg-slate-800/80 text-slate-300"
+                ? "border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]"
+                : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
             }`}
           >
             <ClipboardList className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-100 sm:text-lg">
+            <h2 className="text-base font-bold text-[#F4F5F7] sm:text-lg">
               {t.tasks.title}
             </h2>
-            <p className="text-xs text-slate-400">{t.tasks.subtitle}</p>
+            <p className="text-xs text-[#9CA3AF]">{t.tasks.subtitle}</p>
           </div>
         </div>
 
@@ -467,16 +467,16 @@ export const DailyTasks = memo(function DailyTasks({
           <div
             role="group"
             aria-label={t.tasks.title}
-            className="inline-flex items-center rounded-xl border border-slate-700/80 bg-slate-950/70 p-0.5"
+            className="inline-flex items-center rounded-xl border border-[#262A33] bg-[#0E0F12] p-0.5"
           >
             <button
               type="button"
               onClick={() => setTodoView("list")}
               aria-pressed={!showArchive && todoView === "list"}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                 !showArchive && todoView === "list"
-                  ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#E5A93C] text-[#0E0F12]"
+                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
               }`}
             >
               <List className="h-3.5 w-3.5" />
@@ -486,10 +486,10 @@ export const DailyTasks = memo(function DailyTasks({
               type="button"
               onClick={() => setTodoView("matrix")}
               aria-pressed={!showArchive && todoView === "matrix"}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                 !showArchive && todoView === "matrix"
-                  ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#E5A93C] text-[#0E0F12]"
+                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
@@ -499,10 +499,10 @@ export const DailyTasks = memo(function DailyTasks({
               type="button"
               onClick={() => setShowArchive(true)}
               aria-pressed={showArchive}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                 showArchive
-                  ? "bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/50"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#E5A93C] text-[#0E0F12]"
+                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
               }`}
             >
               <Archive className="h-3.5 w-3.5" />
@@ -514,8 +514,8 @@ export const DailyTasks = memo(function DailyTasks({
             dir="ltr"
             className={`shrink-0 rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold ${
               todayLog.tasksStreakDone
-                ? "border border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
-                : "border border-slate-700 bg-slate-900 text-slate-400"
+                ? "border border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]"
+                : "border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
             }`}
           >
             {completedCount}/{totalCount}
@@ -525,46 +525,44 @@ export const DailyTasks = memo(function DailyTasks({
 
       {/* Progress & Streak Status */}
       <div className="mt-4">
-        <div className="h-1.5 overflow-hidden rounded-full bg-slate-800/90">
+        <div className="h-1.5 overflow-hidden rounded-full bg-[#262A33]">
           <div
             className={`h-full rounded-full transition-all duration-300 ${
-              todayLog.tasksStreakDone
-                ? "bg-gradient-to-r from-emerald-500 to-teal-300"
-                : "bg-gradient-to-r from-sky-500 to-emerald-400"
+              todayLog.tasksStreakDone ? "bg-[#4ADE80]" : "bg-[#E5A93C]"
             }`}
             style={{ width: `${progressPct}%` }}
           />
         </div>
         <div className="mt-2 flex items-center justify-between text-[11px]">
           {todayLog.tasksStreakDone ? (
-            <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
+            <span className="inline-flex items-center gap-1 font-semibold text-[#4ADE80]">
               <CheckCircle2 className="h-3.5 w-3.5" />
               {t.tasks.streakLocked}
             </span>
           ) : totalCount === 0 ? (
-            <span className="text-slate-500">
+            <span className="text-[#6B7280]">
               {renderTextWithLtrHashtags(t.tasks.emptyHint)}
             </span>
           ) : (
-            <span className="text-slate-400">
+            <span className="text-[#9CA3AF]">
               {t.tasks.leftForStreak(totalCount - completedCount)}
             </span>
           )}
-          <span dir="ltr" className="font-mono text-slate-500">
+          <span dir="ltr" className="font-mono text-[#6B7280]">
             {progressPct}%
           </span>
         </div>
 
         {isIfFreeOnlyDay ? (
-          <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-slate-600/45 bg-slate-800/45 px-2.5 py-1.5 text-[11px] text-slate-300">
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+          <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-[#262A33] bg-[#0E0F12] px-2.5 py-1.5 text-[11px] text-[#9CA3AF]">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
             <span>{renderTextWithLtrHashtags(t.tasks.ifFreeOnlyHint)}</span>
           </div>
         ) : (
           coreCount > 0 &&
           coreCount < 3 && (
-            <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+            <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-[#E5A93C]/35 bg-[#E5A93C]/10 px-2.5 py-1.5 text-[11px] text-[#E5A93C]">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#E5A93C]" />
               <span>
                 {renderTextWithLtrHashtags(
                   t.tasks.addMoreCoreHint(maxPossibleStars)
@@ -664,15 +662,15 @@ export const DailyTasks = memo(function DailyTasks({
           {/* Optional Carry Over Yesterday's Unfinished Tasks Banner */}
           {eligibleCarryOver.length > 0 &&
             dismissedCarryOverDate !== todayKey && (
-              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-sky-400/35 bg-sky-500/10 px-3 py-2 text-xs text-sky-100">
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#E5A93C]/35 bg-[#E5A93C]/10 px-3 py-2 text-xs text-[#E5A93C]">
                 <button
                   type="button"
                   onClick={() => {
                     carryOverYesterdayTasks();
                   }}
-                  className="inline-flex min-w-0 flex-1 items-center gap-2 text-start font-semibold text-sky-200 transition hover:text-white"
+                  className="inline-flex min-w-0 flex-1 items-center gap-2 text-start font-semibold text-[#E5A93C] transition-opacity hover:opacity-85"
                 >
-                  <History className="h-3.5 w-3.5 shrink-0 text-sky-300" />
+                  <History className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">
                     {t.tasks.carryOverBtn(eligibleCarryOver.length)}
                   </span>
@@ -682,7 +680,7 @@ export const DailyTasks = memo(function DailyTasks({
                   onClick={() => setDismissedCarryOverDate(todayKey)}
                   aria-label={t.tasks.dismissCarryOver}
                   title={t.tasks.dismissCarryOver}
-                  className="shrink-0 rounded-md p-1 text-sky-300/70 transition hover:bg-sky-500/20 hover:text-sky-100"
+                  className="shrink-0 rounded-md p-1 text-[#E5A93C]/80 transition-colors hover:bg-[#E5A93C]/15"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -698,13 +696,13 @@ export const DailyTasks = memo(function DailyTasks({
             maxLength={120}
             onChange={(e) => setInput(e.target.value)}
             placeholder={t.tasks.addPlaceholder}
-            className="min-w-0 flex-1 rounded-xl border border-slate-700/80 bg-slate-950/70 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 outline-none transition focus:border-sky-400/70 focus:ring-2 focus:ring-sky-500/20"
+            className="min-w-0 flex-1 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 py-2.5 text-sm text-[#F4F5F7] placeholder:text-[#6B7280] outline-none transition-colors focus:border-[#E5A93C]"
           />
           <button
             type="submit"
             disabled={!input.trim()}
             aria-label={t.tasks.add}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-sky-500/20 px-3.5 py-2.5 text-sm font-semibold text-sky-200 ring-1 ring-sky-400/40 transition hover:bg-sky-500/30 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] px-3.5 py-2.5 text-sm font-bold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">{t.tasks.add}</span>
@@ -741,15 +739,15 @@ export const DailyTasks = memo(function DailyTasks({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/90 bg-slate-950/50 px-3 py-1.5">
-          <span className="text-[11px] font-medium text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-1.5">
+          <span className="text-[11px] font-medium text-[#9CA3AF]">
             {t.tasks.estimatedLabel}
           </span>
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] text-sky-300">
+            <span className="font-mono text-[11px] text-[#E5A93C]">
               {t.tasks.sessionsValue(estimatedSessions, estimatedSessions * 25)}
             </span>
-            <div className="inline-flex items-center rounded-lg border border-slate-700/80 bg-slate-900 p-0.5">
+            <div className="inline-flex items-center rounded-lg border border-[#262A33] bg-[#16181D] p-0.5">
               <button
                 type="button"
                 disabled={estimatedSessions <= 1}
@@ -757,11 +755,11 @@ export const DailyTasks = memo(function DailyTasks({
                   setEstimatedSessions((n) => Math.max(1, n - 1))
                 }
                 aria-label="-"
-                className="rounded p-1 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
+                className="rounded p-1 text-[#9CA3AF] hover:bg-[#1D2028] disabled:opacity-35"
               >
                 <Minus className="h-3 w-3" />
               </button>
-              <span className="min-w-6 text-center font-mono text-xs font-bold text-slate-100">
+              <span className="min-w-6 text-center font-mono text-xs font-bold text-[#F4F5F7]">
                 {estimatedSessions}
               </span>
               <button
@@ -771,7 +769,7 @@ export const DailyTasks = memo(function DailyTasks({
                   setEstimatedSessions((n) => Math.min(20, n + 1))
                 }
                 aria-label="+"
-                className="rounded p-1 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
+                className="rounded p-1 text-[#9CA3AF] hover:bg-[#1D2028] disabled:opacity-35"
               >
                 <Plus className="h-3 w-3" />
               </button>
@@ -784,12 +782,12 @@ export const DailyTasks = memo(function DailyTasks({
       {todoView === "list" ? (
         <div className="mt-4 flex-1 space-y-2 overflow-y-auto pe-1">
           {todayTasks.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-700/80 bg-slate-950/35 px-4 py-10 text-center">
-              <ClipboardList className="h-8 w-8 text-slate-600" />
-              <p className="mt-2 text-sm font-medium text-slate-400">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] px-4 py-10 text-center">
+              <ClipboardList className="h-8 w-8 text-[#6B7280]" />
+              <p className="mt-2 text-sm font-medium text-[#9CA3AF]">
                 {t.tasks.emptyTitle}
               </p>
-              <p className="mt-1 text-xs text-slate-500">{t.tasks.emptyBody}</p>
+              <p className="mt-1 text-xs text-[#6B7280]">{t.tasks.emptyBody}</p>
             </div>
           ) : (
             todayTasks.map((task) => {
@@ -892,12 +890,12 @@ export const DailyTasks = memo(function DailyTasks({
                         maxLength={120}
                         onChange={(e) => setQuickAddInput(e.target.value)}
                         placeholder={t.tasks.addToPlaceholder(copy.label)}
-                        className="min-w-0 flex-1 rounded-lg border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400/70"
+                        className="min-w-0 flex-1 rounded-lg border border-[#262A33] bg-[#16181D] px-2.5 py-1.5 text-xs text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
                       />
                       <button
                         type="submit"
                         disabled={!quickAddInput.trim()}
-                        className="shrink-0 rounded-lg bg-sky-500/20 px-2.5 py-1.5 text-xs font-semibold text-sky-200 ring-1 ring-sky-400/40 transition hover:bg-sky-500/30 disabled:opacity-40"
+                        className="shrink-0 rounded-lg bg-[#E5A93C] px-2.5 py-1.5 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-40"
                       >
                         {t.tasks.add}
                       </button>

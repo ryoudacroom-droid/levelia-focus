@@ -47,7 +47,16 @@ import type {
   TopUpOrderRecord,
 } from "@/types/game";
 
-export function TopUpView() {
+export interface StoreDeepLinkTarget {
+  section: "treasury";
+  nonce: number;
+}
+
+export function TopUpView({
+  initialTarget,
+}: {
+  initialTarget?: StoreDeepLinkTarget | null;
+} = {}) {
   const { user, mode, openAuthModal } = useAuth();
   const { state, pushToast } = useGameStore();
   const { openInbox } = useInbox();
@@ -223,10 +232,23 @@ export function TopUpView() {
     });
   };
 
+  useEffect(() => {
+    if (!initialTarget) return;
+    const raf = window.requestAnimationFrame(() => {
+      document
+        .getElementById("store-treasury")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [initialTarget]);
+
   return (
     <div className="space-y-5 animate-float-in">
       {/* Header + Controls */}
-      <section className="rpg-panel relative overflow-hidden rounded-2xl border border-amber-400/35 p-5 sm:p-6">
+      <section
+        id="store-treasury"
+        className="rpg-panel scroll-mt-20 relative overflow-hidden rounded-2xl border border-amber-400/35 p-5 sm:p-6"
+      >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">

@@ -40,6 +40,8 @@ export interface AvatarCatalogItem {
   adminOnly?: boolean;
   /** Lock camera rotation to front-facing (yaw = 0) with no drag or auto-spin. */
   lockRotation?: boolean;
+  /** Tag anime characters so the Character Drawer can group them under the Anime tab. */
+  isAnime?: boolean;
 }
 
 export const DEFAULT_AVATAR_ID = "arcane_mage";
@@ -254,6 +256,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   {
     id: "sung_jinwoo",
     gender: "male",
+    isAnime: true,
     archetype: "guardian",
     nameEn: "Sung Jinwoo",
     nameAr: "سونغ جينوو",
@@ -276,6 +279,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   {
     id: "yamato_hybrid",
     gender: "female",
+    isAnime: true,
     archetype: "guardian",
     nameEn: "Yamato",
     nameAr: "ياماتو",
@@ -299,6 +303,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   {
     id: "kaido_hybrid",
     gender: "male",
+    isAnime: true,
     archetype: "sage",
     nameEn: "Kaido",
     nameAr: "كايدو",
@@ -397,6 +402,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   {
     id: "hinata",
     gender: "female",
+    isAnime: true,
     archetype: "guardian",
     nameEn: "Hinata",
     nameAr: "هيناتا",
@@ -411,6 +417,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   {
     id: "rem",
     gender: "female",
+    isAnime: true,
     archetype: "scholar",
     nameEn: "Rem",
     nameAr: "ريم",
@@ -425,6 +432,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   {
     id: "mikasa_ackerman",
     gender: "female",
+    isAnime: true,
     archetype: "guardian",
     nameEn: "Mikasa Ackerman",
     nameAr: "ميكاسا أكرمان",
@@ -439,6 +447,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   {
     id: "violet_evergarden",
     gender: "female",
+    isAnime: true,
     archetype: "sage",
     nameEn: "Violet Evergarden",
     nameAr: "فايوليت إيفرغاردن",
@@ -453,6 +462,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   {
     id: "yor_forger",
     gender: "female",
+    isAnime: true,
     archetype: "guardian",
     nameEn: "Yor Forger",
     nameAr: "يور فورجر",
@@ -510,6 +520,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   {
     id: "naruto_sage_mode",
     gender: "male",
+    isAnime: true,
     archetype: "sage",
     nameEn: "Naruto Sage Mode",
     nameAr: "ناروتو طور الناسك",
@@ -524,6 +535,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   {
     id: "sasuke_uchiha",
     gender: "male",
+    isAnime: true,
     archetype: "guardian",
     nameEn: "Sasuke Uchiha",
     nameAr: "ساسكي أوتشيها",
@@ -538,6 +550,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   {
     id: "madara_uchiha",
     gender: "male",
+    isAnime: true,
     archetype: "sage",
     nameEn: "Madara Uchiha",
     nameAr: "مادارا أوتشيها",
@@ -552,6 +565,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   {
     id: "luffy_gear_5",
     gender: "male",
+    isAnime: true,
     archetype: "sage",
     nameEn: "Luffy Gear 5",
     nameAr: "لوفي جير 5",

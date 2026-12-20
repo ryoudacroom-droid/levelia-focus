@@ -1,108 +1,77 @@
 "use client";
 
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   CheckCircle2,
   Clock,
-  Coins,
   Crown,
   Flame,
-  Info,
-  Megaphone,
+  Lock,
   Pause,
   Pencil,
   Play,
   Shield,
-  ShieldCheck,
   Sparkles,
   Star,
-  Trophy,
-  UserRound,
   X,
   Zap,
 } from "lucide-react";
 import { Avatar3DViewer } from "@/components/avatar/Avatar3DViewer";
-import { AvatarPickerModal, type AvatarModalTab } from "@/components/avatar/AvatarPickerModal";
-import { FocusPointsModal } from "@/components/dashboard/FocusPointsModal";
+import { CharacterDrawer } from "@/components/avatar/CharacterDrawer";
 import { AvatarFrame } from "@/components/AvatarFrame";
 import { LiveCountdown } from "@/components/LiveCountdown";
 import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
-import { getAvatarById } from "@/lib/avatars";
+import { BOOST_AURAS, getAvatarById } from "@/lib/avatars";
 import { prefetchGlbUrls } from "@/lib/glb-cache";
-import {
-  PRIORITY_HASHTAG_REGEX,
-  PRIORITY_HASHTAG_SPLIT_REGEX,
-} from "@/lib/i18n";
-import { formatTop3CountLabel, resolveCatalogItem } from "@/lib/items-catalog";
-import { getBoostAuraStyle, toRoman } from "@/lib/rarity";
+import { resolveCatalogItem } from "@/lib/items-catalog";
+import { toRoman } from "@/lib/rarity";
 import {
   DAILY_GENERAL_EXP_CAP,
   DAY_MS,
   EXP_PER_LEVEL,
-  getActiveSubscriptionTier,
   getItemCopyCount,
-  getSubscriptionDaysRemaining,
   getTodoStarStatus,
   MAX_LEVEL,
-  STUDY_STAR_EXP,
 } from "@/lib/rpg-engine";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
 
-function renderWithLtrHashtags(text: string) {
-  return text.split(PRIORITY_HASHTAG_SPLIT_REGEX).map((part, idx) =>
-    PRIORITY_HASHTAG_REGEX.test(part) ? (
-      <span key={idx} dir="ltr" className="inline-block font-mono">
-        {part}
-      </span>
-    ) : (
-      part
-    )
-  );
+interface CharacterCardProps {
+  onOpenSeasons?: (section: "exclusive" | "titles" | "frames") => void;
+  onOpenStore?: (section: "treasury") => void;
+  onOpenOwnerPanel?: () => void;
 }
 
-function StarSlotIcon({ fill }: { fill: "full" | "half" | "empty" }) {
-  if (fill === "full") {
-    return (
-      <Star className="h-4 w-4 fill-amber-300 text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
-    );
-  }
-  if (fill === "half") {
-    return (
-      <span className="relative inline-flex h-4 w-4">
-        <Star className="h-4 w-4 text-slate-600" />
-        <span className="absolute inset-0 overflow-hidden" style={{ width: "50%" }}>
-          <Star className="h-4 w-4 fill-amber-300 text-amber-300" />
-        </span>
-      </span>
-    );
-  }
-  return <Star className="h-4 w-4 text-slate-700" />;
-}
-
-export const CharacterCard = memo(function CharacterCard() {
+export const CharacterCard = memo(function CharacterCard({
+  onOpenSeasons,
+  onOpenStore,
+  onOpenOwnerPanel,
+}: CharacterCardProps) {
   const {
     state,
-    effectiveNow,
     todayLog,
     todayTasks,
     setUsername,
     toggleAvatarLowPower,
+    pushToast,
   } = useGameStore();
-  const { accountBadges } = useAuth();
+  const { mode, accountBadges } = useAuth();
   const { isAr, t } = useLanguage();
+
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState("");
-  const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
-  const [avatarModalTab, setAvatarModalTab] = useState<AvatarModalTab>("avatars");
-  const [isPointsModalOpen, setIsPointsModalOpen] = useState(false);
-  const focusPoints = Math.max(0, Math.floor(state.focusPoints ?? 0));
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
 
   const selectedAvatar = getAvatarById(state.avatar?.selectedId);
+  const activePreviewId = previewId ?? selectedAvatar.id;
+  const previewAvatar = getAvatarById(activePreviewId);
   const lowPowerMode = Boolean(state.avatar?.lowPowerMode);
+  const isOwner = mode === "authenticated" && accountBadges.role === "owner";
 
   useEffect(() => {
     prefetchGlbUrls([selectedAvatar.glbUrl], 1);
@@ -113,7 +82,6 @@ export const CharacterCard = memo(function CharacterCard() {
     () => getTodoStarStatus(todayTasks, bankedHalfStar),
     [todayTasks, bankedHalfStar]
   );
-  const rewardedStarExp = STUDY_STAR_EXP[todayLog.studyStars] ?? 0;
 
   const titleItem = resolveCatalogItem(
     state.equipped.titleId,
@@ -136,11 +104,6 @@ export const CharacterCard = memo(function CharacterCard() {
   const nameColorCount = state.equipped.nameColorId
     ? getItemCopyCount(state, state.equipped.nameColorId)
     : 1;
-  const boostAura = getBoostAuraStyle(state.general.boost);
-
-  const nowForSub = effectiveNow || state.season.startTimestamp;
-  const activeSubTier = getActiveSubscriptionTier(state, nowForSub);
-  const activeSubDays = getSubscriptionDaysRemaining(state, nowForSub);
 
   const generalPct = Math.min(100, (state.general.exp / EXP_PER_LEVEL) * 100);
   const seasonPct = Math.min(100, (state.season.exp / EXP_PER_LEVEL) * 100);
@@ -149,6 +112,16 @@ export const CharacterCard = memo(function CharacterCard() {
     (todayLog.generalExpEarned / DAILY_GENERAL_EXP_CAP) * 100
   );
   const isDailyCapped = todayLog.generalExpEarned >= DAILY_GENERAL_EXP_CAP;
+
+  const openDrawer = () => {
+    setPreviewId(selectedAvatar.id);
+    setIsDrawerOpen(true);
+  };
+
+  const closeDrawer = () => {
+    setIsDrawerOpen(false);
+    setPreviewId(null);
+  };
 
   const startEdit = () => {
     setDraftName(state.profile.username);
@@ -162,507 +135,451 @@ export const CharacterCard = memo(function CharacterCard() {
     setIsEditing(false);
   };
 
+  const handleTitleClick = () => {
+    if (!onOpenSeasons) return;
+    if (titleItem?.exclusive) {
+      onOpenSeasons("exclusive");
+    } else {
+      onOpenSeasons("titles");
+    }
+  };
+
+  const handleFrameClick = () => {
+    if (!onOpenSeasons) return;
+    if (frameItem?.exclusive) {
+      onOpenSeasons("exclusive");
+    } else {
+      onOpenSeasons("frames");
+    }
+  };
+
+  const handleAuraClick = () => {
+    if (state.general.boost <= 0) {
+      pushToast({
+        title: isAr ? "الهالات مقفلة" : "Aura Locked",
+        description: isAr
+          ? "تُفتح مع Boost الشخصية (Character Boost)"
+          : "Unlocks with Character Boost",
+        tone: "info",
+      });
+      return;
+    }
+    const meta = BOOST_AURAS.find((a) => a.tier === state.general.boost);
+    pushToast({
+      title: `Boost ${toRoman(state.general.boost)} · ${
+        meta ? (isAr ? meta.nameAr : meta.nameEn) : "Aura"
+      }`,
+      description: meta
+        ? isAr
+          ? meta.descAr
+          : meta.descEn
+        : t.avatar.auraTierLabel(state.general.boost),
+      tone: "info",
+    });
+  };
+
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
+  };
+
+  const handleStagePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isDrawerOpen) return;
+    const start = pointerDownPosRef.current;
+    pointerDownPosRef.current = null;
+    if (!start) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("button")) return;
+    const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+    if (dist < 8) {
+      openDrawer();
+    }
+  };
+
   const streaks = [
     {
       id: "pomodoro",
       label: t.character.streakPomodoro,
       current: state.streaks.pomodoro.current,
-      best: state.streaks.pomodoro.best,
       doneToday: todayLog.pomodoroStreakDone,
       Icon: Flame,
-      activeText: "text-orange-400",
-      activeBg: "border-orange-500/45 bg-orange-500/10",
-      donePill: "bg-orange-500/20 text-orange-300",
     },
     {
       id: "tasks",
       label: t.character.streakTasks,
       current: state.streaks.tasks.current,
-      best: state.streaks.tasks.best,
       doneToday: todayLog.tasksStreakDone,
       Icon: CheckCircle2,
-      activeText: "text-emerald-400",
-      activeBg: "border-emerald-500/45 bg-emerald-500/10",
-      donePill: "bg-emerald-500/20 text-emerald-300",
     },
     {
       id: "studyHub",
       label: t.character.streakStars,
       current: state.streaks.studyHub.current,
-      best: state.streaks.studyHub.best,
       doneToday: todayLog.studyStreakDone,
       Icon: Star,
-      activeText: "text-amber-300",
-      activeBg: "border-amber-500/45 bg-amber-500/10",
-      donePill: "bg-amber-500/20 text-amber-200",
     },
   ];
 
   return (
-    <section
-      className={`rpg-panel relative overflow-hidden rounded-2xl border p-5 transition-all duration-300 sm:p-6 ${boostAura.cardAuraClass}`}
-    >
-      {/* Ambient top accent strip */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/40 to-transparent" />
+    <section className="space-y-4">
+      {/* 1. Compact Profile Bar (above 3D Hero Stage) */}
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#262A33] bg-[#16181D] px-3.5 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-3">
+          {/* Smart deep-link Avatar Frame */}
+          <button
+            type="button"
+            onClick={handleFrameClick}
+            aria-label={
+              frameItem?.exclusive
+                ? "View Exclusive Pack"
+                : "Customize Avatar Frame"
+            }
+            className="shrink-0 rounded-full transition-opacity hover:opacity-85"
+          >
+            <AvatarFrame
+              item={frameItem}
+              count={frameCount}
+              size="sm"
+              boost={state.general.boost}
+              boostTitle={t.character.prestigeBoostTitle(
+                toRoman(state.general.boost)
+              )}
+            />
+          </button>
 
-      {/* Top row: Avatar + Identity + Streaks */}
-      <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex items-center gap-4">
-          {/* Avatar + Frame + Boost Aura */}
-          <AvatarFrame
-            item={frameItem}
-            count={frameCount}
-            size="md"
-            boost={state.general.boost}
-            boostTitle={t.character.prestigeBoostTitle(toRoman(state.general.boost))}
-            avatarGlowClass={boostAura.avatarGlowClass}
-          />
-
-          {/* Identity */}
+          {/* Username + Smart deep-link Title */}
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              {isEditing ? (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    commitEdit();
+            {isEditing ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  commitEdit();
+                }}
+                className="flex items-center gap-1"
+              >
+                <input
+                  autoFocus
+                  type="text"
+                  value={draftName}
+                  maxLength={24}
+                  onChange={(e) => setDraftName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setIsEditing(false);
                   }}
-                  className="flex items-center gap-1.5"
+                  className="w-36 rounded-lg border border-[#E5A93C] bg-[#0E0F12] px-2 py-0.5 text-sm font-bold text-[#F4F5F7] outline-none sm:w-44"
+                  aria-label={t.character.editUsernameAria}
+                />
+                <button
+                  type="submit"
+                  aria-label={t.character.saveUsernameAria}
+                  className="rounded-lg bg-[#E5A93C] p-1 text-[#0E0F12]"
                 >
-                  <input
-                    autoFocus
-                    type="text"
-                    value={draftName}
-                    maxLength={24}
-                    onChange={(e) => setDraftName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") setIsEditing(false);
-                    }}
-                    className="w-44 rounded-lg border border-sky-400/60 bg-slate-900 px-2.5 py-1 text-lg font-bold text-slate-100 outline-none focus:ring-2 focus:ring-sky-500/40"
-                    aria-label={t.character.editUsernameAria}
-                  />
-                  <button
-                    type="submit"
-                    aria-label={t.character.saveUsernameAria}
-                    className="rounded-lg bg-sky-500/20 p-1.5 text-sky-300 transition hover:bg-sky-500/30"
-                  >
-                    <Check className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsEditing(false)}
-                    aria-label={t.character.cancelEditAria}
-                    className="rounded-lg bg-slate-800 p-1.5 text-slate-400 transition hover:text-slate-200"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </form>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={startEdit}
-                    className="group flex items-center gap-2 text-start"
-                    title={t.character.editUsernameTitle}
-                  >
-                    <h1
-                      dir="ltr"
-                      className={`truncate text-xl font-extrabold tracking-tight sm:text-2xl ${getNameColorClass(
-                        nameColorItem,
-                        nameColorCount
-                      )}`}
-                    >
-                      {state.profile.username}
-                    </h1>
-                    <Pencil className="h-3.5 w-3.5 shrink-0 text-slate-500 opacity-70 transition group-hover:text-sky-400 group-hover:opacity-100" />
-                  </button>
-                </>
-              )}
+                  <Check className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsEditing(false)}
+                  aria-label={t.character.cancelEditAria}
+                  className="rounded-lg bg-[#1D2028] p-1 text-[#9CA3AF]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={startEdit}
+                className="group flex max-w-full items-center gap-1.5 text-start"
+                title={t.character.editUsernameTitle}
+              >
+                <h1
+                  dir="ltr"
+                  className={`truncate text-sm font-extrabold tracking-tight sm:text-base ${getNameColorClass(
+                    nameColorItem,
+                    nameColorCount
+                  )}`}
+                >
+                  {state.profile.username}
+                </h1>
+                <Pencil className="h-3 w-3 shrink-0 text-[#6B7280] opacity-70 transition-colors group-hover:text-[#E5A93C] group-hover:opacity-100" />
+              </button>
+            )}
 
-              {state.general.boost > 0 && (
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide uppercase ${boostAura.badgeClass}`}
-                >
-                  <Crown className="h-3 w-3" />
-                  {t.common.boost} {toRoman(state.general.boost)}
-                </span>
-              )}
-            </div>
-
-            <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              {titleItem && (
-                <TitleBadge item={titleItem} count={titleCount} size="md" />
-              )}
-              {accountBadges.role === "owner" && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/70 bg-rose-500/20 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200">
-                  <Crown className="h-3 w-3 text-amber-300" />
-                  {t.common.owner}
-                </span>
-              )}
-              {accountBadges.role === "admin" && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/60 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-200">
-                  <ShieldCheck className="h-3 w-3" />
-                  {t.common.admin}
-                </span>
-              )}
-              {accountBadges.isPromoter && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-fuchsia-400/60 bg-fuchsia-500/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-fuchsia-200">
-                  <Megaphone className="h-3 w-3" />
-                  {t.common.promoter}
-                </span>
-              )}
-              {accountBadges.top3Finishes > 0 && (
-                <span dir="ltr" className="inline-flex items-center gap-1 rounded-full border border-amber-400/60 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-                  <Trophy className="h-3 w-3" />
-                  Top 3 ×{formatTop3CountLabel(accountBadges.top3Finishes)}
-                </span>
-              )}
-              {accountBadges.isFirstTrial && (
-                <span className="platinum-pearl-badge inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide">
-                  {t.common.firstTrial}
-                </span>
-              )}
-              {activeSubTier !== "none" && (
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${
-                    activeSubTier === "legendary"
-                      ? "border-amber-300/70 bg-amber-500/20 text-amber-200"
-                      : activeSubTier === "premium"
-                      ? "border-purple-400/70 bg-purple-500/20 text-purple-200"
-                      : "border-sky-400/60 bg-sky-500/15 text-sky-200"
-                  }`}
-                >
-                  <Zap className="h-3 w-3" />
-                  {t.topUp.activeSubLabel(activeSubTier, activeSubDays)}
-                </span>
-              )}
-            </div>
+            {titleItem && (
+              <button
+                type="button"
+                onClick={handleTitleClick}
+                aria-label={
+                  titleItem.exclusive
+                    ? "View Exclusive Pack"
+                    : "Customize Title"
+                }
+                className="mt-0.5 inline-flex max-w-full transition-opacity hover:opacity-85"
+              >
+                <TitleBadge item={titleItem} count={titleCount} size="sm" />
+              </button>
+            )}
           </div>
         </div>
 
-        {/* 3 Independent Streak Counters */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-3 xl:w-auto">
-          {streaks.map((s) => {
-            const Icon = s.Icon;
-            return (
-              <div
-                key={s.id}
-                className={`flex flex-col items-center justify-center rounded-xl border px-2.5 py-2.5 text-center transition sm:px-4 ${
-                  s.doneToday
-                    ? s.activeBg
-                    : "border-slate-700/70 bg-slate-900/60"
-                }`}
-              >
-                <div className="flex items-center gap-1.5">
-                  <Icon
-                    className={`h-4 w-4 ${
-                      s.doneToday || s.current > 0
-                        ? s.activeText
-                        : "text-slate-500"
-                    }`}
-                  />
-                  <span className="font-mono text-lg font-bold text-slate-100 sm:text-xl">
-                    {s.current}
-                  </span>
-                </div>
-                <span className="mt-0.5 text-[11px] font-medium text-slate-400">
-                  {s.label}
-                </span>
-                <span
-                  className={`mt-1 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${
-                    s.doneToday
-                      ? s.donePill
-                      : "bg-slate-800/80 text-slate-500"
-                  }`}
-                >
-                  {s.doneToday ? t.character.done : `${t.character.bestPrefix} ${s.best}`}
-                </span>
-              </div>
-            );
-          })}
+        {/* Right: Daily Stars Pill + Owner-only Crown Button */}
+        <div className="flex shrink-0 items-center gap-2">
+          <div
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-[#262A33] bg-[#0E0F12] px-2.5 font-mono text-xs font-bold text-[#F4F5F7]"
+            aria-label={t.character.starMeterAria(starStatus.combinedStars)}
+            dir="ltr"
+          >
+            <Star className="h-3.5 w-3.5 fill-[#E5A93C] text-[#E5A93C]" />
+            <span>{starStatus.combinedStars}/5★</span>
+          </div>
+
+          {isOwner && onOpenOwnerPanel && (
+            <button
+              type="button"
+              onClick={onOpenOwnerPanel}
+              title={t.nav.ownerPanel}
+              aria-label={t.nav.ownerPanel}
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E5A93C]/40 bg-[#1D2028] text-[#E5A93C] transition-colors hover:border-[#E5A93C] hover:bg-[#E5A93C]/15"
+            >
+              <Crown className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Progress Bars Grid */}
-      <div className="mt-5 grid gap-3.5 md:grid-cols-3">
-        {/* General Level (Permanent, 1x EXP) */}
-        <div className="rounded-xl border border-slate-700/60 bg-slate-950/55 p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <Shield className="h-4 w-4 text-sky-400" />
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                {t.character.generalLevel}
-              </span>
-            </div>
-            <span dir="ltr" className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
-              1x EXP
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span dir="ltr" className="font-mono text-lg font-bold text-slate-100">
-              Lv. {state.general.level}
-              <span className="text-xs font-normal text-slate-500">
-                {" "}
-                / {MAX_LEVEL}
-              </span>
-            </span>
-            <span dir="ltr" className="font-mono text-xs text-slate-400">
-              {state.general.exp} / {EXP_PER_LEVEL} EXP
-            </span>
-          </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800/90">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-500"
-              style={{ width: `${generalPct}%` }}
-            />
-          </div>
-          <p className="mt-1.5 text-[11px] text-slate-500">
-            {t.character.generalResetHint}{" "}
-            <span dir="ltr" className="text-sky-300">Boost +1</span>
-          </p>
-        </div>
+      {/* 2. Centered 3D Hero Stage (Single persistent WebGL canvas reused for Character Drawer) */}
+      <div className="relative">
+        {/* Flow placeholder so layout doesn't jump while drawer elevates the stage */}
+        {isDrawerOpen && (
+          <div
+            className="mx-auto h-72 w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] sm:h-80"
+            aria-hidden="true"
+          />
+        )}
 
-        {/* Weekly Season Level (7-Day Cycle, 2x EXP) */}
-        <div className="rounded-xl border border-purple-500/35 bg-slate-950/55 p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <Zap className="h-4 w-4 text-purple-400" />
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                {t.character.seasonPrefix} #{state.season.number}
-              </span>
+        {/* Click-outside backdrop when drawer is open (only behind sheet/stage) */}
+        {isDrawerOpen && (
+          <div
+            className="fixed inset-0 z-40 bg-[#0E0F12]/90"
+            onClick={closeDrawer}
+            aria-hidden="true"
+          />
+        )}
+
+        <div
+          onPointerDown={handleStagePointerDown}
+          onPointerUp={handleStagePointerUp}
+          className={
+            isDrawerOpen
+              ? "fixed inset-x-0 top-0 z-50 mx-auto flex h-[44dvh] w-full max-w-2xl flex-col bg-[#0E0F12]"
+              : "relative mx-auto h-72 w-full max-w-md cursor-pointer overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D] [contain:layout_style_paint] sm:h-80"
+          }
+        >
+          {/* Drawer-mode top overlay bar */}
+          {isDrawerOpen && (
+            <div className="flex shrink-0 items-center justify-between px-4 pb-1 pt-[max(0.75rem,env(safe-area-inset-top))]">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-extrabold text-[#F4F5F7]">
+                  {isAr ? previewAvatar.nameAr : previewAvatar.nameEn}
+                </p>
+                <p className="truncate text-[11px] text-[#9CA3AF]">
+                  {isAr ? previewAvatar.roleAr : previewAvatar.roleEn}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeDrawer}
+                aria-label={t.common.close}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:bg-[#1D2028] hover:text-[#F4F5F7]"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
-            <span dir="ltr" className="rounded bg-purple-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-purple-300">
-              2x EXP
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span dir="ltr" className="font-mono text-lg font-bold text-slate-100">
-              Lv. {state.season.level}
-              <span className="text-xs font-normal text-slate-500">
-                {" "}
-                / {MAX_LEVEL}
-              </span>
-            </span>
-            <span dir="ltr" className="font-mono text-xs text-slate-400">
-              {state.season.exp} / {EXP_PER_LEVEL} EXP
-            </span>
-          </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800/90">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-purple-500 via-fuchsia-400 to-amber-300 transition-all duration-500"
-              style={{ width: `${seasonPct}%` }}
+          )}
+
+          {/* Persistent single WebGL canvas */}
+          <div className={isDrawerOpen ? "relative min-h-0 flex-1 w-full" : "h-full w-full"}>
+            <Avatar3DViewer
+              avatarId={activePreviewId}
+              boost={state.general.boost}
+              lowPowerMode={isDrawerOpen ? false : lowPowerMode}
+              paused={false}
             />
           </div>
-          <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] text-purple-300/90">
-            <Clock className="h-3 w-3 shrink-0" />
-            <span>
-              {t.character.resetIn}{" "}
+
+          {/* Inline-mode corner controls */}
+          {!isDrawerOpen && (
+            <>
+              {/* Subtle Aura pill */}
+              <button
+                type="button"
+                onClick={handleAuraClick}
+                className="absolute start-3 top-3 inline-flex items-center gap-1 rounded-full border border-[#262A33] bg-[#0E0F12]/90 px-2.5 py-1 text-[11px] font-semibold text-[#F4F5F7] transition-colors hover:border-[#E5A93C]/60"
+              >
+                <Sparkles className="h-3 w-3 text-[#E5A93C]" />
+                <span>
+                  {state.general.boost > 0
+                    ? `${t.common.boost} ${toRoman(state.general.boost)}`
+                    : isAr
+                    ? "الهالة"
+                    : "Aura"}
+                </span>
+                {state.general.boost <= 0 && (
+                  <Lock className="h-3 w-3 text-[#6B7280]" />
+                )}
+              </button>
+
+              {/* Subtle 3D Pause / Resume button */}
+              <button
+                type="button"
+                onClick={toggleAvatarLowPower}
+                aria-label={lowPowerMode ? t.avatar.resume3d : t.avatar.pause3d}
+                title={lowPowerMode ? t.avatar.resume3d : t.avatar.pause3d}
+                className="absolute end-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12]/90 text-[#9CA3AF] transition-colors hover:border-[#6B7280] hover:text-[#F4F5F7]"
+              >
+                {lowPowerMode ? (
+                  <Play className="h-3.5 w-3.5 text-[#E5A93C]" />
+                ) : (
+                  <Pause className="h-3.5 w-3.5" />
+                )}
+              </button>
+
+              {/* Bottom name + tap hint */}
+              <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between gap-2">
+                <div className="min-w-0 rounded-xl border border-[#262A33] bg-[#0E0F12]/90 px-2.5 py-1">
+                  <p className="truncate text-xs font-bold text-[#F4F5F7]">
+                    {isAr ? selectedAvatar.nameAr : selectedAvatar.nameEn}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openDrawer}
+                  className="pointer-events-auto shrink-0 rounded-full border border-[#262A33] bg-[#0E0F12]/90 px-2.5 py-1 text-[10px] font-semibold text-[#E5A93C] transition-colors hover:border-[#E5A93C]"
+                >
+                  {isAr ? "اضغط للتغيير" : "Tap to change"}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* 3. Compact Progress HUD (Single Matte Card) */}
+      <div className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4">
+        <div className="grid gap-3.5 sm:grid-cols-3">
+          {/* Daily General EXP */}
+          <div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-semibold text-[#9CA3AF]">
+                {t.character.dailyExpCap}
+              </span>
+              <span
+                dir="ltr"
+                className={`font-mono font-bold ${
+                  isDailyCapped ? "text-[#4ADE80]" : "text-[#F4F5F7]"
+                }`}
+              >
+                {todayLog.generalExpEarned}/{DAILY_GENERAL_EXP_CAP}
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#262A33]">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  isDailyCapped ? "bg-[#4ADE80]" : "bg-[#E5A93C]"
+                }`}
+                style={{ width: `${dailyPct}%` }}
+              />
+            </div>
+            <p className="mt-1 font-mono text-[10px] text-[#6B7280]" dir="ltr">
+              {todayLog.seasonExpEarned}/200 SZN
+            </p>
+          </div>
+
+          {/* General Level */}
+          <div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="inline-flex items-center gap-1 font-semibold text-[#9CA3AF]">
+                <Shield className="h-3 w-3 text-[#E5A93C]" />
+                <span dir="ltr">
+                  Lv. {state.general.level}/{MAX_LEVEL}
+                </span>
+              </span>
+              <span dir="ltr" className="font-mono font-bold text-[#F4F5F7]">
+                {state.general.exp}/{EXP_PER_LEVEL}
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#262A33]">
+              <div
+                className="h-full rounded-full bg-[#E5A93C] transition-all duration-300"
+                style={{ width: `${generalPct}%` }}
+              />
+            </div>
+            <p className="mt-1 text-[10px] text-[#6B7280]">
+              {state.general.boost > 0
+                ? `${t.common.boost} ${toRoman(state.general.boost)}`
+                : t.character.generalLevel}
+            </p>
+          </div>
+
+          {/* Weekly Season Level */}
+          <div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="inline-flex items-center gap-1 font-semibold text-[#9CA3AF]">
+                <Zap className="h-3 w-3 text-[#4ADE80]" />
+                <span dir="ltr">
+                  SZN #{state.season.number} · Lv.{state.season.level}
+                </span>
+              </span>
+              <span dir="ltr" className="font-mono font-bold text-[#F4F5F7]">
+                {state.season.exp}/{EXP_PER_LEVEL}
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#262A33]">
+              <div
+                className="h-full rounded-full bg-[#4ADE80] transition-all duration-300"
+                style={{ width: `${seasonPct}%` }}
+              />
+            </div>
+            <div className="mt-1 flex items-center gap-1 font-mono text-[10px] text-[#6B7280]">
+              <Clock className="h-2.5 w-2.5 shrink-0" />
               <LiveCountdown
                 kind="season"
                 offsetMs={state.dev.simulatedDayOffset * DAY_MS}
                 fallbackTimestamp={state.season.startTimestamp}
                 className="inline-block"
               />
-            </span>
-          </div>
-        </div>
-
-        {/* Global Daily EXP Cap */}
-        <div
-          className={`rounded-xl border p-3.5 transition ${
-            isDailyCapped
-              ? "border-amber-400/60 bg-amber-950/20"
-              : "border-slate-700/60 bg-slate-950/55"
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-              {t.character.dailyExpCap}
-            </span>
-            <span
-              className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                isDailyCapped
-                  ? "bg-amber-500/20 text-amber-200"
-                  : "bg-slate-800 text-slate-400"
-              }`}
-            >
-              {isDailyCapped ? t.character.maxed : t.character.global}
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span dir="ltr" className="font-mono text-lg font-bold text-slate-100">
-              {todayLog.generalExpEarned}
-              <span className="text-xs font-normal text-slate-500">
-                {" "}
-                / {DAILY_GENERAL_EXP_CAP}
-              </span>
-            </span>
-            <span dir="ltr" className="font-mono text-xs text-purple-300">
-              {todayLog.seasonExpEarned} / 200 SZN
-            </span>
-          </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800/90">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${
-                isDailyCapped
-                  ? "bg-gradient-to-r from-amber-400 to-orange-400"
-                  : "bg-gradient-to-r from-emerald-500 to-teal-300"
-              }`}
-              style={{ width: `${dailyPct}%` }}
-            />
-          </div>
-          <p className="mt-1.5 text-[11px] text-slate-500">
-            {isDailyCapped
-              ? t.character.capHitHint
-              : t.character.genExpLeft(DAILY_GENERAL_EXP_CAP - todayLog.generalExpEarned)}
-          </p>
-        </div>
-      </div>
-
-      {/* 3D Character Stage + Controls */}
-      <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border border-slate-800/80 bg-gradient-to-b from-slate-900/70 via-slate-950/85 to-[#060913] p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
-        <div className="flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row">
-          <div className="relative h-48 w-44 shrink-0 overflow-hidden rounded-2xl border border-slate-700/70 bg-slate-950/80 [contain:layout_style_paint] sm:h-48 sm:w-44">
-            <Avatar3DViewer
-              avatarId={selectedAvatar.id}
-              boost={state.general.boost}
-              lowPowerMode={lowPowerMode}
-              paused={isAvatarModalOpen || isPointsModalOpen}
-            />
-          </div>
-          <div className="text-center sm:text-start">
-            <p className="text-sm font-extrabold text-slate-100">
-              {isAr ? selectedAvatar.nameAr : selectedAvatar.nameEn}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-400">
-              {isAr ? selectedAvatar.roleAr : selectedAvatar.roleEn}
-            </p>
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
-              <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-sky-200">
-                <Sparkles className="h-3 w-3" />
-                {t.avatar.auraTierLabel(state.general.boost)}
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsPointsModalOpen(true)}
-                className="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-200 transition hover:bg-amber-500/25"
-              >
-                <Coins className="h-3 w-3" />
-                {focusPoints.toLocaleString()} {isAr ? "نقطة" : "pts"}
-                <Info className="h-3 w-3 opacity-75" />
-              </button>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
-          <button
-            type="button"
-            onClick={toggleAvatarLowPower}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition ${
-              lowPowerMode
-                ? "border-amber-400/50 bg-amber-500/15 text-amber-200"
-                : "border-slate-700/80 bg-slate-900/80 text-slate-300 hover:text-slate-100"
-            }`}
-          >
-            {lowPowerMode ? (
-              <Play className="h-3.5 w-3.5" />
-            ) : (
-              <Pause className="h-3.5 w-3.5" />
-            )}
-            {lowPowerMode ? t.avatar.resume3d : t.avatar.pause3d}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAvatarModalTab("auras");
-              setIsAvatarModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-purple-400/45 bg-purple-500/15 px-3 py-1.5 text-[11px] font-bold text-purple-200 transition hover:bg-purple-500/25"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {isAr ? "الهالات" : "Auras"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAvatarModalTab("avatars");
-              setIsAvatarModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/45 bg-sky-500/15 px-3.5 py-1.5 text-[11px] font-bold text-sky-200 transition hover:bg-sky-500/25"
-          >
-            <UserRound className="h-3.5 w-3.5" />
-            {t.avatar.changeBtn}
-          </button>
+        {/* Inline Streak Strip */}
+        <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[#262A33] pt-3">
+          {streaks.map(({ id, label, current, doneToday, Icon }) => (
+            <div
+              key={id}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                doneToday
+                  ? "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]"
+                  : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
+              }`}
+            >
+              <Icon className="h-3 w-3" />
+              <span className="font-mono font-bold text-[#F4F5F7]">
+                {current}
+              </span>
+              <span>{label}</span>
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* Daily To-Do 0-5★ Star Meter (Supports Half-Stars & Banking) */}
-      <div className="mt-3.5 flex flex-col gap-2.5 rounded-xl border border-amber-400/25 bg-slate-950/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          <div
-            className="flex items-center gap-1"
-            dir="ltr"
-            aria-label={t.character.starMeterAria(starStatus.combinedStars)}
-          >
-            {[1, 2, 3, 4, 5].map((idx) => {
-              const fill: "full" | "half" | "empty" =
-                starStatus.combinedStars >= idx
-                  ? "full"
-                  : starStatus.combinedStars >= idx - 0.5
-                  ? "half"
-                  : "empty";
-              return <StarSlotIcon key={idx} fill={fill} />;
-            })}
-          </div>
-          <span dir="ltr" className="font-mono text-sm font-bold text-amber-200">
-            {starStatus.combinedStars} / 5★
-          </span>
-          {(bankedHalfStar === 0.5 ||
-            starStatus.pendingCarryoverHalfStar === 0.5) && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-              {t.character.halfStarBanked}
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-[11px]">
-          <span className="font-mono text-slate-400">
-            {t.character.rewarded}{" "}
-            <strong dir="ltr" className="text-amber-300">{todayLog.studyStars}★</strong>{" "}
-            <span dir="ltr">(+{rewardedStarExp} Gen EXP)</span>
-          </span>
-          {starStatus.isIfFreeOnlyDay ? (
-            <span className="text-slate-400">
-              {renderWithLtrHashtags(t.character.hintIfFreeOnly)}
-            </span>
-          ) : starStatus.coreCount > 0 && starStatus.coreCount < 3 ? (
-            <span className="text-slate-500">
-              {renderWithLtrHashtags(
-                t.character.hintLessThan3(starStatus.maxPossibleRawStars)
-              )}
-            </span>
-          ) : starStatus.totalTasks === 0 ? (
-            <span className="text-slate-500">
-              {renderWithLtrHashtags(t.character.hintEmpty)}
-            </span>
-          ) : null}
-        </div>
-      </div>
-
-      {isAvatarModalOpen && (
-        <AvatarPickerModal
-          open={isAvatarModalOpen}
-          initialTab={avatarModalTab}
-          onClose={() => setIsAvatarModalOpen(false)}
-        />
-      )}
-      {isPointsModalOpen && (
-        <FocusPointsModal
-          open={isPointsModalOpen}
-          onClose={() => setIsPointsModalOpen(false)}
-        />
-      )}
+      {/* New Matte Character Drawer (Bottom Sheet) */}
+      <CharacterDrawer
+        open={isDrawerOpen}
+        onClose={closeDrawer}
+        previewId={activePreviewId}
+        onSelectPreview={setPreviewId}
+        onNavigateToTreasury={() => onOpenStore?.("treasury")}
+      />
     </section>
   );
 });

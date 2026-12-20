@@ -11,6 +11,7 @@ import {
   Crown,
   Flame,
   Gift,
+  History,
   Loader2,
   LogIn,
   Medal,
@@ -59,6 +60,7 @@ import { useLanguage } from "@/store/useLanguageStore";
 import type {
   LeaderboardType,
   LiveLeaderboardResponse,
+  NavView,
   UserRole,
 } from "@/types/game";
 
@@ -86,7 +88,11 @@ interface BoardRow {
   pomodoroStreak?: number;
 }
 
-export function LeaderboardView() {
+export function LeaderboardView({
+  onNavigate,
+}: {
+  onNavigate?: (view: NavView) => void;
+} = {}) {
   const { state, effectiveNow } = useGameStore();
   const { refreshInbox } = useInbox();
   const { isAr, t } = useLanguage();
@@ -444,7 +450,17 @@ export function LeaderboardView() {
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate("streak-history")}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#1D2028] px-3 py-2 text-xs font-semibold text-[#F4F5F7] transition-colors hover:border-[#E5A93C]/60 hover:text-[#E5A93C]"
+              >
+                <History className="h-3.5 w-3.5" />
+                {t.nav.streakHistoryShort}
+              </button>
+            )}
             {canUseLive && (
               <button
                 type="button"

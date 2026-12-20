@@ -1,0 +1,484 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Check, Clock, Coins, Lock, ShieldAlert, X } from "lucide-react";
+import {
+  AVATAR_CATALOG,
+  formatAvatarCooldown,
+  getAvatarById,
+  getAvatarSwitchCooldownStatus,
+  isAvatarAdminOnly,
+  isAvatarUnlocked,
+} from "@/lib/avatars";
+import { prefetchGlbUrls } from "@/lib/glb-cache";
+import { fetchStoreSettings } from "@/lib/storage";
+import { DEFAULT_STORE_PRICING, getPackagePrice } from "@/lib/topup-catalog";
+import { useAuth } from "@/store/useAuthStore";
+import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
+import type { StorePricingConfig } from "@/types/game";
+
+export type DrawerCategory = "owned" | "male" | "female" | "anime";
+
+interface CharacterDrawerProps {
+  open: boolean;
+  onClose: () => void;
+  previewId: string;
+  onSelectPreview: (id: string) => void;
+  onNavigateToTreasury: () => void;
+}
+
+export function CharacterDrawer({
+  open,
+  onClose,
+  previewId,
+  onSelectPreview,
+  onNavigateToTreasury,
+}: CharacterDrawerProps) {
+  const { accountBadges } = useAuth();
+  const {
+    state,
+    effectiveNow,
+    selectAvatar,
+    purchaseAvatarWithPoints,
+    pushToast,
+  } = useGameStore();
+  const { isAr, t } = useLanguage();
+  const av = t.avatar;
+
+  const [category, setCategory] = useState<DrawerCategory>("owned");
+  const [pricing, setPricing] =
+    useState<StorePricingConfig>(DEFAULT_STORE_PRICING);
+  const [failedThumbs, setFailedThumbs] = useState<Record<string, boolean>>({});
+
+  const isAdminOrOwner =
+    accountBadges.role === "owner" || accountBadges.role === "admin";
+  const avatarState = state.avatar;
+  const currentId = getAvatarById(avatarState?.selectedId).id;
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void fetchStoreSettings().then((res) => {
+      if (active && res.settings?.pricing_config) {
+        setPricing({
+          ...DEFAULT_STORE_PRICING,
+          ...res.settings.pricing_config,
+        });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  // Reset default tab to Owned whenever opened
+  useEffect(() => {
+    if (open) {
+      setCategory("owned");
+    }
+  }, [open]);
+
+  // Lock body scroll and close on Escape while drawer is open
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose]);
+
+  const visibleAvatars = useMemo(() => {
+    return AVATAR_CATALOG.filter((item) => {
+      if (category === "owned") {
+        return isAvatarUnlocked(avatarState, item.id, {
+          isAdminOrOwner,
+          pricing,
+        });
+      }
+      if (category === "anime") {
+        return Boolean(item.isAnime);
+      }
+      if (category === "male") {
+        return item.gender === "male" && !item.isAnime;
+      }
+      return item.gender === "female" && !item.isAnime;
+    });
+  }, [category, avatarState, isAdminOrOwner, pricing]);
+
+  // Warm the GLB cache gently for the first 4 visible avatars
+  useEffect(() => {
+    if (!open) return;
+    const urls = visibleAvatars
+      .filter((item) => item.id !== previewId && item.glbUrl)
+      .slice(0, 4)
+      .map((item) => item.glbUrl);
+    prefetchGlbUrls(urls, 2);
+  }, [open, visibleAvatars, previewId]);
+
+  if (!open) return null;
+
+  const focusPoints = Math.max(0, Math.floor(state.focusPoints ?? 0));
+
+  const getAvatarPointsCost = (item: (typeof AVATAR_CATALOG)[number]) => {
+    if (item.packageId) {
+      const live = getPackagePrice(pricing, item.packageId);
+      if (typeof live.points === "number" && live.points > 0) {
+        return Math.floor(live.points);
+      }
+    }
+    return item.defaultPointsPrice ?? 0;
+  };
+
+  const previewItem = getAvatarById(previewId);
+  const previewIsAdminOnly = isAvatarAdminOnly(previewItem, pricing);
+  const previewPointsCost = getAvatarPointsCost(previewItem);
+  const previewUnlocked = isAvatarUnlocked(avatarState, previewItem.id, {
+    isAdminOrOwner,
+    pricing,
+  });
+  const isCurrentEquipped =
+    Boolean(avatarState?.hasPickedInitial) && previewItem.id === currentId;
+  const cooldown = getAvatarSwitchCooldownStatus(
+    avatarState,
+    effectiveNow || undefined
+  );
+  const canEquip =
+    previewUnlocked &&
+    !isCurrentEquipped &&
+    (cooldown.isFirstPick || cooldown.canSwitch);
+  const canAfford =
+    previewPointsCost > 0 && focusPoints >= previewPointsCost;
+
+  const handleEquip = () => {
+    const res = selectAvatar(previewItem.id, pricing);
+    if (!res.ok) {
+      if (res.reason === "COOLDOWN" && res.remainingMs) {
+        pushToast({
+          title: av.cooldownToastTitle,
+          description: av.cooldownToastDesc(
+            formatAvatarCooldown(res.remainingMs, isAr)
+          ),
+          tone: "warning",
+        });
+      } else if (res.reason === "LOCKED") {
+        pushToast({
+          title: isAr ? "شخصية مقفلة" : "Avatar Locked",
+          description: isAr
+            ? "هذه الشخصية مخصصة للإدارة أو تحتاج لفتحها أولاً."
+            : "This avatar is Admin-only or locked.",
+          tone: "warning",
+        });
+      }
+      return;
+    }
+    pushToast({
+      title: av.switchedToastTitle,
+      description: av.switchedToastDesc(
+        isAr ? previewItem.nameAr : previewItem.nameEn
+      ),
+      tone: "level",
+    });
+    onClose();
+  };
+
+  const handleUnlock = () => {
+    if (previewIsAdminOnly || previewPointsCost <= 0) return;
+    const res = purchaseAvatarWithPoints(
+      previewItem.id,
+      previewPointsCost,
+      pricing
+    );
+    if (!res.ok) {
+      if (res.reason === "INSUFFICIENT_POINTS") {
+        onClose();
+        onNavigateToTreasury();
+        return;
+      }
+      if (res.reason === "ADMIN_ONLY") {
+        pushToast({
+          title: isAr ? "حصري للإدارة" : "Admin Exclusive",
+          description: isAr
+            ? "هذه الشخصية متاحة للإدارة فقط حالياً."
+            : "This character is currently restricted to Admins/Owners.",
+          tone: "warning",
+        });
+      }
+      return;
+    }
+    pushToast({
+      title: isAr ? "تم فتح الشخصية!" : "Avatar Unlocked!",
+      description: isAr
+        ? `تم فتح ${previewItem.nameAr} بنجاح.`
+        : `${previewItem.nameEn} is now unlocked.`,
+      tone: "level",
+    });
+  };
+
+  const tabs: Array<{ key: DrawerCategory; label: string }> = [
+    { key: "owned", label: isAr ? "المملوكة" : "Owned" },
+    { key: "male", label: isAr ? "ذكور" : "Male" },
+    { key: "female", label: isAr ? "إناث" : "Female" },
+    { key: "anime", label: isAr ? "أنمي" : "Anime" },
+  ];
+
+  return (
+    <div
+      className="fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[56dvh] w-full max-w-2xl flex-col rounded-t-2xl border-x border-t border-[#262A33] bg-[#16181D] shadow-2xl"
+      role="dialog"
+      aria-modal="true"
+      aria-label={isAr ? "تخصيص الشخصية" : "Character Drawer"}
+    >
+      {/* Grabber + Header */}
+      <div className="shrink-0 px-4 pb-2.5 pt-2">
+        <div
+          className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[#262A33]"
+          aria-hidden="true"
+        />
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="truncate text-sm font-extrabold text-[#F4F5F7]">
+              {isAr ? "تبديل الشخصية" : "Characters"}
+            </h2>
+            <p className="truncate text-[11px] text-[#6B7280]">
+              {isAr
+                ? "اضغط على أي شخصية للمعاينة الحية"
+                : "Tap any avatar to preview live above"}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#262A33] bg-[#0E0F12] px-2.5 py-1 font-mono text-[11px] font-bold text-[#F4F5F7]">
+              <Coins className="h-3 w-3 text-[#E5A93C]" />
+              <span dir="ltr">{focusPoints.toLocaleString()}</span>
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.common.close}
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] transition-colors hover:bg-[#1D2028] hover:text-[#F4F5F7]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Exact 4 Category Tabs (No All Tab) */}
+        <div
+          role="tablist"
+          aria-label="Avatar categories"
+          className="mt-3 grid grid-cols-4 gap-1 rounded-xl border border-[#262A33] bg-[#0E0F12] p-1"
+        >
+          {tabs.map((tab) => {
+            const active = category === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setCategory(tab.key)}
+                className={`rounded-lg py-1.5 text-xs font-bold transition-colors ${
+                  active
+                    ? "bg-[#E5A93C] text-[#0E0F12]"
+                    : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3-Column Scrollable Grid */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 pt-1">
+        {visibleAvatars.length === 0 ? (
+          <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] p-6 text-center text-xs text-[#6B7280]">
+            {isAr
+              ? "لا توجد شخصيات في هذا القسم حالياً"
+              : "No characters in this category yet."}
+          </div>
+        ) : (
+          <div className="grid grid-cols-3 gap-2.5">
+            {visibleAvatars.map((item) => {
+              const isEquipped =
+                Boolean(avatarState?.hasPickedInitial) &&
+                currentId === item.id;
+              const isPreviewing = previewItem.id === item.id;
+              const itemAdminOnly = isAvatarAdminOnly(item, pricing);
+              const itemUnlocked = isAvatarUnlocked(avatarState, item.id, {
+                isAdminOrOwner,
+                pricing,
+              });
+              const cost = getAvatarPointsCost(item);
+              const name = isAr ? item.nameAr : item.nameEn;
+              const thumbFailed = Boolean(failedThumbs[item.id]);
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectPreview(item.id)}
+                  className={`group flex flex-col overflow-hidden rounded-xl border bg-[#1D2028] text-start transition-colors ${
+                    isEquipped
+                      ? "border-[#E5A93C]"
+                      : isPreviewing
+                      ? "border-[#F4F5F7]/60"
+                      : "border-[#262A33] hover:border-[#6B7280]"
+                  }`}
+                >
+                  {/* Square Preview */}
+                  <div className="relative aspect-square w-full overflow-hidden bg-[#0E0F12]">
+                    {!thumbFailed ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={`/thumbnails/${item.id}.webp`}
+                        alt={name}
+                        loading="lazy"
+                        onError={() =>
+                          setFailedThumbs((prev) =>
+                            prev[item.id] ? prev : { ...prev, [item.id]: true }
+                          )
+                        }
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div
+                        className="flex h-full w-full flex-col items-center justify-center p-2"
+                        style={{
+                          background: `linear-gradient(160deg, ${item.palette.cloak}38 0%, #0E0F12 100%)`,
+                        }}
+                      >
+                        <div
+                          className="flex h-11 w-11 items-center justify-center rounded-full border"
+                          style={{
+                            backgroundColor: item.palette.cloak,
+                            borderColor: item.palette.trim,
+                          }}
+                        >
+                          <span
+                            className="h-4 w-4 rounded-full"
+                            style={{ backgroundColor: item.palette.head }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Top-right status badge */}
+                    {isEquipped ? (
+                      <span
+                        className="absolute end-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#E5A93C] text-[#0E0F12]"
+                        aria-label="Equipped"
+                      >
+                        <Check className="h-3 w-3 stroke-[3]" />
+                      </span>
+                    ) : itemAdminOnly ? (
+                      <span className="absolute end-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full border border-[#262A33] bg-[#0E0F12]/90 px-1.5 py-0.5 text-[9px] font-bold text-[#E5A93C]">
+                        <ShieldAlert className="h-2.5 w-2.5" />
+                      </span>
+                    ) : !itemUnlocked ? (
+                      <span className="absolute end-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full border border-[#262A33] bg-[#0E0F12]/90 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#9CA3AF]">
+                        <Lock className="h-2.5 w-2.5 text-[#E5A93C]" />
+                        {cost > 0 ? cost.toLocaleString() : ""}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {/* Name Footer */}
+                  <div className="px-2 py-1.5">
+                    <p
+                      className={`truncate text-[11px] font-bold ${
+                        isEquipped ? "text-[#E5A93C]" : "text-[#F4F5F7]"
+                      }`}
+                    >
+                      {name}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Sticky Bottom Action Bar */}
+      <div className="shrink-0 border-t border-[#262A33] bg-[#16181D] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+        {previewUnlocked &&
+          !isCurrentEquipped &&
+          !cooldown.isFirstPick &&
+          !cooldown.canSwitch && (
+            <p className="mb-2 flex items-center justify-center gap-1 text-[11px] font-medium text-[#E5A93C]">
+              <Clock className="h-3 w-3" />
+              {av.cooldownActive(
+                formatAvatarCooldown(cooldown.remainingMs, isAr)
+              )}
+            </p>
+          )}
+
+        {previewIsAdminOnly && !isAdminOrOwner ? (
+          <button
+            type="button"
+            disabled
+            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[#262A33] bg-[#1D2028] text-xs font-bold text-[#6B7280]"
+          >
+            <ShieldAlert className="h-4 w-4" />
+            {isAr ? "حصرية للإدارة فقط" : "Admin / Owner Only"}
+          </button>
+        ) : isCurrentEquipped ? (
+          <button
+            type="button"
+            disabled
+            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[#262A33] bg-[#1D2028] text-xs font-bold text-[#6B7280]"
+          >
+            <Check className="h-4 w-4 text-[#E5A93C]" />
+            {isAr ? "مُفعّلة حالياً" : "Equipped"}
+          </button>
+        ) : previewUnlocked ? (
+          <button
+            type="button"
+            disabled={!canEquip}
+            onClick={handleEquip}
+            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {cooldown.isFirstPick
+              ? isAr
+                ? "تجهيز (مجاني)"
+                : "Equip"
+              : isAr
+              ? "تجهيز"
+              : "Equip"}
+          </button>
+        ) : canAfford ? (
+          <button
+            type="button"
+            onClick={handleUnlock}
+            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+          >
+            <Coins className="h-3.5 w-3.5" />
+            {isAr
+              ? `فتح · ${previewPointsCost.toLocaleString()} نقطة`
+              : `Unlock · ${previewPointsCost.toLocaleString()} pts`}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onNavigateToTreasury();
+            }}
+            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[#E5A93C]/60 bg-[#1D2028] text-xs font-extrabold text-[#E5A93C] transition-colors hover:bg-[#E5A93C]/10"
+          >
+            <Coins className="h-3.5 w-3.5" />
+            {isAr ? "احصل على نقاط تركيز" : "Get Focus Points"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

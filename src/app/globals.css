@@ -1,16 +1,30 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-background: #060913;
-  --color-foreground: #f1f5f9;
+  --color-background: #0E0F12;
+  --color-surface: #16181D;
+  --color-surface-elevated: #1D2028;
+  --color-border-subtle: #262A33;
+  --color-accent-primary: #E5A93C;
+  --color-accent-positive: #4ADE80;
+  --color-foreground: #F4F5F7;
+  --color-text-secondary: #9CA3AF;
+  --color-text-muted: #6B7280;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
 :root {
   color-scheme: dark;
-  --background: #060913;
-  --foreground: #f1f5f9;
+  --background: #0E0F12;
+  --surface: #16181D;
+  --surface-elevated: #1D2028;
+  --border-subtle: #262A33;
+  --accent-primary: #E5A93C;
+  --accent-positive: #4ADE80;
+  --foreground: #F4F5F7;
+  --text-secondary: #9CA3AF;
+  --text-muted: #6B7280;
 }
 
 html[lang="ar"] {
@@ -18,14 +32,9 @@ html[lang="ar"] {
 }
 
 body {
-  background-color: #060913;
-  background-image:
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(56, 189, 248, 0.14), transparent 60%),
-    radial-gradient(ellipse 55% 40% at 95% 15%, rgba(168, 85, 247, 0.10), transparent 60%),
-    radial-gradient(ellipse 50% 45% at 5% 85%, rgba(251, 191, 36, 0.06), transparent 65%);
-  background-repeat: no-repeat;
-  background-size: 100% 100vh;
-  color: #f1f5f9;
+  background-color: #0E0F12;
+  background-image: none;
+  color: #F4F5F7;
 }
 
 .safe-modal-pad {
@@ -35,24 +44,24 @@ body {
   padding-right: max(0.75rem, env(safe-area-inset-right));
 }
 
-/* Custom subtle RPG scrollbars */
+/* Custom subtle matte scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0a0f1d;
+  background: #0E0F12;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #262A33;
   border-radius: 9999px;
-  border: 2px solid #0a0f1d;
+  border: 2px solid #0E0F12;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #353B48;
 }
 
 /* Utility shimmer & entrance animations */
@@ -91,12 +100,8 @@ body {
 }
 
 .rpg-panel {
-  background: linear-gradient(
-    180deg,
-    rgba(13, 19, 36, 0.94) 0%,
-    rgba(9, 14, 27, 0.97) 100%
-  );
-  border: 1px solid rgba(51, 65, 85, 0.72);
+  background: #16181D;
+  border: 1px solid #262A33;
 }
 
 /* Skip painting off-screen cards in long grids */

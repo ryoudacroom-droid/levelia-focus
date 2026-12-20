@@ -554,7 +554,7 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference * (1 - progress);
 
-  const ringColor = mode === "focus" ? "#38bdf8" : "#34d399";
+  const ringColor = mode === "focus" ? "#E5A93C" : "#4ADE80";
 
   return (
     <section className="rpg-panel relative flex flex-col overflow-hidden rounded-2xl p-5 sm:p-6">
@@ -564,8 +564,8 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
           <div
             className={`flex h-9 w-9 items-center justify-center rounded-xl border ${
               mode === "focus"
-                ? "border-sky-500/40 bg-sky-500/15 text-sky-300"
-                : "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                ? "border-[#E5A93C]/40 bg-[#E5A93C]/10 text-[#E5A93C]"
+                : "border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]"
             }`}
           >
             {mode === "focus" ? (
@@ -575,10 +575,10 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
             )}
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-100 sm:text-lg">
+            <h2 className="text-base font-bold text-[#F4F5F7] sm:text-lg">
               {t.pomodoro.title}
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#9CA3AF]">
               {mode === "focus"
                 ? t.pomodoro.subtitleFocus
                 : t.pomodoro.subtitleBreak}
@@ -587,14 +587,14 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex rounded-xl border border-slate-700/70 bg-slate-950/70 p-1">
+          <div className="flex rounded-xl border border-[#262A33] bg-[#0E0F12] p-1">
             <button
               type="button"
               onClick={() => switchMode("focus")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                 mode === "focus"
-                  ? "bg-sky-500/20 text-sky-200 shadow-inner"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#E5A93C] text-[#0E0F12]"
+                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
               }`}
             >
               {t.pomodoro.focusLabel(focusMinutes)}
@@ -602,10 +602,10 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
             <button
               type="button"
               onClick={() => switchMode("break")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                 mode === "break"
-                  ? "bg-emerald-500/20 text-emerald-200 shadow-inner"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#4ADE80] text-[#0E0F12]"
+                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
               }`}
             >
               {t.pomodoro.breakLabel(breakMinutes)}
@@ -616,7 +616,7 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
             onClick={() => setSoundEnabled((v) => !v)}
             title={soundEnabled ? t.pomodoro.muteChime : t.pomodoro.enableChime}
             aria-label={soundEnabled ? t.pomodoro.muteChime : t.pomodoro.enableChime}
-            className="rounded-xl border border-slate-700/70 bg-slate-950/60 p-2 text-slate-400 transition hover:border-slate-500 hover:text-slate-200"
+            className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-2 text-[#9CA3AF] transition-colors hover:bg-[#1D2028] hover:text-[#F4F5F7]"
           >
             {soundEnabled ? (
               <Volume2 className="h-4 w-4" />
@@ -628,23 +628,18 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
       </div>
 
       {/* Active Linked Task Selector */}
-      <div className="mt-4 rounded-xl border border-slate-700/60 bg-slate-950/60 p-3.5">
+      <div className="mt-4 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label
             htmlFor="pomodoro-active-task"
-            className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300"
+            className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF]"
           >
-            <Link2 className="h-3.5 w-3.5 text-sky-400" />
+            <Link2 className="h-3.5 w-3.5 text-[#E5A93C]" />
             {t.pomodoro.linkedTaskLabel}
           </label>
           {activeTask && (
             <span
-              className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${
-                (activeTask.completedSessions ?? 0) >
-                (activeTask.estimatedSessions ?? 1)
-                  ? "border-amber-400/50 bg-amber-500/15 text-amber-200"
-                  : "border-sky-400/45 bg-sky-500/15 text-sky-200"
-              }`}
+              className="rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#E5A93C]"
             >
               {t.pomodoro.sessionsBadge(
                 activeTask.completedSessions ?? 0,
@@ -659,7 +654,7 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
           id="pomodoro-active-task"
           value={activeTask?.id ?? ""}
           onChange={(e) => setActiveTaskId(e.target.value || null)}
-          className="mt-2 w-full rounded-lg border border-slate-700/80 bg-slate-900/90 px-3 py-2 text-xs font-medium text-slate-100 outline-none transition focus:border-sky-400"
+          className="mt-2 w-full rounded-lg border border-[#262A33] bg-[#16181D] px-3 py-2 text-xs font-medium text-[#F4F5F7] outline-none transition-colors focus:border-[#E5A93C]"
         >
           <option value="">{t.pomodoro.freeFocusOption}</option>
           {incompleteTasks.map((task) => {
@@ -689,8 +684,8 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
               cy="120"
               r={radius}
               fill="none"
-              stroke="rgba(30,41,59,0.85)"
-              strokeWidth="12"
+              stroke="#262A33"
+              strokeWidth="10"
             />
             <circle
               cx="120"
@@ -698,12 +693,11 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
               r={radius}
               fill="none"
               stroke={ringColor}
-              strokeWidth="12"
+              strokeWidth="10"
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={strokeDashoffset}
               style={{
-                filter: `drop-shadow(0 0 12px ${ringColor}80)`,
                 transition: "stroke-dashoffset 0.2s linear, stroke 0.3s ease",
               }}
             />
@@ -713,23 +707,23 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
             <span
               className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest ${
                 mode === "focus"
-                  ? "bg-sky-500/15 text-sky-300"
-                  : "bg-emerald-500/15 text-emerald-300"
+                  ? "bg-[#E5A93C]/15 text-[#E5A93C]"
+                  : "bg-[#4ADE80]/15 text-[#4ADE80]"
               }`}
             >
               {mode === "focus" ? t.pomodoro.deepFocus : t.pomodoro.restMode}
             </span>
             <span
               dir="ltr"
-              className="mt-2 font-mono text-5xl font-bold tracking-tight text-slate-50 sm:text-[54px]"
+              className="mt-2 font-mono text-5xl font-bold tracking-tight text-[#F4F5F7] sm:text-[54px]"
             >
               {formatTimer(remainingSeconds)}
             </span>
-            <span className="mt-1.5 text-xs text-slate-400">
+            <span className="mt-1.5 text-xs text-[#9CA3AF]">
               {mode === "break" ? (
                 t.pomodoro.breakNoExp
               ) : todayLog.pomodoroStreakDone ? (
-                <span className="inline-flex items-center gap-1 text-orange-300">
+                <span className="inline-flex items-center gap-1 text-[#4ADE80]">
                   <Flame className="h-3.5 w-3.5" />
                   {t.pomodoro.dailyStreakSecured}
                 </span>
@@ -745,10 +739,8 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
           <button
             type="button"
             onClick={handleStartPause}
-            className={`inline-flex min-w-36 items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-bold text-slate-950 transition active:scale-[0.98] ${
-              mode === "focus"
-                ? "bg-gradient-to-r from-sky-400 to-cyan-300 shadow-[0_0_24px_-4px_rgba(56,189,248,0.65)] hover:from-sky-300 hover:to-cyan-200"
-                : "bg-gradient-to-r from-emerald-400 to-teal-300 shadow-[0_0_24px_-4px_rgba(52,211,153,0.6)] hover:from-emerald-300 hover:to-teal-200"
+            className={`inline-flex min-w-36 items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 active:scale-[0.98] ${
+              mode === "focus" ? "bg-[#E5A93C]" : "bg-[#4ADE80]"
             }`}
           >
             {isRunning ? (
@@ -769,7 +761,7 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/80 px-4 py-3 text-sm font-semibold text-slate-300 transition hover:border-slate-500 hover:text-slate-100"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#1D2028] px-4 py-3 text-sm font-semibold text-[#F4F5F7] transition-colors hover:border-[#6B7280]"
           >
             <RotateCcw className="h-4 w-4" />
             {t.pomodoro.reset}
@@ -779,33 +771,33 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
 
       {/* Customizable Duration Controls (Anti-Cheat Locked Mid-Session) */}
       <div
-        className={`mb-4 rounded-xl border p-4 transition ${
+        className={`mb-4 rounded-xl border p-4 transition-colors ${
           isSessionLocked
-            ? "border-amber-500/35 bg-slate-950/45"
-            : "border-slate-700/60 bg-slate-950/60"
+            ? "border-[#E5A93C]/40 bg-[#0E0F12]"
+            : "border-[#262A33] bg-[#0E0F12]"
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#F4F5F7]">
               {mode === "focus" ? t.pomodoro.focusDuration : t.pomodoro.breakDuration}
             </span>
-            <span dir="ltr" className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+            <span dir="ltr" className="rounded bg-[#1D2028] px-1.5 py-0.5 font-mono text-[10px] text-[#9CA3AF]">
               {minMins}–{maxMins}m
             </span>
           </div>
 
           {isSessionLocked ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2 py-0.5 text-[10px] font-semibold text-[#E5A93C]">
               <Lock className="h-3 w-3" />
               {t.pomodoro.lockedMidSession}
             </span>
           ) : mode === "focus" ? (
-            <span className="font-mono text-[11px] text-sky-300">
+            <span className="font-mono text-[11px] text-[#E5A93C]">
               {t.pomodoro.previewExp(focusMinutes, previewStudyExp, previewRemainder)}
             </span>
           ) : (
-            <span className="font-mono text-[11px] text-emerald-300">
+            <span className="font-mono text-[11px] text-[#4ADE80]">
               {t.pomodoro.rechargeTimer}
             </span>
           )}
@@ -821,12 +813,12 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
                 type="button"
                 disabled={isSessionLocked}
                 onClick={() => applyDuration(mode, preset)}
-                className={`rounded-lg border px-3 py-1.5 font-mono text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`rounded-lg border px-3 py-1.5 font-mono text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                   active
                     ? mode === "focus"
-                      ? "border-sky-400/65 bg-sky-500/20 text-sky-200 shadow-[0_0_12px_-4px_rgba(56,189,248,0.55)]"
-                      : "border-emerald-400/65 bg-emerald-500/20 text-emerald-200 shadow-[0_0_12px_-4px_rgba(52,211,153,0.55)]"
-                    : "border-slate-700/80 bg-slate-900/70 text-slate-400 hover:border-slate-500 hover:text-slate-200"
+                      ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
+                      : "border-[#4ADE80] bg-[#4ADE80] text-[#0E0F12]"
+                    : "border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:border-[#6B7280] hover:text-[#F4F5F7]"
                 }`}
               >
                 {preset}m
@@ -850,18 +842,18 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
                 ? "Adjust focus duration in minutes"
                 : "Adjust break duration in minutes"
             }
-            className={`h-2 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45 ${
-              mode === "focus" ? "accent-sky-400" : "accent-emerald-400"
+            className={`h-2 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-[#262A33] disabled:cursor-not-allowed disabled:opacity-45 ${
+              mode === "focus" ? "accent-[#E5A93C]" : "accent-[#4ADE80]"
             }`}
           />
 
-          <div className="flex shrink-0 items-center rounded-lg border border-slate-700/80 bg-slate-900/90 p-0.5">
+          <div className="flex shrink-0 items-center rounded-lg border border-[#262A33] bg-[#16181D] p-0.5">
             <button
               type="button"
               disabled={isSessionLocked || currentMins <= minMins}
               onClick={() => applyDuration(mode, currentMins - 5)}
               aria-label="Decrease duration by 5 minutes"
-              className="rounded-md p-1.5 text-slate-300 transition hover:bg-slate-800 hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+              className="rounded-md p-1.5 text-[#9CA3AF] transition-colors hover:bg-[#1D2028] hover:text-[#F4F5F7] disabled:cursor-not-allowed disabled:opacity-35"
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
@@ -893,14 +885,14 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
                 }
               }}
               aria-label="Custom duration in minutes"
-              className="w-12 bg-transparent text-center font-mono text-xs font-bold text-slate-100 outline-none disabled:opacity-50"
+              className="w-12 bg-transparent text-center font-mono text-xs font-bold text-[#F4F5F7] outline-none disabled:opacity-50"
             />
             <button
               type="button"
               disabled={isSessionLocked || currentMins >= maxMins}
               onClick={() => applyDuration(mode, currentMins + 5)}
               aria-label="Increase duration by 5 minutes"
-              className="rounded-md p-1.5 text-slate-300 transition hover:bg-slate-800 hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+              className="rounded-md p-1.5 text-[#9CA3AF] transition-colors hover:bg-[#1D2028] hover:text-[#F4F5F7] disabled:cursor-not-allowed disabled:opacity-35"
             >
               <Plus className="h-3.5 w-3.5" />
             </button>
@@ -909,21 +901,21 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
       </div>
 
       {/* Banked Minutes Progress Bar */}
-      <div className="rounded-xl border border-slate-700/60 bg-slate-950/60 p-4">
+      <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#F4F5F7]">
               {t.pomodoro.bankedTitle}
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
+            <p className="mt-0.5 text-[11px] text-[#6B7280]">
               {t.pomodoro.bankedSubtitle}
             </p>
           </div>
           <div className="text-end">
-            <span className="font-mono text-sm font-bold text-sky-300">
+            <span className="font-mono text-sm font-bold text-[#E5A93C]">
               {t.pomodoro.bankedCounter(state.bankedMinutes)}
             </span>
-            <p className="font-mono text-[11px] text-slate-400">
+            <p className="font-mono text-[11px] text-[#9CA3AF]">
               {t.pomodoro.todaySummary(
                 todayLog.focusedMinutes,
                 todayLog.pomodoroSessions
@@ -937,10 +929,8 @@ export const PomodoroTimer = memo(function PomodoroTimer() {
             return (
               <div
                 key={idx}
-                className={`h-2.5 rounded-sm transition-all duration-300 ${
-                  filled
-                    ? "bg-gradient-to-t from-sky-500 to-cyan-300 shadow-[0_0_8px_rgba(56,189,248,0.65)]"
-                    : "bg-slate-800/90"
+                className={`h-2.5 rounded-sm transition-colors ${
+                  filled ? "bg-[#E5A93C]" : "bg-[#262A33]"
                 }`}
               />
             );

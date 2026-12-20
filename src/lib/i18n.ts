@@ -239,6 +239,18 @@ export interface Translations {
     star2OddsLine: string;
     star3OddsLine: string;
     antiMaxOddsNote: string;
+    loop1Toggle: string;
+    loop2Toggle: string;
+    loop2LockedMsg: string;
+    loop2CompleteLoop1First: string;
+    goToTreasuryBtn: string;
+    legendaryPassBadge: string;
+    wardrobeAndPacksTitle: string;
+    unclaimedCratesBanner: (count: number) => string;
+    dropRatesModalTitle: string;
+    exclusivePacksLabel: string;
+    openSingleShort: string;
+    openAllShort: string;
     rarities: Record<Rarity, string>;
     exclusiveBadge: string;
     exclusiveTitle: string;
@@ -747,10 +759,10 @@ export const I18N: Record<Language, Translations> = {
       dashboardShort: "Home",
       studyHub: "Study Hub",
       studyHubShort: "Study",
-      seasonCrates: "Season & Crates",
-      seasonCratesShort: "Crates",
-      topUp: "Top-Up Store",
-      topUpShort: "Top-Up",
+      seasonCrates: "Seasons",
+      seasonCratesShort: "Seasons",
+      topUp: "Store",
+      topUpShort: "Store",
       leaderboard: "Leaderboard",
       leaderboardShort: "Ranks",
       streakHistory: "Streak History",
@@ -986,6 +998,19 @@ export const I18N: Record<Language, Translations> = {
       star3OddsLine: "3★ Jackpot (100% 3★): C 30 (15%) / R 18 (15%) / E 9 (15%) / L 4 (55%)",
       antiMaxOddsNote:
         "3★ Anti-Max redistributes maxed C/R/E weight equally & cascades maxed Legendary (E9 → R18 → C30 → +40 Gen EXP). Overflow: +2 C / +3 R / +5 E / +10 L General EXP ONLY.",
+      loop1Toggle: "Loop 1 (Lv. 1–100)",
+      loop2Toggle: "Loop 2",
+      loop2LockedMsg:
+        "Unlocks after completing Loop 1 (Lv. 100) for Premium Pass (up to Lv. 50) or Legendary Pass (up to Lv. 100) subscribers.",
+      loop2CompleteLoop1First: "Complete Loop 1 (Lv. 100) to enter Loop 2.",
+      goToTreasuryBtn: "Go to The Treasury",
+      legendaryPassBadge: "Legendary Pass",
+      wardrobeAndPacksTitle: "Wardrobe & Packs",
+      unclaimedCratesBanner: (count) => `Unclaimed Crates (${count})`,
+      dropRatesModalTitle: "Crate Drop Rates",
+      exclusivePacksLabel: "Exclusive Packs",
+      openSingleShort: "Open",
+      openAllShort: "Open All",
       rarities: {
         common: "Common",
         rare: "Rare",
@@ -1702,10 +1727,10 @@ export const I18N: Record<Language, Translations> = {
       dashboardShort: "الرئيسية",
       studyHub: "مركز الدراسة",
       studyHubShort: "الدراسة",
-      seasonCrates: "الموسم والصناديق",
-      seasonCratesShort: "الصناديق",
-      topUp: "الشحن",
-      topUpShort: "الشحن",
+      seasonCrates: "المواسم والصناديق",
+      seasonCratesShort: "المواسم",
+      topUp: "المتجر",
+      topUpShort: "المتجر",
       leaderboard: "المتصدرين",
       leaderboardShort: "الترتيب",
       streakHistory: "سجل الستريك",
@@ -1941,6 +1966,19 @@ export const I18N: Record<Language, Translations> = {
       star3OddsLine: "3★ جاكبوت (100% 3★): C 30 (15%) / R 18 (15%) / E 9 (15%) / L 4 (55%)",
       antiMaxOddsNote:
         "حماية 3★ تُعيد توزيع نسب C/R/E الممتلئة بالتساوي وتُحوّل Legendary الممتلئة (E9 ← R18 ← C30 ← +40 Gen EXP). الفائض: +2 C / +3 R / +5 E / +10 L لـ General EXP فقط.",
+      loop1Toggle: "Loop 1 (Lv. 1–100)",
+      loop2Toggle: "Loop 2",
+      loop2LockedMsg:
+        "يُفتح بعد إنهاء Loop 1 (Lv. 100) لمشتركي باقة المميز (حتى Lv. 50) أو الأسطوري (حتى Lv. 100).",
+      loop2CompleteLoop1First: "أكمل Loop 1 (Lv. 100) للدخول إلى Loop 2.",
+      goToTreasuryBtn: "الذهاب إلى الخزينة",
+      legendaryPassBadge: "الباقة الأسطورية",
+      wardrobeAndPacksTitle: "الخزانة والباقات",
+      unclaimedCratesBanner: (count) => `صناديق غير مفتوحة (${count})`,
+      dropRatesModalTitle: "نسب سقوط الصناديق",
+      exclusivePacksLabel: "الباقات الحصرية",
+      openSingleShort: "فتح",
+      openAllShort: "فتح الكل",
       rarities: {
         common: "عادي",
         rare: "نادر",
