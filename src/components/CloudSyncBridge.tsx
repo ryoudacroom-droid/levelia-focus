@@ -10,7 +10,11 @@ import {
   setLocalResetNonce,
   type CloudProfileRow,
 } from "@/lib/storage";
-import { progressFingerprint, stableStringify } from "@/lib/sync-merge";
+import {
+  didRemoteContributeChanges,
+  progressFingerprint,
+  stableStringify,
+} from "@/lib/sync-merge";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
@@ -307,10 +311,6 @@ export function CloudSyncBridge() {
         // 3. Normal path: Pull -> Monotonic Merge -> Conditional Push
         const localGameBefore = stateRef.current;
         const localHubBefore = hubRef.current;
-        const beforeLocalSig = stableStringify({
-          g: localGameBefore,
-          h: localHubBefore,
-        });
         const cloudSig = stableStringify({
           g: cloud.gameState,
           h: cloud.studyHubState,
@@ -325,7 +325,18 @@ export function CloudSyncBridge() {
 
         const finalSig = stableStringify({ g: finalGame, h: finalHub });
         const finalFp = progressFingerprint(finalGame, finalHub);
-        const remoteContributed = beforeLocalSig !== finalSig;
+        const isSelfEcho =
+          lastSyncedSignatureRef.current !== null &&
+          cloudSig === lastSyncedSignatureRef.current;
+        const remoteContributed =
+          !isSelfEcho &&
+          didRemoteContributeChanges(
+            localGameBefore,
+            cloud.gameState,
+            finalGame,
+            localHubBefore,
+            finalHub
+          );
 
         if (finalSig === cloudSig) {
           knownResetNonceRef.current = badges.resetNonce;

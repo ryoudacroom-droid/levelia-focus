@@ -461,17 +461,25 @@ export function mergeGameStates(
   remote: GameState,
   now: number
 ): GameState {
-  const localKey = progressKey(local);
-  const remoteKey = progressKey(remote);
+  const localNonce = local.rollbackNonce ?? 0;
+  const remoteNonce = remote.rollbackNonce ?? 0;
+  const hasRollbackWinner = localNonce !== remoteNonce;
+
   let localWinsPrimary: boolean;
-  if (isStrictlyGreaterTuple(localKey, remoteKey)) {
-    localWinsPrimary = true;
-  } else if (isStrictlyGreaterTuple(remoteKey, localKey)) {
-    localWinsPrimary = false;
+  if (hasRollbackWinner) {
+    localWinsPrimary = localNonce > remoteNonce;
   } else {
-    localWinsPrimary =
-      stableStringify(local.focusSessions ?? []) >
-      stableStringify(remote.focusSessions ?? []);
+    const localKey = progressKey(local);
+    const remoteKey = progressKey(remote);
+    if (isStrictlyGreaterTuple(localKey, remoteKey)) {
+      localWinsPrimary = true;
+    } else if (isStrictlyGreaterTuple(remoteKey, localKey)) {
+      localWinsPrimary = false;
+    } else {
+      localWinsPrimary =
+        stableStringify(local.focusSessions ?? []) >
+        stableStringify(remote.focusSessions ?? []);
+    }
   }
   const primary = localWinsPrimary ? local : remote;
   const secondary = localWinsPrimary ? remote : local;
@@ -570,7 +578,10 @@ export function mergeGameStates(
     sessionCountByDate.set(s.date, (sessionCountByDate.get(s.date) ?? 0) + 1);
   }
 
-  // Daily history: union of date keys, monotonic max / OR, reconciled with deduped sessions
+  // Daily history: union of date keys.
+  // - Same rollbackNonce: monotonic max / OR, reconciled with deduped sessions.
+  // - Rollback winner (higher rollbackNonce): winner's task/star/EXP fields are
+  //   authoritative; Pomodoro fields still reconcile from deduplicated sessions.
   const dateKeys = new Set<string>([
     ...Object.keys(primary.dailyHistory ?? {}),
     ...Object.keys(secondary.dailyHistory ?? {}),
@@ -578,27 +589,62 @@ export function mergeGameStates(
   ]);
   const mergedDailyHistory: Record<string, DailyLog> = {};
   for (const date of Array.from(dateKeys).sort()) {
-    mergedDailyHistory[date] = mergeDailyLog(
-      date,
-      primary.dailyHistory?.[date],
-      secondary.dailyHistory?.[date],
-      primaryMinutesByDate.get(date) ?? 0,
-      primaryCountByDate.get(date) ?? 0,
-      secondaryMinutesByDate.get(date) ?? 0,
-      secondaryCountByDate.get(date) ?? 0,
-      sessionMinutesByDate.get(date) ?? 0,
-      sessionCountByDate.get(date) ?? 0
-    );
+    if (hasRollbackWinner) {
+      const winnerLog = primary.dailyHistory?.[date];
+      const loserLog = secondary.dailyHistory?.[date];
+      const authLog = winnerLog ?? loserLog ?? createEmptyDailyLog(date);
+      const legacyMinutes = Math.max(
+        0,
+        (winnerLog?.focusedMinutes ?? 0) - (primaryMinutesByDate.get(date) ?? 0),
+        (loserLog?.focusedMinutes ?? 0) - (secondaryMinutesByDate.get(date) ?? 0)
+      );
+      const legacySessions = Math.max(
+        0,
+        (winnerLog?.pomodoroSessions ?? 0) - (primaryCountByDate.get(date) ?? 0),
+        (loserLog?.pomodoroSessions ?? 0) - (secondaryCountByDate.get(date) ?? 0)
+      );
+      mergedDailyHistory[date] = {
+        ...authLog,
+        date,
+        focusedMinutes: legacyMinutes + (sessionMinutesByDate.get(date) ?? 0),
+        pomodoroSessions: legacySessions + (sessionCountByDate.get(date) ?? 0),
+        pomodoroStreakDone: Boolean(
+          winnerLog?.pomodoroStreakDone || loserLog?.pomodoroStreakDone
+        ),
+      };
+    } else {
+      mergedDailyHistory[date] = mergeDailyLog(
+        date,
+        primary.dailyHistory?.[date],
+        secondary.dailyHistory?.[date],
+        primaryMinutesByDate.get(date) ?? 0,
+        primaryCountByDate.get(date) ?? 0,
+        secondaryMinutesByDate.get(date) ?? 0,
+        secondaryCountByDate.get(date) ?? 0,
+        sessionMinutesByDate.get(date) ?? 0,
+        sessionCountByDate.get(date) ?? 0
+      );
+    }
   }
 
-  // Tasks by date: union by id minus tombstones; conflict winner by updatedAt ?? createdAt (tie -> primary)
-  const taskDateKeys = new Set<string>([
-    ...Object.keys(primary.tasksByDate ?? {}),
-    ...Object.keys(secondary.tasksByDate ?? {}),
-  ]);
+  // Tasks by date:
+  // - Rollback winner: authoritative from winner (minus tombstones) so unchecked/deleted tasks stay rolled back.
+  // - Same rollbackNonce: union by id minus tombstones; conflict winner by updatedAt ?? createdAt (tie -> primary).
+  const taskDateKeys = hasRollbackWinner
+    ? new Set<string>(Object.keys(primary.tasksByDate ?? {}))
+    : new Set<string>([
+        ...Object.keys(primary.tasksByDate ?? {}),
+        ...Object.keys(secondary.tasksByDate ?? {}),
+      ]);
   const mergedTasksByDate: Record<string, DailyTask[]> = {};
   for (const date of Array.from(taskDateKeys).sort()) {
     const pList = primary.tasksByDate?.[date] ?? [];
+    if (hasRollbackWinner) {
+      mergedTasksByDate[date] = pList.filter(
+        (task) => !(deletedTaskIds && deletedTaskIds[task.id] !== undefined)
+      );
+      continue;
+    }
     const sList = secondary.tasksByDate?.[date] ?? [];
     const chosen = new Map<string, DailyTask>();
     const order: string[] = [];
@@ -693,25 +739,30 @@ export function mergeGameStates(
     secondary.subscription
   );
 
-  // Period leaderboard totals: max when period matches, else primary's
-  const monthlyGeneralExp =
-    primary.monthlyPeriodId &&
-    primary.monthlyPeriodId === secondary.monthlyPeriodId
-      ? Math.max(primary.monthlyGeneralExp ?? 0, secondary.monthlyGeneralExp ?? 0)
-      : primary.monthlyGeneralExp;
-  const yearlyGeneralExp =
-    primary.yearlyPeriodId &&
-    primary.yearlyPeriodId === secondary.yearlyPeriodId
-      ? Math.max(primary.yearlyGeneralExp ?? 0, secondary.yearlyGeneralExp ?? 0)
-      : primary.yearlyGeneralExp;
-  const seasonLeaderboardExp =
-    primary.seasonPeriodId &&
-    primary.seasonPeriodId === secondary.seasonPeriodId
-      ? Math.max(
-          primary.seasonLeaderboardExp ?? 0,
-          secondary.seasonLeaderboardExp ?? 0
-        )
-      : primary.seasonLeaderboardExp;
+  // Period leaderboard totals:
+  // - Rollback winner: authoritative from winner so deducted EXP isn't resurrected.
+  // - Same rollbackNonce: max when period matches, else primary's.
+  const monthlyGeneralExp = hasRollbackWinner
+    ? primary.monthlyGeneralExp
+    : primary.monthlyPeriodId &&
+      primary.monthlyPeriodId === secondary.monthlyPeriodId
+    ? Math.max(primary.monthlyGeneralExp ?? 0, secondary.monthlyGeneralExp ?? 0)
+    : primary.monthlyGeneralExp;
+  const yearlyGeneralExp = hasRollbackWinner
+    ? primary.yearlyGeneralExp
+    : primary.yearlyPeriodId &&
+      primary.yearlyPeriodId === secondary.yearlyPeriodId
+    ? Math.max(primary.yearlyGeneralExp ?? 0, secondary.yearlyGeneralExp ?? 0)
+    : primary.yearlyGeneralExp;
+  const seasonLeaderboardExp = hasRollbackWinner
+    ? primary.seasonLeaderboardExp
+    : primary.seasonPeriodId &&
+      primary.seasonPeriodId === secondary.seasonPeriodId
+    ? Math.max(
+        primary.seasonLeaderboardExp ?? 0,
+        secondary.seasonLeaderboardExp ?? 0
+      )
+    : primary.seasonLeaderboardExp;
 
   const loop1MaxCrateLevelAwarded = maxOptionalNumber(
     primary.loop1MaxCrateLevelAwarded,
@@ -758,8 +809,12 @@ export function mergeGameStates(
     dev: { ...local.dev },
     streaks: {
       pomodoro: mergeStreak(local.streaks.pomodoro, remote.streaks.pomodoro),
-      tasks: mergeStreak(local.streaks.tasks, remote.streaks.tasks),
-      studyHub: mergeStreak(local.streaks.studyHub, remote.streaks.studyHub),
+      tasks: hasRollbackWinner
+        ? { ...primary.streaks.tasks }
+        : mergeStreak(local.streaks.tasks, remote.streaks.tasks),
+      studyHub: hasRollbackWinner
+        ? { ...primary.streaks.studyHub }
+        : mergeStreak(local.streaks.studyHub, remote.streaks.studyHub),
     },
     tasksByDate: mergedTasksByDate,
     dailyHistory: mergedDailyHistory,
@@ -787,6 +842,13 @@ export function mergeGameStates(
   }
   if (seasonLeaderboardExp !== undefined) {
     merged.seasonLeaderboardExp = seasonLeaderboardExp;
+  }
+
+  const hasRollbackNonce =
+    local.rollbackNonce !== undefined || remote.rollbackNonce !== undefined;
+  delete merged.rollbackNonce;
+  if (hasRollbackNonce) {
+    merged.rollbackNonce = Math.max(localNonce, remoteNonce);
   }
 
   // Delete stale optional fields before conditionally setting merged ones
@@ -996,8 +1058,56 @@ export function mergeStudyHubStates(
 }
 
 /**
+ * Returns true only when remote genuinely contributed newer/different state
+ * beyond the client's own rollback or local snapshot (prevents false
+ * "Progress synced from another device ✓" toasts after a local rollback).
+ */
+export function didRemoteContributeChanges(
+  localGameBefore: GameState,
+  remoteGame: GameState | null,
+  mergedGame: GameState,
+  localHubBefore: StudyHubState,
+  mergedHub: StudyHubState
+): boolean {
+  const hubChanged =
+    stableStringify(localHubBefore) !== stableStringify(mergedHub);
+  if (hubChanged) return true;
+
+  const localNonce = localGameBefore.rollbackNonce ?? 0;
+  const remoteNonce = remoteGame?.rollbackNonce ?? 0;
+  if (localNonce > remoteNonce) {
+    // Only report remote contribution if remote actually added a new session
+    // (or increased crates/inventory/pomodoro streak), never for metadata echoes.
+    const localSessionIds = new Set(
+      (localGameBefore.focusSessions ?? []).map((s) => s.id)
+    );
+    const addedSession = (mergedGame.focusSessions ?? []).some(
+      (s) => !localSessionIds.has(s.id)
+    );
+    if (addedSession) return true;
+    const localCrateIds = new Set(
+      localGameBefore.unopenedCrates.map((c) => c.id)
+    );
+    if (mergedGame.unopenedCrates.some((c) => !localCrateIds.has(c.id))) {
+      return true;
+    }
+    return false;
+  }
+
+  const stripMeta = (g: GameState) => {
+    const copy: Partial<GameState> = { ...g };
+    delete copy.lastModifiedAt;
+    return copy;
+  };
+  return (
+    stableStringify(stripMeta(localGameBefore)) !==
+    stableStringify(stripMeta(mergedGame))
+  );
+}
+
+/**
  * High-value progress fingerprint used to trigger immediate (non-debounced) sync
- * on Pomodoro completion, EXP/level/crate changes, and MCQ/study progress.
+ * on Pomodoro completion, EXP/level/crate changes, rollbacks, and MCQ/study progress.
  */
 export function progressFingerprint(
   game: GameState,
@@ -1020,6 +1130,7 @@ export function progressFingerprint(
     }
   }
   return stableStringify({
+    rollbackNonce: game.rollbackNonce ?? 0,
     allTimeExp: game.general.allTimeExp ?? 0,
     boost: game.general.boost ?? 0,
     seasonTotalExp: game.season.totalExp ?? 0,

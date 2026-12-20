@@ -45,6 +45,7 @@ execSync(tscCmd, { cwd: rootDir, stdio: "inherit" });
 
 const {
   appendFocusSession,
+  didRemoteContributeChanges,
   mergeGameStates,
   mergeStudyHubStates,
   stableStringify,
@@ -629,6 +630,93 @@ const todayKey = formatDateKey(t0);
   console.log(
     `Scenario 9 passed: reversible tasks lifecycle verified (0->1->0->1->0★, Lv.${genLevelWhenDone}/${seaLevelWhenDone} rolled back to Lv.1, 0 duplicate crates)`
   );
+}
+
+// Scenario 10: Intentional task rollback beats stale higher-EXP remote via rollbackNonce
+{
+  const baseGame = createInitialGameState(t0);
+  const baseHub = createInitialHub(t0);
+  const cloud = { game: clone(baseGame), hub: clone(baseHub), updatedAt: new Date(t0).toISOString() };
+  const deviceA = { game: clone(baseGame), hub: clone(baseHub) };
+  const deviceB = { game: clone(baseGame), hub: clone(baseHub) };
+
+  // 1. Device A adds & completes a task (Lv. 3, 1★, streak 1, rollbackNonce: 0) and syncs to cloud + Device B
+  const t1 = t0 + 1000;
+  deviceA.game = stampGameChange(
+    deviceA.game,
+    {
+      ...deviceA.game,
+      tasksByDate: {
+        [todayKey]: [{ id: "rb-task-1", title: "Daily task", completed: true, createdAt: t1, priority: "do" }],
+      },
+    },
+    t1
+  );
+  deviceA.game = checkAndLockDailyTasksStreak(deviceA.game, t1).state;
+  deviceA.game = syncTodoStarsForToday(deviceA.game, t1, { allowAward: true }).state;
+  deviceA.game = stampGameChange(baseGame, deviceA.game, t1);
+  assert.equal(deviceA.game.rollbackNonce ?? 0, 0);
+  assert.equal(deviceA.game.general.level, 3);
+  assert.equal(deviceA.game.dailyHistory[todayKey].studyStars, 1);
+  assert.equal(deviceA.game.streaks.tasks.current, 1);
+  const hwGen = deviceA.game.general.highestRewardedGeneralLevel;
+  const hwSea = deviceA.game.season.highestRewardedSeasonLevel;
+  const hwLoop1 = deviceA.game.loop1MaxCrateLevelAwarded;
+
+  syncDevice(deviceA, cloud, t1);
+  syncDevice(deviceB, cloud, t1);
+  assert.equal(deviceB.game.general.level, 3);
+
+  // 2. Device A unchecks the task locally (Lv. 1, 0★, streak 0, rollbackNonce: 1)
+  const t2 = t1 + 2000;
+  const unchecked = {
+    ...deviceA.game,
+    tasksByDate: {
+      [todayKey]: deviceA.game.tasksByDate[todayKey].map((t) => ({ ...t, completed: false })),
+    },
+  };
+  const rolledBack = syncTodoStarsForToday(unchecked, t2, { allowAward: false }).state;
+  deviceA.game = stampGameChange(deviceA.game, rolledBack, t2);
+  assert.equal(deviceA.game.rollbackNonce, 1);
+  assert.equal(deviceA.game.general.level, 1);
+  assert.equal(deviceA.game.general.allTimeExp, 0);
+  assert.equal(deviceA.game.dailyHistory[todayKey].studyStars, 0);
+  assert.equal(deviceA.game.streaks.tasks.current, 0);
+
+  // 3. Device A syncs against stale higher-EXP remote (rollbackNonce: 0)
+  const localBefore = clone(deviceA.game);
+  const staleRemote = clone(cloud.game);
+  const resA = syncDevice(deviceA, cloud, t2);
+  assert.equal(resA.pushed, true, "Rollback must push immediately to cloud");
+  assert.equal(deviceA.game.rollbackNonce, 1);
+  assert.equal(deviceA.game.general.level, 1, "Rollback must NOT be reverted by stale remote");
+  assert.equal(deviceA.game.general.allTimeExp, 0);
+  assert.equal(deviceA.game.dailyHistory[todayKey].studyStars, 0);
+  assert.equal(deviceA.game.streaks.tasks.current, 0);
+  assert.equal(deviceA.game.tasksByDate[todayKey][0].completed, false);
+  assert.equal(deviceA.game.general.highestRewardedGeneralLevel, hwGen);
+  assert.equal(deviceA.game.season.highestRewardedSeasonLevel, hwSea);
+  assert.equal(deviceA.game.loop1MaxCrateLevelAwarded, hwLoop1);
+  assert.equal(cloud.game.rollbackNonce, 1);
+  assert.equal(cloud.game.general.level, 1);
+  assert.equal(
+    didRemoteContributeChanges(localBefore, staleRemote, deviceA.game, deviceA.hub, deviceA.hub),
+    false,
+    "Must NOT show 'Progress synced from another device' toast when local rollback wins"
+  );
+
+  // 4. Stale Device B (rollbackNonce: 0, Lv. 3) syncs with updated cloud (rollbackNonce: 1, Lv. 1)
+  const resB = syncDevice(deviceB, cloud, t2 + 1000);
+  assert.equal(resB.pushed, false, "Stale Device B must NOT overwrite cloud rollback");
+  assert.equal(deviceB.game.rollbackNonce, 1);
+  assert.equal(deviceB.game.general.level, 1);
+  assert.equal(deviceB.game.general.allTimeExp, 0);
+  assert.equal(deviceB.game.dailyHistory[todayKey].studyStars, 0);
+  assert.equal(deviceB.game.streaks.tasks.current, 0);
+  assert.equal(deviceB.game.tasksByDate[todayKey][0].completed, false);
+  assert.equal(deviceB.game.general.highestRewardedGeneralLevel, hwGen);
+
+  console.log("Scenario 10 passed: intentional rollback (rollbackNonce 0->1) persisted, beat stale remote, suppressed false toast, and propagated to Device B");
 }
 
 console.log("ALL SYNC SIMULATIONS PASSED");

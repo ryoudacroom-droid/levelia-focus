@@ -209,6 +209,7 @@ export interface GameState {
   dev: {
     simulatedDayOffset: number;
   };
+  rollbackNonce?: number;
   lastModifiedAt?: number;
   deletedTaskIds?: Record<string, number>;
   consumedCrateIds?: Record<string, number>;

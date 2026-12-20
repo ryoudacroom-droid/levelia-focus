@@ -1191,6 +1191,7 @@ export function createInitialGameState(now: number = Date.now()): GameState {
     dev: {
       simulatedDayOffset: 0,
     },
+    rollbackNonce: 0,
   };
 }
 
@@ -2225,6 +2226,7 @@ export function syncTodoStarsForToday(
 
     workingState = {
       ...workingState,
+      rollbackNonce: (workingState.rollbackNonce ?? 0) + 1,
       streaks: nextStreaks,
       dailyHistory: {
         ...workingState.dailyHistory,
