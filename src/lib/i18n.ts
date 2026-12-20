@@ -251,6 +251,27 @@ export interface Translations {
     exclusivePacksLabel: string;
     openSingleShort: string;
     openAllShort: string;
+    seasonPassHeading: string;
+    redeemCodeShort: string;
+    openCratesCount: (count: number) => string;
+    nextMilestoneLabel: string;
+    nextRewardLabel: string;
+    levelsLeft: (n: number) => string;
+    myLevelBtn: string;
+    stateReady: string;
+    stateClaimed: string;
+    stateLocked: string;
+    jackpotLabel: string;
+    seasonCompleteLabel: string;
+    unlockedFraction: (owned: number, total: number) => string;
+    resetsInLabel: string;
+    evolutionGuideTitle: string;
+    evolutionGuideSubtitle: string;
+    evolutionPreviewNote: string;
+    evolutionExceptionsTitle: string;
+    evolutionExceptionsBody: string;
+    previewingTierBadge: (roman: string) => string;
+    liveProfilePreviewAria: string;
     rarities: Record<Rarity, string>;
     exclusiveBadge: string;
     exclusiveTitle: string;
@@ -1011,6 +1032,30 @@ export const I18N: Record<Language, Translations> = {
       exclusivePacksLabel: "Exclusive Packs",
       openSingleShort: "Open",
       openAllShort: "Open All",
+      seasonPassHeading: "Season Pass",
+      redeemCodeShort: "Redeem Code",
+      openCratesCount: (count) => `Open Crates (${count})`,
+      nextMilestoneLabel: "Next Milestone",
+      nextRewardLabel: "Next Reward",
+      levelsLeft: (n) => `${n} ${n === 1 ? "level" : "levels"} left`,
+      myLevelBtn: "My Level",
+      stateReady: "Ready",
+      stateClaimed: "Claimed",
+      stateLocked: "Locked",
+      jackpotLabel: "Jackpot",
+      seasonCompleteLabel: "Track Complete",
+      unlockedFraction: (owned, total) => `${owned} / ${total} Unlocked`,
+      resetsInLabel: "Resets in",
+      evolutionGuideTitle: "Evolution Guide",
+      evolutionGuideSubtitle:
+        "Duplicate copies evolve crate cosmetics from Tier I to Tier V.",
+      evolutionPreviewNote:
+        "Tapping locked tiers previews their visual style without unlocking or equipping them.",
+      evolutionExceptionsTitle: "Exceptions & Overflow",
+      evolutionExceptionsBody:
+        "Top 3 Exclusive cosmetics evolve via Leaderboard Top 3 finishes (1–9, 10–24, 25–50, 51–100, 100+). Other Exclusive Packs are single-tier. Copies past 100/100 convert to General EXP (+2 Common, +3 Rare, +5 Epic, +10 Legendary).",
+      previewingTierBadge: (roman) => `Previewing Tier ${roman}`,
+      liveProfilePreviewAria: "Live Profile Preview",
       rarities: {
         common: "Common",
         rare: "Rare",
@@ -1979,6 +2024,30 @@ export const I18N: Record<Language, Translations> = {
       exclusivePacksLabel: "الباقات الحصرية",
       openSingleShort: "فتح",
       openAllShort: "فتح الكل",
+      seasonPassHeading: "تذكرة الموسم",
+      redeemCodeShort: "استبدال كود",
+      openCratesCount: (count) => `فتح الصناديق (${count})`,
+      nextMilestoneLabel: "المحطة القادمة",
+      nextRewardLabel: "المكافأة القادمة",
+      levelsLeft: (n) => `متبقي ${n} ${n === 1 ? "مستوى" : "مستويات"}`,
+      myLevelBtn: "مستواي",
+      stateReady: "جاهز",
+      stateClaimed: "تم الاستلام",
+      stateLocked: "مقفل",
+      jackpotLabel: "جاكبوت",
+      seasonCompleteLabel: "اكتمل المسار",
+      unlockedFraction: (owned, total) => `${owned} / ${total} مفتوح`,
+      resetsInLabel: "يتجدد خلال",
+      evolutionGuideTitle: "دليل التطور",
+      evolutionGuideSubtitle:
+        "النسخ المكررة تطوّر مقتنيات الصناديق من المستوى I إلى المستوى V.",
+      evolutionPreviewNote:
+        "الضغط على المستويات المقفلة يعرض معاينة بصرية فقط دون فتحها أو تجهيزها.",
+      evolutionExceptionsTitle: "الاستثناءات والفائض",
+      evolutionExceptionsBody:
+        "مقتنيات Top 3 الحصرية تتطور بعدد مرات الدخول ضمن Top 3 (1–9، 10–24، 25–50، 51–100، +100). باقي الباقات الحصرية بمستوى واحد. النسخ بعد 100/100 تتحول إلى General EXP (+2 عادي، +3 نادر، +5 ملحمي، +10 أسطوري).",
+      previewingTierBadge: (roman) => `معاينة المستوى ${roman}`,
+      liveProfilePreviewAria: "معاينة الملف الحي",
       rarities: {
         common: "عادي",
         rare: "نادر",

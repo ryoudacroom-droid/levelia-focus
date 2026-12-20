@@ -1,10 +1,11 @@
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Award,
   Check,
+  ChevronRight,
   Clock,
   Crown,
   Eye,
@@ -31,6 +32,7 @@ import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
 import { CosmeticPreviewModal } from "@/components/views/CosmeticPreviewModal";
 import { CrateRevealModal } from "@/components/views/CrateRevealModal";
+import { SeasonPassTrack } from "@/components/views/SeasonPassTrack";
 import {
   EXCLUSIVE_TRIOS,
   formatTop3CountLabel,
@@ -40,7 +42,7 @@ import {
   isExclusiveGroupUnlocked,
   resolveCatalogItem,
 } from "@/lib/items-catalog";
-import { RARITY_CONFIG, toRoman } from "@/lib/rarity";
+import { RARITY_CONFIG } from "@/lib/rarity";
 import {
   DAY_MS,
   EXP_PER_LEVEL,
@@ -48,9 +50,9 @@ import {
   getCosmeticEvolutionProgress,
   getItemCopyCount,
   getSeasonTrackInfo,
-  getSubscriptionDaysRemaining,
   MAX_ITEM_STACK,
   MAX_LEVEL,
+  SEASON_EXP_MULTIPLIER,
 } from "@/lib/rpg-engine";
 import { fetchFirstTrialOpen } from "@/lib/storage";
 import { useAuth } from "@/store/useAuthStore";
@@ -59,19 +61,22 @@ import { useInbox } from "@/store/useInboxStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import type {
   CatalogItem,
+  Crate,
   CrateDropResult,
+  EvolutionTier,
   ExclusiveGroup,
   ItemSlot,
   NavView,
 } from "@/types/game";
 
-const MILESTONE_TRACK = [
-  { level: 1, tier: 1 as const, badge: "1★" },
-  { level: 25, tier: 2 as const, badge: "2★" },
-  { level: 50, tier: 2 as const, badge: "2★" },
-  { level: 75, tier: 2 as const, badge: "2★" },
-  { level: 100, tier: 3 as const, badge: "3★" },
-];
+const EVO_TIERS: EvolutionTier[] = [1, 2, 3, 4, 5];
+const EVO_ROMAN: Record<EvolutionTier, string> = {
+  1: "I",
+  2: "II",
+  3: "III",
+  4: "IV",
+  5: "V",
+};
 
 const TOP3_PREVIEW_TIERS: Array<{
   tier: 1 | 2 | 3 | 4 | 5;
@@ -132,13 +137,14 @@ function saveSeenMap(map: LockerSeenMap) {
 
 interface LockerItemCardProps {
   item: CatalogItem;
+  username: string;
   owned: boolean;
   copyCount: number;
   equipped: boolean;
   rarityLabel: string;
-  tierLabel: string;
   copiesCounterText: string;
-  inspectBtnLabel: string;
+  previewingTierLabel: (roman: string) => string;
+  livePreviewAria: string;
   equippedLabel: string;
   equipLabel: string;
   onInspect: (id: string) => void;
@@ -147,13 +153,14 @@ interface LockerItemCardProps {
 
 const LockerItemCard = memo(function LockerItemCard({
   item,
+  username,
   owned,
   copyCount,
   equipped,
   rarityLabel,
-  tierLabel,
   copiesCounterText,
-  inspectBtnLabel,
+  previewingTierLabel,
+  livePreviewAria,
   equippedLabel,
   equipLabel,
   onInspect,
@@ -161,18 +168,20 @@ const LockerItemCard = memo(function LockerItemCard({
 }: LockerItemCardProps) {
   const rarityMeta = RARITY_CONFIG[item.rarity];
   const evo = getCosmeticEvolutionProgress(copyCount);
+  const actualTier: EvolutionTier = owned ? evo.tier : 1;
+  const [previewTier, setPreviewTier] = useState<EvolutionTier>(actualTier);
+  const isPreviewingHigher = !owned || previewTier > actualTier;
 
   return (
     <div
-      className={`flex flex-col justify-between rounded-xl border p-3.5 transition-colors ${
+      className={`flex flex-col justify-between rounded-xl border p-3 transition-colors sm:p-3.5 ${
         equipped
           ? "border-[#E5A93C] bg-[#1D2028]"
-          : owned
-          ? "border-[#262A33] bg-[#0E0F12] hover:border-[#6B7280]"
-          : "border-[#262A33]/70 bg-[#0E0F12]/60 opacity-75"
+          : "border-[#262A33] bg-[#0E0F12] hover:border-[#3E4452]"
       }`}
     >
       <div>
+        {/* Header: Name + Rarity + single Live Profile Preview eye icon + status */}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p
@@ -181,96 +190,136 @@ const LockerItemCard = memo(function LockerItemCard({
             >
               {item.name}
             </p>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              <span
-                className={`rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${rarityMeta.borderClass} ${rarityMeta.textClass}`}
-              >
-                {rarityLabel}
-              </span>
-              {owned && (
-                <span className="font-mono text-[9px] text-[#9CA3AF]">
-                  {tierLabel} · {copiesCounterText}
-                </span>
-              )}
-            </div>
-          </div>
-          {!owned && (
-            <Lock className="h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
-          )}
-          {equipped && (
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E5A93C] text-[#0E0F12]">
-              <Check className="h-3 w-3 stroke-[3]" />
+            <span
+              className={`mt-1 inline-flex rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${rarityMeta.borderClass} ${rarityMeta.textClass}`}
+            >
+              {rarityLabel}
             </span>
-          )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onInspect(item.id)}
+              aria-label={`${livePreviewAria} — ${item.name}`}
+              title={livePreviewAria}
+              className="flex h-6 w-6 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+            >
+              <Eye className="h-3 w-3" />
+            </button>
+            {equipped ? (
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#4ADE80]/20 text-[#4ADE80]">
+                <Check className="h-3 w-3 stroke-[3]" />
+              </span>
+            ) : !owned ? (
+              <span className="flex h-5 w-5 items-center justify-center text-[#6B7280]">
+                <Lock className="h-3 w-3" />
+              </span>
+            ) : null}
+          </div>
         </div>
 
-        {/* Visual Preview */}
-        <div className="mt-3 flex min-h-12 items-center justify-center rounded-lg border border-[#262A33] bg-[#16181D] px-3 py-2">
+        {/* Centerpiece Authentic Cosmetic Preview (only selected tier rendered) */}
+        <div className="mt-2.5 flex min-h-[76px] items-center justify-center rounded-xl border border-[#262A33] bg-[#16181D] px-3 py-3">
           {item.slot === "title" && (
-            <TitleBadge item={item} count={Math.max(1, copyCount)} size="sm" />
+            <TitleBadge
+              item={item}
+              count={Math.max(1, copyCount)}
+              tierOverride={previewTier}
+              size="md"
+            />
           )}
           {item.slot === "frame" && (
             <AvatarFrame
               item={item}
               count={Math.max(1, copyCount)}
-              size="sm"
+              tierOverride={previewTier}
+              size="md"
             />
           )}
           {item.slot === "nameColor" && (
             <span
               dir="ltr"
-              className={`text-sm font-extrabold ${getNameColorClass(
+              className={`max-w-full truncate text-base font-extrabold ${getNameColorClass(
                 item,
-                Math.max(1, copyCount)
+                Math.max(1, copyCount),
+                previewTier
               )}`}
             >
-              {item.name}
+              {username}
             </span>
           )}
         </div>
 
-        {/* Evolution progress bar for owned items */}
-        {owned && (
-          <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-[#262A33]">
-            <div
-              className="h-full rounded-full bg-[#E5A93C]"
-              style={{ width: `${evo.progressPct}%` }}
-            />
-          </div>
-        )}
+        {/* Inline Evolution Tier Selector [ I ] [ II ] [ III ] [ IV ] [ V ] */}
+        <div
+          role="group"
+          aria-label={`Evolution tiers for ${item.name}`}
+          className="mt-2.5 grid grid-cols-5 gap-1"
+          dir="ltr"
+        >
+          {EVO_TIERS.map((tier) => {
+            const selected = previewTier === tier;
+            const achieved = owned && tier <= actualTier;
+            return (
+              <button
+                key={tier}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setPreviewTier(tier)}
+                className={`inline-flex h-7 items-center justify-center gap-0.5 rounded-lg border font-mono text-[10px] font-bold transition-colors ${
+                  selected
+                    ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
+                    : achieved
+                    ? "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80] hover:border-[#4ADE80]/60"
+                    : "border-[#262A33] bg-[#16181D] text-[#6B7280] hover:border-[#6B7280] hover:text-[#F4F5F7]"
+                }`}
+              >
+                {!achieved && !selected && (
+                  <Lock className="h-2 w-2 shrink-0 opacity-70" />
+                )}
+                <span>{EVO_ROMAN[tier]}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Actions */}
-      <div className="mt-3 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => onInspect(item.id)}
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:border-[#6B7280] hover:text-[#F4F5F7]"
-          aria-label={`${inspectBtnLabel} — ${item.name}`}
-          title={inspectBtnLabel}
-        >
-          <Eye className="h-3.5 w-3.5" />
-        </button>
-        {owned ? (
+      {/* Compact Progression & Equipment Footer */}
+      <div className="mt-2.5 space-y-2">
+        <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+          <span
+            className={
+              isPreviewingHigher ? "text-[#E5A93C]" : "text-[#9CA3AF]"
+            }
+          >
+            {isPreviewingHigher
+              ? previewingTierLabel(EVO_ROMAN[previewTier])
+              : `Tier ${EVO_ROMAN[actualTier]}`}
+          </span>
+          <span dir="ltr" className="text-[#6B7280]">
+            {owned ? copiesCounterText : `0 / ${MAX_ITEM_STACK}`}
+          </span>
+        </div>
+
+        <div className="h-1 overflow-hidden rounded-full bg-[#262A33]">
+          <div
+            className="h-full rounded-full bg-[#E5A93C]"
+            style={{ width: `${owned ? evo.progressPct : 0}%` }}
+          />
+        </div>
+
+        {owned && (
           <button
             type="button"
             onClick={() => onToggleEquip(item.id, item.slot, equipped)}
-            className={`flex h-8 flex-1 items-center justify-center rounded-lg text-[11px] font-bold transition-colors ${
+            className={`flex h-8 w-full items-center justify-center rounded-lg text-[11px] font-bold transition-colors ${
               equipped
                 ? "border border-[#4ADE80]/40 bg-[#4ADE80]/15 text-[#4ADE80]"
                 : "bg-[#E5A93C] text-[#0E0F12] hover:opacity-90"
             }`}
           >
             {equipped ? equippedLabel : equipLabel}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => onInspect(item.id)}
-            className="flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-[#262A33] bg-[#16181D] text-[11px] font-semibold text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
-          >
-            <Eye className="h-3 w-3" />
-            {inspectBtnLabel}
           </button>
         )}
       </div>
@@ -313,17 +362,13 @@ export function SeasonCratesView({
     () => getActiveSubscriptionTier(state, nowForSub),
     [state, nowForSub]
   );
-  const activeSubDays = useMemo(
-    () => getSubscriptionDaysRemaining(state, nowForSub),
-    [state, nowForSub]
-  );
   const trackInfo = useMemo(
     () => getSeasonTrackInfo(state, nowForSub),
     [state, nowForSub]
   );
 
-  // Accurate Loop 2 Prestige Gating:
-  // ONLY Premium (up to Lv. 50) and Legendary (up to Lv. 100) unlock Loop 2.
+  // Authoritative Loop 2 eligibility:
+  // ONLY Premium (Lv. 1–50) and Legendary (Lv. 1–100) unlock Loop 2.
   // Standard does NOT unlock Loop 2.
   const hasLoop2Pass =
     activeSubTier === "premium" || activeSubTier === "legendary";
@@ -333,6 +378,9 @@ export function SeasonCratesView({
 
   const [selectedLoop, setSelectedLoop] = useState<1 | 2>(isInLoop2 ? 2 : 1);
   const [showDropRates, setShowDropRates] = useState(false);
+  const [showEvolutionGuide, setShowEvolutionGuide] = useState(false);
+  const [showRedeemModal, setShowRedeemModal] = useState(false);
+  const [showCrateMenu, setShowCrateMenu] = useState(false);
   const [openLocker, setOpenLocker] = useState<LockerCategory | null>(null);
   const [recentDrop, setRecentDrop] = useState<CrateDropResult | null>(null);
   const [haulDrops, setHaulDrops] = useState<CrateDropResult[] | null>(null);
@@ -346,7 +394,53 @@ export function SeasonCratesView({
     message: string;
   } | null>(null);
 
-  // Catalog lists for the 2x2 Wardrobe & Packs Locker
+  const crateMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Map pending unopened crates by their authoritative sourceLevel (Loop 1: 1..100, Loop 2: 101..200)
+  const pendingBySourceLevel = useMemo(() => {
+    const map = new Map<number, Crate>();
+    for (const crate of state.unopenedCrates) {
+      if (typeof crate.sourceLevel === "number" && crate.sourceLevel > 0) {
+        if (!map.has(crate.sourceLevel)) {
+          map.set(crate.sourceLevel, crate);
+        }
+      }
+    }
+    return map;
+  }, [state.unopenedCrates]);
+
+  const loop1MaxAwarded = Math.max(
+    1,
+    state.loop1MaxCrateLevelAwarded ??
+      state.season.highestRewardedSeasonLevel ??
+      state.season.level ??
+      1
+  );
+  const loop2MaxAwarded = Math.max(0, state.loop2MaxCrateLevelAwarded ?? 0);
+
+  // Close Open Crates popover on outside click / Escape
+  useEffect(() => {
+    if (!showCrateMenu) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        crateMenuRef.current &&
+        !crateMenuRef.current.contains(e.target as Node)
+      ) {
+        setShowCrateMenu(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowCrateMenu(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showCrateMenu]);
+
+  // Wardrobe catalog lists
   const allTitles = useMemo(() => getCrateItemsBySlot("title"), []);
   const allFrames = useMemo(() => getCrateItemsBySlot("frame"), []);
   const allColors = useMemo(() => getCrateItemsBySlot("nameColor"), []);
@@ -375,7 +469,6 @@ export function SeasonCratesView({
     if (stored) {
       setSeenMap(stored);
     } else {
-      // Seed existing owned items so returning users don't get spurious red dots
       setSeenMap(ownedIdsByCategory);
       saveSeenMap(ownedIdsByCategory);
     }
@@ -435,22 +528,25 @@ export function SeasonCratesView({
     [markCategorySeen]
   );
 
-  // Smart deep-link from Home (Title -> titles / exclusive, Frame -> frames / exclusive)
+  // Smart deep-link from Home
   useEffect(() => {
     if (!initialTarget) return;
     handleOpenLocker(initialTarget.section);
     onConsumeTarget?.();
   }, [initialTarget, handleOpenLocker, onConsumeTarget]);
 
-  // Escape key & scroll lock for Drop Rates and Locker modals
+  // Escape key & scroll lock for modals
   useEffect(() => {
-    if (!showDropRates && !openLocker) return;
+    if (!showDropRates && !showEvolutionGuide && !showRedeemModal && !openLocker)
+      return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (inspectedItemId) return;
         if (showDropRates) setShowDropRates(false);
+        else if (showEvolutionGuide) setShowEvolutionGuide(false);
+        else if (showRedeemModal) setShowRedeemModal(false);
         else if (openLocker) setOpenLocker(null);
       }
     };
@@ -459,7 +555,7 @@ export function SeasonCratesView({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [showDropRates, openLocker, inspectedItemId]);
+  }, [showDropRates, showEvolutionGuide, showRedeemModal, openLocker, inspectedItemId]);
 
   useEffect(() => {
     let active = true;
@@ -503,17 +599,25 @@ export function SeasonCratesView({
     }
   };
 
-  // Loop 1 & Loop 2 computed progress
+  // Authoritative Loop 1 & Loop 2 overview metrics
   const loop1Level = isInLoop2 ? MAX_LEVEL : state.season.level;
   const loop1Exp = isInLoop2 ? EXP_PER_LEVEL : state.season.exp;
-  const loop1Pct = Math.min(100, ((loop1Level - 1) / (MAX_LEVEL - 1)) * 100);
-
   const loop2MaxForUser = activeSubTier === "legendary" ? 100 : 50;
   const loop2Level = isInLoop2 ? trackInfo.level : 0;
   const loop2Exp = isInLoop2 ? trackInfo.levelExp : 0;
-  const loop2Pct = isInLoop2
-    ? Math.min(100, (loop2Level / MAX_LEVEL) * 100)
-    : 0;
+
+  const overviewLevel = selectedLoop === 1 ? loop1Level : loop2Level;
+  const overviewMaxLevel =
+    selectedLoop === 1 ? MAX_LEVEL : hasLoop2Pass ? loop2MaxForUser : MAX_LEVEL;
+  const overviewExp = selectedLoop === 1 ? loop1Exp : loop2Exp;
+  const overviewExpPct = Math.min(
+    100,
+    Math.round((overviewExp / EXP_PER_LEVEL) * 100)
+  );
+  const overviewBarPct =
+    selectedLoop === 1
+      ? Math.min(100, ((loop1Level - 1) / Math.max(1, MAX_LEVEL - 1)) * 100)
+      : Math.min(100, (loop2Level / Math.max(1, loop2MaxForUser)) * 100);
 
   const equippedTitle = resolveCatalogItem(
     state.equipped.titleId,
@@ -548,6 +652,7 @@ export function SeasonCratesView({
 
   const handleOpenSingle = useCallback(
     (crateId?: string) => {
+      setShowCrateMenu(false);
       const drop = openSingleCrate(crateId);
       if (drop) {
         setHaulDrops(null);
@@ -558,6 +663,7 @@ export function SeasonCratesView({
   );
 
   const handleOpenAll = useCallback(() => {
+    setShowCrateMenu(false);
     const drops = openAllUnopenedCrates();
     if (drops.length > 0) {
       const sorted = [...drops].sort(
@@ -568,6 +674,14 @@ export function SeasonCratesView({
       setHaulDrops(sorted);
     }
   }, [openAllUnopenedCrates]);
+
+  const handleOpenCratesBtn = () => {
+    if (state.unopenedCrates.length === 1) {
+      handleOpenSingle();
+    } else if (state.unopenedCrates.length > 1) {
+      setShowCrateMenu((v) => !v);
+    }
+  };
 
   const equipFullTrio = useCallback(
     (titleId: string, frameId: string, nameColorId: string) => {
@@ -650,161 +764,95 @@ export function SeasonCratesView({
   const activeLockerMeta = lockerCards.find((c) => c.key === openLocker);
 
   return (
-    <div className="space-y-4 animate-float-in">
-      {/* 1. Compact Seasons Header */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-          <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7] sm:text-2xl">
-            {t.nav.seasonCrates}
-          </h1>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#262A33] bg-[#16181D] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#9CA3AF]">
-            <span>{sc.seasonBadge(state.season.number)}</span>
-            <span className="text-[#6B7280]">·</span>
-            <Clock className="h-3 w-3 text-[#E5A93C]" />
-            <LiveCountdown
-              kind="season"
-              offsetMs={state.dev.simulatedDayOffset * DAY_MS}
-              fallbackTimestamp={state.season.startTimestamp}
-              className="text-[#F4F5F7]"
-            />
-          </span>
-          {activeSubTier !== "none" && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2.5 py-1 font-mono text-[10px] font-bold text-[#E5A93C]">
-              <Sparkles className="h-3 w-3" />
-              {t.topUp.activeSubLabel(activeSubTier, activeSubDays)}
+    <div className="mx-auto max-w-4xl space-y-5 animate-float-in">
+      {/* 1. Unified Season Overview Card */}
+      <section className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4 sm:p-5">
+        {/* Row 1: Season Identity & Compact Redeem Code Trigger */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-full border border-[#262A33] bg-[#0E0F12] px-2.5 py-1 text-xs font-extrabold text-[#F4F5F7]">
+              {isAr
+                ? `الموسم #${state.season.number}`
+                : `Season #${state.season.number}`}
             </span>
-          )}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShowDropRates(true)}
-          aria-label={sc.dropRatesModalTitle}
-          title={sc.dropRatesModalTitle}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
-        >
-          <Info className="h-4 w-4" />
-        </button>
-      </div>
-
-      {/* Crisp Unclaimed Crates Action Banner */}
-      {state.unopenedCrates.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5A93C]/50 bg-[#16181D] px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E5A93C]/15 text-[#E5A93C]">
-              <Gift className="h-4.5 w-4.5" />
-            </span>
-            <div>
-              <p className="text-sm font-extrabold text-[#F4F5F7]">
-                {sc.unclaimedCratesBanner(state.unopenedCrates.length)}
-              </p>
-              <p className="text-[11px] text-[#9CA3AF]">
-                {sc.openNext}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => handleOpenSingle()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#E5A93C] px-4 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
-            >
-              <PackageOpen className="h-3.5 w-3.5" />
-              {sc.openSingleShort}
-            </button>
-            {state.unopenedCrates.length > 1 && (
-              <button
-                type="button"
-                onClick={handleOpenAll}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#1D2028] px-3.5 text-xs font-bold text-[#F4F5F7] transition-colors hover:border-[#E5A93C]/60 hover:text-[#E5A93C]"
+            {SEASON_EXP_MULTIPLIER > 1 && (
+              <span
+                dir="ltr"
+                className="inline-flex items-center rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#E5A93C]"
               >
-                {sc.openAllShort}
-              </button>
+                {SEASON_EXP_MULTIPLIER}x EXP
+              </span>
+            )}
+            {activeSubTier !== "none" && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#4ADE80]/35 bg-[#4ADE80]/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#4ADE80]">
+                {activeSubTier}
+              </span>
             )}
           </div>
-        </div>
-      )}
 
-      {/* Bulk Open All Summary (shown only right after opening multiple crates) */}
-      {haulDrops && haulDrops.length > 0 && (
-        <div className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-[#F4F5F7]">
-              {sc.haulTitle(haulDrops.length)}
-            </h3>
-            <button
-              type="button"
-              onClick={() => setHaulDrops(null)}
-              className="rounded-lg p-1 text-[#9CA3AF] hover:bg-[#1D2028] hover:text-[#F4F5F7]"
-              aria-label={t.common.close}
+          <button
+            type="button"
+            onClick={() => {
+              setRedeemFeedback(null);
+              setShowRedeemModal(true);
+            }}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#262A33] bg-[#0E0F12] px-3 text-[11px] font-bold text-[#F4F5F7] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+          >
+            <Ticket className="h-3.5 w-3.5 text-[#E5A93C]" />
+            <span>{sc.redeemCodeShort}</span>
+          </button>
+        </div>
+
+        {/* Row 2: Compact Live Countdown */}
+        <div className="mt-2.5 flex items-center gap-1.5 text-xs text-[#9CA3AF]">
+          <Clock className="h-3.5 w-3.5 shrink-0 text-[#E5A93C]" />
+          <span>{sc.resetsInLabel}</span>
+          <LiveCountdown
+            kind="season"
+            offsetMs={state.dev.simulatedDayOffset * DAY_MS}
+            fallbackTimestamp={state.season.startTimestamp}
+            className="font-mono font-bold text-[#F4F5F7]"
+          />
+        </div>
+
+        {/* Row 3: Level & EXP */}
+        <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex items-baseline gap-1.5">
+            <span
+              dir="ltr"
+              className="font-mono text-xl font-extrabold text-[#F4F5F7]"
             >
-              <X className="h-4 w-4" />
-            </button>
+              Lv. {overviewLevel}
+            </span>
+            <span dir="ltr" className="font-mono text-xs text-[#6B7280]">
+              / {overviewMaxLevel}
+            </span>
           </div>
-          <div className="mt-3 grid max-h-60 gap-2 overflow-y-auto pe-1 sm:grid-cols-2 lg:grid-cols-3">
-            {haulDrops.map((drop) => {
-              const rarityMeta = RARITY_CONFIG[drop.effectiveRarity];
-              const equipped = isEquipped(drop.item.id, drop.item.slot);
-              const parts: string[] = [
-                `${drop.finalStar}★${drop.upgraded ? "↑" : ""}`,
-                sc.rarities[drop.effectiveRarity],
-              ];
-              if (drop.copiesGranted > 0) parts.push(`+${drop.copiesGranted}`);
-              if (drop.overflowBonusExp > 0) {
-                parts.push(`+${drop.overflowBonusExp} GEN`);
-              }
-              return (
-                <div
-                  key={drop.crate.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-2.5"
-                >
-                  <div className="min-w-0">
-                    <p
-                      dir="ltr"
-                      className={`truncate text-start text-xs font-bold ${rarityMeta.textClass}`}
-                    >
-                      {drop.item.name}
-                    </p>
-                    <p
-                      dir="ltr"
-                      className="text-start text-[10px] text-[#9CA3AF]"
-                    >
-                      {parts.join(" · ")}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => equipCosmetic(drop.item.id, drop.item.slot)}
-                    disabled={equipped || drop.allocations.length === 0}
-                    className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold transition-colors ${
-                      equipped
-                        ? "bg-[#4ADE80]/15 text-[#4ADE80]"
-                        : "bg-[#E5A93C] text-[#0E0F12] disabled:opacity-40"
-                    }`}
-                  >
-                    {equipped ? sc.equippedShort : sc.equip}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
+          <span dir="ltr" className="font-mono text-xs font-semibold text-[#9CA3AF]">
+            {overviewExp} / {EXP_PER_LEVEL} EXP ({overviewExpPct}%)
+          </span>
         </div>
-      )}
 
-      {/* 2. Clean 1–100 Progress Track & Accurate Loop 2 Prestige Gating */}
-      <section className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4 sm:p-5">
-        {/* Loop Switcher */}
+        {/* Row 4: Slim Horizontal Progress Bar */}
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#262A33]">
+          <div
+            className="h-full rounded-full bg-[#E5A93C] transition-all duration-300"
+            style={{ width: `${Math.max(overviewBarPct > 0 ? 2 : 0, overviewBarPct)}%` }}
+          />
+        </div>
+
+        {/* Row 5: Loop Switcher */}
         <div
           role="tablist"
           aria-label="Season Loops"
-          className="grid grid-cols-2 gap-1 rounded-xl border border-[#262A33] bg-[#0E0F12] p-1"
+          className="mt-4 grid grid-cols-2 gap-1 rounded-xl border border-[#262A33] bg-[#0E0F12] p-1"
         >
           <button
             type="button"
             role="tab"
             aria-selected={selectedLoop === 1}
             onClick={() => setSelectedLoop(1)}
-            className={`rounded-lg py-2 text-xs font-bold transition-colors ${
+            className={`h-9 rounded-lg text-xs font-bold transition-colors ${
               selectedLoop === 1
                 ? "bg-[#E5A93C] text-[#0E0F12]"
                 : "text-[#9CA3AF] hover:text-[#F4F5F7]"
@@ -817,7 +865,7 @@ export function SeasonCratesView({
             role="tab"
             aria-selected={selectedLoop === 2}
             onClick={() => setSelectedLoop(2)}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-colors ${
+            className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
               selectedLoop === 2
                 ? "bg-[#E5A93C] text-[#0E0F12]"
                 : "text-[#9CA3AF] hover:text-[#F4F5F7]"
@@ -827,64 +875,126 @@ export function SeasonCratesView({
             <span>{sc.loop2Toggle}</span>
           </button>
         </div>
+      </section>
 
-        {/* Loop 1 Content */}
-        {selectedLoop === 1 && (
-          <div className="mt-4 space-y-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div className="flex items-baseline gap-2">
-                <span
-                  dir="ltr"
-                  className="font-mono text-xl font-extrabold text-[#F4F5F7]"
+      {/* 2. Season Pass Section Header + Compact Actions */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#E5A93C]">
+            {sc.seasonPassHeading}
+          </h2>
+
+          <div className="flex items-center gap-2">
+            {state.unopenedCrates.length > 0 && (
+              <div className="relative" ref={crateMenuRef}>
+                <button
+                  type="button"
+                  onClick={handleOpenCratesBtn}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#E5A93C] px-3 text-[11px] font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
                 >
-                  Lv. {loop1Level}
-                </span>
-                <span dir="ltr" className="font-mono text-xs text-[#6B7280]">
-                  / {MAX_LEVEL}
-                </span>
-                {isInLoop2 && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#4ADE80]/15 px-2 py-0.5 text-[10px] font-bold text-[#4ADE80]">
-                    <Check className="h-3 w-3" />
-                    {t.character.done}
-                  </span>
+                  <Gift className="h-3.5 w-3.5" />
+                  <span>{sc.openCratesCount(state.unopenedCrates.length)}</span>
+                </button>
+
+                {showCrateMenu && state.unopenedCrates.length > 1 && (
+                  <div
+                    role="menu"
+                    className="absolute end-0 top-10 z-40 w-44 rounded-xl border border-[#262A33] bg-[#16181D] p-1.5 shadow-xl"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => handleOpenSingle()}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-bold text-[#F4F5F7] transition-colors hover:bg-[#1D2028]"
+                    >
+                      <PackageOpen className="h-3.5 w-3.5 text-[#E5A93C]" />
+                      <span>{sc.openNext}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleOpenAll}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-bold text-[#E5A93C] transition-colors hover:bg-[#1D2028]"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>{sc.openAll(state.unopenedCrates.length)}</span>
+                    </button>
+                  </div>
                 )}
               </div>
-              <span dir="ltr" className="font-mono text-xs text-[#9CA3AF]">
-                {loop1Exp}/{EXP_PER_LEVEL} EXP
-              </span>
-            </div>
+            )}
 
-            <div className="h-2.5 overflow-hidden rounded-full bg-[#262A33]">
-              <div
-                className="h-full rounded-full bg-[#E5A93C] transition-all duration-300"
-                style={{ width: `${Math.max(2, loop1Pct)}%` }}
-              />
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowDropRates(true)}
+              aria-label={sc.dropRatesModalTitle}
+              title={sc.dropRatesModalTitle}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+            >
+              <Info className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
 
-            <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
-              {MILESTONE_TRACK.map((m) => {
-                const reached = loop1Level >= m.level;
-                const isJackpot = m.tier === 3;
+        {/* Dismissible Bulk Open All Haul Summary */}
+        {haulDrops && haulDrops.length > 0 && (
+          <div className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#F4F5F7]">
+                {sc.haulTitle(haulDrops.length)}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setHaulDrops(null)}
+                className="rounded-lg p-1 text-[#9CA3AF] hover:bg-[#1D2028] hover:text-[#F4F5F7]"
+                aria-label={t.common.close}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-3 grid max-h-56 gap-2 overflow-y-auto pe-1 sm:grid-cols-2 lg:grid-cols-3">
+              {haulDrops.map((drop) => {
+                const rarityMeta = RARITY_CONFIG[drop.effectiveRarity];
+                const equipped = isEquipped(drop.item.id, drop.item.slot);
+                const parts: string[] = [
+                  `${drop.finalStar}★${drop.upgraded ? "↑" : ""}`,
+                  sc.rarities[drop.effectiveRarity],
+                ];
+                if (drop.copiesGranted > 0) parts.push(`+${drop.copiesGranted}`);
+                if (drop.overflowBonusExp > 0) {
+                  parts.push(`+${drop.overflowBonusExp} GEN`);
+                }
                 return (
                   <div
-                    key={m.level}
-                    className={`flex flex-col items-center justify-center rounded-xl border px-1.5 py-2.5 text-center transition-colors ${
-                      reached
-                        ? "border-[#4ADE80]/50 bg-[#4ADE80]/10 text-[#4ADE80]"
-                        : isJackpot
-                        ? "border-[#E5A93C]/65 bg-[#0E0F12] text-[#E5A93C]"
-                        : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
-                    }`}
+                    key={drop.crate.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-2.5"
                   >
-                    <span dir="ltr" className="font-mono text-xs font-extrabold">
-                      {m.badge}
-                    </span>
-                    <span
-                      dir="ltr"
-                      className="mt-0.5 font-mono text-[10px] opacity-85"
+                    <div className="min-w-0">
+                      <p
+                        dir="ltr"
+                        className={`truncate text-start text-xs font-bold ${rarityMeta.textClass}`}
+                      >
+                        {drop.item.name}
+                      </p>
+                      <p
+                        dir="ltr"
+                        className="text-start text-[10px] text-[#9CA3AF]"
+                      >
+                        {parts.join(" · ")}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => equipCosmetic(drop.item.id, drop.item.slot)}
+                      disabled={equipped || drop.allocations.length === 0}
+                      className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold transition-colors ${
+                        equipped
+                          ? "bg-[#4ADE80]/15 text-[#4ADE80]"
+                          : "bg-[#E5A93C] text-[#0E0F12] disabled:opacity-40"
+                      }`}
                     >
-                      Lv.{m.level}
-                    </span>
+                      {equipped ? sc.equippedShort : sc.equip}
+                    </button>
                   </div>
                 );
               })}
@@ -892,10 +1002,20 @@ export function SeasonCratesView({
           </div>
         )}
 
-        {/* Loop 2 Content */}
-        {selectedLoop === 2 && !hasLoop2Pass && (
-          <div className="mt-4 flex flex-col items-center rounded-xl border border-[#262A33] bg-[#0E0F12] px-5 py-7 text-center">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#E5A93C]">
+        {/* 3. Interactive Horizontal 1–100 Crate Journey (or Loop 2 Locked State) */}
+        {selectedLoop === 1 ? (
+          <SeasonPassTrack
+            loop={1}
+            currentLevel={loop1Level}
+            maxAwardedLevel={loop1MaxAwarded}
+            pendingBySourceLevel={pendingBySourceLevel}
+            activeSubTier={activeSubTier}
+            onOpenCrate={handleOpenSingle}
+            onGoToTreasury={goToTreasury}
+          />
+        ) : !hasLoop2Pass ? (
+          <div className="flex flex-col items-center rounded-2xl border border-[#262A33] bg-[#16181D] px-5 py-8 text-center">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
               <Lock className="h-5 w-5" />
             </span>
             <p className="mt-3 max-w-md text-sm font-medium leading-relaxed text-[#F4F5F7]">
@@ -904,181 +1024,86 @@ export function SeasonCratesView({
             <button
               type="button"
               onClick={goToTreasury}
-              className="mt-4 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] px-5 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl bg-[#E5A93C] px-5 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
             >
               {sc.goToTreasuryBtn}
             </button>
           </div>
-        )}
-
-        {selectedLoop === 2 && hasLoop2Pass && (
-          <div className="mt-4 space-y-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div className="flex items-baseline gap-2">
-                <span
-                  dir="ltr"
-                  className="font-mono text-xl font-extrabold text-[#F4F5F7]"
-                >
-                  Lv. {loop2Level}
-                </span>
-                <span dir="ltr" className="font-mono text-xs text-[#6B7280]">
-                  / {loop2MaxForUser}
-                </span>
-                <span className="rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2 py-0.5 text-[10px] font-bold uppercase text-[#E5A93C]">
-                  {activeSubTier}
-                </span>
-              </div>
-              <span dir="ltr" className="font-mono text-xs text-[#9CA3AF]">
-                {loop2Exp}/{EXP_PER_LEVEL} EXP
-              </span>
-            </div>
-
+        ) : (
+          <div className="space-y-2.5">
             {!loop1Completed && (
-              <p className="rounded-lg border border-[#262A33] bg-[#0E0F12] px-3 py-2 text-xs text-[#9CA3AF]">
+              <p className="rounded-xl border border-[#262A33] bg-[#16181D] px-3.5 py-2 text-xs text-[#9CA3AF]">
                 {sc.loop2CompleteLoop1First}
               </p>
             )}
-
-            <div className="h-2.5 overflow-hidden rounded-full bg-[#262A33]">
-              <div
-                className="h-full rounded-full bg-[#E5A93C] transition-all duration-300"
-                style={{ width: `${loop2Pct}%` }}
-              />
-            </div>
-
-            <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
-              {MILESTONE_TRACK.map((m) => {
-                const isLockedForPremium =
-                  activeSubTier === "premium" && m.level > 50;
-                const reached = !isLockedForPremium && loop2Level >= m.level;
-                const isJackpot = m.tier === 3;
-
-                if (isLockedForPremium) {
-                  return (
-                    <button
-                      key={m.level}
-                      type="button"
-                      onClick={goToTreasury}
-                      title={sc.legendaryPassBadge}
-                      className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] px-1.5 py-2.5 text-center text-[#6B7280] transition-colors hover:border-[#E5A93C]/60 hover:text-[#E5A93C]"
-                    >
-                      <Lock className="h-3.5 w-3.5" />
-                      <span
-                        dir="ltr"
-                        className="mt-0.5 font-mono text-[10px] font-bold"
-                      >
-                        Lv.{m.level}
-                      </span>
-                    </button>
-                  );
-                }
-
-                return (
-                  <div
-                    key={m.level}
-                    className={`flex flex-col items-center justify-center rounded-xl border px-1.5 py-2.5 text-center transition-colors ${
-                      reached
-                        ? "border-[#4ADE80]/50 bg-[#4ADE80]/10 text-[#4ADE80]"
-                        : isJackpot
-                        ? "border-[#E5A93C]/65 bg-[#0E0F12] text-[#E5A93C]"
-                        : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
-                    }`}
-                  >
-                    <span dir="ltr" className="font-mono text-xs font-extrabold">
-                      {m.badge}
-                    </span>
-                    <span
-                      dir="ltr"
-                      className="mt-0.5 font-mono text-[10px] opacity-85"
-                    >
-                      Lv.{m.level}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            {activeSubTier === "premium" && (
-              <button
-                type="button"
-                onClick={goToTreasury}
-                className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 py-2.5 text-xs transition-colors hover:border-[#E5A93C]/60"
-              >
-                <span className="inline-flex items-center gap-2 font-semibold text-[#9CA3AF]">
-                  <Lock className="h-3.5 w-3.5 text-[#E5A93C]" />
-                  <span>Lv. 51–100 · {sc.legendaryPassBadge}</span>
-                </span>
-                <span className="font-bold text-[#E5A93C]">
-                  {sc.goToTreasuryBtn} →
-                </span>
-              </button>
-            )}
+            <SeasonPassTrack
+              loop={2}
+              currentLevel={loop2Level}
+              maxAwardedLevel={loop2MaxAwarded}
+              pendingBySourceLevel={pendingBySourceLevel}
+              activeSubTier={activeSubTier}
+              onOpenCrate={handleOpenSingle}
+              onGoToTreasury={goToTreasury}
+            />
           </div>
         )}
       </section>
 
-      {/* 3. Clean 2x2 Wardrobe & Packs Locker */}
+      {/* 4. Polished 2×2 Wardrobe & Packs Locker */}
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-extrabold text-[#F4F5F7]">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#9CA3AF]">
             {sc.wardrobeAndPacksTitle}
           </h2>
-
-          {/* Compact Live Equipped Preview */}
-          <div className="inline-flex items-center gap-2.5 rounded-full border border-[#262A33] bg-[#16181D] py-1 pe-3 ps-1.5">
-            <AvatarFrame
-              item={equippedFrame}
-              count={equippedFrameCount}
-              size="sm"
-            />
-            <div className="flex items-center gap-1.5">
-              <span
-                dir="ltr"
-                className={`text-xs font-extrabold ${getNameColorClass(
-                  equippedNameColor,
-                  equippedNameColorCount
-                )}`}
-              >
-                {state.profile.username}
-              </span>
-              {state.general.boost > 0 && (
-                <span className="rounded bg-[#E5A93C]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#E5A93C]">
-                  {toRoman(state.general.boost)}
-                </span>
-              )}
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowEvolutionGuide(true)}
+            aria-label={sc.evolutionGuideTitle}
+            title={sc.evolutionGuideTitle}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+          >
+            <Info className="h-3.5 w-3.5" />
+          </button>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           {lockerCards.map(({ key, label, owned, total, Icon }) => {
             const hasUnseen = unseenByCategory[key];
+            const pct = total > 0 ? Math.min(100, (owned / total) * 100) : 0;
             return (
               <button
                 key={key}
                 type="button"
                 onClick={() => handleOpenLocker(key)}
-                className="relative flex flex-col items-start justify-between rounded-2xl border border-[#262A33] bg-[#16181D] p-4 text-start transition-colors hover:border-[#E5A93C]/60 hover:bg-[#1D2028]"
+                className="group relative flex flex-col justify-between rounded-2xl border border-[#262A33] bg-[#16181D] p-3.5 text-start transition-colors hover:border-[#E5A93C]/55 hover:bg-[#1D2028] sm:p-4"
               >
                 {hasUnseen && (
                   <span
-                    className="absolute end-3 top-3 h-2.5 w-2.5 rounded-full bg-[#EF4444]"
+                    className="absolute end-3 top-3 h-2 w-2 rounded-full bg-[#EF4444]"
                     aria-label={t.common.newBadge}
                   />
                 )}
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <div className="mt-4 w-full">
+
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+                    <Icon className="h-4.5 w-4.5" />
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[#6B7280] transition-colors group-hover:text-[#F4F5F7] rtl:rotate-180" />
+                </div>
+
+                <div className="mt-3 w-full">
                   <p className="truncate text-sm font-extrabold text-[#F4F5F7]">
                     {label}
                   </p>
-                  <p
-                    dir="ltr"
-                    className="mt-0.5 font-mono text-xs text-[#9CA3AF]"
-                  >
-                    {owned} / {total}
+                  <p className="mt-0.5 text-[11px] font-medium text-[#9CA3AF]">
+                    {sc.unlockedFraction(owned, total)}
                   </p>
+                  <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#262A33]">
+                    <div
+                      className="h-full rounded-full bg-[#E5A93C] transition-all duration-300"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
                 </div>
               </button>
             );
@@ -1086,76 +1111,117 @@ export function SeasonCratesView({
         </div>
       </section>
 
-      {/* 4. Compact Promo Code Card */}
-      <section className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2.5">
-            <Ticket className="h-4.5 w-4.5 shrink-0 text-[#E5A93C]" />
-            <div>
-              <h3 className="text-sm font-bold text-[#F4F5F7]">
-                {t.redeemCode.title}
-              </h3>
-              <p className="text-[11px] text-[#6B7280]">
-                {t.redeemCode.subtitle}
-              </p>
-            </div>
-          </div>
-
-          <form
-            onSubmit={(e) => void handleRedeem(e)}
-            className="flex w-full gap-2 sm:w-auto sm:min-w-[300px]"
-          >
-            <input
-              type="text"
-              dir="ltr"
-              value={promoInput}
-              onChange={(e) => {
-                setPromoInput(e.target.value.toUpperCase().replace(/\s+/g, ""));
-                if (redeemFeedback) setRedeemFeedback(null);
-              }}
-              placeholder={t.redeemCode.placeholder}
-              className="min-w-0 flex-1 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2 font-mono text-xs font-bold uppercase text-[#F4F5F7] placeholder:font-sans placeholder:font-normal placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
-            />
-            <button
-              type="submit"
-              disabled={
-                redeeming || (mode === "authenticated" && !promoInput.trim())
-              }
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] px-4 py-2 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              {redeeming ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                t.redeemCode.redeemBtn
-              )}
-            </button>
-          </form>
-        </div>
-
-        {redeemFeedback && (
+      {/* Redeem Code Modal */}
+      {showRedeemModal &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
-              redeemFeedback.ok
-                ? "border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]"
-                : "border-rose-500/40 bg-rose-500/10 text-rose-300"
-            }`}
+            className="safe-modal-pad fixed inset-0 z-[90] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={sc.redeemCodeShort}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowRedeemModal(false);
+            }}
           >
-            <p className="font-semibold">{redeemFeedback.message}</p>
-            {redeemFeedback.ok && (
-              <button
-                type="button"
-                onClick={openInbox}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#4ADE80] px-2.5 py-1 text-[11px] font-extrabold text-[#0E0F12]"
-              >
-                <Mail className="h-3 w-3" />
-                {t.redeemCode.openInboxBtn}
-              </button>
-            )}
-          </div>
-        )}
-      </section>
+            <div className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+                    <Ticket className="h-4.5 w-4.5" />
+                  </span>
+                  <div>
+                    <h2 className="text-sm font-extrabold text-[#F4F5F7]">
+                      {sc.redeemCodeShort}
+                    </h2>
+                    <p className="text-[11px] text-[#9CA3AF]">
+                      {t.redeemCode.subtitle}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowRedeemModal(false)}
+                  aria-label={t.common.close}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
 
-      {/* Drop Rates Modal (No backdrop-blur) */}
+              <form
+                onSubmit={(e) => void handleRedeem(e)}
+                className="mt-4 space-y-3"
+              >
+                <input
+                  type="text"
+                  autoFocus
+                  dir="ltr"
+                  value={promoInput}
+                  onChange={(e) => {
+                    setPromoInput(
+                      e.target.value.toUpperCase().replace(/\s+/g, "")
+                    );
+                    if (redeemFeedback) setRedeemFeedback(null);
+                  }}
+                  placeholder={t.redeemCode.placeholder}
+                  className="h-11 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 font-mono text-sm font-bold uppercase text-[#F4F5F7] placeholder:font-sans placeholder:font-normal placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+                />
+
+                {redeemFeedback && (
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                      redeemFeedback.ok
+                        ? "border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]"
+                        : "border-[#EF4444]/40 bg-[#EF4444]/10 text-rose-200"
+                    }`}
+                  >
+                    <p className="font-semibold">{redeemFeedback.message}</p>
+                    {redeemFeedback.ok && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowRedeemModal(false);
+                          openInbox();
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#4ADE80] px-2.5 py-1 text-[11px] font-extrabold text-[#0E0F12]"
+                      >
+                        <Mail className="h-3 w-3" />
+                        {t.redeemCode.openInboxBtn}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowRedeemModal(false)}
+                    className="h-10 rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 text-xs font-semibold text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  >
+                    {t.common.cancel}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={
+                      redeeming || (mode === "authenticated" && !promoInput.trim())
+                    }
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] px-5 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {redeeming ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      t.redeemCode.redeemBtn
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Drop Rates Modal */}
       {showDropRates &&
         typeof document !== "undefined" &&
         createPortal(
@@ -1168,7 +1234,7 @@ export function SeasonCratesView({
               if (e.target === e.currentTarget) setShowDropRates(false);
             }}
           >
-            <div className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
+            <div className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl">
               <div className="flex items-center justify-between gap-2 border-b border-[#262A33] pb-3">
                 <h2 className="text-base font-extrabold text-[#F4F5F7]">
                   {sc.dropRatesModalTitle}
@@ -1218,7 +1284,7 @@ export function SeasonCratesView({
           document.body
         )}
 
-      {/* Focused Locker Category Modal (2-Column Grid, No backdrop-blur) */}
+      {/* Focused Locker Category Modal (2-Column Grid) */}
       {openLocker &&
         typeof document !== "undefined" &&
         createPortal(
@@ -1232,7 +1298,6 @@ export function SeasonCratesView({
             }}
           >
             <div className="flex max-h-[86dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-[#262A33] bg-[#16181D] sm:rounded-2xl">
-              {/* Modal Header */}
               <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#262A33] px-4 py-3.5 sm:px-5">
                 <div className="flex items-center gap-2.5">
                   {activeLockerMeta && (
@@ -1262,7 +1327,6 @@ export function SeasonCratesView({
                 </button>
               </div>
 
-              {/* Modal Content */}
               <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
                 {openLocker === "exclusive" ? (
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -1508,22 +1572,22 @@ export function SeasonCratesView({
                       const copyCount = owned
                         ? getItemCopyCount(state, item.id)
                         : 0;
-                      const evo = getCosmeticEvolutionProgress(copyCount);
                       const equipped = isEquipped(item.id, item.slot);
                       return (
                         <LockerItemCard
                           key={item.id}
                           item={item}
+                          username={state.profile.username}
                           owned={owned}
                           copyCount={copyCount}
                           equipped={equipped}
                           rarityLabel={sc.rarities[item.rarity]}
-                          tierLabel={sc.tierLabel(evo.tier)}
                           copiesCounterText={sc.copiesCounter(
                             copyCount,
                             MAX_ITEM_STACK
                           )}
-                          inspectBtnLabel={t.cosmeticInspector.inspectBtn}
+                          previewingTierLabel={sc.previewingTierBadge}
+                          livePreviewAria={sc.liveProfilePreviewAria}
                           equippedLabel={sc.equipped}
                           equipLabel={sc.equip}
                           onInspect={handleInspect}
@@ -1533,6 +1597,109 @@ export function SeasonCratesView({
                     })}
                   </div>
                 )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* ONE Shared Evolution Guide Modal */}
+      {showEvolutionGuide &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="safe-modal-pad fixed inset-0 z-[95] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={sc.evolutionGuideTitle}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowEvolutionGuide(false);
+            }}
+          >
+            <div className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl">
+              <div className="flex items-start justify-between gap-3 border-b border-[#262A33] pb-3">
+                <div>
+                  <h2 className="text-base font-extrabold text-[#F4F5F7]">
+                    {sc.evolutionGuideTitle}
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+                    {sc.evolutionGuideSubtitle}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowEvolutionGuide(false)}
+                  aria-label={t.common.close}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Compact Tier I–V Roadmap (authoritative thresholds from rpg-engine.ts) */}
+              <div className="mt-4 divide-y divide-[#262A33] overflow-hidden rounded-xl border border-[#262A33] bg-[#0E0F12]">
+                {[
+                  {
+                    tier: "I",
+                    req: isAr ? "1–9 نسخ" : "1–9 copies",
+                    desc: isAr ? "الشكل الأساسي المطفي" : "Clean matte base style",
+                  },
+                  {
+                    tier: "II",
+                    req: isAr ? "10–24 نسخة" : "10–24 copies",
+                    desc: isAr ? "إطار معدني مصقول ولمعان هادئ" : "Forged metallic trim & satin sheen",
+                  },
+                  {
+                    tier: "III",
+                    req: isAr ? "25–50 نسخة" : "25–50 copies",
+                    desc: isAr ? "تدرّج متعدد الألوان وحواف بارزة" : "Multi-stop gradient & bevel highlight",
+                  },
+                  {
+                    tier: "IV",
+                    req: isAr ? "51–99 نسخة" : "51–99 copies",
+                    desc: isAr ? "رقاقة مزدوجة وبريق متصاعد" : "Double foil border & shimmer sweep",
+                  },
+                  {
+                    tier: "V · MAX",
+                    req: isAr ? "100 / 100 نسخة" : "100 / 100 copies",
+                    desc: isAr ? "الهيئة المتوهجة الكاملة" : "Awakened luminous max evolution",
+                  },
+                ].map((row, idx) => (
+                  <div
+                    key={row.tier}
+                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        dir="ltr"
+                        className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-bold ${
+                          idx === 4
+                            ? "bg-[#E5A93C] text-[#0E0F12]"
+                            : "bg-[#1D2028] text-[#E5A93C]"
+                        }`}
+                      >
+                        Tier {row.tier}
+                      </span>
+                      <span className="text-[11px] text-[#9CA3AF]">
+                        {row.desc}
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-mono text-[10px] font-bold text-[#F4F5F7]">
+                      {row.req}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-3 rounded-xl border border-[#E5A93C]/35 bg-[#E5A93C]/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#E5A93C]">
+                {sc.evolutionPreviewNote}
+              </div>
+
+              <div className="mt-3 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 py-2.5 text-[11px] leading-relaxed text-[#9CA3AF]">
+                <p className="font-bold text-[#F4F5F7]">
+                  {sc.evolutionExceptionsTitle}
+                </p>
+                <p className="mt-1">{sc.evolutionExceptionsBody}</p>
               </div>
             </div>
           </div>,
