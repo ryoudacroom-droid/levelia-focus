@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Check,
   CheckCircle2,
@@ -29,6 +29,7 @@ import { AvatarFrame } from "@/components/AvatarFrame";
 import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
 import { getAvatarById } from "@/lib/avatars";
+import { prefetchGlbUrls } from "@/lib/glb-cache";
 import {
   PRIORITY_HASHTAG_REGEX,
   PRIORITY_HASHTAG_SPLIT_REGEX,
@@ -101,6 +102,10 @@ export function CharacterCard() {
 
   const selectedAvatar = getAvatarById(state.avatar?.selectedId);
   const lowPowerMode = Boolean(state.avatar?.lowPowerMode);
+
+  useEffect(() => {
+    prefetchGlbUrls([selectedAvatar.glbUrl], 1);
+  }, [selectedAvatar.glbUrl]);
 
   const bankedHalfStar: 0 | 0.5 = state.bankedHalfStar === 0.5 ? 0.5 : 0;
   const starStatus = getTodoStarStatus(todayTasks, bankedHalfStar);
@@ -517,6 +522,7 @@ export function CharacterCard() {
               avatarId={selectedAvatar.id}
               boost={state.general.boost}
               lowPowerMode={lowPowerMode}
+              paused={isAvatarModalOpen || isPointsModalOpen}
             />
           </div>
           <div className="text-center sm:text-start">

@@ -15,6 +15,7 @@ interface Avatar3DViewerProps {
   avatarId: string | null | undefined;
   boost: number;
   lowPowerMode?: boolean;
+  paused?: boolean;
   className?: string;
 }
 
@@ -22,6 +23,7 @@ export function Avatar3DViewer({
   avatarId,
   boost,
   lowPowerMode = false,
+  paused = false,
   className = "",
 }: Avatar3DViewerProps) {
   return (
@@ -29,6 +31,7 @@ export function Avatar3DViewer({
       avatarId={avatarId}
       boost={boost}
       lowPowerMode={lowPowerMode}
+      paused={paused}
       className={className}
     />
   );

@@ -19,7 +19,8 @@ import {
   Zap,
 } from "lucide-react";
 import { Avatar3DViewer } from "@/components/avatar/Avatar3DViewer";
-import { getAvatarById } from "@/lib/avatars";
+import { AVATAR_CATALOG, getAvatarById } from "@/lib/avatars";
+import { prefetchGlbUrls } from "@/lib/glb-cache";
 import { getActiveSubscriptionTier, getSubscriptionDaysRemaining } from "@/lib/rpg-engine";
 import {
   fetchStoreSettings,
@@ -93,6 +94,16 @@ export function TopUpView() {
       void loadStore();
     });
   }, [loadStore]);
+
+  useEffect(() => {
+    const activeId = previewAvatarId ?? TOPUP_PACKAGES.find((p) => p.kind === "avatar")?.avatarId ?? null;
+    const urls = AVATAR_CATALOG.filter(
+      (a) => a.tier === "shop" && a.id !== activeId && a.glbUrl
+    )
+      .slice(0, 4)
+      .map((a) => a.glbUrl);
+    prefetchGlbUrls(urls, 2);
+  }, [previewAvatarId]);
 
   useEffect(() => {
     if (!selectedPkg) return;

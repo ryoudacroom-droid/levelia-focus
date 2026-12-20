@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { getAvatarById, type AvatarCatalogItem } from "@/lib/avatars";
+import { fetchGlbBuffer, hasCachedGlbInMemory } from "@/lib/glb-cache";
 
 function disposeObject3D(obj: THREE.Object3D) {
   obj.traverse((child) => {
@@ -22,7 +23,45 @@ interface Avatar3DCanvasProps {
   avatarId: string | null | undefined;
   boost: number;
   lowPowerMode?: boolean;
+  paused?: boolean;
   className?: string;
+}
+
+type AuraBuildResult = ReturnType<typeof buildBoostAura>;
+
+const MIN_FRAME_INTERVAL_MS = 1000 / 30;
+
+interface PersistentSceneState {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  rootGroup: THREE.Group;
+  characterAnchor: THREE.Group;
+  auraAnchor: THREE.Group;
+  rimLight: THREE.DirectionalLight;
+  coolFill: THREE.DirectionalLight;
+  pedestalTopTrim: THREE.Mesh;
+  loader: GLTFLoader;
+  activeFloatingProps: THREE.Object3D[];
+  spinners: AuraBuildResult["spinners"];
+  particles: AuraBuildResult["particles"];
+  waveRings: AuraBuildResult["waveRings"];
+  boostBook: AuraBuildResult["boostBook"];
+  isRotationLocked: boolean;
+  userYaw: number;
+  isDragging: boolean;
+  lastX: number;
+  tier: number;
+  lowPowerMode: boolean;
+  paused: boolean;
+  isIntersecting: boolean;
+  isDocumentHidden: boolean;
+  rafId: number | null;
+  lastFrameTime: number;
+  lastSimTime: number;
+  clock: THREE.Clock;
+  renderFrame: () => void;
+  syncAnimationLoop: () => void;
 }
 
 function makeMat(
@@ -746,16 +785,33 @@ export default function Avatar3DCanvas({
   avatarId,
   boost,
   lowPowerMode = false,
+  paused = false,
   className = "",
 }: Avatar3DCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<PersistentSceneState | null>(null);
+  const loadTokenRef = useRef(0);
+  const initialBoostRef = useRef(boost);
+  const initialLowPowerRef = useRef(lowPowerMode);
+  const initialPausedRef = useRef(paused);
+
   const [webglFailed, setWebglFailed] = useState(false);
+  const [loadedGlbKey, setLoadedGlbKey] = useState<string | null>(null);
   const [failedGlbKey, setFailedGlbKey] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
+
   const item = getAvatarById(avatarId);
   const glbKey = item.glbUrl ? `${item.glbUrl}#${retryNonce}` : null;
   const glbLoadFailed = Boolean(glbKey && failedGlbKey === glbKey);
+  const isGlbLoading = Boolean(
+    item.glbUrl &&
+      glbKey &&
+      loadedGlbKey !== glbKey &&
+      failedGlbKey !== glbKey &&
+      !hasCachedGlbInMemory(item.glbUrl)
+  );
 
+  // Effect 1: Initialize persistent WebGLRenderer, Scene, Camera, Lights & Pedestal ONCE per mounted canvas
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -765,7 +821,7 @@ export default function Avatar3DCanvas({
       renderer = new THREE.WebGLRenderer({
         antialias: true,
         alpha: true,
-        powerPreference: lowPowerMode ? "low-power" : "default",
+        powerPreference: "default",
       });
     } catch {
       queueMicrotask(() => setWebglFailed(true));
@@ -774,7 +830,15 @@ export default function Avatar3DCanvas({
 
     const width = Math.max(120, container.clientWidth || 220);
     const height = Math.max(120, container.clientHeight || 220);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const isMobile =
+      typeof window !== "undefined" &&
+      (window.innerWidth < 768 ||
+        /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
+
+    renderer.shadowMap.enabled = false;
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, isMobile ? 1 : 1.5)
+    );
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.innerHTML = "";
@@ -782,10 +846,12 @@ export default function Avatar3DCanvas({
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 40);
-    const tier = Math.min(10, Math.max(0, Math.floor(boost)));
-    frameCameraToShowcase(camera, width, height, tier);
+    const initialTier = Math.min(
+      10,
+      Math.max(0, Math.floor(initialBoostRef.current))
+    );
+    frameCameraToShowcase(camera, width, height, initialTier);
 
-    // Studio three-point lighting scaled subtly for higher Boost tiers
     const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 1.0);
     scene.add(hemi);
 
@@ -793,23 +859,25 @@ export default function Avatar3DCanvas({
     keyLight.position.set(2.8, 4.4, 3.8);
     scene.add(keyLight);
 
-    const rimIntensity = tier >= 9 ? 2.4 : tier >= 6 ? 2.0 : tier >= 3 ? 1.65 : 1.15;
-    const rimColor =
-      tier === 10 ? "#fde047" : tier === 9 ? "#f43f5e" : tier === 8 ? "#e0f2fe" : tier === 7 ? "#c084fc" : tier >= 3 ? "#fbbf24" : item.palette.glow;
-    const rimLight = new THREE.DirectionalLight(new THREE.Color(rimColor), rimIntensity);
+    const rimLight = new THREE.DirectionalLight(
+      new THREE.Color("#22d3ee"),
+      1.15
+    );
     rimLight.position.set(-2.6, 2.3, -2.8);
     scene.add(rimLight);
 
-    if (tier >= 10) {
-      const coolFill = new THREE.DirectionalLight(new THREE.Color("#22d3ee"), 1.35);
-      coolFill.position.set(2.6, 1.8, -2.6);
-      scene.add(coolFill);
-    }
+    const coolFill = new THREE.DirectionalLight(
+      new THREE.Color("#22d3ee"),
+      1.35
+    );
+    coolFill.position.set(2.6, 1.8, -2.6);
+    coolFill.visible = false;
+    scene.add(coolFill);
 
     const rootGroup = new THREE.Group();
     scene.add(rootGroup);
 
-    // Octagonal dark pedestal
+    // Octagonal dark pedestal (persistent)
     const pedestal = new THREE.Mesh(
       new THREE.CylinderGeometry(0.76, 0.84, 0.15, 8),
       makeMat("#0f172a", { roughness: 0.45, metalness: 0.4 })
@@ -820,9 +888,7 @@ export default function Avatar3DCanvas({
 
     const pedestalTopTrim = new THREE.Mesh(
       new THREE.TorusGeometry(0.73, 0.015, 5, 8),
-      makeMat(boost > 0 ? "#22d3ee" : "#334155", {
-        emissive: boost > 0 ? "#22d3ee" : undefined,
-        emissiveIntensity: boost > 0 ? 0.65 : 0,
+      makeMat("#334155", {
         roughness: 0.3,
         metalness: 0.6,
       })
@@ -835,75 +901,148 @@ export default function Avatar3DCanvas({
     const characterAnchor = new THREE.Group();
     rootGroup.add(characterAnchor);
 
-    const { characterGroup, floatingProps } = buildCharacterMesh(item);
-    normalizeCharacterToPedestal(characterGroup);
-    characterAnchor.add(characterGroup);
-    let activeFloatingProps: THREE.Object3D[] = floatingProps;
+    const auraAnchor = new THREE.Group();
+    rootGroup.add(auraAnchor);
 
-    const { auraGroup, spinners, particles, waveRings, boostBook } =
-      buildBoostAura(boost, item.palette.glow);
-    rootGroup.add(auraGroup);
-
-    // Interactive drag-to-rotate (strictly disabled for lockRotation avatars such as Yor Forger)
-    const isRotationLocked = Boolean(item.lockRotation);
-    let userYaw = isRotationLocked ? 0 : 0.22;
-    let isDragging = false;
-    let lastX = 0;
     let isDisposed = false;
 
-    const renderFrame = () => {
-      rootGroup.rotation.y = isRotationLocked ? 0 : userYaw;
-      renderer.render(scene, camera);
+    const st: PersistentSceneState = {
+      renderer,
+      scene,
+      camera,
+      rootGroup,
+      characterAnchor,
+      auraAnchor,
+      rimLight,
+      coolFill,
+      pedestalTopTrim,
+      loader: new GLTFLoader(),
+      activeFloatingProps: [],
+      spinners: [],
+      particles: [],
+      waveRings: [],
+      boostBook: null,
+      isRotationLocked: false,
+      userYaw: 0.22,
+      isDragging: false,
+      lastX: 0,
+      tier: initialTier,
+      lowPowerMode: initialLowPowerRef.current,
+      paused: initialPausedRef.current,
+      isIntersecting: true,
+      isDocumentHidden:
+        typeof document !== "undefined" ? document.hidden : false,
+      rafId: null,
+      lastFrameTime: 0,
+      lastSimTime: 0,
+      clock: new THREE.Clock(),
+      renderFrame: () => {
+        if (isDisposed) return;
+        st.rootGroup.rotation.y = st.isRotationLocked ? 0 : st.userYaw;
+        st.renderer.render(st.scene, st.camera);
+      },
+      syncAnimationLoop: () => {
+        if (isDisposed) return;
+        const shouldRun =
+          !st.lowPowerMode &&
+          !st.paused &&
+          st.isIntersecting &&
+          !st.isDocumentHidden;
+        if (shouldRun && st.rafId === null) {
+          st.lastFrameTime = 0;
+          st.lastSimTime = 0;
+          st.rafId = requestAnimationFrame(animate);
+        } else if (!shouldRun && st.rafId !== null) {
+          cancelAnimationFrame(st.rafId);
+          st.rafId = null;
+        }
+      },
     };
 
-    // Load external .glb model if provided (falls back seamlessly to procedural mesh while loading or on error)
-    if (item.glbUrl) {
-      const loader = new GLTFLoader();
-      loader.load(
-        item.glbUrl,
-        (gltf) => {
-          if (isDisposed) {
-            disposeObject3D(gltf.scene);
-            return;
-          }
-          normalizeCharacterToPedestal(gltf.scene);
+    const animate = (now: number) => {
+      if (
+        isDisposed ||
+        st.lowPowerMode ||
+        st.paused ||
+        !st.isIntersecting ||
+        st.isDocumentHidden
+      ) {
+        st.rafId = null;
+        return;
+      }
 
-          gltf.scene.traverse((child) => {
-            if (child instanceof THREE.Mesh) {
-              const mats = Array.isArray(child.material)
-                ? child.material
-                : [child.material];
-              for (const mat of mats) {
-                if (
-                  mat instanceof THREE.MeshStandardMaterial &&
-                  !mat.normalMap &&
-                  !mat.map
-                ) {
-                  mat.flatShading = true;
-                  mat.needsUpdate = true;
-                }
-              }
-            }
-          });
+      st.rafId = requestAnimationFrame(animate);
 
-          characterAnchor.remove(characterGroup);
-          disposeObject3D(characterGroup);
-          activeFloatingProps = [];
-          characterAnchor.add(gltf.scene);
-          frameCameraToShowcase(camera, container.clientWidth || width, container.clientHeight || height, tier);
-          renderFrame();
-        },
-        undefined,
-        (err) => {
-          console.error("[Avatar3DCanvas] Failed to load GLB:", item.glbUrl, err);
-          if (!isDisposed && glbKey) setFailedGlbKey(glbKey);
+      // Throttle to 30 FPS max to cut GPU drain while keeping smooth motion
+      if (st.lastFrameTime > 0 && now - st.lastFrameTime < MIN_FRAME_INTERVAL_MS) {
+        return;
+      }
+      const dt =
+        st.lastSimTime > 0
+          ? Math.min(0.08, (now - st.lastSimTime) / 1000)
+          : 1 / 30;
+      st.lastFrameTime = now;
+      st.lastSimTime = now;
+
+      const t = st.clock.getElapsedTime();
+      if (!st.isRotationLocked && !st.isDragging) {
+        st.userYaw += dt * 0.27;
+      }
+      st.rootGroup.rotation.y = st.isRotationLocked ? 0 : st.userYaw;
+
+      // Subtle breathing/floating motion
+      st.characterAnchor.position.y = Math.sin(t * 1.8) * 0.028;
+
+      const stepScale = dt * 60;
+      st.activeFloatingProps.forEach((prop, idx) => {
+        prop.position.y += Math.sin(t * 2.4 + idx) * 0.0009 * stepScale;
+        prop.rotation.y += 0.008 * stepScale;
+      });
+
+      for (const s of st.spinners) {
+        const delta = s.speed * 0.014 * stepScale;
+        if (s.axis === "y" || s.obj instanceof THREE.Group) {
+          s.obj.rotation.y += delta;
+        } else if (s.axis === "x") {
+          s.obj.rotation.x += delta;
+        } else {
+          s.obj.rotation.z += delta;
         }
-      );
-    }
+      }
+
+      if (st.boostBook) {
+        st.boostBook.position.y = 1.28 + Math.sin(t * 2.1) * 0.06;
+        st.boostBook.rotation.y = 0.45 + Math.sin(t * 1.3) * 0.18;
+      }
+
+      for (const w of st.waveRings) {
+        const cycle = (t * 0.45) % 1;
+        const scale = 1 + cycle * 0.6;
+        w.scale.set(scale, scale, 1);
+        const mat = w.material as THREE.MeshStandardMaterial;
+        mat.opacity = (1 - cycle) * 0.6;
+      }
+
+      for (const p of st.particles) {
+        const progress = (t * p.speed + p.offset) % 1;
+        const angle = p.baseAngle + t * 0.35;
+        p.mesh.position.set(
+          Math.cos(angle) * p.radius,
+          0.12 + progress * (p.height ?? 1.85),
+          Math.sin(angle) * p.radius
+        );
+        p.mesh.rotation.y += 0.04 * stepScale;
+        const s = Math.sin(progress * Math.PI);
+        p.mesh.scale.setScalar(Math.max(0.01, s));
+      }
+
+      st.renderer.render(st.scene, st.camera);
+    };
 
     const onPointerDown = (e: PointerEvent) => {
-      isDragging = true;
-      lastX = e.clientX;
+      if (st.isRotationLocked) return;
+      st.isDragging = true;
+      st.lastX = e.clientX;
       try {
         renderer.domElement.setPointerCapture(e.pointerId);
       } catch {
@@ -911,16 +1050,16 @@ export default function Avatar3DCanvas({
       }
     };
     const onPointerMove = (e: PointerEvent) => {
-      if (!isDragging) return;
-      const dx = e.clientX - lastX;
-      lastX = e.clientX;
-      userYaw += dx * 0.011;
-      if (lowPowerMode) {
-        renderFrame();
+      if (!st.isDragging || st.isRotationLocked) return;
+      const dx = e.clientX - st.lastX;
+      st.lastX = e.clientX;
+      st.userYaw += dx * 0.011;
+      if (st.lowPowerMode || st.paused || st.rafId === null) {
+        st.renderFrame();
       }
     };
     const onPointerUp = (e: PointerEvent) => {
-      isDragging = false;
+      st.isDragging = false;
       try {
         renderer.domElement.releasePointerCapture(e.pointerId);
       } catch {
@@ -929,104 +1068,62 @@ export default function Avatar3DCanvas({
     };
 
     renderer.domElement.style.touchAction = "pan-y";
-    renderer.domElement.style.cursor = isRotationLocked ? "default" : "grab";
-    if (!isRotationLocked) {
-      renderer.domElement.addEventListener("pointerdown", onPointerDown);
-      renderer.domElement.addEventListener("pointermove", onPointerMove);
-      renderer.domElement.addEventListener("pointerup", onPointerUp);
-      renderer.domElement.addEventListener("pointercancel", onPointerUp);
-    }
+    renderer.domElement.style.cursor = "grab";
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
+    renderer.domElement.addEventListener("pointermove", onPointerMove);
+    renderer.domElement.addEventListener("pointerup", onPointerUp);
+    renderer.domElement.addEventListener("pointercancel", onPointerUp);
 
-    // Initial frame
-    renderFrame();
-
-    let rafId: number | null = null;
-    const clock = new THREE.Clock();
-
-    const animate = () => {
-      rafId = requestAnimationFrame(animate);
-      if (document.visibilityState === "hidden") return;
-
-      const t = clock.getElapsedTime();
-      if (!isRotationLocked && !isDragging) {
-        userYaw += 0.0045;
-      }
-      rootGroup.rotation.y = isRotationLocked ? 0 : userYaw;
-
-      // Subtle breathing/floating motion
-      characterAnchor.position.y = Math.sin(t * 1.8) * 0.028;
-
-      activeFloatingProps.forEach((prop, idx) => {
-        prop.position.y += Math.sin(t * 2.4 + idx) * 0.0009;
-        prop.rotation.y += 0.008;
-      });
-
-      for (const s of spinners) {
-        if (s.axis === "y" || s.obj instanceof THREE.Group) {
-          s.obj.rotation.y += s.speed * 0.014;
-        } else if (s.axis === "x") {
-          s.obj.rotation.x += s.speed * 0.014;
-        } else {
-          s.obj.rotation.z += s.speed * 0.014;
-        }
-      }
-
-      if (boostBook) {
-        boostBook.position.y = 1.28 + Math.sin(t * 2.1) * 0.06;
-        boostBook.rotation.y = 0.45 + Math.sin(t * 1.3) * 0.18;
-      }
-
-      for (const w of waveRings) {
-        const cycle = (t * 0.45) % 1;
-        const scale = 1 + cycle * 0.6;
-        w.scale.set(scale, scale, 1);
-        const mat = w.material as THREE.MeshStandardMaterial;
-        mat.opacity = (1 - cycle) * 0.6;
-      }
-
-      for (const p of particles) {
-        const progress = (t * p.speed + p.offset) % 1;
-        const angle = p.baseAngle + t * 0.35;
-        p.mesh.position.set(
-          Math.cos(angle) * p.radius,
-          0.12 + progress * (p.height ?? 1.85),
-          Math.sin(angle) * p.radius
-        );
-        p.mesh.rotation.y += 0.04;
-        const s = Math.sin(progress * Math.PI);
-        p.mesh.scale.setScalar(Math.max(0.01, s));
-      }
-
-      renderer.render(scene, camera);
+    const onVisibilityChange = () => {
+      st.isDocumentHidden = document.hidden;
+      st.syncAnimationLoop();
     };
-
-    if (!lowPowerMode) {
-      rafId = requestAnimationFrame(animate);
-    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const nw = Math.max(120, Math.floor(entry.contentRect.width));
         const nh = Math.max(120, Math.floor(entry.contentRect.height));
-        frameCameraToShowcase(camera, nw, nh, tier);
-        renderer.setSize(nw, nh);
-        if (lowPowerMode) {
-          renderFrame();
-        }
+        frameCameraToShowcase(st.camera, nw, nh, st.tier);
+        st.renderer.setSize(nw, nh);
+        st.renderFrame();
       }
     });
     resizeObserver.observe(container);
 
+    let intersectionObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1];
+          if (entry) {
+            st.isIntersecting = entry.isIntersecting;
+            st.syncAnimationLoop();
+          }
+        },
+        { threshold: 0.05 }
+      );
+      intersectionObserver.observe(container);
+    }
+
+    sceneRef.current = st;
+    st.renderFrame();
+    st.syncAnimationLoop();
+
     return () => {
       isDisposed = true;
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      resizeObserver.disconnect();
-      if (!isRotationLocked) {
-        renderer.domElement.removeEventListener("pointerdown", onPointerDown);
-        renderer.domElement.removeEventListener("pointermove", onPointerMove);
-        renderer.domElement.removeEventListener("pointerup", onPointerUp);
-        renderer.domElement.removeEventListener("pointercancel", onPointerUp);
+      loadTokenRef.current += 1;
+      if (st.rafId !== null) {
+        cancelAnimationFrame(st.rafId);
+        st.rafId = null;
       }
+      resizeObserver.disconnect();
+      intersectionObserver?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+      renderer.domElement.removeEventListener("pointermove", onPointerMove);
+      renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      renderer.domElement.removeEventListener("pointercancel", onPointerUp);
 
       disposeObject3D(scene);
       renderer.dispose();
@@ -1038,8 +1135,187 @@ export default function Avatar3DCanvas({
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
+      sceneRef.current = null;
     };
-  }, [item, boost, lowPowerMode, retryNonce, glbKey]);
+  }, []);
+
+  // Effect 2: Swap ONLY the Boost Aura (0ms, NEVER reloads .glb or recreates WebGLRenderer)
+  useEffect(() => {
+    const st = sceneRef.current;
+    const container = containerRef.current;
+    if (!st || !container) return;
+
+    const tier = Math.min(10, Math.max(0, Math.floor(boost)));
+    st.tier = tier;
+
+    while (st.auraAnchor.children.length > 0) {
+      const child = st.auraAnchor.children[0];
+      st.auraAnchor.remove(child);
+      disposeObject3D(child);
+    }
+
+    const { auraGroup, spinners, particles, waveRings, boostBook } =
+      buildBoostAura(boost, item.palette.glow);
+    st.auraAnchor.add(auraGroup);
+    st.spinners = spinners;
+    st.particles = particles;
+    st.waveRings = waveRings;
+    st.boostBook = boostBook;
+
+    const rimIntensity =
+      tier >= 9 ? 2.4 : tier >= 6 ? 2.0 : tier >= 3 ? 1.65 : 1.15;
+    const rimColor =
+      tier === 10
+        ? "#fde047"
+        : tier === 9
+        ? "#f43f5e"
+        : tier === 8
+        ? "#e0f2fe"
+        : tier === 7
+        ? "#c084fc"
+        : tier >= 3
+        ? "#fbbf24"
+        : item.palette.glow;
+    st.rimLight.color.set(rimColor);
+    st.rimLight.intensity = rimIntensity;
+    st.coolFill.visible = tier >= 10;
+
+    const trimMat = st.pedestalTopTrim.material;
+    if (trimMat instanceof THREE.MeshStandardMaterial) {
+      if (boost > 0) {
+        trimMat.color.set("#22d3ee");
+        trimMat.emissive.set("#22d3ee");
+        trimMat.emissiveIntensity = 0.65;
+      } else {
+        trimMat.color.set("#334155");
+        trimMat.emissive.set("#000000");
+        trimMat.emissiveIntensity = 0;
+      }
+      trimMat.needsUpdate = true;
+    }
+
+    frameCameraToShowcase(
+      st.camera,
+      container.clientWidth || 220,
+      container.clientHeight || 220,
+      tier
+    );
+    st.renderFrame();
+  }, [boost, item.palette.glow]);
+
+  // Effect 3: Swap ONLY the character mesh using cached GLB fetch + parse (NEVER recreates WebGLRenderer or aura)
+  useEffect(() => {
+    const st = sceneRef.current;
+    const container = containerRef.current;
+    if (!st || !container) return;
+
+    const myToken = (loadTokenRef.current += 1);
+    const locked = Boolean(item.lockRotation);
+    st.isRotationLocked = locked;
+    if (locked) {
+      st.userYaw = 0;
+      st.isDragging = false;
+      st.rootGroup.rotation.y = 0;
+    }
+    st.renderer.domElement.style.cursor = locked ? "default" : "grab";
+
+    const replaceCharacterMesh = (
+      newObj: THREE.Object3D,
+      floatingProps: THREE.Object3D[]
+    ) => {
+      while (st.characterAnchor.children.length > 0) {
+        const child = st.characterAnchor.children[0];
+        st.characterAnchor.remove(child);
+        disposeObject3D(child);
+      }
+      st.characterAnchor.add(newObj);
+      st.activeFloatingProps = floatingProps;
+      frameCameraToShowcase(
+        st.camera,
+        container.clientWidth || 220,
+        container.clientHeight || 220,
+        st.tier
+      );
+      st.renderFrame();
+    };
+
+    const showProceduralFallback = () => {
+      const { characterGroup, floatingProps } = buildCharacterMesh(item);
+      normalizeCharacterToPedestal(characterGroup);
+      replaceCharacterMesh(characterGroup, floatingProps);
+    };
+
+    if (!item.glbUrl) {
+      showProceduralFallback();
+      return;
+    }
+
+    const urlToLoad = item.glbUrl;
+    const keyToRecord = glbKey;
+
+    fetchGlbBuffer(urlToLoad)
+      .then((buffer) => {
+        if (loadTokenRef.current !== myToken || !sceneRef.current) return;
+        st.loader.parse(
+          buffer.slice(0),
+          "",
+          (gltf) => {
+            if (loadTokenRef.current !== myToken || !sceneRef.current) {
+              disposeObject3D(gltf.scene);
+              return;
+            }
+            normalizeCharacterToPedestal(gltf.scene);
+
+            gltf.scene.traverse((child) => {
+              if (child instanceof THREE.Mesh) {
+                const mats = Array.isArray(child.material)
+                  ? child.material
+                  : [child.material];
+                for (const mat of mats) {
+                  if (
+                    mat instanceof THREE.MeshStandardMaterial &&
+                    !mat.normalMap &&
+                    !mat.map
+                  ) {
+                    mat.flatShading = true;
+                    mat.needsUpdate = true;
+                  }
+                }
+              }
+            });
+
+            replaceCharacterMesh(gltf.scene, []);
+            if (keyToRecord) setLoadedGlbKey(keyToRecord);
+          },
+          (err) => {
+            console.error("[Avatar3DCanvas] Failed to parse GLB:", urlToLoad, err);
+            if (loadTokenRef.current === myToken && sceneRef.current) {
+              showProceduralFallback();
+              if (keyToRecord) setFailedGlbKey(keyToRecord);
+            }
+          }
+        );
+      })
+      .catch((err) => {
+        console.error("[Avatar3DCanvas] Failed to load GLB:", urlToLoad, err);
+        if (loadTokenRef.current === myToken && sceneRef.current) {
+          showProceduralFallback();
+          if (keyToRecord) setFailedGlbKey(keyToRecord);
+        }
+      });
+  }, [item, retryNonce, glbKey]);
+
+  // Effect 4: Pause / LowPower sync without recreating renderer
+  useEffect(() => {
+    const st = sceneRef.current;
+    if (!st) return;
+    st.lowPowerMode = lowPowerMode;
+    st.paused = paused;
+    st.syncAnimationLoop();
+    if (!paused) {
+      st.renderFrame();
+    }
+  }, [lowPowerMode, paused]);
 
   if (webglFailed) {
     return (
@@ -1052,6 +1328,14 @@ export default function Avatar3DCanvas({
   return (
     <div className={`relative h-full w-full select-none overflow-hidden ${className}`}>
       <div ref={containerRef} className="h-full w-full" />
+      {isGlbLoading && (
+        <div
+          className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/30 backdrop-blur-[1px]"
+          aria-live="polite"
+        >
+          <span className="h-6 w-6 animate-spin rounded-full border-2 border-sky-400/30 border-t-sky-300" />
+        </div>
+      )}
       {glbLoadFailed && item.glbUrl && (
         <button
           type="button"

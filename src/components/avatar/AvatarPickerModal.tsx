@@ -27,6 +27,7 @@ import {
   ACHIEVEMENTS_CATALOG,
   getAchievementCounters,
 } from "@/lib/focus-points";
+import { prefetchGlbUrls } from "@/lib/glb-cache";
 import { fetchStoreSettings } from "@/lib/storage";
 import { DEFAULT_STORE_PRICING, getPackagePrice } from "@/lib/topup-catalog";
 import { useAuth } from "@/store/useAuthStore";
@@ -85,6 +86,15 @@ export function AvatarPickerModal({
       active = false;
     };
   }, [open]);
+
+  // Gently warm the cache for the first 4 visible avatars when modal opens
+  useEffect(() => {
+    if (!open) return;
+    const urls = AVATAR_CATALOG.filter((item) => item.id !== previewId && item.glbUrl)
+      .slice(0, 4)
+      .map((item) => item.glbUrl);
+    prefetchGlbUrls(urls, 2);
+  }, [open, previewId]);
 
   // Body scroll lock + Escape key close while modal is open
   useEffect(() => {
