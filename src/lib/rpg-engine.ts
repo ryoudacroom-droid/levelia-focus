@@ -1989,14 +1989,8 @@ function pickNextItemInPool(
     return Math.min(MAX_ITEM_STACK, Math.max(1, Math.floor(raw)));
   };
 
-  const unowned = pool.filter((item) => !inventory[item.id] && getCnt(item.id) === 0);
-  const unmaxed = pool.filter((item) => {
-    const c = getCnt(item.id);
-    return c >= 1 && c < MAX_ITEM_STACK;
-  });
-
-  const pickFrom =
-    unowned.length > 0 ? unowned : unmaxed.length > 0 ? unmaxed : pool;
+  const nonMaxed = pool.filter((item) => getCnt(item.id) < MAX_ITEM_STACK);
+  const pickFrom = nonMaxed.length > 0 ? nonMaxed : pool;
   const idx = Math.min(pickFrom.length - 1, Math.floor(rng() * pickFrom.length));
   const item = pickFrom[idx] ?? pool[0];
   return { item, count: getCnt(item.id) };
@@ -2073,7 +2067,7 @@ export function openCrate(
   let copiesGranted = 0;
   const allocations: CrateItemAllocation[] = [];
 
-  // 4. Distribute copies with strict priority (unowned -> unmaxed) and multi-copy rollover
+  // 4. Distribute copies prioritizing items under 100 pieces (< MAX_ITEM_STACK) with multi-copy rollover
   while (copiesRemaining > 0 && pool.length > 0) {
     const hasEligible = pool.some((it) => {
       const entry = nextInventory[it.id];
