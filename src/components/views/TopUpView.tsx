@@ -27,6 +27,7 @@ import {
 import { getCurrentSeasonId } from "@/lib/supabase";
 import {
   DEFAULT_STORE_PRICING,
+  getPackageBadge,
   getPackagePrice,
   getTopUpPackage,
   TOPUP_PACKAGES,
@@ -311,6 +312,12 @@ export function TopUpView() {
           {subPackages.map((pkg) => {
             const tierKey = pkg.tier ?? "standard";
             const benefits = tp.subBenefits[tierKey];
+            const badgeText = getPackageBadge(
+              pkg,
+              settings.pricing_config,
+              currency,
+              isAr
+            );
             const TierIcon =
               tierKey === "legendary"
                 ? Crown
@@ -338,9 +345,9 @@ export function TopUpView() {
                         {isAr ? pkg.nameAr : pkg.nameEn}
                       </h3>
                     </div>
-                    {(pkg.badgeEn || pkg.badgeAr) && (
+                    {badgeText && (
                       <span className="shrink-0 rounded-full border border-white/20 bg-slate-950/70 px-2 py-0.5 font-mono text-[9px] font-bold text-amber-200">
-                        {isAr ? pkg.badgeAr : pkg.badgeEn}
+                        {badgeText}
                       </span>
                     )}
                   </div>

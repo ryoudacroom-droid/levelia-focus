@@ -1,4 +1,5 @@
 import type {
+  StoreCurrency,
   StorePricingConfig,
   SubscriptionTier,
   TopUpPackageId,
@@ -63,8 +64,6 @@ export const TOPUP_PACKAGES: TopUpPackageMeta[] = [
     nameEn: "2× Standard EXP",
     nameAr: "باقة 2× العادية",
     accentClass: "border-sky-400/50 bg-sky-950/20",
-    badgeEn: "Save ~24%",
-    badgeAr: "وفر ~24%",
   },
   {
     id: "sub_premium_monthly",
@@ -91,8 +90,8 @@ export const TOPUP_PACKAGES: TopUpPackageMeta[] = [
     nameEn: "2× Premium EXP",
     nameAr: "باقة 2× المميزة",
     accentClass: "border-purple-400/60 bg-purple-950/25",
-    badgeEn: "Loop 2 · Save ~24%",
-    badgeAr: "دورة ثانية · وفر ~24%",
+    badgeEn: "Loop 2",
+    badgeAr: "دورة ثانية",
   },
   {
     id: "sub_legendary_monthly",
@@ -119,8 +118,8 @@ export const TOPUP_PACKAGES: TopUpPackageMeta[] = [
     nameEn: "2× Legendary EXP",
     nameAr: "باقة 2× الأسطورية",
     accentClass: "border-amber-300/70 bg-amber-950/25",
-    badgeEn: "Best Value · Save ~22%",
-    badgeAr: "الأقوى · وفر ~22%",
+    badgeEn: "Best Value",
+    badgeAr: "الأقوى",
   },
   {
     id: "crates_3star_2",
@@ -169,4 +168,58 @@ export function getPackagePrice(
     return row;
   }
   return DEFAULT_STORE_PRICING[id];
+}
+
+const MONTHLY_COUNTERPART_ID: Record<
+  Exclude<SubscriptionTier, "none">,
+  TopUpPackageId
+> = {
+  standard: "sub_standard_monthly",
+  premium: "sub_premium_monthly",
+  legendary: "sub_legendary_monthly",
+};
+
+/**
+ * Dynamically calculates yearly savings percentage vs. paying 12× monthly.
+ * Returns 0 for invalid/zero prices or when yearly is not cheaper.
+ */
+export function getYearlySavingsPercent(
+  monthlyPrice: number,
+  yearlyPrice: number
+): number {
+  if (
+    !Number.isFinite(monthlyPrice) ||
+    !Number.isFinite(yearlyPrice) ||
+    monthlyPrice <= 0 ||
+    yearlyPrice <= 0
+  ) {
+    return 0;
+  }
+  const pct = Math.round((1 - yearlyPrice / (monthlyPrice * 12)) * 100);
+  return pct > 0 ? pct : 0;
+}
+
+/**
+ * Resolves a package badge using live pricing for the active currency on yearly
+ * subscription cards while preserving any non-discount tier prefix.
+ */
+export function getPackageBadge(
+  pkg: TopUpPackageMeta,
+  pricing: StorePricingConfig | undefined,
+  currency: StoreCurrency,
+  isAr: boolean
+): string | null {
+  const base = (isAr ? pkg.badgeAr : pkg.badgeEn) ?? null;
+  if (pkg.kind === "subscription" && pkg.billing === "yearly" && pkg.tier) {
+    const monthlyRow = getPackagePrice(pricing, MONTHLY_COUNTERPART_ID[pkg.tier]);
+    const yearlyRow = getPackagePrice(pricing, pkg.id);
+    const monthlyPrice = currency === "EGP" ? monthlyRow.egp : monthlyRow.usd;
+    const yearlyPrice = currency === "EGP" ? yearlyRow.egp : yearlyRow.usd;
+    const pct = getYearlySavingsPercent(monthlyPrice, yearlyPrice);
+    if (pct > 0) {
+      const saveText = isAr ? `وفر ${pct}%` : `Save ${pct}%`;
+      return base ? `${base} · ${saveText}` : saveText;
+    }
+  }
+  return base;
 }
