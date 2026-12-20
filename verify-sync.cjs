@@ -784,8 +784,15 @@ const {
   assert.equal(starters.length, 6, "Must have 6 starter avatars (3 male + 3 female)");
   assert.equal(starters.filter((a) => a.gender === "male").length, 3);
   assert.equal(starters.filter((a) => a.gender === "female").length, 3);
-  assert.equal(shopAvatars.length, 6, "Must have 6 shop avatars (including Kaito)");
+  assert.equal(shopAvatars.length, 23, "Must have 23 shop avatars (6 existing + 17 imported)");
   assert.equal(adminAvatars.length, 1, "Must have 1 admin-only avatar (Character 01)");
+  const yor = AVATAR_CATALOG.find((a) => a.id === "yor_forger");
+  assert.ok(yor && yor.lockRotation === true, "Yor Forger must have lockRotation: true");
+  assert.equal(
+    AVATAR_CATALOG.filter((a) => a.lockRotation === true).length,
+    1,
+    "Only Yor Forger should have lockRotation: true"
+  );
 
   // Points purchase guard: insufficient vs sufficient
   const baseForShop = { ...createInitialGameState(t0), focusPoints: 1000 };

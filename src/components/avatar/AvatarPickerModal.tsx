@@ -280,7 +280,13 @@ export function AvatarPickerModal({
                   ? `Boost ${displayBoost} · ${isAr ? activeAuraMeta.nameAr : activeAuraMeta.nameEn}`
                   : av.auraTierLabel(displayBoost)}
               </span>
-              <span className="text-slate-500">{av.dragHint}</span>
+              <span className="text-slate-500">
+                {previewItem.lockRotation
+                  ? isAr
+                    ? "عرض أمامي"
+                    : "Front View"
+                  : av.dragHint}
+              </span>
             </div>
 
             <div className="relative h-[240px] w-full shrink-0 overflow-hidden rounded-2xl border border-slate-800 bg-gradient-to-b from-slate-900/90 via-slate-950 to-[#060913] sm:h-[260px] lg:h-[300px]">

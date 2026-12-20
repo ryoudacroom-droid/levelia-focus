@@ -371,7 +371,24 @@ export type TopUpPackageId =
   | "avatar_yamato_hybrid"
   | "avatar_kaido_hybrid"
   | "avatar_character_01"
-  | "avatar_kaito";
+  | "avatar_kaito"
+  | "avatar_arcane_mage"
+  | "avatar_azure_sentinel"
+  | "avatar_hooded_mage"
+  | "avatar_flower_girl"
+  | "avatar_royal_butler"
+  | "avatar_hinata"
+  | "avatar_rem"
+  | "avatar_mikasa_ackerman"
+  | "avatar_violet_evergarden"
+  | "avatar_yor_forger"
+  | "avatar_captain_america"
+  | "avatar_loki"
+  | "avatar_spider_man"
+  | "avatar_naruto_sage_mode"
+  | "avatar_sasuke_uchiha"
+  | "avatar_madara_uchiha"
+  | "avatar_luffy_gear_5";
 
 export type StorePricingConfig = Record<
   TopUpPackageId,

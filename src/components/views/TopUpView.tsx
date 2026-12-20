@@ -72,6 +72,7 @@ export function TopUpView() {
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(0);
+  const [previewAvatarId, setPreviewAvatarId] = useState<string | null>(null);
 
   const loadStore = useCallback(async () => {
     setLoading(true);
@@ -448,94 +449,187 @@ export function TopUpView() {
         </div>
       </section>
 
-      {/* Section 3: Exclusive 3D Avatars */}
-      <section className="space-y-4">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-100">
-            <Sparkles className="h-5 w-5 text-cyan-300" />
-            {isAr ? "شخصيات 3D حصرية" : "Exclusive 3D Avatars"}
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-400">
-            {isAr
-              ? "اشترِ الشخصية مباشرة لتفتحها فوراً في حسابك أو افتحها بالنقاط من قائمة الشخصيات."
-              : "Purchase any 3D avatar directly or unlock it later with Focus Points from the avatar picker."}
-          </p>
-        </div>
+      {/* Section 3: Exclusive 3D Avatars (Single shared 3D stage to prevent WebGL context limits) */}
+      {(() => {
+        const activePreviewId =
+          previewAvatarId && avatarPackages.some((p) => p.avatarId === previewAvatarId)
+            ? previewAvatarId
+            : avatarPackages[0]?.avatarId ?? null;
+        const activePreviewMeta = activePreviewId ? getAvatarById(activePreviewId) : null;
+        const activePreviewPkg = avatarPackages.find((p) => p.avatarId === activePreviewId) ?? null;
+        return (
+          <section className="space-y-4">
+            <div>
+              <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-100">
+                <Sparkles className="h-5 w-5 text-cyan-300" />
+                {isAr ? "شخصيات 3D حصرية" : "Exclusive 3D Avatars"}
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-400">
+                {isAr
+                  ? "اختر أي شخصية للمعاينة الحية ثلاثية الأبعاد، أو اشترها مباشرة / افتحها بالنقاط."
+                  : "Click any avatar below for live 3D preview, then purchase directly or unlock with Focus Points."}
+              </p>
+            </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {avatarPackages.map((pkg) => {
-            const avatarMeta = pkg.avatarId ? getAvatarById(pkg.avatarId) : null;
-            const livePrice = getPackagePrice(settings.pricing_config, pkg.id);
-            const pointsCost = livePrice.points ?? avatarMeta?.defaultPointsPrice ?? 0;
-            const isOwned = Boolean(pkg.avatarId && ownedAvatarIds.includes(pkg.avatarId));
-            return (
-              <div
-                key={pkg.id}
-                className={`rpg-panel flex flex-col justify-between rounded-2xl border p-4 transition hover:-translate-y-0.5 ${pkg.accentClass}`}
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-base font-extrabold text-slate-100">
-                      {isAr ? pkg.nameAr : pkg.nameEn}
-                    </h3>
-                    {(pkg.badgeEn || pkg.badgeAr) && (
-                      <span className="shrink-0 rounded-full border border-cyan-300/45 bg-cyan-500/15 px-2 py-0.5 font-mono text-[9px] font-bold text-cyan-200">
-                        {isAr ? pkg.badgeAr : pkg.badgeEn}
-                      </span>
+            {activePreviewMeta && (
+              <div className="rpg-panel flex flex-col items-center gap-4 rounded-2xl border border-cyan-500/35 bg-gradient-to-b from-slate-900/80 via-slate-950/90 to-[#060913] p-4 sm:flex-row sm:items-stretch">
+                <div className="relative h-64 w-full shrink-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/70 sm:h-72 sm:w-72">
+                  <Avatar3DViewer
+                    avatarId={activePreviewMeta.id}
+                    boost={state.general.boost}
+                    lowPowerMode={Boolean(state.avatar?.lowPowerMode)}
+                  />
+                </div>
+                <div className="flex flex-1 flex-col justify-between text-center sm:text-start">
+                  <div>
+                    <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                      <h3 className="text-xl font-extrabold text-slate-100">
+                        {isAr ? activePreviewMeta.nameAr : activePreviewMeta.nameEn}
+                      </h3>
+                      {activePreviewMeta.lockRotation && (
+                        <span className="rounded-full border border-rose-400/45 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-200">
+                          {isAr ? "عرض أمامي" : "Front View"}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {isAr ? activePreviewMeta.roleAr : activePreviewMeta.roleEn}
+                    </p>
+                    {activePreviewPkg && (
+                      <div className="mt-3 flex flex-wrap items-baseline justify-center gap-2.5 sm:justify-start">
+                        <span className="font-mono text-2xl font-extrabold text-slate-100" dir="ltr">
+                          {formatPrice(activePreviewPkg.id)}
+                        </span>
+                        {(() => {
+                          const lp = getPackagePrice(settings.pricing_config, activePreviewPkg.id);
+                          const pts = lp.points ?? activePreviewMeta.defaultPointsPrice ?? 0;
+                          return pts > 0 ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+                              <Coins className="h-3 w-3" />
+                              {isAr ? `أو ${pts.toLocaleString()} نقطة` : `or ${pts.toLocaleString()} pts`}
+                            </span>
+                          ) : null;
+                        })()}
+                      </div>
                     )}
                   </div>
-
-                  {pkg.avatarId && (
-                    <div className="relative mt-2.5 h-48 w-full overflow-hidden rounded-xl border border-slate-800/80 bg-gradient-to-b from-slate-900/75 via-slate-950/90 to-[#060913]">
-                      <Avatar3DViewer
-                        avatarId={pkg.avatarId}
-                        boost={state.general.boost}
-                        lowPowerMode={Boolean(state.avatar?.lowPowerMode)}
-                      />
+                  {activePreviewPkg && (
+                    <div className="mt-4">
+                      {ownedAvatarIds.includes(activePreviewMeta.id) ? (
+                        <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-5 py-2.5 text-xs font-extrabold text-emerald-200">
+                          <Check className="h-4 w-4" />
+                          {isAr ? "مملوكة في حسابك" : "Owned"}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!settings.is_store_open}
+                          onClick={() => openCheckout(activePreviewPkg)}
+                          className="rounded-xl bg-gradient-to-r from-cyan-400 to-sky-400 px-6 py-2.5 text-xs font-extrabold text-slate-950 transition hover:from-cyan-300 hover:to-sky-300 disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          {tp.buyBtn}
+                        </button>
+                      )}
                     </div>
                   )}
-
-                  {avatarMeta && (
-                    <p className="mt-2.5 text-[11px] text-slate-400">
-                      {isAr ? avatarMeta.roleAr : avatarMeta.roleEn}
-                    </p>
-                  )}
-
-                  <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="font-mono text-2xl font-extrabold text-slate-100" dir="ltr">
-                      {formatPrice(pkg.id)}
-                    </span>
-                    {pointsCost > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-                        <Coins className="h-3 w-3" />
-                        {isAr
-                          ? `أو ${pointsCost.toLocaleString()} نقطة`
-                          : `or ${pointsCost.toLocaleString()} pts`}
-                      </span>
-                    )}
-                  </div>
                 </div>
-
-                {isOwned ? (
-                  <div className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 py-2.5 text-xs font-extrabold text-emerald-200">
-                    <Check className="h-4 w-4" />
-                    {isAr ? "مملوكة في حسابك" : "Owned"}
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={!settings.is_store_open}
-                    onClick={() => openCheckout(pkg)}
-                    className="mt-4 w-full rounded-xl bg-gradient-to-r from-cyan-400 to-sky-400 py-2.5 text-xs font-extrabold text-slate-950 transition hover:from-cyan-300 hover:to-sky-300 disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    {tp.buyBtn}
-                  </button>
-                )}
               </div>
-            );
-          })}
-        </div>
-      </section>
+            )}
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {avatarPackages.map((pkg) => {
+                const avatarMeta = pkg.avatarId ? getAvatarById(pkg.avatarId) : null;
+                const livePrice = getPackagePrice(settings.pricing_config, pkg.id);
+                const pointsCost = livePrice.points ?? avatarMeta?.defaultPointsPrice ?? 0;
+                const isOwned = Boolean(pkg.avatarId && ownedAvatarIds.includes(pkg.avatarId));
+                const isPreviewing = activePreviewId === pkg.avatarId;
+                return (
+                  <div
+                    key={pkg.id}
+                    className={`rpg-panel flex flex-col justify-between rounded-2xl border p-3.5 transition ${
+                      isPreviewing ? "ring-2 ring-cyan-400/70" : "hover:-translate-y-0.5"
+                    } ${pkg.accentClass}`}
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {avatarMeta && (
+                            <div
+                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+                              style={{
+                                background: `linear-gradient(155deg, ${avatarMeta.palette.cloak}, ${avatarMeta.palette.cloakInner})`,
+                                borderColor: avatarMeta.palette.trim,
+                              }}
+                            >
+                              <span
+                                className="h-3.5 w-3.5 rounded-full"
+                                style={{ backgroundColor: avatarMeta.palette.head }}
+                              />
+                            </div>
+                          )}
+                          <h3 className="truncate text-sm font-extrabold text-slate-100">
+                            {isAr ? pkg.nameAr : pkg.nameEn}
+                          </h3>
+                        </div>
+                        {(pkg.badgeEn || pkg.badgeAr) && (
+                          <span className="shrink-0 rounded-full border border-cyan-300/40 bg-cyan-500/15 px-2 py-0.5 font-mono text-[9px] font-bold text-cyan-200">
+                            {isAr ? pkg.badgeAr : pkg.badgeEn}
+                          </span>
+                        )}
+                      </div>
+
+                      {avatarMeta && (
+                        <p className="mt-2 line-clamp-2 text-[11px] text-slate-400">
+                          {isAr ? avatarMeta.roleAr : avatarMeta.roleEn}
+                        </p>
+                      )}
+
+                      <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-2">
+                        <span className="font-mono text-lg font-extrabold text-slate-100" dir="ltr">
+                          {formatPrice(pkg.id)}
+                        </span>
+                        {pointsCost > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+                            <Coins className="h-3 w-3" />
+                            {pointsCost.toLocaleString()} {isAr ? "نقطة" : "pts"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center gap-2">
+                      {pkg.avatarId && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewAvatarId(pkg.avatarId ?? null)}
+                          className="rounded-xl border border-slate-600/80 bg-slate-900/80 px-3 py-2 text-[11px] font-bold text-slate-200 transition hover:border-cyan-400/60 hover:text-cyan-200"
+                        >
+                          {isAr ? "معاينة 3D" : "3D Preview"}
+                        </button>
+                      )}
+                      {isOwned ? (
+                        <div className="flex flex-1 items-center justify-center gap-1 rounded-xl border border-emerald-400/45 bg-emerald-500/15 py-2 text-[11px] font-extrabold text-emerald-200">
+                          <Check className="h-3.5 w-3.5" />
+                          {isAr ? "مملوكة" : "Owned"}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!settings.is_store_open}
+                          onClick={() => openCheckout(pkg)}
+                          className="flex-1 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-400 py-2 text-[11px] font-extrabold text-slate-950 transition hover:from-cyan-300 hover:to-sky-300 disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          {tp.buyBtn}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Section 4: My Orders */}
       {mode === "authenticated" && (

@@ -823,14 +823,15 @@ export default function Avatar3DCanvas({
       buildBoostAura(boost, item.palette.glow);
     rootGroup.add(auraGroup);
 
-    // Interactive drag-to-rotate
-    let userYaw = 0.22;
+    // Interactive drag-to-rotate (strictly disabled for lockRotation avatars such as Yor Forger)
+    const isRotationLocked = Boolean(item.lockRotation);
+    let userYaw = isRotationLocked ? 0 : 0.22;
     let isDragging = false;
     let lastX = 0;
     let isDisposed = false;
 
     const renderFrame = () => {
-      rootGroup.rotation.y = userYaw;
+      rootGroup.rotation.y = isRotationLocked ? 0 : userYaw;
       renderer.render(scene, camera);
     };
 
@@ -906,11 +907,13 @@ export default function Avatar3DCanvas({
     };
 
     renderer.domElement.style.touchAction = "pan-y";
-    renderer.domElement.style.cursor = "grab";
-    renderer.domElement.addEventListener("pointerdown", onPointerDown);
-    renderer.domElement.addEventListener("pointermove", onPointerMove);
-    renderer.domElement.addEventListener("pointerup", onPointerUp);
-    renderer.domElement.addEventListener("pointercancel", onPointerUp);
+    renderer.domElement.style.cursor = isRotationLocked ? "default" : "grab";
+    if (!isRotationLocked) {
+      renderer.domElement.addEventListener("pointerdown", onPointerDown);
+      renderer.domElement.addEventListener("pointermove", onPointerMove);
+      renderer.domElement.addEventListener("pointerup", onPointerUp);
+      renderer.domElement.addEventListener("pointercancel", onPointerUp);
+    }
 
     // Initial frame
     renderFrame();
@@ -923,10 +926,10 @@ export default function Avatar3DCanvas({
       if (document.visibilityState === "hidden") return;
 
       const t = clock.getElapsedTime();
-      if (!isDragging) {
+      if (!isRotationLocked && !isDragging) {
         userYaw += 0.0045;
       }
-      rootGroup.rotation.y = userYaw;
+      rootGroup.rotation.y = isRotationLocked ? 0 : userYaw;
 
       // Subtle breathing/floating motion
       characterAnchor.position.y = Math.sin(t * 1.8) * 0.028;
@@ -996,10 +999,12 @@ export default function Avatar3DCanvas({
       isDisposed = true;
       if (rafId !== null) cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
-      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
-      renderer.domElement.removeEventListener("pointermove", onPointerMove);
-      renderer.domElement.removeEventListener("pointerup", onPointerUp);
-      renderer.domElement.removeEventListener("pointercancel", onPointerUp);
+      if (!isRotationLocked) {
+        renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+        renderer.domElement.removeEventListener("pointermove", onPointerMove);
+        renderer.domElement.removeEventListener("pointerup", onPointerUp);
+        renderer.domElement.removeEventListener("pointercancel", onPointerUp);
+      }
 
       disposeObject3D(scene);
       renderer.dispose();
