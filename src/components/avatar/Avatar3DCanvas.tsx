@@ -323,13 +323,30 @@ function normalizeCharacterToPedestal(obj: THREE.Object3D) {
   obj.position.set(0, 0, 0);
   obj.updateMatrixWorld(true);
   const rawBox = new THREE.Box3().setFromObject(obj);
+  if (rawBox.isEmpty()) return;
   const rawSize = rawBox.getSize(new THREE.Vector3());
-  const scale = TARGET_CHAR_HEIGHT / Math.max(rawSize.y, 0.001);
+  if (
+    !Number.isFinite(rawSize.x) ||
+    !Number.isFinite(rawSize.y) ||
+    !Number.isFinite(rawSize.z) ||
+    rawSize.y <= 0.0001
+  ) {
+    return;
+  }
+  const scale = TARGET_CHAR_HEIGHT / rawSize.y;
+  if (!Number.isFinite(scale) || scale <= 0) return;
   obj.scale.setScalar(scale);
   obj.updateMatrixWorld(true);
   const scaledBox = new THREE.Box3().setFromObject(obj);
+  if (scaledBox.isEmpty()) return;
   const center = scaledBox.getCenter(new THREE.Vector3());
-  obj.position.set(-center.x, -scaledBox.min.y, -center.z);
+  if (
+    Number.isFinite(center.x) &&
+    Number.isFinite(scaledBox.min.y) &&
+    Number.isFinite(center.z)
+  ) {
+    obj.position.set(-center.x, -scaledBox.min.y, -center.z);
+  }
   obj.updateMatrixWorld(true);
 }
 
@@ -733,7 +750,11 @@ export default function Avatar3DCanvas({
 }: Avatar3DCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [failedGlbKey, setFailedGlbKey] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
   const item = getAvatarById(avatarId);
+  const glbKey = item.glbUrl ? `${item.glbUrl}#${retryNonce}` : null;
+  const glbLoadFailed = Boolean(glbKey && failedGlbKey === glbKey);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -873,8 +894,9 @@ export default function Avatar3DCanvas({
           renderFrame();
         },
         undefined,
-        () => {
-          // Keep procedural fallback silently if .glb fails to load
+        (err) => {
+          console.error("[Avatar3DCanvas] Failed to load GLB:", item.glbUrl, err);
+          if (!isDisposed && glbKey) setFailedGlbKey(glbKey);
         }
       );
     }
@@ -1008,11 +1030,16 @@ export default function Avatar3DCanvas({
 
       disposeObject3D(scene);
       renderer.dispose();
+      try {
+        renderer.forceContextLoss();
+      } catch {
+        // Ignore if context already lost
+      }
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
     };
-  }, [item, boost, lowPowerMode]);
+  }, [item, boost, lowPowerMode, retryNonce, glbKey]);
 
   if (webglFailed) {
     return (
@@ -1023,9 +1050,17 @@ export default function Avatar3DCanvas({
   }
 
   return (
-    <div
-      ref={containerRef}
-      className={`relative h-full w-full select-none overflow-hidden ${className}`}
-    />
+    <div className={`relative h-full w-full select-none overflow-hidden ${className}`}>
+      <div ref={containerRef} className="h-full w-full" />
+      {glbLoadFailed && item.glbUrl && (
+        <button
+          type="button"
+          onClick={() => setRetryNonce((n) => n + 1)}
+          className="absolute bottom-2 right-2 rounded-lg border border-amber-400/50 bg-slate-950/90 px-2.5 py-1 text-[10px] font-bold text-amber-200 transition hover:bg-amber-500/20"
+        >
+          Retry 3D
+        </button>
+      )}
+    </div>
   );
 }

@@ -1,3 +1,4 @@
+import { LEGACY_AVATAR_ID_MAP, normalizeAvatarId } from "./avatars";
 import {
   awardGeneralExp,
   createEmptyDailyLog,
@@ -797,10 +798,10 @@ export function mergeGameStates(
   if (local.avatar !== undefined || remote.avatar !== undefined) {
     const la = local.avatar;
     const ra = remote.avatar;
-    const ownedSet = new Set<string>([
-      ...(la?.ownedIds ?? []),
-      ...(ra?.ownedIds ?? []),
-    ]);
+    const ownedSet = new Set<string>(
+      [...(la?.ownedIds ?? []), ...(ra?.ownedIds ?? [])]
+        .filter((id) => !Object.prototype.hasOwnProperty.call(LEGACY_AVATAR_ID_MAP, id))
+    );
     const hasPickedInitial = Boolean(
       la?.hasPickedInitial || ra?.hasPickedInitial
     );
@@ -831,7 +832,7 @@ export function mergeGameStates(
     }
 
     mergedAvatar = {
-      selectedId,
+      selectedId: normalizeAvatarId(selectedId),
       hasPickedInitial,
       lastChangedAt,
       ownedIds: Array.from(ownedSet).sort(),

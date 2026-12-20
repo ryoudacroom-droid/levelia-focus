@@ -772,6 +772,7 @@ const todayKey = formatDateKey(t0);
 const {
   AVATAR_CATALOG,
   AVATAR_SWITCH_COOLDOWN_MS,
+  getAvatarById,
   purchaseAvatarWithPointsState,
   selectAvatarState,
 } = require(path.join(outDir, "lib", "avatars.js"));
@@ -781,11 +782,24 @@ const {
   const starters = AVATAR_CATALOG.filter((a) => a.tier === "starter");
   const shopAvatars = AVATAR_CATALOG.filter((a) => a.tier === "shop");
   const adminAvatars = AVATAR_CATALOG.filter((a) => a.tier === "admin");
-  assert.equal(starters.length, 6, "Must have 6 starter avatars (3 male + 3 female)");
+  assert.equal(AVATAR_CATALOG.length, 27, "Total roster must be 27 avatars");
+  assert.equal(starters.length, 6, "Must have 6 starter avatars (3 upgraded male + 3 female)");
   assert.equal(starters.filter((a) => a.gender === "male").length, 3);
   assert.equal(starters.filter((a) => a.gender === "female").length, 3);
-  assert.equal(shopAvatars.length, 23, "Must have 23 shop avatars (6 existing + 17 imported)");
+  assert.ok(starters.some((a) => a.id === "arcane_mage"));
+  assert.ok(starters.some((a) => a.id === "azure_sentinel"));
+  assert.ok(starters.some((a) => a.id === "hooded_mage"));
+  assert.ok(starters.some((a) => a.id === "female_scholar"));
+  assert.ok(starters.some((a) => a.id === "female_guardian"));
+  assert.ok(starters.some((a) => a.id === "female_sage"));
+  assert.equal(shopAvatars.length, 20, "Must have 20 shop avatars");
   assert.equal(adminAvatars.length, 1, "Must have 1 admin-only avatar (Character 01)");
+
+  // Legacy male starter ID migration
+  assert.equal(getAvatarById("male_scholar").id, "arcane_mage");
+  assert.equal(getAvatarById("male_guardian").id, "azure_sentinel");
+  assert.equal(getAvatarById("male_sage").id, "hooded_mage");
+  assert.equal(getAvatarById("female_scholar").id, "female_scholar");
   const yor = AVATAR_CATALOG.find((a) => a.id === "yor_forger");
   assert.ok(yor && yor.lockRotation === true, "Yor Forger must have lockRotation: true");
   assert.equal(
@@ -813,11 +827,11 @@ const {
   assert.equal(firstPick.state.avatar.hasPickedInitial, true);
   assert.equal(firstPick.state.avatar.lastChangedAt, null);
 
-  // 2. First switch after initial pick works and starts 7-day cooldown
+  // 2. First switch after initial pick works (legacy male_guardian migrates to azure_sentinel) and starts 7-day cooldown
   const tSwitch1 = t0 + 10_000;
   const switch1 = selectAvatarState(firstPick.state, "male_guardian", tSwitch1);
   assert.equal(switch1.ok, true);
-  assert.equal(switch1.state.avatar.selectedId, "male_guardian");
+  assert.equal(switch1.state.avatar.selectedId, "azure_sentinel");
   assert.equal(switch1.state.avatar.lastChangedAt, tSwitch1);
 
   // 3. Attempting another switch 2 days later is blocked by 7-day cooldown
@@ -847,7 +861,7 @@ const {
   const merged = mergeGameStates(devA, devB, tSwitch1 + 5000);
   assert.deepEqual(merged.avatar.ownedIds, ["event_b", "shop_a"]);
   assert.equal(merged.avatar.lastChangedAt, tSwitch1);
-  assert.equal(merged.avatar.selectedId, "male_guardian");
+  assert.equal(merged.avatar.selectedId, "azure_sentinel");
   assert.equal(merged.avatar.lowPowerMode, true, "Per-device lowPowerMode stays local");
 
   console.log("Scenario 12 passed: 6 starter avatars, free initial pick, 7-day cooldown, and avatar sync merge verified");

@@ -42,7 +42,18 @@ export interface AvatarCatalogItem {
   lockRotation?: boolean;
 }
 
-export const DEFAULT_AVATAR_ID = "male_scholar";
+export const DEFAULT_AVATAR_ID = "arcane_mage";
+export const LEGACY_AVATAR_ID_MAP: Readonly<Record<string, string>> = {
+  male_scholar: "arcane_mage",
+  male_guardian: "azure_sentinel",
+  male_sage: "hooded_mage",
+};
+
+export function normalizeAvatarId(id: string | null | undefined): string | null {
+  if (!id) return null;
+  return LEGACY_AVATAR_ID_MAP[id] ?? id;
+}
+
 export const AVATAR_SWITCH_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_BOOST_AURA_TIER = 10;
 
@@ -69,65 +80,65 @@ export const BOOST_AURAS: readonly BoostAuraMeta[] = [
 ];
 
 export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
-  // Male Starters (unlocked by default)
+  // Male Starters (unlocked by default — upgraded 3D models replacing legacy male_scholar/guardian/sage)
   {
-    id: "male_scholar",
-    gender: "male",
-    archetype: "scholar",
-    nameEn: "The Scholar",
-    nameAr: "الباحث",
-    roleEn: "Layered indigo scholar coat · Cyan clasp",
-    roleAr: "معطف الباحث النيلي المتدرج · مشبك سماوي",
-    tier: "starter",
-    glbUrl: "/models/male_scholar.glb",
-    palette: {
-      cloak: "#3e3f63",
-      cloakInner: "#3b5073",
-      trim: "#6aa0bd",
-      accent: "#7ec0d8",
-      head: "#e3bea0",
-      prop: "#6aa0bd",
-      glow: "#38bdf8",
-    },
-  },
-  {
-    id: "male_guardian",
-    gender: "male",
-    archetype: "guardian",
-    nameEn: "Focus Knight",
-    nameAr: "فارس التركيز",
-    roleEn: "Navy layered mantle · Geometric pauldrons",
-    roleAr: "رداء كحلي متدرج · أكتاف هندسية فضية",
-    tier: "starter",
-    glbUrl: "/models/male_guardian.glb",
-    palette: {
-      cloak: "#303752",
-      cloakInner: "#22283d",
-      trim: "#a0aab8",
-      accent: "#438591",
-      head: "#e3bea0",
-      prop: "#438591",
-      glow: "#2dd4bf",
-    },
-  },
-  {
-    id: "male_sage",
+    id: "arcane_mage",
     gender: "male",
     archetype: "sage",
-    nameEn: "Knowledge Sage",
-    nameAr: "حارس المعرفة",
-    roleEn: "Charcoal & gold scholarly coat · Geometric trim",
-    roleAr: "معطف فحمي مزخرف بالذهبي · حواف هندسية",
+    nameEn: "Arcane Mage",
+    nameAr: "ساحر الأركان",
+    roleEn: "Mystic violet robes · Arcane focus",
+    roleAr: "رداء أرجواني غامض · طاقة الأركان",
     tier: "starter",
-    glbUrl: "/models/male_sage.glb",
+    glbUrl: "/models/arcane_mage.glb",
     palette: {
-      cloak: "#424146",
-      cloakInner: "#242328",
-      trim: "#b89f64",
-      accent: "#cfb574",
+      cloak: "#3b2e5e",
+      cloakInner: "#1e1633",
+      trim: "#c084fc",
+      accent: "#e9d5ff",
       head: "#e3bea0",
-      prop: "#b89f64",
-      glow: "#fbbf24",
+      prop: "#c084fc",
+      glow: "#a855f7",
+    },
+  },
+  {
+    id: "azure_sentinel",
+    gender: "male",
+    archetype: "guardian",
+    nameEn: "Azure Sentinel",
+    nameAr: "الحارس اللازوردي",
+    roleEn: "Cobalt armor & silver trim · Steadfast guard",
+    roleAr: "درع أزرق لازوردي بحواف فضية",
+    tier: "starter",
+    glbUrl: "/models/azure_sentinel.glb",
+    palette: {
+      cloak: "#1d4ed8",
+      cloakInner: "#172554",
+      trim: "#93c5fd",
+      accent: "#e2e8f0",
+      head: "#e3bea0",
+      prop: "#38bdf8",
+      glow: "#3b82f6",
+    },
+  },
+  {
+    id: "hooded_mage",
+    gender: "male",
+    archetype: "scholar",
+    nameEn: "Hooded Mage",
+    nameAr: "الساحر المقنّع",
+    roleEn: "Hooded dark mantle · Quiet concentration",
+    roleAr: "عباءة داكنة بغطاء رأس · تركيز هادئ",
+    tier: "starter",
+    glbUrl: "/models/hooded_mage.glb",
+    palette: {
+      cloak: "#334155",
+      cloakInner: "#0f172a",
+      trim: "#2dd4bf",
+      accent: "#99f6e4",
+      head: "#e3bea0",
+      prop: "#2dd4bf",
+      glow: "#14b8a6",
     },
   },
   // Female Starters (unlocked by default — full modest hijab + wide A-line abaya/cloak, zero contours)
@@ -354,49 +365,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
       glow: "#38bdf8",
     },
   },
-  // 17 Bulk-Imported Shop 3D Avatars
-  {
-    id: "arcane_mage",
-    gender: "male",
-    archetype: "sage",
-    nameEn: "Arcane Mage",
-    nameAr: "ساحر الأركان",
-    roleEn: "Mystic violet robes · Arcane focus",
-    roleAr: "رداء أرجواني غامض · طاقة الأركان",
-    tier: "shop",
-    glbUrl: "/models/arcane_mage.glb",
-    packageId: "avatar_arcane_mage",
-    defaultPointsPrice: 1800,
-    palette: { cloak: "#3b2e5e", cloakInner: "#1e1633", trim: "#c084fc", accent: "#e9d5ff", head: "#e3bea0", prop: "#c084fc", glow: "#a855f7" },
-  },
-  {
-    id: "azure_sentinel",
-    gender: "male",
-    archetype: "guardian",
-    nameEn: "Azure Sentinel",
-    nameAr: "الحارس اللازوردي",
-    roleEn: "Cobalt armor & silver trim · Steadfast guard",
-    roleAr: "درع أزرق لازوردي بحواف فضية",
-    tier: "shop",
-    glbUrl: "/models/azure_sentinel.glb",
-    packageId: "avatar_azure_sentinel",
-    defaultPointsPrice: 1800,
-    palette: { cloak: "#1d4ed8", cloakInner: "#172554", trim: "#93c5fd", accent: "#e2e8f0", head: "#e3bea0", prop: "#38bdf8", glow: "#3b82f6" },
-  },
-  {
-    id: "hooded_mage",
-    gender: "male",
-    archetype: "scholar",
-    nameEn: "Hooded Mage",
-    nameAr: "الساحر المقنّع",
-    roleEn: "Hooded dark mantle · Quiet concentration",
-    roleAr: "عباءة داكنة بغطاء رأس · تركيز هادئ",
-    tier: "shop",
-    glbUrl: "/models/hooded_mage.glb",
-    packageId: "avatar_hooded_mage",
-    defaultPointsPrice: 1800,
-    palette: { cloak: "#334155", cloakInner: "#0f172a", trim: "#2dd4bf", accent: "#99f6e4", head: "#e3bea0", prop: "#2dd4bf", glow: "#14b8a6" },
-  },
+  // 14 Shop 3D Avatars (arcane_mage, azure_sentinel, hooded_mage promoted to free male starters)
   {
     id: "flower_girl",
     gender: "female",
@@ -505,7 +474,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
     roleEn: "Star-spangled tactical suit · Shield bearer",
     roleAr: "بدلة تكتيكية زرقاء بحامل الدرع",
     tier: "shop",
-    glbUrl: "/models/captain_america.glb",
+    glbUrl: "/models/captain_america.glb?v=2",
     packageId: "avatar_captain_america",
     defaultPointsPrice: 3200,
     palette: { cloak: "#1e40af", cloakInner: "#172554", trim: "#ef4444", accent: "#f8fafc", head: "#e3bea0", prop: "#ef4444", glow: "#3b82f6" },
@@ -519,7 +488,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
     roleEn: "Emerald & gold horned regalia · Master tactician",
     roleAr: "رداء زمردي وذهبي ملكي · داهية التخطيط",
     tier: "shop",
-    glbUrl: "/models/loki.glb",
+    glbUrl: "/models/loki.glb?v=2",
     packageId: "avatar_loki",
     defaultPointsPrice: 3500,
     palette: { cloak: "#065f46", cloakInner: "#022c22", trim: "#fbbf24", accent: "#34d399", head: "#e3bea0", prop: "#fbbf24", glow: "#10b981" },
@@ -533,7 +502,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
     roleEn: "Crimson & cobalt acrobatic suit · Heroic spirit",
     roleAr: "بدلة حمراء وزرقاء بطولية",
     tier: "shop",
-    glbUrl: "/models/spider_man.glb",
+    glbUrl: "/models/spider_man.glb?v=2",
     packageId: "avatar_spider_man",
     defaultPointsPrice: 3800,
     palette: { cloak: "#dc2626", cloakInner: "#1e3a8a", trim: "#38bdf8", accent: "#f8fafc", head: "#dc2626", prop: "#ef4444", glow: "#ef4444" },
@@ -547,7 +516,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
     roleEn: "Crimson & black sage cloak · Golden aura",
     roleAr: "عباءة الناسك القرمزية والسوداء",
     tier: "shop",
-    glbUrl: "/models/naruto_sage_mode.glb",
+    glbUrl: "/models/naruto_sage_mode.glb?v=2",
     packageId: "avatar_naruto_sage_mode",
     defaultPointsPrice: 4000,
     palette: { cloak: "#b91c1c", cloakInner: "#18181b", trim: "#f59e0b", accent: "#fde047", head: "#e3bea0", prop: "#f59e0b", glow: "#f59e0b" },
@@ -561,7 +530,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
     roleEn: "Indigo rope cloak · Lightning-sharp discipline",
     roleAr: "رداء نيلي داكن بحزام بنفسجي وعزيمة حادة",
     tier: "shop",
-    glbUrl: "/models/sasuke_uchiha.glb",
+    glbUrl: "/models/sasuke_uchiha.glb?v=2",
     packageId: "avatar_sasuke_uchiha",
     defaultPointsPrice: 4000,
     palette: { cloak: "#312e81", cloakInner: "#0f172a", trim: "#a855f7", accent: "#38bdf8", head: "#e3bea0", prop: "#818cf8", glow: "#a855f7" },
@@ -575,7 +544,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
     roleEn: "Legendary crimson battle armor · Absolute command",
     roleAr: "درع المعركة القرمزي الأسطوري",
     tier: "shop",
-    glbUrl: "/models/madara_uchiha.glb",
+    glbUrl: "/models/madara_uchiha.glb?v=2",
     packageId: "avatar_madara_uchiha",
     defaultPointsPrice: 4500,
     palette: { cloak: "#7f1d1d", cloakInner: "#18181b", trim: "#f8fafc", accent: "#ef4444", head: "#e3bea0", prop: "#dc2626", glow: "#ef4444" },
@@ -589,7 +558,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
     roleEn: "Cloud-white mythic form · Joyful peak power",
     roleAr: "الطاقة السحابية البيضاء الأسطورية",
     tier: "shop",
-    glbUrl: "/models/luffy_gear_5.glb",
+    glbUrl: "/models/luffy_gear_5.glb?v=2",
     packageId: "avatar_luffy_gear_5",
     defaultPointsPrice: 5000,
     palette: { cloak: "#f8fafc", cloakInner: "#cbd5e1", trim: "#c084fc", accent: "#fde047", head: "#f8fafc", prop: "#e879f9", glow: "#e879f9" },
@@ -613,8 +582,9 @@ export function createDefaultAvatarState(): AvatarState {
 export function getAvatarById(
   id: string | null | undefined
 ): AvatarCatalogItem {
-  if (id) {
-    const found = AVATAR_MAP.get(id);
+  const normalized = normalizeAvatarId(id);
+  if (normalized) {
+    const found = AVATAR_MAP.get(normalized);
     if (found) return found;
   }
   return AVATAR_MAP.get(DEFAULT_AVATAR_ID)!;
@@ -635,13 +605,14 @@ export function isAvatarUnlocked(
   id: string,
   options?: { isAdminOrOwner?: boolean; pricing?: StorePricingConfig }
 ): boolean {
-  const item = AVATAR_MAP.get(id);
+  const normalized = normalizeAvatarId(id) ?? id;
+  const item = AVATAR_MAP.get(normalized);
   if (!item) return false;
   if (isAvatarAdminOnly(item, options?.pricing)) {
     return Boolean(options?.isAdminOrOwner);
   }
   if (item.tier === "starter") return true;
-  return Boolean(avatar?.ownedIds?.includes(id));
+  return Boolean(avatar?.ownedIds?.includes(normalized));
 }
 
 export function getAvatarSwitchCooldownStatus(
@@ -700,7 +671,7 @@ export function formatAvatarCooldown(
 
 export function selectAvatarState(
   state: GameState,
-  avatarId: string,
+  rawAvatarId: string,
   now: number = Date.now(),
   options?: { isAdminOrOwner?: boolean; pricing?: StorePricingConfig }
 ): {
@@ -709,6 +680,7 @@ export function selectAvatarState(
   reason?: "NOT_FOUND" | "LOCKED" | "SAME_AVATAR" | "COOLDOWN";
   remainingMs?: number;
 } {
+  const avatarId = normalizeAvatarId(rawAvatarId) ?? rawAvatarId;
   const item = AVATAR_MAP.get(avatarId);
   if (!item) {
     return { ok: false, state, reason: "NOT_FOUND" };
