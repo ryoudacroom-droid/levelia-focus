@@ -40,7 +40,7 @@ export function OwnerStoreSettingsSection() {
 
   const setPriceField = (
     pkgId: TopUpPackageId,
-    field: "egp" | "usd",
+    field: "egp" | "usd" | "points",
     val: string
   ) => {
     const num = Math.max(0, Number.parseFloat(val || "0") || 0);
@@ -48,7 +48,7 @@ export function OwnerStoreSettingsSection() {
       ...prev,
       [pkgId]: {
         ...prev[pkgId],
-        [field]: num,
+        [field]: field === "points" ? Math.round(num) : num,
       },
     }));
   };
@@ -122,52 +122,119 @@ export function OwnerStoreSettingsSection() {
         />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {TOPUP_PACKAGES.map((pkg) => (
-          <div
-            key={pkg.id}
-            className="rounded-xl border border-slate-700/80 bg-slate-950/60 p-3.5"
-          >
-            <p className="text-xs font-bold text-slate-100">
-              {pkg.nameEn}{" "}
-              {pkg.billing ? (
-                <span className="font-mono text-[10px] text-slate-400">
-                  ({pkg.billing})
-                </span>
-              ) : null}
-            </p>
-            <div className="mt-2.5 grid grid-cols-2 gap-2">
-              <div>
-                <label className="block font-mono text-[10px] text-slate-400">
-                  EGP ج.م
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  step="any"
-                  dir="ltr"
-                  value={pricing[pkg.id]?.egp ?? 0}
-                  onChange={(e) => setPriceField(pkg.id, "egp", e.target.value)}
-                  className="mt-0.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-emerald-400"
-                />
-              </div>
-              <div>
-                <label className="block font-mono text-[10px] text-slate-400">
-                  USD $
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  step="any"
-                  dir="ltr"
-                  value={pricing[pkg.id]?.usd ?? 0}
-                  onChange={(e) => setPriceField(pkg.id, "usd", e.target.value)}
-                  className="mt-0.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-sky-400"
-                />
+      <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {TOPUP_PACKAGES.filter((p) => p.kind !== "avatar").map((pkg) => (
+            <div
+              key={pkg.id}
+              className="rounded-xl border border-slate-700/80 bg-slate-950/60 p-3.5"
+            >
+              <p className="text-xs font-bold text-slate-100">
+                {pkg.nameEn}{" "}
+                {pkg.billing ? (
+                  <span className="font-mono text-[10px] text-slate-400">
+                    ({pkg.billing})
+                  </span>
+                ) : null}
+              </p>
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-mono text-[10px] text-slate-400">
+                    EGP ج.م
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    dir="ltr"
+                    value={pricing[pkg.id]?.egp ?? 0}
+                    onChange={(e) => setPriceField(pkg.id, "egp", e.target.value)}
+                    className="mt-0.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-emerald-400"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] text-slate-400">
+                    USD $
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    dir="ltr"
+                    value={pricing[pkg.id]?.usd ?? 0}
+                    onChange={(e) => setPriceField(pkg.id, "usd", e.target.value)}
+                    className="mt-0.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-sky-400"
+                  />
+                </div>
               </div>
             </div>
+          ))}
+        </div>
+
+        <div className="border-t border-slate-800/80 pt-4">
+          <h3 className="mb-2.5 text-xs font-extrabold uppercase tracking-wider text-cyan-300">
+            Exclusive 3D Avatars (EGP / USD / Points)
+          </h3>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {TOPUP_PACKAGES.filter((p) => p.kind === "avatar").map((pkg) => (
+              <div
+                key={pkg.id}
+                className="rounded-xl border border-cyan-500/30 bg-slate-950/70 p-3.5"
+              >
+                <p className="text-xs font-bold text-slate-100">
+                  {pkg.nameEn}{" "}
+                  <span className="font-mono text-[10px] text-slate-400">
+                    · {pkg.nameAr}
+                  </span>
+                </p>
+                <div className="mt-2.5 grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block font-mono text-[10px] text-slate-400">
+                      EGP ج.م
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      dir="ltr"
+                      value={pricing[pkg.id]?.egp ?? 0}
+                      onChange={(e) => setPriceField(pkg.id, "egp", e.target.value)}
+                      className="mt-0.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-emerald-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] text-slate-400">
+                      USD $
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      dir="ltr"
+                      value={pricing[pkg.id]?.usd ?? 0}
+                      onChange={(e) => setPriceField(pkg.id, "usd", e.target.value)}
+                      className="mt-0.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-sky-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] text-amber-300">
+                      Points نقاط
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={1}
+                      dir="ltr"
+                      value={pricing[pkg.id]?.points ?? 0}
+                      onChange={(e) => setPriceField(pkg.id, "points", e.target.value)}
+                      className="mt-0.5 w-full rounded-lg border border-amber-500/40 bg-slate-900 px-2 py-1.5 font-mono text-xs text-amber-100 outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
       </div>
 
       <div className="flex justify-end">

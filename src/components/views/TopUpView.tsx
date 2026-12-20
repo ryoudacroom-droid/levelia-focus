@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import {
   Check,
   Clock,
+  Coins,
   Crown,
   ExternalLink,
   ImagePlus,
@@ -17,6 +18,8 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { Avatar3DViewer } from "@/components/avatar/Avatar3DViewer";
+import { getAvatarById } from "@/lib/avatars";
 import { getActiveSubscriptionTier, getSubscriptionDaysRemaining } from "@/lib/rpg-engine";
 import {
   fetchStoreSettings,
@@ -111,6 +114,8 @@ export function TopUpView() {
     (p) => p.kind === "subscription" && p.billing === billing
   );
   const cratePackages = TOPUP_PACKAGES.filter((p) => p.kind === "crates");
+  const avatarPackages = TOPUP_PACKAGES.filter((p) => p.kind === "avatar");
+  const ownedAvatarIds = state.avatar?.ownedIds ?? [];
 
   const formatPrice = (pkgId: TopUpPackageMeta["id"]) => {
     const p = getPackagePrice(settings.pricing_config, pkgId);
@@ -439,7 +444,96 @@ export function TopUpView() {
         </div>
       </section>
 
-      {/* Section 3: My Orders */}
+      {/* Section 3: Exclusive 3D Avatars */}
+      <section className="space-y-4">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-100">
+            <Sparkles className="h-5 w-5 text-cyan-300" />
+            {isAr ? "شخصيات 3D حصرية" : "Exclusive 3D Avatars"}
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-400">
+            {isAr
+              ? "اشترِ الشخصية مباشرة لتفتحها فوراً في حسابك أو افتحها بالنقاط من قائمة الشخصيات."
+              : "Purchase any 3D avatar directly or unlock it later with Focus Points from the avatar picker."}
+          </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {avatarPackages.map((pkg) => {
+            const avatarMeta = pkg.avatarId ? getAvatarById(pkg.avatarId) : null;
+            const livePrice = getPackagePrice(settings.pricing_config, pkg.id);
+            const pointsCost = livePrice.points ?? avatarMeta?.defaultPointsPrice ?? 0;
+            const isOwned = Boolean(pkg.avatarId && ownedAvatarIds.includes(pkg.avatarId));
+            return (
+              <div
+                key={pkg.id}
+                className={`rpg-panel flex flex-col justify-between rounded-2xl border p-4 transition hover:-translate-y-0.5 ${pkg.accentClass}`}
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-base font-extrabold text-slate-100">
+                      {isAr ? pkg.nameAr : pkg.nameEn}
+                    </h3>
+                    {(pkg.badgeEn || pkg.badgeAr) && (
+                      <span className="shrink-0 rounded-full border border-cyan-300/45 bg-cyan-500/15 px-2 py-0.5 font-mono text-[9px] font-bold text-cyan-200">
+                        {isAr ? pkg.badgeAr : pkg.badgeEn}
+                      </span>
+                    )}
+                  </div>
+
+                  {pkg.avatarId && (
+                    <div className="relative mt-2.5 h-48 w-full overflow-hidden rounded-xl border border-slate-800/80 bg-gradient-to-b from-slate-900/75 via-slate-950/90 to-[#060913]">
+                      <Avatar3DViewer
+                        avatarId={pkg.avatarId}
+                        boost={state.general.boost}
+                        lowPowerMode={Boolean(state.avatar?.lowPowerMode)}
+                      />
+                    </div>
+                  )}
+
+                  {avatarMeta && (
+                    <p className="mt-2.5 text-[11px] text-slate-400">
+                      {isAr ? avatarMeta.roleAr : avatarMeta.roleEn}
+                    </p>
+                  )}
+
+                  <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-mono text-2xl font-extrabold text-slate-100" dir="ltr">
+                      {formatPrice(pkg.id)}
+                    </span>
+                    {pointsCost > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+                        <Coins className="h-3 w-3" />
+                        {isAr
+                          ? `أو ${pointsCost.toLocaleString()} نقطة`
+                          : `or ${pointsCost.toLocaleString()} pts`}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {isOwned ? (
+                  <div className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 py-2.5 text-xs font-extrabold text-emerald-200">
+                    <Check className="h-4 w-4" />
+                    {isAr ? "مملوكة في حسابك" : "Owned"}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!settings.is_store_open}
+                    onClick={() => openCheckout(pkg)}
+                    className="mt-4 w-full rounded-xl bg-gradient-to-r from-cyan-400 to-sky-400 py-2.5 text-xs font-extrabold text-slate-950 transition hover:from-cyan-300 hover:to-sky-300 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {tp.buyBtn}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Section 4: My Orders */}
       {mode === "authenticated" && (
         <section className="rpg-panel overflow-hidden rounded-2xl">
           <div className="border-b border-slate-800/80 px-5 py-3.5">

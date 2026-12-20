@@ -772,14 +772,29 @@ const todayKey = formatDateKey(t0);
 const {
   AVATAR_CATALOG,
   AVATAR_SWITCH_COOLDOWN_MS,
+  purchaseAvatarWithPointsState,
   selectAvatarState,
 } = require(path.join(outDir, "lib", "avatars.js"));
 
-// Scenario 12: 3D Avatar initial free pick, 7-day switch cooldown, and cross-device sync merge
+// Scenario 12: 3D Avatar initial free pick, 7-day switch cooldown, shop points unlock, and sync merge
 {
-  assert.equal(AVATAR_CATALOG.length, 6, "Must have 6 starter avatars (3 male + 3 female)");
-  assert.equal(AVATAR_CATALOG.filter((a) => a.gender === "male").length, 3);
-  assert.equal(AVATAR_CATALOG.filter((a) => a.gender === "female").length, 3);
+  const starters = AVATAR_CATALOG.filter((a) => a.tier === "starter");
+  const shopAvatars = AVATAR_CATALOG.filter((a) => a.tier === "shop");
+  assert.equal(starters.length, 6, "Must have 6 starter avatars (3 male + 3 female)");
+  assert.equal(starters.filter((a) => a.gender === "male").length, 3);
+  assert.equal(starters.filter((a) => a.gender === "female").length, 3);
+  assert.equal(shopAvatars.length, 5, "Must have 5 shop avatars");
+
+  // Points purchase guard: insufficient vs sufficient
+  const baseForShop = { ...createInitialGameState(t0), focusPoints: 1000 };
+  const tooExpensive = purchaseAvatarWithPointsState(baseForShop, "sung_jinwoo", 4500);
+  assert.equal(tooExpensive.ok, false);
+  assert.equal(tooExpensive.reason, "INSUFFICIENT_POINTS");
+  const funded = { ...baseForShop, focusPoints: 5000 };
+  const unlocked = purchaseAvatarWithPointsState(funded, "sung_jinwoo", 4500);
+  assert.equal(unlocked.ok, true);
+  assert.equal(unlocked.state.focusPoints, 500);
+  assert.ok(unlocked.state.avatar.ownedIds.includes("sung_jinwoo"));
 
   let g = createInitialGameState(t0);
   // 1. Initial pick is FREE with NO cooldown

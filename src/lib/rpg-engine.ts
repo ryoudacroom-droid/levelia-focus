@@ -1129,6 +1129,7 @@ export function createInitialGameState(now: number = Date.now()): GameState {
     bankedMinutes: 0,
     bankedHalfStar: 0,
     halfStarRolloverDate: todayKey,
+    focusPoints: 0,
     streaks: {
       pomodoro: { current: 0, best: 0, lastCompletedDate: null },
       tasks: { current: 0, best: 0, lastCompletedDate: null },
@@ -2730,6 +2731,7 @@ export function applyInboxRewardPayload(
   generalExpGranted: number;
   boostsGained: number;
   cosmeticsUnlocked: string[];
+  avatarsUnlocked: string[];
   grantsFirstTrial: boolean;
   subscriptionGranted: SubscriptionState | null;
   seasonTrackCompCrates: number;
@@ -2747,6 +2749,9 @@ export function applyInboxRewardPayload(
   );
   const cosmeticIds = Array.isArray(payload.unlockCosmeticIds)
     ? payload.unlockCosmeticIds
+    : [];
+  const avatarIds = Array.isArray(payload.unlockAvatarIds)
+    ? payload.unlockAvatarIds
     : [];
 
   const allSubGrants: SubscriptionGrant[] = [];
@@ -2822,9 +2827,39 @@ export function applyInboxRewardPayload(
     }
   }
 
+  let nextAvatar = inputState.avatar;
+  const avatarsUnlocked: string[] = [];
+  if (avatarIds.length > 0) {
+    const baseAvatar = inputState.avatar ?? {
+      selectedId: null,
+      hasPickedInitial: false,
+      lastChangedAt: null,
+      ownedIds: [],
+      lowPowerMode: false,
+    };
+    const nextOwned = new Set(baseAvatar.ownedIds ?? []);
+    let addedAny = false;
+    for (const rawId of avatarIds) {
+      const aid = typeof rawId === "string" ? rawId.trim() : "";
+      if (!aid) continue;
+      if (!nextOwned.has(aid)) {
+        nextOwned.add(aid);
+        avatarsUnlocked.push(aid);
+        addedAny = true;
+      }
+    }
+    if (addedAny) {
+      nextAvatar = {
+        ...baseAvatar,
+        ownedIds: Array.from(nextOwned),
+      };
+    }
+  }
+
   let nextState: GameState = {
     ...inputState,
     subscription: nextSub,
+    avatar: nextAvatar,
     unopenedCrates:
       newCrates.length > 0
         ? [...inputState.unopenedCrates, ...newCrates]
@@ -2860,6 +2895,7 @@ export function applyInboxRewardPayload(
     generalExpGranted,
     boostsGained,
     cosmeticsUnlocked,
+    avatarsUnlocked,
     grantsFirstTrial,
     subscriptionGranted,
     seasonTrackCompCrates,

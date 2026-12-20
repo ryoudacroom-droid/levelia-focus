@@ -22,15 +22,21 @@ export const DEFAULT_STORE_PRICING: StorePricingConfig = {
   crates_3star_2: { egp: 60, usd: 1 },
   crates_3star_10: { egp: 250, usd: 5 },
   crates_3star_100: { egp: 2000, usd: 40 },
+  avatar_formal_girl: { egp: 120, usd: 2.5, points: 2500 },
+  avatar_cyber_runner: { egp: 150, usd: 3, points: 3000 },
+  avatar_sung_jinwoo: { egp: 220, usd: 4.5, points: 4500 },
+  avatar_yamato_hybrid: { egp: 250, usd: 5, points: 5000 },
+  avatar_kaido_hybrid: { egp: 300, usd: 6, points: 6000 },
 };
 
 export interface TopUpPackageMeta {
   id: TopUpPackageId;
-  kind: "subscription" | "crates";
+  kind: "subscription" | "crates" | "avatar";
   tier?: Exclude<SubscriptionTier, "none">;
   billing?: "monthly" | "yearly";
   days?: number;
   star3Crates?: number;
+  avatarId?: string;
   maxWeeklyCrates?: number;
   loop2MaxLevel?: number;
   nameEn: string;
@@ -149,6 +155,56 @@ export const TOPUP_PACKAGES: TopUpPackageMeta[] = [
     badgeEn: "Mega Bundle",
     badgeAr: "باقة عملاقة",
   },
+  {
+    id: "avatar_formal_girl",
+    kind: "avatar",
+    avatarId: "formal_girl",
+    nameEn: "Formal Girl (3D)",
+    nameAr: "الفتاة الرسمية (3D)",
+    accentClass: "border-amber-300/40 bg-slate-950/60",
+    badgeEn: "Exclusive 3D",
+    badgeAr: "شخصية 3D",
+  },
+  {
+    id: "avatar_cyber_runner",
+    kind: "avatar",
+    avatarId: "cyber_runner",
+    nameEn: "Cyber Runner (3D)",
+    nameAr: "سايبر رانر (3D)",
+    accentClass: "border-emerald-400/45 bg-emerald-950/15",
+    badgeEn: "Exclusive 3D",
+    badgeAr: "شخصية 3D",
+  },
+  {
+    id: "avatar_sung_jinwoo",
+    kind: "avatar",
+    avatarId: "sung_jinwoo",
+    nameEn: "Sung Jinwoo (3D)",
+    nameAr: "سونغ جينوو (3D)",
+    accentClass: "border-sky-400/55 bg-sky-950/20",
+    badgeEn: "Shadow 3D",
+    badgeAr: "شخصية الظل",
+  },
+  {
+    id: "avatar_yamato_hybrid",
+    kind: "avatar",
+    avatarId: "yamato_hybrid",
+    nameEn: "Yamato (3D)",
+    nameAr: "ياماتو (3D)",
+    accentClass: "border-cyan-400/55 bg-rose-950/20",
+    badgeEn: "Mythic 3D",
+    badgeAr: "أسطورية",
+  },
+  {
+    id: "avatar_kaido_hybrid",
+    kind: "avatar",
+    avatarId: "kaido_hybrid",
+    nameEn: "Kaido (3D)",
+    nameAr: "كايدو (3D)",
+    accentClass: "border-purple-400/60 bg-indigo-950/25",
+    badgeEn: "Mythic 3D",
+    badgeAr: "أسطورية",
+  },
 ];
 
 const PACKAGE_MAP = new Map<TopUpPackageId, TopUpPackageMeta>(
@@ -162,12 +218,21 @@ export function getTopUpPackage(id: string): TopUpPackageMeta | undefined {
 export function getPackagePrice(
   pricing: StorePricingConfig | undefined,
   id: TopUpPackageId
-): { egp: number; usd: number } {
+): { egp: number; usd: number; points?: number } {
   const row = pricing?.[id];
+  const fallback = DEFAULT_STORE_PRICING[id];
   if (row && typeof row.egp === "number" && typeof row.usd === "number") {
-    return row;
+    return {
+      egp: row.egp,
+      usd: row.usd,
+      ...(typeof row.points === "number"
+        ? { points: row.points }
+        : typeof fallback.points === "number"
+        ? { points: fallback.points }
+        : {}),
+    };
   }
-  return DEFAULT_STORE_PRICING[id];
+  return fallback;
 }
 
 const MONTHLY_COUNTERPART_ID: Record<

@@ -1,4 +1,4 @@
-import type { AvatarState, GameState } from "@/types/game";
+import type { AvatarState, GameState, TopUpPackageId } from "@/types/game";
 
 export type AvatarGender = "male" | "female";
 export type AvatarTier = "starter" | "shop" | "event";
@@ -27,6 +27,10 @@ export interface AvatarCatalogItem {
   palette: AvatarPalette;
   /** Optional future cartoon/event .glb URL (procedural low-poly used when omitted). */
   glbUrl?: string;
+  /** Optional store package ID for shop avatars purchasable with EGP/USD/Points. */
+  packageId?: TopUpPackageId;
+  /** Default Focus Points price (overridden live by store_settings.pricing_config). */
+  defaultPointsPrice?: number;
 }
 
 export const DEFAULT_AVATAR_ID = "male_scholar";
@@ -156,6 +160,119 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
       hijab: "#705b7d",
       prop: "#bfa673",
       glow: "#f59e0b",
+    },
+  },
+  // Exclusive Shop 3D Avatars (unlockable with Focus Points or Store purchase)
+  {
+    id: "formal_girl",
+    gender: "female",
+    archetype: "scholar",
+    nameEn: "Formal Girl",
+    nameAr: "الفتاة الرسمية",
+    roleEn: "Modest formal blazer & pleated skirt · Gold brooch",
+    roleAr: "إطلالة رسمية محتشمة وتنورة طويلة · دبوس ذهبي",
+    tier: "shop",
+    glbUrl: "/models/formal_girl.glb",
+    packageId: "avatar_formal_girl",
+    defaultPointsPrice: 2500,
+    palette: {
+      cloak: "#252938",
+      cloakInner: "#1d202e",
+      trim: "#d4af6a",
+      accent: "#f1f5f9",
+      head: "#e3bea0",
+      hijab: "#382c2a",
+      prop: "#d4af6a",
+      glow: "#d4af6a",
+    },
+  },
+  {
+    id: "cyber_runner",
+    gender: "male",
+    archetype: "guardian",
+    nameEn: "Cyber Runner",
+    nameAr: "سايبر رانر",
+    roleEn: "Neon-green cyberpunk hoodie · Cargo pants",
+    roleAr: "سترة سايبر سوداء بلمسات نيون خضراء",
+    tier: "shop",
+    glbUrl: "/models/cyber_runner.glb",
+    packageId: "avatar_cyber_runner",
+    defaultPointsPrice: 3000,
+    palette: {
+      cloak: "#1f2026",
+      cloakInner: "#5c5e66",
+      trim: "#39ff14",
+      accent: "#22d3ee",
+      head: "#e3bea0",
+      prop: "#39ff14",
+      glow: "#39ff14",
+    },
+  },
+  {
+    id: "sung_jinwoo",
+    gender: "male",
+    archetype: "guardian",
+    nameEn: "Sung Jinwoo",
+    nameAr: "سونغ جينوو",
+    roleEn: "Billowing shadow coat · Venom dagger & cyan flame",
+    roleAr: "معطف الظل المنسدل · خنجر السم ولهب سماوي",
+    tier: "shop",
+    glbUrl: "/models/sung_jinwoo.glb",
+    packageId: "avatar_sung_jinwoo",
+    defaultPointsPrice: 4500,
+    palette: {
+      cloak: "#1f2940",
+      cloakInner: "#131a2b",
+      trim: "#22d3ee",
+      accent: "#dc2626",
+      head: "#e3bea0",
+      prop: "#dc2626",
+      glow: "#0ea5e9",
+    },
+  },
+  {
+    id: "yamato_hybrid",
+    gender: "female",
+    archetype: "guardian",
+    nameEn: "Yamato",
+    nameAr: "ياماتو",
+    roleEn: "Ice-flame halo & crimson hakama · Kanabo club",
+    roleAr: "هالة الجليد وهاكاما قرمزية · هراوة كانابو",
+    tier: "shop",
+    glbUrl: "/models/yamato_hybrid.glb",
+    packageId: "avatar_yamato_hybrid",
+    defaultPointsPrice: 5000,
+    palette: {
+      cloak: "#d4202a",
+      cloakInner: "#f1f5f9",
+      trim: "#38bdf8",
+      accent: "#a855f7",
+      head: "#f8fafc",
+      hijab: "#f1f5f9",
+      prop: "#38bdf8",
+      glow: "#38bdf8",
+    },
+  },
+  {
+    id: "kaido_hybrid",
+    gender: "male",
+    archetype: "sage",
+    nameEn: "Kaido",
+    nameAr: "كايدو",
+    roleEn: "Azure dragon hybrid · Feathered cloak & Kanabo",
+    roleAr: "تنين أزرق مهيب · عباءة ريش وهراوة كانابو",
+    tier: "shop",
+    glbUrl: "/models/kaido_hybrid.glb",
+    packageId: "avatar_kaido_hybrid",
+    defaultPointsPrice: 6000,
+    palette: {
+      cloak: "#2a2845",
+      cloakInner: "#6d88b5",
+      trim: "#eab308",
+      accent: "#7e22ce",
+      head: "#7c96c2",
+      prop: "#eab308",
+      glow: "#7e22ce",
     },
   },
 ];
@@ -322,6 +439,50 @@ export function toggleAvatarLowPowerState(
     avatar: {
       ...current,
       lowPowerMode: nextVal,
+    },
+  };
+}
+
+export function purchaseAvatarWithPointsState(
+  state: GameState,
+  avatarId: string,
+  pointsCost: number
+): {
+  ok: boolean;
+  state: GameState;
+  reason?: "NOT_FOUND" | "ALREADY_OWNED" | "INSUFFICIENT_POINTS" | "INVALID_PRICE";
+} {
+  const item = AVATAR_MAP.get(avatarId);
+  if (!item) return { ok: false, state, reason: "NOT_FOUND" };
+
+  const current = state.avatar ?? createDefaultAvatarState();
+  if (isAvatarUnlocked(current, avatarId)) {
+    return { ok: false, state, reason: "ALREADY_OWNED" };
+  }
+
+  const cost = Math.floor(pointsCost);
+  if (!Number.isFinite(cost) || cost <= 0) {
+    return { ok: false, state, reason: "INVALID_PRICE" };
+  }
+
+  const balance = Math.max(0, Math.floor(state.focusPoints ?? 0));
+  if (balance < cost) {
+    return { ok: false, state, reason: "INSUFFICIENT_POINTS" };
+  }
+
+  const nextOwned = current.ownedIds.includes(avatarId)
+    ? current.ownedIds
+    : [...current.ownedIds, avatarId];
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      focusPoints: balance - cost,
+      avatar: {
+        ...current,
+        ownedIds: nextOwned,
+      },
     },
   };
 }

@@ -839,9 +839,25 @@ export function mergeGameStates(
     };
   }
 
+  const localPoints = Math.max(0, Math.floor(local.focusPoints ?? 0));
+  const remotePoints = Math.max(0, Math.floor(remote.focusPoints ?? 0));
+  const localOwnedLen = local.avatar?.ownedIds?.length ?? 0;
+  const remoteOwnedLen = remote.avatar?.ownedIds?.length ?? 0;
+  let mergedFocusPoints: number | undefined;
+  if (local.focusPoints !== undefined || remote.focusPoints !== undefined) {
+    if (localOwnedLen > remoteOwnedLen && localPoints < remotePoints) {
+      mergedFocusPoints = localPoints;
+    } else if (remoteOwnedLen > localOwnedLen && remotePoints < localPoints) {
+      mergedFocusPoints = remotePoints;
+    } else {
+      mergedFocusPoints = Math.max(localPoints, remotePoints);
+    }
+  }
+
   let merged: GameState = {
     ...primary,
     ...(mergedAvatar !== undefined ? { avatar: mergedAvatar } : {}),
+    ...(mergedFocusPoints !== undefined ? { focusPoints: mergedFocusPoints } : {}),
     general: {
       ...primary.general,
       ...(highestRewardedGeneralLevel !== undefined

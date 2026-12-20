@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Clock, Lock, Sparkles, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Clock, Coins, Lock, Sparkles, X } from "lucide-react";
 import { Avatar3DViewer } from "@/components/avatar/Avatar3DViewer";
 import {
   AVATAR_CATALOG,
@@ -11,8 +11,11 @@ import {
   isAvatarUnlocked,
   type AvatarGender,
 } from "@/lib/avatars";
+import { fetchStoreSettings } from "@/lib/storage";
+import { DEFAULT_STORE_PRICING, getPackagePrice } from "@/lib/topup-catalog";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
+import type { StorePricingConfig } from "@/types/game";
 
 interface AvatarPickerModalProps {
   open: boolean;
@@ -20,7 +23,13 @@ interface AvatarPickerModalProps {
 }
 
 export function AvatarPickerModal({ open, onClose }: AvatarPickerModalProps) {
-  const { state, effectiveNow, selectAvatar, pushToast } = useGameStore();
+  const {
+    state,
+    effectiveNow,
+    selectAvatar,
+    purchaseAvatarWithPoints,
+    pushToast,
+  } = useGameStore();
   const { isAr, t } = useLanguage();
   const av = t.avatar;
 
@@ -28,10 +37,37 @@ export function AvatarPickerModal({ open, onClose }: AvatarPickerModalProps) {
   const currentId = getAvatarById(avatarState?.selectedId).id;
   const [previewId, setPreviewId] = useState<string>(currentId);
   const [filter, setFilter] = useState<"all" | AvatarGender>("all");
+  const [pricing, setPricing] = useState<StorePricingConfig>(DEFAULT_STORE_PRICING);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void fetchStoreSettings().then((res) => {
+      if (active && res.settings?.pricing_config) {
+        setPricing({
+          ...DEFAULT_STORE_PRICING,
+          ...res.settings.pricing_config,
+        });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [open]);
 
   if (!open) return null;
 
+  const focusPoints = Math.max(0, Math.floor(state.focusPoints ?? 0));
+  const getAvatarPointsCost = (item: (typeof AVATAR_CATALOG)[number]) => {
+    if (item.packageId) {
+      const live = getPackagePrice(pricing, item.packageId);
+      if (typeof live.points === "number" && live.points > 0) return Math.floor(live.points);
+    }
+    return item.defaultPointsPrice ?? 0;
+  };
+
   const previewItem = getAvatarById(previewId);
+  const previewPointsCost = getAvatarPointsCost(previewItem);
   const cooldown = getAvatarSwitchCooldownStatus(
     avatarState,
     effectiveNow || undefined
@@ -48,6 +84,30 @@ export function AvatarPickerModal({ open, onClose }: AvatarPickerModalProps) {
     unlocked &&
     !isCurrentEquipped &&
     (cooldown.isFirstPick || cooldown.canSwitch);
+
+  const handleUnlockWithPoints = () => {
+    if (previewPointsCost <= 0) return;
+    const res = purchaseAvatarWithPoints(previewItem.id, previewPointsCost);
+    if (!res.ok) {
+      if (res.reason === "INSUFFICIENT_POINTS") {
+        pushToast({
+          title: isAr ? "نقاط غير كافية" : "Not enough points",
+          description: isAr
+            ? `تحتاج ${previewPointsCost.toLocaleString()} نقطة لفتح هذه الشخصية أو يمكنك شراؤها من المتجر.`
+            : `You need ${previewPointsCost.toLocaleString()} points to unlock this avatar, or buy it in the Store.`,
+          tone: "warning",
+        });
+      }
+      return;
+    }
+    pushToast({
+      title: isAr ? "تم فتح الشخصية!" : "Avatar Unlocked!",
+      description: isAr
+        ? `تم فتح ${previewItem.nameAr} بنجاح.`
+        : `${previewItem.nameEn} is now unlocked.`,
+      tone: "level",
+    });
+  };
 
   const handleConfirm = () => {
     const res = selectAvatar(previewId);
@@ -162,24 +222,31 @@ export function AvatarPickerModal({ open, onClose }: AvatarPickerModalProps) {
                 ))}
               </div>
 
-              <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
-                  cooldown.isFirstPick
-                    ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-200"
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[10px] font-bold text-amber-200">
+                  <Coins className="h-3 w-3" />
+                  {focusPoints.toLocaleString()} {isAr ? "نقطة" : "pts"}
+                </span>
+
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
+                    cooldown.isFirstPick
+                      ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-200"
+                      : cooldown.canSwitch
+                      ? "border-sky-400/45 bg-sky-500/15 text-sky-200"
+                      : "border-amber-400/45 bg-amber-500/15 text-amber-200"
+                  }`}
+                >
+                  <Clock className="h-3 w-3" />
+                  {cooldown.isFirstPick
+                    ? av.freeFirstPick
                     : cooldown.canSwitch
-                    ? "border-sky-400/45 bg-sky-500/15 text-sky-200"
-                    : "border-amber-400/45 bg-amber-500/15 text-amber-200"
-                }`}
-              >
-                <Clock className="h-3 w-3" />
-                {cooldown.isFirstPick
-                  ? av.freeFirstPick
-                  : cooldown.canSwitch
-                  ? av.weeklySwitchReady
-                  : av.cooldownActive(
-                      formatAvatarCooldown(cooldown.remainingMs, isAr)
-                    )}
-              </span>
+                    ? av.weeklySwitchReady
+                    : av.cooldownActive(
+                        formatAvatarCooldown(cooldown.remainingMs, isAr)
+                      )}
+                </span>
+              </div>
             </div>
 
             {/* Cards */}
@@ -225,9 +292,11 @@ export function AvatarPickerModal({ open, onClose }: AvatarPickerModalProps) {
                             {av.selectedBadge}
                           </span>
                         ) : !itemUnlocked ? (
-                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">
+                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-200 ring-1 ring-amber-400/35">
                             <Lock className="h-2.5 w-2.5" />
-                            {av.lockedBadge}
+                            {getAvatarPointsCost(item) > 0
+                              ? `${getAvatarPointsCost(item).toLocaleString()} ${isAr ? "نقطة" : "pts"}`
+                              : av.lockedBadge}
                           </span>
                         ) : null}
                       </div>
@@ -240,9 +309,11 @@ export function AvatarPickerModal({ open, onClose }: AvatarPickerModalProps) {
               })}
             </div>
 
-            {/* Future-proof shop/event banner */}
+            {/* Shop/points hint banner */}
             <div className="mt-3 rounded-xl border border-dashed border-amber-400/35 bg-amber-500/10 px-3 py-2 text-center text-[11px] font-medium text-amber-200/90">
-              {av.comingSoonBanner}
+              {isAr
+                ? "يمكنك فتح الشخصيات الحصرية بالنقاط (قريباً نظام كسب النقاط) أو شراؤها مباشرة من المتجر."
+                : "Unlock exclusive 3D avatars with Points (earning system coming soon) or purchase them in the Store."}
             </div>
 
             {/* Footer Confirm */}
@@ -254,14 +325,27 @@ export function AvatarPickerModal({ open, onClose }: AvatarPickerModalProps) {
               >
                 {t.common.cancel}
               </button>
-              <button
-                type="button"
-                disabled={!canConfirm}
-                onClick={handleConfirm}
-                className="rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 px-5 py-2 text-xs font-extrabold text-slate-950 transition hover:from-sky-300 hover:to-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {cooldown.isFirstPick ? av.confirmFreeBtn : av.confirmBtn}
-              </button>
+              {!unlocked && previewPointsCost > 0 ? (
+                <button
+                  type="button"
+                  onClick={handleUnlockWithPoints}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-300 to-orange-400 px-5 py-2 text-xs font-extrabold text-slate-950 transition hover:from-amber-200 hover:to-orange-300"
+                >
+                  <Coins className="h-3.5 w-3.5" />
+                  {isAr
+                    ? `فتح بـ ${previewPointsCost.toLocaleString()} نقطة`
+                    : `Unlock (${previewPointsCost.toLocaleString()} pts)`}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!canConfirm}
+                  onClick={handleConfirm}
+                  className="rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 px-5 py-2 text-xs font-extrabold text-slate-950 transition hover:from-sky-300 hover:to-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {cooldown.isFirstPick ? av.confirmFreeBtn : av.confirmBtn}
+                </button>
+              )}
             </div>
           </div>
         </div>

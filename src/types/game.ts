@@ -208,6 +208,7 @@ export interface GameState {
     nameColorId: string | null;
   };
   avatar?: AvatarState;
+  focusPoints?: number;
   dev: {
     simulatedDayOffset: number;
   };
@@ -262,6 +263,7 @@ export interface InboxRewardPayload {
   star3Crates?: number;
   generalExp?: number;
   unlockCosmeticIds?: string[];
+  unlockAvatarIds?: string[];
   subscriptionGrant?: SubscriptionGrant;
   subscriptionGrants?: SubscriptionGrant[];
   compensationGeneralExp?: number;
@@ -337,9 +339,17 @@ export type TopUpPackageId =
   | "sub_legendary_yearly"
   | "crates_3star_2"
   | "crates_3star_10"
-  | "crates_3star_100";
+  | "crates_3star_100"
+  | "avatar_formal_girl"
+  | "avatar_cyber_runner"
+  | "avatar_sung_jinwoo"
+  | "avatar_yamato_hybrid"
+  | "avatar_kaido_hybrid";
 
-export type StorePricingConfig = Record<TopUpPackageId, { egp: number; usd: number }>;
+export type StorePricingConfig = Record<
+  TopUpPackageId,
+  { egp: number; usd: number; points?: number }
+>;
 
 export interface StoreSettings {
   id: number;

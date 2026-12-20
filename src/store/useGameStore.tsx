@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  purchaseAvatarWithPointsState,
   selectAvatarState,
   toggleAvatarLowPowerState,
 } from "@/lib/avatars";
@@ -94,6 +95,13 @@ interface GameContextValue {
     reason?: string;
     remainingMs?: number;
   };
+  purchaseAvatarWithPoints: (
+    avatarId: string,
+    pointsCost: number
+  ) => {
+    ok: boolean;
+    reason?: string;
+  };
   toggleAvatarLowPower: () => void;
   applyInboxReward: (payload: InboxRewardPayload) => {
     state: GameState;
@@ -101,6 +109,7 @@ interface GameContextValue {
     generalExpGranted: number;
     boostsGained: number;
     cosmeticsUnlocked: string[];
+    avatarsUnlocked: string[];
     grantsFirstTrial: boolean;
     subscriptionGranted: SubscriptionState | null;
     seasonTrackCompCrates: number;
@@ -663,6 +672,25 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [commit]
   );
 
+  const purchaseAvatarWithPoints = useCallback(
+    (avatarId: string, pointsCost: number) => {
+      const preview = purchaseAvatarWithPointsState(
+        stateRef.current,
+        avatarId,
+        pointsCost
+      );
+      if (!preview.ok) {
+        return { ok: false, reason: preview.reason };
+      }
+      commit((prev) => {
+        const res = purchaseAvatarWithPointsState(prev, avatarId, pointsCost);
+        return res.ok ? res.state : prev;
+      });
+      return { ok: true };
+    },
+    [commit]
+  );
+
   const toggleAvatarLowPower = useCallback(() => {
     commit((prev) => toggleAvatarLowPowerState(prev));
   }, [commit]);
@@ -715,6 +743,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openAllUnopenedCrates,
       equipCosmetic,
       selectAvatar,
+      purchaseAvatarWithPoints,
       toggleAvatarLowPower,
       applyInboxReward,
     }),
@@ -743,6 +772,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openAllUnopenedCrates,
       equipCosmetic,
       selectAvatar,
+      purchaseAvatarWithPoints,
       toggleAvatarLowPower,
       applyInboxReward,
     ]
