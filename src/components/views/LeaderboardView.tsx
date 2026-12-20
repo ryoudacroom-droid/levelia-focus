@@ -33,6 +33,7 @@ import {
 import { toRoman } from "@/lib/rarity";
 import {
   assignStandardCompetitionRanks,
+  getCurrentMonth,
   getCurrentSeason,
   getItemCopyCount,
   getNextBracketHint,
@@ -108,11 +109,12 @@ export function LeaderboardView() {
 
   const clockNow = effectiveNow || state.season.startTimestamp;
   const currentSeason = useMemo(() => getCurrentSeason(clockNow), [clockNow]);
+  const currentMonth = useMemo(() => getCurrentMonth(clockNow), [clockNow]);
   const currentPeriodId = useMemo(() => {
     if (tab === "weekly_season") return currentSeason.seasonId;
-    if (tab === "monthly_general") return currentSeason.periodKey;
+    if (tab === "monthly_general") return currentMonth.periodKey;
     return getUtcYearPeriodId(clockNow);
-  }, [tab, clockNow, currentSeason]);
+  }, [tab, clockNow, currentSeason, currentMonth]);
 
   // Best-effort automatic settlement of completed past week/month periods
   useEffect(() => {
@@ -174,7 +176,7 @@ export function LeaderboardView() {
         : state.season.totalExp;
     }
     if (tab === "monthly_general") {
-      return state.monthlyPeriodId === currentSeason.periodKey
+      return state.monthlyPeriodId === currentMonth.periodKey
         ? state.monthlyGeneralExp ?? 0
         : 0;
     }
@@ -184,6 +186,7 @@ export function LeaderboardView() {
     tab,
     clockNow,
     currentSeason,
+    currentMonth,
     state.seasonPeriodId,
     state.seasonLeaderboardExp,
     state.season.totalExp,
@@ -348,8 +351,10 @@ export function LeaderboardView() {
   }, [tab, userStanding.rank, userStanding.score]);
 
   const resetCountdown =
-    tab === "weekly_season" || tab === "monthly_general"
+    tab === "weekly_season"
       ? currentSeason
+      : tab === "monthly_general"
+      ? currentMonth
       : null;
 
   const dailyCapValue =

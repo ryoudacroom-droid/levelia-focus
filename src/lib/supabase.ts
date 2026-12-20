@@ -55,8 +55,8 @@ export function extractUsernameFromUser(user: User | null): string {
 }
 
 /**
- * Canonical monthly UTC Season ID (e.g. "2026-12") shared by Season,
- * Leaderboard, and Season/Rank Rewards.
+ * Canonical ISO Weekly UTC Season ID (e.g. "2026-W51", Monday 00:00:00 UTC start)
+ * shared by Season, Season Leaderboard (`weekly_season`), and Season/Rank Rewards.
  */
 export function getCurrentSeasonId(timestamp: number = Date.now()): string {
   return getCurrentSeason(timestamp).seasonId;

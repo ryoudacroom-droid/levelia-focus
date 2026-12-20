@@ -55,11 +55,13 @@ const {
   completePomodoroSession,
   createInitialGameState,
   formatDateKey,
+  getCurrentMonth,
   getCurrentSeason,
   getCurrentWeek,
   getEffectiveNow,
   getSeasonCountdown,
   getUtcMonthCountdown,
+  getUtcWeekCountdown,
   syncSeasonAndStreaks,
 } = require(path.join(outDir, "lib", "rpg-engine.js"));
 
@@ -456,57 +458,64 @@ const todayKey = formatDateKey(t0);
   }
 }
 
-// Scenario 8: Unified Monthly Season & ISO Week Schedule
+// Scenario 8: Unified ISO Weekly Season & Calendar Month General Schedule
 {
   const curSeason = getCurrentSeason(t0);
+  const curWeek = getCurrentWeek(t0);
+  const curMonth = getCurrentMonth(t0);
+  const weekCd = getUtcWeekCountdown(t0);
   const monthCd = getUtcMonthCountdown(t0);
   const fresh = createInitialGameState(t0);
   const legacyCd = getSeasonCountdown(fresh.season.startTimestamp, t0);
-  const curWeek = getCurrentWeek(t0);
 
-  assert.equal(curSeason.seasonId, "2026-12", "Expected Dec 2026 seasonId");
-  assert.equal(curSeason.startsAt, Date.UTC(2026, 11, 1, 0, 0, 0, 0), "Season must start Dec 1 UTC");
-  assert.equal(curSeason.endsAt, Date.UTC(2027, 0, 1, 0, 0, 0, 0), "Season must end Jan 1 UTC");
-  assert.equal(fresh.season.startTimestamp, curSeason.startsAt, "New state must anchor to month start");
-  assert.equal(fresh.seasonPeriodId, curSeason.seasonId, "New state seasonPeriodId must match monthly seasonId");
-  assert.equal(fresh.monthlyPeriodId, curSeason.periodKey, "New state monthlyPeriodId must match monthly periodKey");
+  // Unified Season = ISO Week Monday 00:00:00.000 UTC -> next Monday 00:00:00.000 UTC
+  assert.equal(curSeason.seasonId, "2026-W51", "Expected ISO week 2026-W51");
+  assert.equal(curSeason.startsAt, Date.UTC(2026, 11, 14, 0, 0, 0, 0), "Season must start Monday Dec 14 UTC");
+  assert.equal(curSeason.endsAt, Date.UTC(2026, 11, 21, 0, 0, 0, 0), "Season must end Monday Dec 21 UTC");
+  assert.equal(curSeason.seasonId, curWeek.seasonId, "getCurrentSeason must match getCurrentWeek");
   assert.equal(legacyCd.remainingMs, curSeason.remainingMs, "getSeasonCountdown must match getCurrentSeason");
-  assert.equal(monthCd.remainingMs, curSeason.remainingMs, "getUtcMonthCountdown must match getCurrentSeason");
+  assert.equal(weekCd.remainingMs, curSeason.remainingMs, "getUtcWeekCountdown must match getCurrentSeason");
+  assert.equal(fresh.season.startTimestamp, curSeason.startsAt, "New state must anchor to ISO week Monday UTC");
+  assert.equal(fresh.seasonPeriodId, "2026-W51", "New state seasonPeriodId must be ISO week");
 
-  // ISO week starts Monday Dec 14, 2026 00:00:00 UTC -> Monday Dec 21, 2026 00:00:00 UTC
-  assert.equal(curWeek.periodKey, "2026-W51");
-  assert.equal(curWeek.startsAt, Date.UTC(2026, 11, 14, 0, 0, 0, 0), "ISO week must start Monday UTC");
-  assert.equal(curWeek.endsAt, Date.UTC(2026, 11, 21, 0, 0, 0, 0), "ISO week must end next Monday UTC");
+  // Monthly General stays calendar month UTC
+  assert.equal(curMonth.periodKey, "2026-12", "Monthly General must stay 2026-12");
+  assert.equal(curMonth.startsAt, Date.UTC(2026, 11, 1, 0, 0, 0, 0), "Month must start Dec 1 UTC");
+  assert.equal(curMonth.endsAt, Date.UTC(2027, 0, 1, 0, 0, 0, 0), "Month must end Jan 1 UTC");
+  assert.equal(monthCd.remainingMs, curMonth.remainingMs, "getUtcMonthCountdown must match getCurrentMonth");
+  assert.equal(fresh.monthlyPeriodId, "2026-12", "New state monthlyPeriodId must remain YYYY-MM");
 
-  // Legacy ISO-week state started inside Dec 2026 migrates in-place without losing season progress
-  const legacyWeekState = {
+  // Safe migration from current calendar month ("2026-12") -> active ISO week ("2026-W51") preserves progress
+  const monthlyState = {
     ...fresh,
-    season: { ...fresh.season, totalExp: 40, level: 5, startTimestamp: Date.UTC(2026, 11, 14, 8, 0, 0) },
-    seasonPeriodId: "2026-W51",
+    season: { ...fresh.season, totalExp: 40, level: 5, startTimestamp: Date.UTC(2026, 11, 1, 0, 0, 0) },
+    seasonPeriodId: "2026-12",
     seasonLeaderboardExp: 40,
   };
-  const migrated = syncSeasonAndStreaks(legacyWeekState, t0);
-  assert.equal(migrated.seasonReset, false, "In-month ISO-week migration must not wipe progress");
-  assert.equal(migrated.state.seasonPeriodId, "2026-12");
+  const migrated = syncSeasonAndStreaks(monthlyState, t0);
+  assert.equal(migrated.seasonReset, false, "2026-12 -> 2026-W51 migration must not wipe progress");
+  assert.equal(migrated.state.seasonPeriodId, "2026-W51");
   assert.equal(migrated.state.season.totalExp, 40);
+  assert.equal(migrated.state.season.level, 5);
+  assert.equal(migrated.state.seasonLeaderboardExp, 40);
   assert.equal(migrated.state.season.startTimestamp, curSeason.startsAt);
 
-  // Prior-month state rolls over cleanly
-  const prevMonthState = {
+  // Prior ISO week ("2026-W50") rolls over cleanly
+  const prevWeekState = {
     ...fresh,
-    season: { ...fresh.season, totalExp: 80, level: 9, startTimestamp: Date.UTC(2026, 10, 1, 0, 0, 0) },
-    seasonPeriodId: "2026-11",
+    season: { ...fresh.season, totalExp: 80, level: 9, startTimestamp: Date.UTC(2026, 11, 7, 0, 0, 0) },
+    seasonPeriodId: "2026-W50",
     seasonLeaderboardExp: 80,
   };
-  const rolled = syncSeasonAndStreaks(prevMonthState, t0);
-  assert.equal(rolled.seasonReset, true, "Prior-month state must roll over");
-  assert.equal(rolled.state.seasonPeriodId, "2026-12");
+  const rolled = syncSeasonAndStreaks(prevWeekState, t0);
+  assert.equal(rolled.seasonReset, true, "Prior week 2026-W50 must roll over");
+  assert.equal(rolled.state.seasonPeriodId, "2026-W51");
   assert.equal(rolled.state.season.totalExp, 0);
   assert.equal(rolled.state.seasonLeaderboardExp, 0);
   assert.equal(rolled.state.season.startTimestamp, curSeason.startsAt);
 
   console.log(
-    `Scenario 8 passed: unified monthly season ${curSeason.seasonId} (${curSeason.formatted}), ISO week ${curWeek.periodKey} (${curWeek.formatted}), migration & rollover verified`
+    `Scenario 8 passed: unified ISO weekly season ${curSeason.seasonId} (${curSeason.formatted}), monthly general ${curMonth.periodKey} (${curMonth.formatted}), migration & rollover verified`
   );
 }
 

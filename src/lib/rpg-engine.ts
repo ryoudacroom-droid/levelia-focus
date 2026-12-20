@@ -7,23 +7,29 @@ import {
   STARTER_ITEM_IDS,
 } from "./items-catalog";
 import {
+  getCurrentMonth,
   getCurrentSeason,
   getCurrentWeek,
   getCurrentYearPeriodId,
+  getPreviousMonthId,
   getPreviousSeasonId,
   getPreviousWeekId,
   isMonthlySeasonId,
+  isWeeklySeasonId,
   type PeriodScheduleInfo,
 } from "./season";
 import { SUBSCRIPTION_TIER_RANK } from "./topup-catalog";
 
 export {
+  getCurrentMonth,
   getCurrentSeason,
   getCurrentWeek,
   getCurrentYearPeriodId,
+  getPreviousMonthId,
   getPreviousSeasonId,
   getPreviousWeekId,
   isMonthlySeasonId,
+  isWeeklySeasonId,
   type PeriodScheduleInfo,
 };
 import type {
@@ -79,11 +85,11 @@ export function getUtcPreviousWeekSeasonId(timestamp: number = Date.now()): stri
 }
 
 export function getUtcMonthPeriodId(timestamp: number = Date.now()): string {
-  return getCurrentSeason(timestamp).periodKey;
+  return getCurrentMonth(timestamp).periodKey;
 }
 
 export function getUtcPreviousMonthPeriodId(timestamp: number = Date.now()): string {
-  return getPreviousSeasonId(timestamp);
+  return getPreviousMonthId(timestamp);
 }
 
 export function getUtcYearPeriodId(timestamp: number = Date.now()): string {
@@ -117,7 +123,7 @@ export function getUtcMonthCountdown(nowMs: number): {
   seconds: number;
   formatted: string;
 } {
-  const info = getCurrentSeason(nowMs);
+  const info = getCurrentMonth(nowMs);
   return {
     remainingMs: info.remainingMs,
     days: info.days,
@@ -1095,6 +1101,7 @@ export function recordStreakCompletion(
 export function createInitialGameState(now: number = Date.now()): GameState {
   const todayKey = formatDateKey(now);
   const curSeason = getCurrentSeason(now);
+  const curMonth = getCurrentMonth(now);
   return {
     version: 1,
     profile: {
@@ -1146,7 +1153,7 @@ export function createInitialGameState(now: number = Date.now()): GameState {
     loop1MaxCrateLevelAwarded: 1,
     loop2MaxCrateLevelAwarded: 0,
     monthlyGeneralExp: 0,
-    monthlyPeriodId: curSeason.periodKey,
+    monthlyPeriodId: curMonth.periodKey,
     yearlyGeneralExp: 0,
     yearlyPeriodId: getCurrentYearPeriodId(now),
     seasonLeaderboardExp: 0,
@@ -1204,12 +1211,12 @@ export function syncSeasonAndStreaks(
   let nextLoop2Max = state.loop2MaxCrateLevelAwarded ?? 0;
 
   const curSeason = getCurrentSeason(effectiveNow);
-  const curMonthId = curSeason.periodKey;
+  const curMonthId = getCurrentMonth(effectiveNow).periodKey;
   const curYearId = getCurrentYearPeriodId(effectiveNow);
   let periodFieldsChanged = false;
 
-  // Unified monthly UTC Season rollover (Season + Season Leaderboard + Rank Rewards)
-  if (isMonthlySeasonId(state.seasonPeriodId)) {
+  // Unified ISO Weekly UTC Season rollover (Season + Season Leaderboard + Rank Rewards)
+  if (isWeeklySeasonId(state.seasonPeriodId)) {
     if (state.seasonPeriodId !== curSeason.seasonId) {
       nextSeason = {
         number: state.season.number + 1,
@@ -1232,9 +1239,19 @@ export function syncSeasonAndStreaks(
       };
       periodFieldsChanged = true;
     }
+  } else if (state.seasonPeriodId === curMonthId) {
+    // Safe in-place migration from current calendar month ("YYYY-MM") to active ISO week ("YYYY-Www")
+    // without resetting season level, EXP, track progress, or crates.
+    if (state.season.startTimestamp !== curSeason.startsAt) {
+      nextSeason = {
+        ...nextSeason,
+        startTimestamp: curSeason.startsAt,
+      };
+    }
+    periodFieldsChanged = true;
   } else {
-    // Legacy state (ISO week "YYYY-Www" or missing seasonPeriodId):
-    // Roll over if started before the current UTC month, otherwise migrate in place.
+    // Legacy state (older month or missing seasonPeriodId):
+    // Roll over if started before the current ISO week, otherwise migrate in place.
     if (state.season.startTimestamp < curSeason.startsAt) {
       nextSeason = {
         number: state.season.number + 1,
@@ -1360,7 +1377,7 @@ export function syncSeasonAndStreaks(
     cratesChanged = true;
   }
 
-  // Period-scoped leaderboard counters (unified monthly UTC season + UTC year)
+  // Period-scoped leaderboard counters (unified ISO weekly season + UTC month/year)
   let nextMonthlyPeriodId = state.monthlyPeriodId ?? curMonthId;
   let nextMonthlyGeneralExp =
     typeof state.monthlyGeneralExp === "number" && Number.isFinite(state.monthlyGeneralExp)
