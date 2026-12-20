@@ -114,7 +114,11 @@ export function TopUpView() {
     (p) => p.kind === "subscription" && p.billing === billing
   );
   const cratePackages = TOPUP_PACKAGES.filter((p) => p.kind === "crates");
-  const avatarPackages = TOPUP_PACKAGES.filter((p) => p.kind === "avatar");
+  const avatarPackages = TOPUP_PACKAGES.filter(
+    (p) =>
+      p.kind === "avatar" &&
+      !Boolean(getPackagePrice(settings.pricing_config, p.id).adminOnly)
+  );
   const ownedAvatarIds = state.avatar?.ownedIds ?? [];
 
   const formatPrice = (pkgId: TopUpPackageMeta["id"]) => {

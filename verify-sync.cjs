@@ -780,10 +780,12 @@ const {
 {
   const starters = AVATAR_CATALOG.filter((a) => a.tier === "starter");
   const shopAvatars = AVATAR_CATALOG.filter((a) => a.tier === "shop");
+  const adminAvatars = AVATAR_CATALOG.filter((a) => a.tier === "admin");
   assert.equal(starters.length, 6, "Must have 6 starter avatars (3 male + 3 female)");
   assert.equal(starters.filter((a) => a.gender === "male").length, 3);
   assert.equal(starters.filter((a) => a.gender === "female").length, 3);
-  assert.equal(shopAvatars.length, 5, "Must have 5 shop avatars");
+  assert.equal(shopAvatars.length, 6, "Must have 6 shop avatars (including Kaito)");
+  assert.equal(adminAvatars.length, 1, "Must have 1 admin-only avatar (Character 01)");
 
   // Points purchase guard: insufficient vs sufficient
   const baseForShop = { ...createInitialGameState(t0), focusPoints: 1000 };
@@ -1001,6 +1003,42 @@ const { WEEKLY_SEASON_REWARD_BRACKETS } = require(path.join(outDir, "lib", "rpg-
   assert.equal(mergedReverse.focusPoints, 545);
   assert.equal(mergedReverse.focusPointsSpent, 2500);
   console.log("Scenario 17 passed: Safe avatar purchase merge prevented resurrection & kept concurrent earnings");
+}
+
+// Scenario 18: Character 01 admin-only toggle + Kaito 2,500 Focus Points unlock
+{
+  const gUser = { ...createInitialGameState(t0), focusPoints: 6000, focusPointsSpent: 0 };
+  // Default (adminOnly: true) -> regular user blocked from equipping or buying
+  const equipBlocked = selectAvatarState(gUser, "character_01", t0, { isAdminOrOwner: false });
+  assert.equal(equipBlocked.ok, false);
+  assert.equal(equipBlocked.reason, "LOCKED");
+  const buyBlocked = purchaseAvatarWithPointsState(gUser, "character_01", 5000);
+  assert.equal(buyBlocked.ok, false);
+  assert.equal(buyBlocked.reason, "ADMIN_ONLY");
+
+  // Admin / Owner can equip Character 01 directly with 0 cost
+  const equipAdmin = selectAvatarState(gUser, "character_01", t0, { isAdminOrOwner: true });
+  assert.equal(equipAdmin.ok, true);
+  assert.equal(equipAdmin.state.avatar.selectedId, "character_01");
+
+  // Owner toggles Character 01 to PUBLIC SHOP (adminOnly: false) -> regular user can buy & equip
+  const publicPricing = {
+    avatar_character_01: { egp: 350, usd: 7, points: 5000, adminOnly: false },
+  };
+  const buyPublic = purchaseAvatarWithPointsState(gUser, "character_01", 5000, { pricing: publicPricing });
+  assert.equal(buyPublic.ok, true);
+  assert.equal(buyPublic.state.focusPoints, 1000);
+  const equipPublic = selectAvatarState(buyPublic.state, "character_01", t0, { isAdminOrOwner: false, pricing: publicPricing });
+  assert.equal(equipPublic.ok, true);
+
+  // Kaito unlocks cleanly for 2,500 Focus Points
+  const kaitoUser = { ...createInitialGameState(t0), focusPoints: 2500, focusPointsSpent: 0 };
+  const boughtKaito = purchaseAvatarWithPointsState(kaitoUser, "kaito", 2500);
+  assert.equal(boughtKaito.ok, true);
+  assert.equal(boughtKaito.state.focusPoints, 0);
+  assert.equal(boughtKaito.state.focusPointsSpent, 2500);
+  assert.ok(boughtKaito.state.avatar.ownedIds.includes("kaito"));
+  console.log("Scenario 18 passed: Character 01 admin-only & Owner toggle + Kaito 2,500 pts verified");
 }
 
 console.log("ALL SYNC SIMULATIONS PASSED");

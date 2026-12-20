@@ -852,7 +852,11 @@ export default function Avatar3DCanvas({
                 ? child.material
                 : [child.material];
               for (const mat of mats) {
-                if (mat instanceof THREE.MeshStandardMaterial && !mat.normalMap) {
+                if (
+                  mat instanceof THREE.MeshStandardMaterial &&
+                  !mat.normalMap &&
+                  !mat.map
+                ) {
                   mat.flatShading = true;
                   mat.needsUpdate = true;
                 }

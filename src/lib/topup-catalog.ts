@@ -27,6 +27,8 @@ export const DEFAULT_STORE_PRICING: StorePricingConfig = {
   avatar_sung_jinwoo: { egp: 220, usd: 4.5, points: 4500 },
   avatar_yamato_hybrid: { egp: 250, usd: 5, points: 5000 },
   avatar_kaido_hybrid: { egp: 300, usd: 6, points: 6000 },
+  avatar_character_01: { egp: 350, usd: 7, points: 5000, adminOnly: true },
+  avatar_kaito: { egp: 120, usd: 2.5, points: 2500 },
 };
 
 export interface TopUpPackageMeta {
@@ -205,6 +207,26 @@ export const TOPUP_PACKAGES: TopUpPackageMeta[] = [
     badgeEn: "Mythic 3D",
     badgeAr: "أسطورية",
   },
+  {
+    id: "avatar_character_01",
+    kind: "avatar",
+    avatarId: "character_01",
+    nameEn: "Character 01 (3D)",
+    nameAr: "الشخصية 01 (3D)",
+    accentClass: "border-amber-400/65 bg-rose-950/25",
+    badgeEn: "Admin Exclusive",
+    badgeAr: "حصري للإدارة",
+  },
+  {
+    id: "avatar_kaito",
+    kind: "avatar",
+    avatarId: "kaito",
+    nameEn: "Kaito (3D)",
+    nameAr: "كايتو (3D)",
+    accentClass: "border-sky-400/55 bg-slate-950/70",
+    badgeEn: "Exclusive 3D",
+    badgeAr: "شخصية 3D",
+  },
 ];
 
 const PACKAGE_MAP = new Map<TopUpPackageId, TopUpPackageMeta>(
@@ -218,10 +240,16 @@ export function getTopUpPackage(id: string): TopUpPackageMeta | undefined {
 export function getPackagePrice(
   pricing: StorePricingConfig | undefined,
   id: TopUpPackageId
-): { egp: number; usd: number; points?: number } {
+): { egp: number; usd: number; points?: number; adminOnly?: boolean } {
   const row = pricing?.[id];
   const fallback = DEFAULT_STORE_PRICING[id];
   if (row && typeof row.egp === "number" && typeof row.usd === "number") {
+    const adminOnly =
+      typeof row.adminOnly === "boolean"
+        ? row.adminOnly
+        : typeof fallback.adminOnly === "boolean"
+        ? fallback.adminOnly
+        : undefined;
     return {
       egp: row.egp,
       usd: row.usd,
@@ -230,6 +258,7 @@ export function getPackagePrice(
         : typeof fallback.points === "number"
         ? { points: fallback.points }
         : {}),
+      ...(adminOnly !== undefined ? { adminOnly } : {}),
     };
   }
   return fallback;

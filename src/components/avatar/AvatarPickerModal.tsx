@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Award, Check, Clock, Coins, Lock, Sparkles, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import {
+  Award,
+  Check,
+  Clock,
+  Coins,
+  Lock,
+  ShieldAlert,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { Avatar3DViewer } from "@/components/avatar/Avatar3DViewer";
 import {
   AVATAR_CATALOG,
@@ -9,6 +19,7 @@ import {
   formatAvatarCooldown,
   getAvatarById,
   getAvatarSwitchCooldownStatus,
+  isAvatarAdminOnly,
   isAvatarUnlocked,
   type AvatarGender,
 } from "@/lib/avatars";
@@ -18,6 +29,7 @@ import {
 } from "@/lib/focus-points";
 import { fetchStoreSettings } from "@/lib/storage";
 import { DEFAULT_STORE_PRICING, getPackagePrice } from "@/lib/topup-catalog";
+import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import type { StorePricingConfig } from "@/types/game";
@@ -35,6 +47,7 @@ export function AvatarPickerModal({
   onClose,
   initialTab = "avatars",
 }: AvatarPickerModalProps) {
+  const { accountBadges } = useAuth();
   const {
     state,
     effectiveNow,
@@ -46,8 +59,11 @@ export function AvatarPickerModal({
   const { isAr, t } = useLanguage();
   const av = t.avatar;
 
+  const isAdminOrOwner =
+    accountBadges.role === "owner" || accountBadges.role === "admin";
   const avatarState = state.avatar;
   const currentId = getAvatarById(avatarState?.selectedId).id;
+
   const [activeTab, setActiveTab] = useState<AvatarModalTab>(initialTab);
   const [previewId, setPreviewId] = useState<string>(currentId);
   const [previewBoost, setPreviewBoost] = useState<number>(state.general.boost);
@@ -70,7 +86,25 @@ export function AvatarPickerModal({
     };
   }, [open]);
 
-  if (!open) return null;
+  // Body scroll lock + Escape key close while modal is open
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setPreviewBoost(state.general.boost);
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose, state.general.boost]);
+
+  if (!open || typeof document === "undefined") return null;
 
   const focusPoints = Math.max(0, Math.floor(state.focusPoints ?? 0));
   const getAvatarPointsCost = (item: (typeof AVATAR_CATALOG)[number]) => {
@@ -84,6 +118,7 @@ export function AvatarPickerModal({
   };
 
   const previewItem = getAvatarById(previewId);
+  const previewIsAdminOnly = isAvatarAdminOnly(previewItem, pricing);
   const previewPointsCost = getAvatarPointsCost(previewItem);
   const displayBoost = activeTab === "auras" ? previewBoost : state.general.boost;
   const cooldown = getAvatarSwitchCooldownStatus(
@@ -92,7 +127,10 @@ export function AvatarPickerModal({
   );
   const isCurrentEquipped =
     Boolean(avatarState?.hasPickedInitial) && previewId === currentId;
-  const unlocked = isAvatarUnlocked(avatarState, previewId);
+  const unlocked = isAvatarUnlocked(avatarState, previewId, {
+    isAdminOrOwner,
+    pricing,
+  });
 
   const visibleAvatars = AVATAR_CATALOG.filter((item) =>
     filter === "all" ? true : item.gender === filter
@@ -112,10 +150,22 @@ export function AvatarPickerModal({
   };
 
   const handleUnlockWithPoints = () => {
-    if (previewPointsCost <= 0) return;
-    const res = purchaseAvatarWithPoints(previewItem.id, previewPointsCost);
+    if (previewIsAdminOnly || previewPointsCost <= 0) return;
+    const res = purchaseAvatarWithPoints(
+      previewItem.id,
+      previewPointsCost,
+      pricing
+    );
     if (!res.ok) {
-      if (res.reason === "INSUFFICIENT_POINTS") {
+      if (res.reason === "ADMIN_ONLY") {
+        pushToast({
+          title: isAr ? "حصري للإدارة" : "Admin Exclusive",
+          description: isAr
+            ? "هذه الشخصية متاحة للإدارة فقط حالياً."
+            : "This character is currently restricted to Admins/Owners.",
+          tone: "warning",
+        });
+      } else if (res.reason === "INSUFFICIENT_POINTS") {
         pushToast({
           title: isAr ? "نقاط غير كافية" : "Not enough points",
           description: isAr
@@ -139,7 +189,9 @@ export function AvatarPickerModal({
     const res = claimAchievement(id);
     if (res.ok) {
       pushToast({
-        title: isAr ? `تم استلام +${res.pointsAwarded} نقطة!` : `Claimed +${res.pointsAwarded} pts!`,
+        title: isAr
+          ? `تم استلام +${res.pointsAwarded} نقطة!`
+          : `Claimed +${res.pointsAwarded} pts!`,
         description: title,
         tone: "level",
       });
@@ -147,7 +199,7 @@ export function AvatarPickerModal({
   };
 
   const handleConfirm = () => {
-    const res = selectAvatar(previewId);
+    const res = selectAvatar(previewId, pricing);
     if (!res.ok) {
       if (res.reason === "COOLDOWN" && res.remainingMs) {
         pushToast({
@@ -155,6 +207,14 @@ export function AvatarPickerModal({
           description: av.cooldownToastDesc(
             formatAvatarCooldown(res.remainingMs, isAr)
           ),
+          tone: "warning",
+        });
+      } else if (res.reason === "LOCKED") {
+        pushToast({
+          title: isAr ? "شخصية مقفلة" : "Avatar Locked",
+          description: isAr
+            ? "هذه الشخصية مخصصة للإدارة أو تحتاج لفتحها أولاً."
+            : "This avatar is Admin-only or locked.",
           tone: "warning",
         });
       }
@@ -172,16 +232,19 @@ export function AvatarPickerModal({
 
   const activeAuraMeta = BOOST_AURAS.find((a) => a.tier === displayBoost);
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-2 backdrop-blur-sm sm:p-5"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label={av.modalTitle}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
     >
-      <div className="relative flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-700/80 bg-[#0b1020] shadow-[0_24px_80px_rgba(0,0,0,0.75)]">
-        {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-800/80 px-5 py-3.5">
+      <div className="relative flex h-[min(90dvh,740px)] max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0b1020] shadow-[0_24px_80px_rgba(0,0,0,0.75)]">
+        {/* Zone 1: Fixed Header (shrink-0) */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-800/80 px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="min-w-0">
             <h2 className="truncate text-base font-extrabold text-slate-100 sm:text-lg">
               {av.modalTitle}
@@ -190,7 +253,7 @@ export function AvatarPickerModal({
               {av.modalSubtitle}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[11px] font-bold text-amber-200">
               <Coins className="h-3.5 w-3.5" />
               {focusPoints.toLocaleString()} {isAr ? "نقطة" : "pts"}
@@ -206,11 +269,11 @@ export function AvatarPickerModal({
           </div>
         </div>
 
-        {/* Body: Pinned 3D Stage on left + Independently scrolling panel on right */}
-        <div className="grid min-h-0 flex-1 gap-4 p-4 lg:grid-cols-12 lg:p-5">
-          {/* Pinned 3D Preview Stage */}
-          <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-gradient-to-b from-slate-900/90 via-slate-950 to-[#060913] p-3.5 lg:col-span-5">
-            <div className="flex items-center justify-between gap-2 text-[10px]">
+        {/* Zone 2: Body Container */}
+        <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:h-full lg:grid-cols-[360px_1fr] lg:overflow-hidden">
+          {/* Left Column: 3D Showcase + Info + Primary Action */}
+          <div className="flex flex-col gap-3 border-b border-slate-800/80 p-4 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:border-b-0 lg:border-e">
+            <div className="flex shrink-0 items-center justify-between gap-2 text-[10px]">
               <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/10 px-2.5 py-0.5 font-semibold text-sky-200">
                 <Sparkles className="h-3 w-3" />
                 {activeAuraMeta
@@ -220,7 +283,7 @@ export function AvatarPickerModal({
               <span className="text-slate-500">{av.dragHint}</span>
             </div>
 
-            <div className="relative my-2 flex h-[240px] w-full items-center justify-center overflow-hidden sm:h-[300px] lg:h-[360px]">
+            <div className="relative h-[240px] w-full shrink-0 overflow-hidden rounded-2xl border border-slate-800 bg-gradient-to-b from-slate-900/90 via-slate-950 to-[#060913] sm:h-[260px] lg:h-[300px]">
               <Avatar3DViewer
                 avatarId={previewItem.id}
                 boost={displayBoost}
@@ -228,11 +291,19 @@ export function AvatarPickerModal({
               />
             </div>
 
-            <div className="rounded-xl border border-slate-800/80 bg-slate-950/75 p-2.5 text-center">
-              <p className="text-sm font-extrabold text-slate-100 sm:text-base">
-                {isAr ? previewItem.nameAr : previewItem.nameEn}
-              </p>
-              <p className="mt-0.5 text-[11px] text-slate-400">
+            <div className="shrink-0 rounded-xl border border-slate-800/80 bg-slate-950/75 p-3 text-center">
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <p className="text-sm font-extrabold text-slate-100 sm:text-base">
+                  {isAr ? previewItem.nameAr : previewItem.nameEn}
+                </p>
+                {previewIsAdminOnly && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/50 bg-gradient-to-r from-amber-500/20 to-rose-500/25 px-2 py-0.5 text-[9px] font-bold text-amber-200">
+                    <ShieldAlert className="h-2.5 w-2.5" />
+                    {isAr ? "حصري للإدارة" : "Admin Exclusive"}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-[11px] text-slate-400">
                 {activeTab === "auras" && activeAuraMeta
                   ? isAr
                     ? activeAuraMeta.descAr
@@ -242,17 +313,76 @@ export function AvatarPickerModal({
                   : previewItem.roleEn}
               </p>
             </div>
+
+            {/* Cooldown Status */}
+            <div className="flex shrink-0 items-center justify-center">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
+                  cooldown.isFirstPick
+                    ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-200"
+                    : cooldown.canSwitch
+                    ? "border-sky-400/45 bg-sky-500/15 text-sky-200"
+                    : "border-amber-400/45 bg-amber-500/15 text-amber-200"
+                }`}
+              >
+                <Clock className="h-3 w-3" />
+                {cooldown.isFirstPick
+                  ? av.freeFirstPick
+                  : cooldown.canSwitch
+                  ? av.weeklySwitchReady
+                  : av.cooldownActive(formatAvatarCooldown(cooldown.remainingMs, isAr))}
+              </span>
+            </div>
+
+            {/* Primary Action Button */}
+            <div className="mt-auto shrink-0 pt-1">
+              {previewIsAdminOnly && !isAdminOrOwner ? (
+                <div className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-rose-500/45 bg-rose-950/30 py-2.5 text-xs font-extrabold text-rose-200">
+                  <ShieldAlert className="h-4 w-4" />
+                  {isAr ? "حصرية للإدارة فقط" : "Admin / Owner Only"}
+                </div>
+              ) : !unlocked && previewPointsCost > 0 ? (
+                <button
+                  type="button"
+                  onClick={handleUnlockWithPoints}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-300 to-orange-400 py-2.5 text-xs font-extrabold text-slate-950 transition hover:from-amber-200 hover:to-orange-300"
+                >
+                  <Coins className="h-3.5 w-3.5" />
+                  {isAr
+                    ? `فتح بـ ${previewPointsCost.toLocaleString()} نقطة`
+                    : `Unlock (${previewPointsCost.toLocaleString()} pts)`}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!canConfirm}
+                  onClick={handleConfirm}
+                  className="w-full rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 py-2.5 text-xs font-extrabold text-slate-950 transition hover:from-sky-300 hover:to-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {isCurrentEquipped
+                    ? isAr
+                      ? "مُفعّلة حالياً ✓"
+                      : "Currently Equipped ✓"
+                    : cooldown.isFirstPick
+                    ? av.confirmFreeBtn
+                    : av.confirmBtn}
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Right Panel: Tabs + Scrollable Content */}
-          <div className="flex min-h-0 flex-col lg:col-span-7">
-            {/* 3 Primary Tabs */}
+          {/* Right Column: Pinned Tabs + Independently Scrollable List */}
+          <div className="flex flex-col p-4 lg:h-full lg:min-h-0 lg:overflow-hidden">
+            {/* Pinned Tabs Bar (shrink-0 mb-3) */}
             <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
               <div className="inline-flex rounded-xl border border-slate-700/80 bg-slate-950/70 p-0.5">
                 {(
                   [
                     { key: "avatars", label: isAr ? "الشخصيات" : "Avatars" },
-                    { key: "auras", label: isAr ? "معرض الهالات (1–10)" : "Boost Auras (1–10)" },
+                    {
+                      key: "auras",
+                      label: isAr ? "الهالات (1–10)" : "Boost Auras (1–10)",
+                    },
                     { key: "achievements", label: isAr ? "الإنجازات" : "Achievements" },
                   ] as const
                 ).map((tab) => (
@@ -272,51 +402,33 @@ export function AvatarPickerModal({
               </div>
 
               {activeTab === "avatars" && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex rounded-xl border border-slate-700/80 bg-slate-950/70 p-0.5">
-                    {(
-                      [
-                        { key: "all", label: av.filterAll },
-                        { key: "male", label: av.filterMale },
-                        { key: "female", label: av.filterFemale },
-                      ] as const
-                    ).map((f) => (
-                      <button
-                        key={f.key}
-                        type="button"
-                        onClick={() => setFilter(f.key)}
-                        className={`rounded-lg px-2 py-1 text-[10px] font-semibold transition ${
-                          filter === f.key
-                            ? "bg-sky-500/20 text-sky-200"
-                            : "text-slate-400 hover:text-slate-200"
-                        }`}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
-                      cooldown.isFirstPick
-                        ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-200"
-                        : cooldown.canSwitch
-                        ? "border-sky-400/45 bg-sky-500/15 text-sky-200"
-                        : "border-amber-400/45 bg-amber-500/15 text-amber-200"
-                    }`}
-                  >
-                    <Clock className="h-3 w-3" />
-                    {cooldown.isFirstPick
-                      ? av.freeFirstPick
-                      : cooldown.canSwitch
-                      ? av.weeklySwitchReady
-                      : av.cooldownActive(formatAvatarCooldown(cooldown.remainingMs, isAr))}
-                  </span>
+                <div className="inline-flex rounded-xl border border-slate-700/80 bg-slate-950/70 p-0.5">
+                  {(
+                    [
+                      { key: "all", label: av.filterAll },
+                      { key: "male", label: av.filterMale },
+                      { key: "female", label: av.filterFemale },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.key}
+                      type="button"
+                      onClick={() => setFilter(f.key)}
+                      className={`rounded-lg px-2 py-1 text-[10px] font-semibold transition ${
+                        filter === f.key
+                          ? "bg-sky-500/20 text-sky-200"
+                          : "text-slate-400 hover:text-slate-200"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
 
-            {/* Scrollable Tab Area */}
-            <div className="min-h-0 flex-1 overflow-y-auto pe-1">
+            {/* Independently Scrollable List Container */}
+            <div className="space-y-3 pe-1 pb-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
               {activeTab === "avatars" && (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {visibleAvatars.map((item) => {
@@ -324,7 +436,11 @@ export function AvatarPickerModal({
                     const isEquipped =
                       Boolean(avatarState?.hasPickedInitial) &&
                       currentId === item.id;
-                    const itemUnlocked = isAvatarUnlocked(avatarState, item.id);
+                    const itemAdminOnly = isAvatarAdminOnly(item, pricing);
+                    const itemUnlocked = isAvatarUnlocked(avatarState, item.id, {
+                      isAdminOrOwner,
+                      pricing,
+                    });
                     const cost = getAvatarPointsCost(item);
                     return (
                       <button
@@ -334,6 +450,8 @@ export function AvatarPickerModal({
                         className={`flex items-center gap-3 rounded-xl border p-3 text-start transition ${
                           isSelected
                             ? "border-sky-400/70 bg-sky-500/15 ring-1 ring-sky-400/40"
+                            : itemAdminOnly
+                            ? "border-amber-500/35 bg-gradient-to-br from-rose-950/20 to-slate-900/70 hover:border-amber-400/55"
                             : "border-slate-800 bg-slate-900/55 hover:border-slate-700 hover:bg-slate-900"
                         }`}
                       >
@@ -350,7 +468,7 @@ export function AvatarPickerModal({
                           />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-1">
                             <p className="truncate text-xs font-extrabold text-slate-100">
                               {isAr ? item.nameAr : item.nameEn}
                             </p>
@@ -358,6 +476,11 @@ export function AvatarPickerModal({
                               <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
                                 <Check className="h-2.5 w-2.5" />
                                 {av.selectedBadge}
+                              </span>
+                            ) : itemAdminOnly ? (
+                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-rose-400/45 bg-gradient-to-r from-amber-500/20 to-rose-500/25 px-1.5 py-0.5 text-[9px] font-bold text-amber-200">
+                                <ShieldAlert className="h-2.5 w-2.5" />
+                                {isAr ? "حصري للإدارة" : "Admin Only"}
                               </span>
                             ) : !itemUnlocked ? (
                               <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-200 ring-1 ring-amber-400/35">
@@ -404,7 +527,7 @@ export function AvatarPickerModal({
                           <div className="flex items-center justify-between gap-2">
                             <span className="flex items-center gap-2 text-xs font-extrabold text-slate-100">
                               <span
-                                className="h-3 w-3 rounded-full"
+                                className="h-3 w-3 shrink-0 rounded-full"
                                 style={{
                                   backgroundColor: aura.accentHex,
                                   boxShadow: `0 0 10px ${aura.accentHex}`,
@@ -422,10 +545,16 @@ export function AvatarPickerModal({
                               }`}
                             >
                               {isActive
-                                ? isAr ? "نشطة" : "Active"
+                                ? isAr
+                                  ? "نشطة"
+                                  : "Active"
                                 : isUnlocked
-                                ? isAr ? "مفتوحة" : "Unlocked"
-                                : isAr ? `تفتح عند Boost ${aura.tier}` : `Boost ${aura.tier}`}
+                                ? isAr
+                                  ? "مفتوحة"
+                                  : "Unlocked"
+                                : isAr
+                                ? `Boost ${aura.tier}`
+                                : `Boost ${aura.tier}`}
                             </span>
                           </div>
                           <p className="mt-1 text-[10px] text-slate-400">
@@ -435,7 +564,6 @@ export function AvatarPickerModal({
                       );
                     })}
 
-                    {/* Coming Soon slot after Boost 10 */}
                     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-amber-400/35 bg-amber-950/10 p-4 text-center sm:col-span-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-200">
                         <Lock className="h-3.5 w-3.5" />
@@ -506,7 +634,10 @@ export function AvatarPickerModal({
                             type="button"
                             disabled={!reached}
                             onClick={() =>
-                              handleClaimAchievement(ach.id, isAr ? ach.titleAr : ach.titleEn)
+                              handleClaimAchievement(
+                                ach.id,
+                                isAr ? ach.titleAr : ach.titleEn
+                              )
                             }
                             className="rounded-lg bg-gradient-to-r from-amber-300 to-orange-400 px-3 py-1.5 text-[11px] font-extrabold text-slate-950 transition hover:from-amber-200 hover:to-orange-300 disabled:cursor-not-allowed disabled:opacity-35"
                           >
@@ -519,43 +650,10 @@ export function AvatarPickerModal({
                 </div>
               )}
             </div>
-
-            {/* Footer Actions */}
-            <div className="mt-3 flex shrink-0 items-center justify-end gap-2 border-t border-slate-800/80 pt-3">
-              <button
-                type="button"
-                onClick={handleClose}
-                className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-bold text-slate-300 transition hover:text-slate-100"
-              >
-                {t.common.close}
-              </button>
-              {activeTab === "avatars" && (
-                !unlocked && previewPointsCost > 0 ? (
-                  <button
-                    type="button"
-                    onClick={handleUnlockWithPoints}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-300 to-orange-400 px-5 py-2 text-xs font-extrabold text-slate-950 transition hover:from-amber-200 hover:to-orange-300"
-                  >
-                    <Coins className="h-3.5 w-3.5" />
-                    {isAr
-                      ? `فتح بـ ${previewPointsCost.toLocaleString()} نقطة`
-                      : `Unlock (${previewPointsCost.toLocaleString()} pts)`}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={!canConfirm}
-                    onClick={handleConfirm}
-                    className="rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 px-5 py-2 text-xs font-extrabold text-slate-950 transition hover:from-sky-300 hover:to-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {cooldown.isFirstPick ? av.confirmFreeBtn : av.confirmBtn}
-                  </button>
-                )
-              )}
-            </div>
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -1,7 +1,12 @@
-import type { AvatarState, GameState, TopUpPackageId } from "@/types/game";
+import type {
+  AvatarState,
+  GameState,
+  StorePricingConfig,
+  TopUpPackageId,
+} from "@/types/game";
 
 export type AvatarGender = "male" | "female";
-export type AvatarTier = "starter" | "shop" | "event";
+export type AvatarTier = "starter" | "shop" | "event" | "admin";
 export type AvatarArchetype = "scholar" | "guardian" | "sage";
 
 export interface AvatarPalette {
@@ -31,6 +36,8 @@ export interface AvatarCatalogItem {
   packageId?: TopUpPackageId;
   /** Default Focus Points price (overridden live by store_settings.pricing_config). */
   defaultPointsPrice?: number;
+  /** Default admin/owner-only flag (live-toggleable by Owner via store_settings.pricing_config). */
+  adminOnly?: boolean;
 }
 
 export const DEFAULT_AVATAR_ID = "male_scholar";
@@ -298,6 +305,53 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
       glow: "#7e22ce",
     },
   },
+  // Owner-toggleable Admin Exclusive 3D Avatar (custom GLB)
+  {
+    id: "character_01",
+    gender: "male",
+    archetype: "guardian",
+    nameEn: "Character 01",
+    nameAr: "الشخصية 01",
+    roleEn: "Exclusive custom 3D model · Admin only (Owner toggleable)",
+    roleAr: "مجسم 3D حصري · للإدارة فقط (قابل للتعديل من الأونر)",
+    tier: "admin",
+    adminOnly: true,
+    glbUrl: "/models/character_01.glb",
+    packageId: "avatar_character_01",
+    defaultPointsPrice: 5000,
+    palette: {
+      cloak: "#1f2436",
+      cloakInner: "#121521",
+      trim: "#f59e0b",
+      accent: "#fb7185",
+      head: "#e3bea0",
+      prop: "#f59e0b",
+      glow: "#f43f5e",
+    },
+  },
+  // Shop 3D Avatar (2,500 Focus Points or direct purchase)
+  {
+    id: "kaito",
+    gender: "male",
+    archetype: "guardian",
+    nameEn: "Kaito",
+    nameAr: "كايتو",
+    roleEn: "Exclusive custom 3D avatar · 2,500 pts or Store",
+    roleAr: "مجسم 3D حصري · 2,500 نقطة أو شراء مباشر",
+    tier: "shop",
+    glbUrl: "/models/kaito.glb",
+    packageId: "avatar_kaito",
+    defaultPointsPrice: 2500,
+    palette: {
+      cloak: "#1e293b",
+      cloakInner: "#0f172a",
+      trim: "#38bdf8",
+      accent: "#7dd3fc",
+      head: "#e3bea0",
+      prop: "#38bdf8",
+      glow: "#38bdf8",
+    },
+  },
 ];
 
 const AVATAR_MAP = new Map<string, AvatarCatalogItem>(
@@ -324,12 +378,26 @@ export function getAvatarById(
   return AVATAR_MAP.get(DEFAULT_AVATAR_ID)!;
 }
 
+export function isAvatarAdminOnly(
+  item: AvatarCatalogItem,
+  pricing?: StorePricingConfig
+): boolean {
+  if (item.packageId && pricing?.[item.packageId]?.adminOnly !== undefined) {
+    return Boolean(pricing[item.packageId].adminOnly);
+  }
+  return Boolean(item.adminOnly || item.tier === "admin");
+}
+
 export function isAvatarUnlocked(
   avatar: AvatarState | undefined,
-  id: string
+  id: string,
+  options?: { isAdminOrOwner?: boolean; pricing?: StorePricingConfig }
 ): boolean {
   const item = AVATAR_MAP.get(id);
   if (!item) return false;
+  if (isAvatarAdminOnly(item, options?.pricing)) {
+    return Boolean(options?.isAdminOrOwner);
+  }
   if (item.tier === "starter") return true;
   return Boolean(avatar?.ownedIds?.includes(id));
 }
@@ -391,7 +459,8 @@ export function formatAvatarCooldown(
 export function selectAvatarState(
   state: GameState,
   avatarId: string,
-  now: number = Date.now()
+  now: number = Date.now(),
+  options?: { isAdminOrOwner?: boolean; pricing?: StorePricingConfig }
 ): {
   ok: boolean;
   state: GameState;
@@ -403,7 +472,7 @@ export function selectAvatarState(
     return { ok: false, state, reason: "NOT_FOUND" };
   }
   const current = state.avatar ?? createDefaultAvatarState();
-  if (!isAvatarUnlocked(current, avatarId)) {
+  if (!isAvatarUnlocked(current, avatarId, options)) {
     return { ok: false, state, reason: "LOCKED" };
   }
 
@@ -469,17 +538,27 @@ export function toggleAvatarLowPowerState(
 export function purchaseAvatarWithPointsState(
   state: GameState,
   avatarId: string,
-  pointsCost: number
+  pointsCost: number,
+  options?: { pricing?: StorePricingConfig }
 ): {
   ok: boolean;
   state: GameState;
-  reason?: "NOT_FOUND" | "ALREADY_OWNED" | "INSUFFICIENT_POINTS" | "INVALID_PRICE";
+  reason?:
+    | "NOT_FOUND"
+    | "ADMIN_ONLY"
+    | "ALREADY_OWNED"
+    | "INSUFFICIENT_POINTS"
+    | "INVALID_PRICE";
 } {
   const item = AVATAR_MAP.get(avatarId);
   if (!item) return { ok: false, state, reason: "NOT_FOUND" };
 
+  if (isAvatarAdminOnly(item, options?.pricing)) {
+    return { ok: false, state, reason: "ADMIN_ONLY" };
+  }
+
   const current = state.avatar ?? createDefaultAvatarState();
-  if (isAvatarUnlocked(current, avatarId)) {
+  if (isAvatarUnlocked(current, avatarId, options)) {
     return { ok: false, state, reason: "ALREADY_OWNED" };
   }
 

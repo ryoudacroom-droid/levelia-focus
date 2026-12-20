@@ -53,6 +53,19 @@ export function OwnerStoreSettingsSection() {
     }));
   };
 
+  const toggleAdminOnly = (pkgId: TopUpPackageId) => {
+    setPricing((prev) => {
+      const cur = prev[pkgId] ?? DEFAULT_STORE_PRICING[pkgId];
+      return {
+        ...prev,
+        [pkgId]: {
+          ...cur,
+          adminOnly: !Boolean(cur.adminOnly),
+        },
+      };
+    });
+  };
+
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -176,18 +189,39 @@ export function OwnerStoreSettingsSection() {
             Exclusive 3D Avatars (EGP / USD / Points)
           </h3>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {TOPUP_PACKAGES.filter((p) => p.kind === "avatar").map((pkg) => (
-              <div
-                key={pkg.id}
-                className="rounded-xl border border-cyan-500/30 bg-slate-950/70 p-3.5"
-              >
-                <p className="text-xs font-bold text-slate-100">
-                  {pkg.nameEn}{" "}
-                  <span className="font-mono text-[10px] text-slate-400">
-                    · {pkg.nameAr}
-                  </span>
-                </p>
-                <div className="mt-2.5 grid grid-cols-3 gap-2">
+            {TOPUP_PACKAGES.filter((p) => p.kind === "avatar").map((pkg) => {
+              const isAdminOnly = Boolean(
+                pricing[pkg.id]?.adminOnly ?? DEFAULT_STORE_PRICING[pkg.id]?.adminOnly
+              );
+              return (
+                <div
+                  key={pkg.id}
+                  className={`rounded-xl border p-3.5 ${
+                    isAdminOnly
+                      ? "border-rose-500/45 bg-rose-950/15"
+                      : "border-cyan-500/30 bg-slate-950/70"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-bold text-slate-100">
+                      {pkg.nameEn}{" "}
+                      <span className="block font-mono text-[10px] text-slate-400">
+                        {pkg.nameAr}
+                      </span>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => toggleAdminOnly(pkg.id)}
+                      className={`shrink-0 rounded-lg border px-2 py-1 font-mono text-[9px] font-extrabold transition ${
+                        isAdminOnly
+                          ? "border-rose-400/55 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30"
+                          : "border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
+                      }`}
+                    >
+                      {isAdminOnly ? "ADMIN ONLY" : "PUBLIC SHOP"}
+                    </button>
+                  </div>
+                  <div className="mt-2.5 grid grid-cols-3 gap-2">
                   <div>
                     <label className="block font-mono text-[10px] text-slate-400">
                       EGP ج.م
@@ -231,8 +265,9 @@ export function OwnerStoreSettingsSection() {
                     />
                   </div>
                 </div>
-              </div>
-            ))}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>

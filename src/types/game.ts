@@ -369,11 +369,13 @@ export type TopUpPackageId =
   | "avatar_cyber_runner"
   | "avatar_sung_jinwoo"
   | "avatar_yamato_hybrid"
-  | "avatar_kaido_hybrid";
+  | "avatar_kaido_hybrid"
+  | "avatar_character_01"
+  | "avatar_kaito";
 
 export type StorePricingConfig = Record<
   TopUpPackageId,
-  { egp: number; usd: number; points?: number }
+  { egp: number; usd: number; points?: number; adminOnly?: boolean }
 >;
 
 export interface StoreSettings {

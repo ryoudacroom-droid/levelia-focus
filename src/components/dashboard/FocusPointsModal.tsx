@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Coins, Flame, Gift, Sparkles, Star, Trophy, X } from "lucide-react";
 import { getDailyFocusPointsSummary } from "@/lib/focus-points";
 import { useGameStore } from "@/store/useGameStore";
@@ -14,7 +16,21 @@ export function FocusPointsModal({ open, onClose }: FocusPointsModalProps) {
   const { state, todayKey } = useGameStore();
   const { isAr, t } = useLanguage();
 
-  if (!open) return null;
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose]);
+
+  if (!open || typeof document === "undefined") return null;
 
   const balance = Math.max(0, Math.floor(state.focusPoints ?? 0));
   const daily = getDailyFocusPointsSummary(state, todayKey);
@@ -58,17 +74,20 @@ export function FocusPointsModal({ open, onClose }: FocusPointsModalProps) {
     },
   ];
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm sm:p-5"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label={isAr ? "كيف تكسب نقاط التركيز" : "How to Earn Focus Points"}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-amber-400/35 bg-[#0b1020] shadow-[0_24px_80px_rgba(0,0,0,0.75)]">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-800/80 px-5 py-4">
+      <div className="relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-amber-400/35 bg-[#0b1020] shadow-[0_24px_80px_rgba(0,0,0,0.75)]">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-800/80 px-5 py-4">
           <div>
-            <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-100">
+            <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-100 sm:text-lg">
               <Coins className="h-5 w-5 text-amber-300" />
               {isAr ? "نقاط التركيز · كيف تكسبها" : "Focus Points · How to Earn"}
             </h2>
@@ -88,7 +107,7 @@ export function FocusPointsModal({ open, onClose }: FocusPointsModalProps) {
           </button>
         </div>
 
-        <div className="space-y-4 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
           {/* Today's live progress bars */}
           <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
             <p className="text-xs font-extrabold uppercase tracking-wider text-amber-200">
@@ -175,6 +194,7 @@ export function FocusPointsModal({ open, onClose }: FocusPointsModalProps) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -58,6 +58,7 @@ import type {
   GameState,
   InboxRewardPayload,
   ItemSlot,
+  StorePricingConfig,
   SubscriptionState,
   TaskPriority,
   ToastMessage,
@@ -96,14 +97,18 @@ interface GameContextValue {
   openSingleCrate: (crateId?: string) => CrateDropResult | null;
   openAllUnopenedCrates: () => CrateDropResult[];
   equipCosmetic: (itemId: string | null, slot: ItemSlot) => void;
-  selectAvatar: (avatarId: string) => {
+  selectAvatar: (
+    avatarId: string,
+    pricing?: StorePricingConfig
+  ) => {
     ok: boolean;
     reason?: string;
     remainingMs?: number;
   };
   purchaseAvatarWithPoints: (
     avatarId: string,
-    pointsCost: number
+    pointsCost: number,
+    pricing?: StorePricingConfig
   ) => {
     ok: boolean;
     reason?: string;
@@ -661,10 +666,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [accountBadges, commit]
   );
 
+  const isAdminOrOwner =
+    accountBadges.role === "owner" || accountBadges.role === "admin";
+
   const selectAvatar = useCallback(
-    (avatarId: string) => {
+    (avatarId: string, pricing?: StorePricingConfig) => {
       const now = Date.now();
-      const preview = selectAvatarState(stateRef.current, avatarId, now);
+      const opts = { isAdminOrOwner, pricing };
+      const preview = selectAvatarState(stateRef.current, avatarId, now, opts);
       if (!preview.ok) {
         return {
           ok: false,
@@ -673,26 +682,33 @@ export function GameProvider({ children }: { children: ReactNode }) {
         };
       }
       commit((prev) => {
-        const res = selectAvatarState(prev, avatarId, now);
+        const res = selectAvatarState(prev, avatarId, now, opts);
         return res.ok ? res.state : prev;
       });
       return { ok: true };
     },
-    [commit]
+    [commit, isAdminOrOwner]
   );
 
   const purchaseAvatarWithPoints = useCallback(
-    (avatarId: string, pointsCost: number) => {
+    (avatarId: string, pointsCost: number, pricing?: StorePricingConfig) => {
+      const opts = { pricing };
       const preview = purchaseAvatarWithPointsState(
         stateRef.current,
         avatarId,
-        pointsCost
+        pointsCost,
+        opts
       );
       if (!preview.ok) {
         return { ok: false, reason: preview.reason };
       }
       commit((prev) => {
-        const res = purchaseAvatarWithPointsState(prev, avatarId, pointsCost);
+        const res = purchaseAvatarWithPointsState(
+          prev,
+          avatarId,
+          pointsCost,
+          opts
+        );
         return res.ok ? res.state : prev;
       });
       return { ok: true };
