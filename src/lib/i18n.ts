@@ -183,6 +183,13 @@ export interface Translations {
     addToPlaceholder: (label: string) => string;
     sessionsShort: string;
     switchPriorityTitle: (label: string, hashtag: string) => string;
+    archiveView: string;
+    archiveReadOnly: string;
+    archiveEmptyTitle: string;
+    archiveEmptyBody: string;
+    archiveCompletedBadge: (done: number, total: number) => string;
+    carryOverBtn: (n: number) => string;
+    dismissCarryOver: string;
     quadrants: {
       do: { label: string; subtitle: string; hashtag: string };
       schedule: { label: string; subtitle: string; hashtag: string };
@@ -876,6 +883,15 @@ export const I18N: Record<Language, Translations> = {
       sessionsShort: "Sessions (25m)",
       switchPriorityTitle: (label, hashtag) =>
         `Switch priority to ${label} (${hashtag})`,
+      archiveView: "Archive",
+      archiveReadOnly: "Read-only",
+      archiveEmptyTitle: "No archived days yet",
+      archiveEmptyBody:
+        "Completed and unfinished tasks from previous days will appear here automatically.",
+      archiveCompletedBadge: (done, total) => `${done}/${total} done`,
+      carryOverBtn: (n) =>
+        `Carry over ${n} unfinished ${n === 1 ? "task" : "tasks"} from yesterday`,
+      dismissCarryOver: "Dismiss for today",
       quadrants: {
         do: {
           label: "Do Now",
@@ -1784,6 +1800,17 @@ export const I18N: Record<Language, Translations> = {
       sessionsShort: "جلسات (25د)",
       switchPriorityTitle: (label, hashtag) =>
         `تغيير الأولوية إلى ${label} (${hashtag})`,
+      archiveView: "الأرشيف",
+      archiveReadOnly: "للعرض فقط",
+      archiveEmptyTitle: "لا توجد أيام مؤرشفة بعد",
+      archiveEmptyBody:
+        "ستظهر المهام المكتملة وغير المكتملة من الأيام السابقة هنا تلقائياً.",
+      archiveCompletedBadge: (done, total) => `${done}/${total} مكتملة`,
+      carryOverBtn: (n) =>
+        `ترحيل ${n} ${
+          n === 1 ? "مهمة غير مكتملة" : "مهام غير مكتملة"
+        } من أمس`,
+      dismissCarryOver: "إخفاء اليوم",
       quadrants: {
         do: {
           label: "دلوقتي",

@@ -2254,6 +2254,90 @@ export function syncTodoStarsForToday(
   };
 }
 
+export function getYesterdayDateKey(effectiveNow: number): string {
+  return formatDateKey(effectiveNow - DAY_MS);
+}
+
+function normalizedTaskDedupKey(task: DailyTask): string {
+  return `${task.title.trim().toLowerCase()}::${getTaskPriority(task)}`;
+}
+
+/**
+ * Returns unfinished tasks from yesterday that are not already present today
+ * (deduplicated by `carriedFromId` and normalized `title + priority`).
+ */
+export function getEligibleCarryOverTasks(
+  state: GameState,
+  realNow: number = Date.now()
+): { yesterdayKey: string; todayKey: string; tasks: DailyTask[] } {
+  const effectiveNow = getEffectiveNow(state, realNow);
+  const todayKey = formatDateKey(effectiveNow);
+  const yesterdayKey = getYesterdayDateKey(effectiveNow);
+  const yesterdayTasks = state.tasksByDate[yesterdayKey] ?? [];
+  const todayTasks = state.tasksByDate[todayKey] ?? [];
+
+  const carriedIds = new Set<string>();
+  const existingKeys = new Set<string>();
+  for (const t of todayTasks) {
+    if (t.carriedFromId) carriedIds.add(t.carriedFromId);
+    existingKeys.add(normalizedTaskDedupKey(t));
+  }
+
+  const eligible = yesterdayTasks.filter(
+    (t) =>
+      !t.completed &&
+      !carriedIds.has(t.id) &&
+      !existingKeys.has(normalizedTaskDedupKey(t))
+  );
+  return { yesterdayKey, todayKey, tasks: eligible };
+}
+
+/**
+ * Copies eligible unfinished tasks from yesterday into today with fresh IDs
+ * and `completed: false`. Leaves yesterday's archive intact and NEVER awards
+ * stars, EXP, or Tasks Streak.
+ */
+export function carryOverYesterdayTasksState(
+  inputState: GameState,
+  realNow: number = Date.now()
+): { state: GameState; carriedCount: number } {
+  const effectiveNow = getEffectiveNow(inputState, realNow);
+  const { todayKey, tasks: eligible } = getEligibleCarryOverTasks(
+    inputState,
+    realNow
+  );
+  if (eligible.length === 0) {
+    return { state: inputState, carriedCount: 0 };
+  }
+
+  const existingToday = inputState.tasksByDate[todayKey] ?? [];
+  const copied: DailyTask[] = eligible.map((task) => ({
+    id: createId("task"),
+    title: task.title,
+    completed: false,
+    createdAt: effectiveNow,
+    estimatedSessions: task.estimatedSessions ?? 1,
+    completedSessions: 0,
+    completionStatus: null,
+    priority: getTaskPriority(task),
+    carriedFromId: task.id,
+  }));
+
+  const withCarried: GameState = {
+    ...inputState,
+    tasksByDate: {
+      ...inputState.tasksByDate,
+      [todayKey]: [...existingToday, ...copied],
+    },
+  };
+
+  return {
+    state: syncTodoStarsForToday(withCarried, realNow, { allowAward: false })
+      .state,
+    carriedCount: copied.length,
+  };
+}
+
 /**
  * Credits STRICTLY General EXP / General Level (with Lv. 100 -> Boost +1 prestige).
  * Used for Crate Overflow EXP compensation so veterans never gain Season EXP,

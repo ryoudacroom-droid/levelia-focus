@@ -106,6 +106,7 @@ export interface DailyTask {
   completedSessions?: number;
   completionStatus?: TaskCompletionStatus;
   priority?: TaskPriority;
+  carriedFromId?: string;
 }
 
 export interface FocusSessionLog {

@@ -53,6 +53,7 @@ const {
   stampHubChange,
 } = require(path.join(outDir, "lib", "sync-merge.js"));
 const {
+  carryOverYesterdayTasksState,
   checkAndLockDailyTasksStreak,
   completePomodoroSession,
   createInitialGameState,
@@ -61,10 +62,12 @@ const {
   getCurrentSeason,
   getCurrentWeek,
   getEffectiveNow,
+  getEligibleCarryOverTasks,
   getSeasonCountdown,
   getTodoStarStatus,
   getUtcMonthCountdown,
   getUtcWeekCountdown,
+  getYesterdayDateKey,
   syncSeasonAndStreaks,
   syncTodoStarsForToday,
 } = require(path.join(outDir, "lib", "rpg-engine.js"));
@@ -717,6 +720,53 @@ const todayKey = formatDateKey(t0);
   assert.equal(deviceB.game.general.highestRewardedGeneralLevel, hwGen);
 
   console.log("Scenario 10 passed: intentional rollback (rollbackNonce 0->1) persisted, beat stale remote, suppressed false toast, and propagated to Device B");
+}
+
+// Scenario 11: Carry over yesterday's unfinished tasks safely (no duplicates, no EXP/streak, archive intact)
+{
+  const yesterdayKey = getYesterdayDateKey(t0);
+  const baseGame = createInitialGameState(t0);
+  const baseHub = createInitialHub(t0);
+  const seeded = {
+    ...baseGame,
+    tasksByDate: {
+      [yesterdayKey]: [
+        { id: "y-done", title: "Finished task", completed: true, createdAt: t0 - 86400000, priority: "do" },
+        { id: "y-open-1", title: "Read chapter 4", completed: false, createdAt: t0 - 86400000, priority: "do" },
+        { id: "y-open-2", title: "Practice flashcards", completed: false, createdAt: t0 - 86400000, priority: "schedule" },
+      ],
+    },
+  };
+
+  // Only the 2 unfinished tasks are eligible
+  const eligible = getEligibleCarryOverTasks(seeded, t0);
+  assert.equal(eligible.yesterdayKey, yesterdayKey);
+  assert.equal(eligible.todayKey, todayKey);
+  assert.deepEqual(eligible.tasks.map((t) => t.id), ["y-open-1", "y-open-2"]);
+
+  // Carry over copies into today without awarding anything or touching yesterday
+  const res1 = carryOverYesterdayTasksState(seeded, t0);
+  assert.equal(res1.carriedCount, 2);
+  assert.equal(res1.state.tasksByDate[yesterdayKey].length, 3, "Yesterday archive must remain untouched");
+  assert.equal(res1.state.tasksByDate[todayKey].length, 2);
+  assert.ok(res1.state.tasksByDate[todayKey].every((t) => !t.completed && Boolean(t.carriedFromId)));
+  assert.equal(res1.state.general.allTimeExp, 0, "Carry-over must never grant EXP");
+  assert.equal(res1.state.dailyHistory[todayKey].tasksStreakDone, false, "Carry-over must never lock streak");
+  assert.equal(res1.state.streaks.tasks.current, 0);
+
+  // Repeating carry-over yields 0 (deduplicated by carriedFromId + normalized title/priority)
+  const res2 = carryOverYesterdayTasksState(res1.state, t0);
+  assert.equal(res2.carriedCount, 0);
+  assert.equal(getEligibleCarryOverTasks(res1.state, t0).tasks.length, 0);
+
+  // Cross-device merge preserves both yesterday's archive and today's carried tasks
+  const cloud = { game: clone(seeded), hub: clone(baseHub), updatedAt: new Date(t0).toISOString() };
+  const deviceA = { game: stampGameChange(seeded, res1.state, t0 + 1000), hub: clone(baseHub) };
+  syncDevice(deviceA, cloud, t0 + 1000);
+  assert.equal(cloud.game.tasksByDate[yesterdayKey].length, 3);
+  assert.equal(cloud.game.tasksByDate[todayKey].length, 2);
+
+  console.log("Scenario 11 passed: carry-over copied 2 unfinished tasks with 0 EXP/streak, kept archive intact, deduplicated, and synced cleanly");
 }
 
 console.log("ALL SYNC SIMULATIONS PASSED");

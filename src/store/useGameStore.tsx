@@ -13,6 +13,7 @@ import {
 import {
   applyInboxRewardPayload,
   applyStudyHubStars,
+  carryOverYesterdayTasksState,
   checkAndLockDailyTasksStreak,
   clampFocusMinutes,
   completePomodoroSession,
@@ -79,6 +80,7 @@ interface GameContextValue {
   updateTaskPriority: (taskId: string, priority: TaskPriority) => void;
   toggleTask: (taskId: string) => void;
   deleteTask: (taskId: string) => void;
+  carryOverYesterdayTasks: () => number;
   setStudyStars: (stars: 1 | 2 | 3 | 4 | 5) => void;
   openSingleCrate: (crateId?: string) => CrateDropResult | null;
   openAllUnopenedCrates: () => CrateDropResult[];
@@ -518,6 +520,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [commit]
   );
 
+  const carryOverYesterdayTasks = useCallback((): number => {
+    const now = Date.now();
+    const preview = carryOverYesterdayTasksState(stateRef.current, now);
+    if (preview.carriedCount === 0) return 0;
+    commit((prev) => carryOverYesterdayTasksState(prev, now).state);
+    return preview.carriedCount;
+  }, [commit]);
+
   const setStudyStars = useCallback(
     (stars: 1 | 2 | 3 | 4 | 5) => {
       const now = Date.now();
@@ -665,6 +675,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       updateTaskPriority,
       toggleTask,
       deleteTask,
+      carryOverYesterdayTasks,
       setStudyStars,
       openSingleCrate,
       openAllUnopenedCrates,
@@ -690,6 +701,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       updateTaskPriority,
       toggleTask,
       deleteTask,
+      carryOverYesterdayTasks,
       setStudyStars,
       openSingleCrate,
       openAllUnopenedCrates,

@@ -1,17 +1,22 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
+  Archive,
   Check,
   CheckCircle2,
   ClipboardList,
+  History,
   LayoutGrid,
   List,
+  Lock,
   Minus,
   Play,
   Plus,
   Sparkles,
+  Star,
   Trash2,
+  X,
 } from "lucide-react";
 import {
   PRIORITY_HASHTAG_REGEX,
@@ -19,6 +24,8 @@ import {
 } from "@/lib/i18n";
 import {
   calculateDailyTasksRawStars,
+  DAY_MS,
+  getEligibleCarryOverTasks,
   getTaskPriority,
   NEXT_TASK_PRIORITY,
 } from "@/lib/rpg-engine";
@@ -312,6 +319,9 @@ export function DailyTasks({
   onTodoViewChange,
 }: DailyTasksProps = {}) {
   const {
+    state,
+    effectiveNow,
+    todayKey,
     todayTasks,
     todayLog,
     activeTaskId,
@@ -320,9 +330,14 @@ export function DailyTasks({
     updateTaskPriority,
     toggleTask,
     deleteTask,
+    carryOverYesterdayTasks,
   } = useGameStore();
-  const { t } = useLanguage();
+  const { isAr, t } = useLanguage();
   const [internalView, setInternalView] = useState<TodoViewMode>("list");
+  const [showArchive, setShowArchive] = useState(false);
+  const [dismissedCarryOverDate, setDismissedCarryOverDate] = useState<
+    string | null
+  >(null);
   const [input, setInput] = useState("");
   const [estimatedSessions, setEstimatedSessions] = useState(1);
   const [selectedPriority, setSelectedPriority] = useState<TaskPriority>("do");
@@ -334,10 +349,48 @@ export function DailyTasks({
 
   const todoView = controlledView ?? internalView;
   const setTodoView = (next: TodoViewMode) => {
+    setShowArchive(false);
     if (onTodoViewChange) {
       onTodoViewChange(next);
     } else {
       setInternalView(next);
+    }
+  };
+
+  const archivedDays = useMemo(() => {
+    if (!todayKey) return [];
+    return Object.entries(state.tasksByDate)
+      .filter(([dateKey, list]) => dateKey < todayKey && list.length > 0)
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([dateKey, list]) => {
+        const log = state.dailyHistory[dateKey];
+        const done = list.filter((item) => item.completed).length;
+        return {
+          dateKey,
+          tasks: list,
+          done,
+          total: list.length,
+          stars: log?.studyStars ?? 0,
+        };
+      });
+  }, [state.tasksByDate, state.dailyHistory, todayKey]);
+
+  const eligibleCarryOver = useMemo(() => {
+    if (!todayKey || !effectiveNow) return [];
+    const baseNow = effectiveNow - state.dev.simulatedDayOffset * DAY_MS;
+    return getEligibleCarryOverTasks(state, baseNow).tasks;
+  }, [state, todayKey, effectiveNow]);
+
+  const formatArchiveDate = (dateKey: string) => {
+    try {
+      return new Intl.DateTimeFormat(isAr ? "ar-EG" : "en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }).format(new Date(`${dateKey}T12:00:00`));
+    } catch {
+      return dateKey;
     }
   };
 
@@ -419,9 +472,9 @@ export function DailyTasks({
             <button
               type="button"
               onClick={() => setTodoView("list")}
-              aria-pressed={todoView === "list"}
+              aria-pressed={!showArchive && todoView === "list"}
               className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                todoView === "list"
+                !showArchive && todoView === "list"
                   ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
                   : "text-slate-400 hover:text-slate-200"
               }`}
@@ -432,15 +485,28 @@ export function DailyTasks({
             <button
               type="button"
               onClick={() => setTodoView("matrix")}
-              aria-pressed={todoView === "matrix"}
+              aria-pressed={!showArchive && todoView === "matrix"}
               className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                todoView === "matrix"
+                !showArchive && todoView === "matrix"
                   ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
               {t.tasks.matrixView}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowArchive(true)}
+              aria-pressed={showArchive}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                showArchive
+                  ? "bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/50"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              <Archive className="h-3.5 w-3.5" />
+              {t.tasks.archiveView}
             </button>
           </div>
 
@@ -509,7 +575,121 @@ export function DailyTasks({
         )}
       </div>
 
-      {/* Add Task Form (Title + Estimated Sessions + Eisenhower Priority) */}
+      {/* Read-Only Archive View OR Today's Tasks */}
+      {showArchive ? (
+        <div className="mt-4 flex-1 space-y-3 overflow-y-auto pe-1">
+          {archivedDays.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-700/80 bg-slate-950/35 px-4 py-10 text-center">
+              <Archive className="h-8 w-8 text-slate-600" />
+              <p className="mt-2 text-sm font-medium text-slate-400">
+                {t.tasks.archiveEmptyTitle}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {t.tasks.archiveEmptyBody}
+              </p>
+            </div>
+          ) : (
+            archivedDays.map((day) => (
+              <div
+                key={day.dateKey}
+                className="rounded-xl border border-slate-800/90 bg-slate-950/45 p-3.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-200">
+                      {formatArchiveDate(day.dateKey)}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-slate-700/80 bg-slate-900/90 px-2 py-0.5 text-[10px] font-medium text-slate-400">
+                      <Lock className="h-2.5 w-2.5" />
+                      {t.tasks.archiveReadOnly}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 font-mono text-[10px]">
+                    <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-300">
+                      {t.tasks.archiveCompletedBadge(day.done, day.total)}
+                    </span>
+                    {day.stars > 0 && (
+                      <span
+                        dir="ltr"
+                        className="inline-flex items-center gap-0.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-200"
+                      >
+                        <Star className="h-2.5 w-2.5 fill-amber-300 text-amber-300" />
+                        {day.stars}★
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <ul className="mt-2.5 space-y-1.5">
+                  {day.tasks.map((task) => {
+                    const priority = getTaskPriority(task);
+                    const pStyle = PRIORITY_STYLES[priority];
+                    const pCopy = t.tasks.quadrants[priority];
+                    return (
+                      <li
+                        key={task.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-800/60 bg-slate-900/50 px-2.5 py-2 text-xs"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          {task.completed ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                          ) : (
+                            <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-slate-600" />
+                          )}
+                          <span
+                            className={`truncate ${
+                              task.completed
+                                ? "text-slate-500 line-through"
+                                : "text-slate-200"
+                            }`}
+                          >
+                            {task.title}
+                          </span>
+                        </div>
+                        <span
+                          dir="ltr"
+                          className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold ${pStyle.badge}`}
+                        >
+                          {pCopy.hashtag}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Optional Carry Over Yesterday's Unfinished Tasks Banner */}
+          {eligibleCarryOver.length > 0 &&
+            dismissedCarryOverDate !== todayKey && (
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-sky-400/35 bg-sky-500/10 px-3 py-2 text-xs text-sky-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    carryOverYesterdayTasks();
+                  }}
+                  className="inline-flex min-w-0 flex-1 items-center gap-2 text-start font-semibold text-sky-200 transition hover:text-white"
+                >
+                  <History className="h-3.5 w-3.5 shrink-0 text-sky-300" />
+                  <span className="truncate">
+                    {t.tasks.carryOverBtn(eligibleCarryOver.length)}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDismissedCarryOverDate(todayKey)}
+                  aria-label={t.tasks.dismissCarryOver}
+                  title={t.tasks.dismissCarryOver}
+                  className="shrink-0 rounded-md p-1 text-sky-300/70 transition hover:bg-sky-500/20 hover:text-sky-100"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+          {/* Add Task Form (Title + Estimated Sessions + Eisenhower Priority) */}
       <form onSubmit={handleSubmit} className="mt-4 space-y-2">
         <div className="flex gap-2">
           <input
@@ -792,6 +972,8 @@ export function DailyTasks({
             );
           })}
         </div>
+      )}
+        </>
       )}
     </section>
   );
