@@ -46,7 +46,7 @@ import { useLanguage } from "@/store/useLanguageStore";
 import type { NavView } from "@/types/game";
 
 export const ANDROID_APK_DOWNLOAD_URL =
-  "https://github.com/ryoudacroom-7900/levelia-focus/releases/latest/download/Levelia-Focus.apk";
+  "https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk";
 
 export function AppShell() {
   const [activeView, setActiveView] = useState<NavView>("dashboard");

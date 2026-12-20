@@ -958,7 +958,7 @@ export function OnboardingGuideModal({
                     </p>
                   </div>
                   <a
-                    href="https://github.com/ryoudacroom-7900/levelia-focus/releases/latest/download/Levelia-Focus.apk"
+                    href="https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-300 px-4 py-2 text-xs font-extrabold text-slate-950 transition hover:from-emerald-300 hover:to-teal-200"
