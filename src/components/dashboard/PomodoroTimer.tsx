@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   Coffee,
   Flame,
@@ -192,7 +192,7 @@ function playChime() {
   }
 }
 
-export function PomodoroTimer() {
+export const PomodoroTimer = memo(function PomodoroTimer() {
   const { user, accountBadges } = useAuth();
   const {
     state,
@@ -949,4 +949,4 @@ export function PomodoroTimer() {
       </div>
     </section>
   );
-}
+});

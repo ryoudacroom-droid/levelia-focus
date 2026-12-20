@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CharacterCard } from "@/components/dashboard/CharacterCard";
 import {
   DailyTasks,
@@ -26,14 +26,14 @@ export function DashboardView() {
     });
   }, []);
 
-  const handleTodoViewChange = (next: TodoViewMode) => {
+  const handleTodoViewChange = useCallback((next: TodoViewMode) => {
     setTodoView(next);
     try {
       window.localStorage.setItem(TODO_VIEW_STORAGE_KEY, next);
     } catch {
       // Ignore storage errors
     }
-  };
+  }, []);
 
   const isMatrix = todoView === "matrix";
 

@@ -244,7 +244,7 @@ export function AppShell() {
   return (
     <div className="min-h-screen lg:flex">
       {/* Desktop Left/Start Sidebar */}
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-e lg:border-slate-800/80 lg:bg-[#080d1a]/90 lg:backdrop-blur-xl">
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-e lg:border-slate-800/80 lg:bg-[#080d1a]/96">
         {/* Brand Header */}
         <div className="flex items-center gap-3 border-b border-slate-800/80 px-5 py-5">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/50 bg-gradient-to-br from-sky-500/25 via-indigo-500/20 to-purple-500/25 shadow-[0_0_20px_-4px_rgba(56,189,248,0.5)]">
@@ -400,7 +400,7 @@ export function AppShell() {
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-800/80 bg-[#080d1a]/90 px-3.5 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-xl lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-800/80 bg-[#080d1a]/96 px-3.5 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] lg:hidden">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-400/50 bg-sky-500/15">
             <Sparkles className="h-4 w-4 text-sky-300" />
@@ -564,7 +564,7 @@ export function AppShell() {
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className={`fixed inset-x-0 bottom-0 z-30 flex items-center justify-around overflow-x-auto border-t border-slate-800/90 bg-[#080d1a]/95 px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl lg:hidden`}
+        className={`fixed inset-x-0 bottom-0 z-30 flex items-center justify-around overflow-x-auto border-t border-slate-800/90 bg-[#080d1a]/98 px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden`}
       >
         {visibleNavItems.map(({ id, shortLabel, Icon }) => {
           const active = activeView === id;

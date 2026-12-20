@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { memo, useMemo, useState, type FormEvent } from "react";
 import {
   Archive,
   Check,
@@ -314,7 +314,7 @@ interface DailyTasksProps {
   onTodoViewChange?: (view: TodoViewMode) => void;
 }
 
-export function DailyTasks({
+export const DailyTasks = memo(function DailyTasks({
   todoView: controlledView,
   onTodoViewChange,
 }: DailyTasksProps = {}) {
@@ -977,4 +977,4 @@ export function DailyTasks({
       )}
     </section>
   );
-}
+});

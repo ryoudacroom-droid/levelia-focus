@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { Sparkles, Star } from "lucide-react";
 import { getCosmeticEvolutionTier } from "@/lib/rpg-engine";
 import { RARITY_CONFIG } from "@/lib/rarity";
@@ -62,7 +63,7 @@ function getTierEmblem(tier: EvolutionTier): string | null {
   return null;
 }
 
-export function TitleBadge({
+export const TitleBadge = memo(function TitleBadge({
   item,
   count = 1,
   tierOverride,
@@ -139,4 +140,4 @@ export function TitleBadge({
       )}
     </span>
   );
-}
+});

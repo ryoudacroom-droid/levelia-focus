@@ -166,7 +166,7 @@ export function StudyHubView({ onNavigate }: StudyHubViewProps) {
     <div className="space-y-5 animate-float-in">
       {/* Top Progress Card (Optional Built-In Study Workspace) */}
       <section className="rpg-panel relative overflow-hidden rounded-2xl p-5 sm:p-6">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-sky-400/10 blur-3xl" />
+        <div className="pointer-events-none absolute -right-12 -top-12 h-60 w-60 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.16),transparent_68%)]" />
 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>

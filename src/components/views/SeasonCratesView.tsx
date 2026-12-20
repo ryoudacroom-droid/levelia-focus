@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Award,
   Clock,
@@ -25,6 +25,7 @@ import {
   Zap,
 } from "lucide-react";
 import { AvatarFrame } from "@/components/AvatarFrame";
+import { LiveCountdown } from "@/components/LiveCountdown";
 import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
 import { CosmeticPreviewModal } from "@/components/views/CosmeticPreviewModal";
@@ -44,11 +45,11 @@ import {
   toRoman,
 } from "@/lib/rarity";
 import {
+  DAY_MS,
   EXP_PER_LEVEL,
   getActiveSubscriptionTier,
   getCosmeticEvolutionProgress,
   getItemCopyCount,
-  getCurrentSeason,
   getSeasonTrackInfo,
   getSubscriptionDaysRemaining,
   MAX_ITEM_STACK,
@@ -60,7 +61,7 @@ import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useInbox } from "@/store/useInboxStore";
 import { useLanguage } from "@/store/useLanguageStore";
-import type { CrateDropResult, ExclusiveGroup, ItemSlot, NavView } from "@/types/game";
+import type { CatalogItem, Crate, CrateDropResult, ExclusiveGroup, ItemSlot, NavView } from "@/types/game";
 
 const MILESTONE_TRACK = [
   { level: 1, tier: 1 as const, badge: "1★" },
@@ -85,6 +86,273 @@ function getTrioIcon(group: ExclusiveGroup) {
   if (group === "firstTrial") return Award;
   return Trophy;
 }
+
+interface CrateQueueCardProps {
+  crate: Crate;
+  star3Label: string;
+  star2Label: string;
+  star1Label: string;
+  inboxGiftLabel: string;
+  starterGiftLabel: string;
+  lvRewardLabel: (lv: number) => string;
+  onOpen: (crateId: string) => void;
+}
+
+const CrateQueueCard = memo(function CrateQueueCard({
+  crate,
+  star3Label,
+  star2Label,
+  star1Label,
+  inboxGiftLabel,
+  starterGiftLabel,
+  lvRewardLabel,
+  onOpen,
+}: CrateQueueCardProps) {
+  const crateType = normalizeCrateType(crate.type as string);
+  const isStar3 = crateType === "star3";
+  const isStar2 = crateType === "star2";
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(crate.id)}
+      className={`cv-auto-crate group flex flex-col items-center rounded-xl border p-4 text-center transition-transform hover:-translate-y-0.5 ${
+        isStar3
+          ? "border-amber-300/80 bg-gradient-to-b from-amber-500/25 via-fuchsia-950/30 to-slate-950/85 shadow-[0_0_26px_-6px_rgba(251,191,36,0.7)] hover:border-amber-200"
+          : isStar2
+          ? "border-sky-400/75 bg-gradient-to-b from-sky-500/20 to-slate-950/85 shadow-[0_0_22px_-8px_rgba(56,189,248,0.6)] hover:border-sky-300"
+          : "border-slate-700/80 bg-gradient-to-b from-slate-800/40 to-slate-950/85 hover:border-sky-400/55"
+      }`}
+    >
+      <div
+        className={`flex h-12 w-12 items-center justify-center rounded-xl border transition-transform group-hover:scale-105 ${
+          isStar3
+            ? "border-amber-200/80 bg-amber-500/25 text-amber-200"
+            : isStar2
+            ? "border-sky-300/70 bg-sky-500/20 text-sky-200"
+            : "border-slate-600/70 bg-slate-800/70 text-slate-200"
+        }`}
+      >
+        {isStar3 ? (
+          <Crown className="h-6 w-6" />
+        ) : isStar2 ? (
+          <Sparkles className="h-6 w-6" />
+        ) : (
+          <Gift className="h-6 w-6" />
+        )}
+      </div>
+      <span
+        className={`mt-2.5 text-xs font-bold ${
+          isStar3
+            ? "text-amber-200"
+            : isStar2
+            ? "text-sky-200"
+            : "text-slate-200"
+        }`}
+      >
+        {isStar3 ? star3Label : isStar2 ? star2Label : star1Label}
+      </span>
+      <span className="mt-0.5 font-mono text-[10px] text-slate-400">
+        {crate.sourceLevel === 0
+          ? inboxGiftLabel
+          : crate.sourceLevel === 1
+          ? starterGiftLabel
+          : lvRewardLabel(crate.sourceLevel)}
+      </span>
+    </button>
+  );
+});
+
+interface WardrobeItemCardProps {
+  item: CatalogItem;
+  owned: boolean;
+  copyCount: number;
+  equipped: boolean;
+  rarityLabel: string;
+  tierLabel: string;
+  maxTierBadge: string;
+  copiesCounterText: string;
+  nextTierText: string;
+  inspectBtnLabel: string;
+  equippedLabel: string;
+  equipLabel: string;
+  onInspect: (itemId: string) => void;
+  onToggleEquip: (itemId: string, slot: ItemSlot, currentlyEquipped: boolean) => void;
+}
+
+const WardrobeItemCard = memo(function WardrobeItemCard({
+  item,
+  owned,
+  copyCount,
+  equipped,
+  rarityLabel,
+  tierLabel,
+  maxTierBadge,
+  copiesCounterText,
+  nextTierText,
+  inspectBtnLabel,
+  equippedLabel,
+  equipLabel,
+  onInspect,
+  onToggleEquip,
+}: WardrobeItemCardProps) {
+  const evo = getCosmeticEvolutionProgress(copyCount);
+  const isTitle = item.slot === "title";
+  const rarityMeta = RARITY_CONFIG[item.rarity];
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onInspect(item.id)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onInspect(item.id);
+        }
+      }}
+      className={`cv-auto-card group flex cursor-pointer flex-col justify-between rounded-xl border p-4 transition-transform hover:-translate-y-0.5 ${
+        owned
+          ? `${rarityMeta.borderClass} ${rarityMeta.bgClass} ${
+              equipped ? rarityMeta.glowClass : ""
+            } hover:brightness-110`
+          : "border-slate-800/80 bg-slate-950/60 opacity-80 hover:border-sky-400/50 hover:opacity-100"
+      }`}
+    >
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${rarityMeta.badgeClass}`}
+          >
+            {rarityLabel}
+          </span>
+          <div className="flex items-center gap-1.5">
+            {owned ? (
+              <span
+                dir="ltr"
+                className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                  evo.tier === 5
+                    ? "border border-amber-300/70 bg-amber-500/20 text-amber-100"
+                    : evo.tier >= 3
+                    ? "border border-sky-400/50 bg-sky-500/15 text-sky-200"
+                    : "bg-slate-800/80 text-slate-300"
+                }`}
+              >
+                {evo.tier === 5 ? maxTierBadge : tierLabel}
+              </span>
+            ) : (
+              <Lock className="h-3.5 w-3.5 text-slate-500" />
+            )}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onInspect(item.id);
+              }}
+              title={inspectBtnLabel}
+              aria-label={`${inspectBtnLabel} — ${item.name}`}
+              className="rounded-md border border-slate-700/70 bg-slate-900/80 p-1 text-slate-400 transition hover:border-sky-400/60 hover:text-sky-200"
+            >
+              <Eye className="h-3 w-3" />
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3 flex items-center gap-3">
+          {item.slot === "frame" && (
+            <AvatarFrame
+              item={item}
+              count={owned ? copyCount : 1}
+              size="sm"
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            {isTitle ? (
+              <div className="mb-1">
+                <TitleBadge
+                  item={item}
+                  count={owned ? copyCount : 1}
+                  size="sm"
+                />
+              </div>
+            ) : (
+              <h3
+                dir="ltr"
+                className={`truncate text-sm font-extrabold text-start ${
+                  item.slot === "nameColor"
+                    ? getNameColorClass(item, owned ? copyCount : 1)
+                    : rarityMeta.textClass
+                }`}
+              >
+                {item.name}
+              </h3>
+            )}
+            <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
+              {item.description}
+            </p>
+          </div>
+        </div>
+
+        {owned && (
+          <div className="mt-3 space-y-1 rounded-lg border border-slate-800/90 bg-slate-950/60 px-2.5 py-2">
+            <div className="flex items-center justify-between font-mono text-[10px]">
+              <span className="text-slate-400">{copiesCounterText}</span>
+              <span
+                className={
+                  evo.tier === 5 ? "font-bold text-amber-300" : "text-sky-300"
+                }
+              >
+                {nextTierText}
+              </span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  evo.tier === 5
+                    ? "bg-gradient-to-r from-amber-300 via-sky-300 to-fuchsia-400"
+                    : evo.tier === 4
+                    ? "bg-gradient-to-r from-purple-400 to-amber-300"
+                    : "bg-gradient-to-r from-sky-500 to-cyan-300"
+                }`}
+                style={{ width: `${evo.progressPct}%` }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-4">
+        {owned ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleEquip(item.id, item.slot, equipped);
+            }}
+            className={`w-full rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              equipped
+                ? "border border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
+                : "bg-slate-800/90 text-slate-100 hover:bg-sky-500/25 hover:text-sky-100"
+            }`}
+          >
+            {equipped ? `${equippedLabel} ✓` : equipLabel}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onInspect(item.id);
+            }}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-[11px] font-medium text-slate-400 transition hover:border-sky-400/50 hover:text-sky-200"
+          >
+            <Eye className="h-3 w-3" />
+            {inspectBtnLabel}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+});
 
 export function SeasonCratesView({
   onNavigate,
@@ -159,11 +427,19 @@ export function SeasonCratesView({
   }, []);
 
   const nowForSub = effectiveNow || state.season.startTimestamp;
-  const activeSubTier = getActiveSubscriptionTier(state, nowForSub);
-  const activeSubDays = getSubscriptionDaysRemaining(state, nowForSub);
-  const trackInfo = getSeasonTrackInfo(state, nowForSub);
+  const activeSubTier = useMemo(
+    () => getActiveSubscriptionTier(state, nowForSub),
+    [state, nowForSub]
+  );
+  const activeSubDays = useMemo(
+    () => getSubscriptionDaysRemaining(state, nowForSub),
+    [state, nowForSub]
+  );
+  const trackInfo = useMemo(
+    () => getSeasonTrackInfo(state, nowForSub),
+    [state, nowForSub]
+  );
 
-  const countdown = getCurrentSeason(nowForSub);
   const seasonOverallPct = Math.min(
     100,
     ((state.season.level - 1) / (MAX_LEVEL - 1)) * 100
@@ -173,15 +449,18 @@ export function SeasonCratesView({
     (state.season.exp / EXP_PER_LEVEL) * 100
   );
 
-  const star1CrateCount = state.unopenedCrates.filter(
-    (c) => normalizeCrateType(c.type as string) === "star1"
-  ).length;
-  const star2CrateCount = state.unopenedCrates.filter(
-    (c) => normalizeCrateType(c.type as string) === "star2"
-  ).length;
-  const star3CrateCount = state.unopenedCrates.filter(
-    (c) => normalizeCrateType(c.type as string) === "star3"
-  ).length;
+  const { star1CrateCount, star2CrateCount, star3CrateCount } = useMemo(() => {
+    let s1 = 0;
+    let s2 = 0;
+    let s3 = 0;
+    for (const c of state.unopenedCrates) {
+      const type = normalizeCrateType(c.type as string);
+      if (type === "star3") s3 += 1;
+      else if (type === "star2") s2 += 1;
+      else s1 += 1;
+    }
+    return { star1CrateCount: s1, star2CrateCount: s2, star3CrateCount: s3 };
+  }, [state.unopenedCrates]);
 
   const equippedTitle = resolveCatalogItem(
     state.equipped.titleId,
@@ -207,28 +486,38 @@ export function SeasonCratesView({
   const boostAura = getBoostAuraStyle(state.general.boost);
 
   // Crate Wardrobe shows strictly crate-eligible items (exclusive trios live in their own section below)
-  const slotItems = getCrateItemsBySlot(activeSlot).sort((a, b) => {
-    const aOwned = state.inventory[a.id] ? 1 : 0;
-    const bOwned = state.inventory[b.id] ? 1 : 0;
-    if (aOwned !== bOwned) return bOwned - aOwned;
-    return RARITY_CONFIG[b.rarity].rank - RARITY_CONFIG[a.rarity].rank;
-  });
+  const slotItems = useMemo(
+    () =>
+      getCrateItemsBySlot(activeSlot).sort((a, b) => {
+        const aOwned = state.inventory[a.id] ? 1 : 0;
+        const bOwned = state.inventory[b.id] ? 1 : 0;
+        if (aOwned !== bOwned) return bOwned - aOwned;
+        return RARITY_CONFIG[b.rarity].rank - RARITY_CONFIG[a.rarity].rank;
+      }),
+    [activeSlot, state.inventory]
+  );
 
-  const isEquipped = (itemId: string, slot: ItemSlot): boolean => {
-    if (slot === "title") return state.equipped.titleId === itemId;
-    if (slot === "frame") return state.equipped.frameId === itemId;
-    return state.equipped.nameColorId === itemId;
-  };
+  const isEquipped = useCallback(
+    (itemId: string, slot: ItemSlot): boolean => {
+      if (slot === "title") return state.equipped.titleId === itemId;
+      if (slot === "frame") return state.equipped.frameId === itemId;
+      return state.equipped.nameColorId === itemId;
+    },
+    [state.equipped.titleId, state.equipped.frameId, state.equipped.nameColorId]
+  );
 
-  const handleOpenSingle = (crateId?: string) => {
-    const drop = openSingleCrate(crateId);
-    if (drop) {
-      setHaulDrops(null);
-      setRecentDrop(drop);
-    }
-  };
+  const handleOpenSingle = useCallback(
+    (crateId?: string) => {
+      const drop = openSingleCrate(crateId);
+      if (drop) {
+        setHaulDrops(null);
+        setRecentDrop(drop);
+      }
+    },
+    [openSingleCrate]
+  );
 
-  const handleOpenAll = () => {
+  const handleOpenAll = useCallback(() => {
     const drops = openAllUnopenedCrates();
     if (drops.length > 0) {
       const sorted = [...drops].sort(
@@ -238,15 +527,32 @@ export function SeasonCratesView({
       setRecentDrop(null);
       setHaulDrops(sorted);
     }
-  };
+  }, [openAllUnopenedCrates]);
 
-  const equipFullTrio = (titleId: string, frameId: string, nameColorId: string) => {
-    equipCosmetic(titleId, "title");
-    equipCosmetic(frameId, "frame");
-    equipCosmetic(nameColorId, "nameColor");
-  };
+  const equipFullTrio = useCallback(
+    (titleId: string, frameId: string, nameColorId: string) => {
+      equipCosmetic(titleId, "title");
+      equipCosmetic(frameId, "frame");
+      equipCosmetic(nameColorId, "nameColor");
+    },
+    [equipCosmetic]
+  );
 
-  const totalOwnedCount = Object.keys(state.inventory).length;
+  const handleInspect = useCallback((itemId: string) => {
+    setInspectedItemId(itemId);
+  }, []);
+
+  const handleToggleEquip = useCallback(
+    (itemId: string, slot: ItemSlot, currentlyEquipped: boolean) => {
+      equipCosmetic(currentlyEquipped ? null : itemId, slot);
+    },
+    [equipCosmetic]
+  );
+
+  const totalOwnedCount = useMemo(
+    () => Object.keys(state.inventory).length,
+    [state.inventory]
+  );
   const userTop3Tier = getTop3TierInfo(accountBadges.top3Finishes);
   const activePreviewTop3Tier = getTop3TierInfo(
     top3PreviewCount ?? Math.max(1, accountBadges.top3Finishes)
@@ -256,7 +562,7 @@ export function SeasonCratesView({
     <div className="space-y-5 animate-float-in">
       {/* Weekly Season Progress Card */}
       <section className="rpg-panel relative overflow-hidden rounded-2xl border border-purple-500/35 p-5 sm:p-6">
-        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-purple-500/10 blur-3xl" />
+        <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(168,85,247,0.18),transparent_68%)]" />
 
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -311,8 +617,12 @@ export function SeasonCratesView({
               <Clock className="h-3.5 w-3.5" />
               {t.seasonCrates.weeklyResetIn}
             </p>
-            <p dir="ltr" className="mt-1 font-mono text-lg font-bold text-slate-100 sm:text-xl">
-              {countdown.formatted}
+            <p className="mt-1 font-mono text-lg font-bold text-slate-100 sm:text-xl">
+              <LiveCountdown
+                kind="season"
+                offsetMs={state.dev.simulatedDayOffset * DAY_MS}
+                fallbackTimestamp={state.season.startTimestamp}
+              />
             </p>
           </div>
         </div>
@@ -578,65 +888,19 @@ export function SeasonCratesView({
           </div>
         ) : (
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {state.unopenedCrates.map((crate) => {
-              const crateType = normalizeCrateType(crate.type as string);
-              const isStar3 = crateType === "star3";
-              const isStar2 = crateType === "star2";
-              return (
-                <button
-                  key={crate.id}
-                  type="button"
-                  onClick={() => handleOpenSingle(crate.id)}
-                  className={`group flex flex-col items-center rounded-xl border p-4 text-center transition hover:-translate-y-0.5 ${
-                    isStar3
-                      ? "border-amber-300/80 bg-gradient-to-b from-amber-500/25 via-fuchsia-950/30 to-slate-950/85 shadow-[0_0_26px_-6px_rgba(251,191,36,0.75)] hover:border-amber-200"
-                      : isStar2
-                      ? "border-sky-400/75 bg-gradient-to-b from-sky-500/20 to-slate-950/85 shadow-[0_0_22px_-8px_rgba(56,189,248,0.65)] hover:border-sky-300"
-                      : "border-slate-700/80 bg-gradient-to-b from-slate-800/40 to-slate-950/85 hover:border-sky-400/55"
-                  }`}
-                >
-                  <div
-                    className={`flex h-12 w-12 items-center justify-center rounded-xl border transition group-hover:scale-105 ${
-                      isStar3
-                        ? "border-amber-200/80 bg-amber-500/25 text-amber-200"
-                        : isStar2
-                        ? "border-sky-300/70 bg-sky-500/20 text-sky-200"
-                        : "border-slate-600/70 bg-slate-800/70 text-slate-200"
-                    }`}
-                  >
-                    {isStar3 ? (
-                      <Crown className="h-6 w-6" />
-                    ) : isStar2 ? (
-                      <Sparkles className="h-6 w-6" />
-                    ) : (
-                      <Gift className="h-6 w-6" />
-                    )}
-                  </div>
-                  <span
-                    className={`mt-2.5 text-xs font-bold ${
-                      isStar3
-                        ? "text-amber-200"
-                        : isStar2
-                        ? "text-sky-200"
-                        : "text-slate-200"
-                    }`}
-                  >
-                    {isStar3
-                      ? t.seasonCrates.star3Crate
-                      : isStar2
-                      ? t.seasonCrates.star2Crate
-                      : t.seasonCrates.star1Crate}
-                  </span>
-                  <span className="mt-0.5 font-mono text-[10px] text-slate-400">
-                    {crate.sourceLevel === 0
-                      ? t.seasonCrates.inboxGiftLabel
-                      : crate.sourceLevel === 1
-                      ? t.seasonCrates.starterGiftLabel
-                      : t.seasonCrates.lvReward(crate.sourceLevel)}
-                  </span>
-                </button>
-              );
-            })}
+            {state.unopenedCrates.map((crate) => (
+              <CrateQueueCard
+                key={crate.id}
+                crate={crate}
+                star3Label={t.seasonCrates.star3Crate}
+                star2Label={t.seasonCrates.star2Crate}
+                star1Label={t.seasonCrates.star1Crate}
+                inboxGiftLabel={t.seasonCrates.inboxGiftLabel}
+                starterGiftLabel={t.seasonCrates.starterGiftLabel}
+                lvRewardLabel={t.seasonCrates.lvReward}
+                onOpen={handleOpenSingle}
+              />
+            ))}
           </div>
         )}
 
@@ -704,7 +968,7 @@ export function SeasonCratesView({
             return (
               <div
                 key={trio.group}
-                className={`flex flex-col justify-between rounded-2xl border p-4 transition sm:p-5 ${trio.accentBgClass} ${borderStyle}`}
+                className={`cv-auto-trio flex flex-col justify-between rounded-2xl border p-4 transition sm:p-5 ${trio.accentBgClass} ${borderStyle}`}
               >
                 <div>
                   {/* Trio Header */}
@@ -980,176 +1244,32 @@ export function SeasonCratesView({
         {/* Slot Items Grid */}
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {slotItems.map((item) => {
-            const entry = state.inventory[item.id];
-            const owned = Boolean(entry);
+            const owned = Boolean(state.inventory[item.id]);
             const copyCount = owned ? getItemCopyCount(state, item.id) : 0;
             const evo = getCosmeticEvolutionProgress(copyCount);
-            const isTitle = item.slot === "title";
             const equipped = isEquipped(item.id, item.slot);
-            const rarityMeta = RARITY_CONFIG[item.rarity];
-
             return (
-              <div
+              <WardrobeItemCard
                 key={item.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => setInspectedItemId(item.id)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setInspectedItemId(item.id);
-                  }
-                }}
-                className={`group flex cursor-pointer flex-col justify-between rounded-xl border p-4 transition hover:-translate-y-0.5 ${
-                  owned
-                    ? `${rarityMeta.borderClass} ${rarityMeta.bgClass} ${
-                        equipped ? rarityMeta.glowClass : ""
-                      } hover:brightness-110`
-                    : "border-slate-800/80 bg-slate-950/45 opacity-75 hover:border-sky-400/50 hover:opacity-100"
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${rarityMeta.badgeClass}`}
-                    >
-                      {t.seasonCrates.rarities[item.rarity]}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {owned ? (
-                        <span
-                          dir="ltr"
-                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
-                            evo.tier === 5
-                              ? "border border-amber-300/70 bg-amber-500/20 text-amber-100"
-                              : evo.tier >= 3
-                              ? "border border-sky-400/50 bg-sky-500/15 text-sky-200"
-                              : "bg-slate-800/80 text-slate-300"
-                          }`}
-                        >
-                          {evo.tier === 5
-                            ? t.seasonCrates.maxTierBadge
-                            : t.seasonCrates.tierLabel(evo.tier)}
-                        </span>
-                      ) : (
-                        <Lock className="h-3.5 w-3.5 text-slate-500" />
-                      )}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setInspectedItemId(item.id);
-                        }}
-                        title={t.cosmeticInspector.inspectBtn}
-                        aria-label={`${t.cosmeticInspector.inspectBtn} — ${item.name}`}
-                        className="rounded-md border border-slate-700/70 bg-slate-900/80 p-1 text-slate-400 transition hover:border-sky-400/60 hover:text-sky-200"
-                      >
-                        <Eye className="h-3 w-3" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex items-center gap-3">
-                    {item.slot === "frame" && (
-                      <AvatarFrame
-                        item={item}
-                        count={owned ? copyCount : 1}
-                        size="sm"
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      {isTitle ? (
-                        <div className="mb-1">
-                          <TitleBadge
-                            item={item}
-                            count={owned ? copyCount : 1}
-                            size="sm"
-                          />
-                        </div>
-                      ) : (
-                        <h3
-                          dir="ltr"
-                          className={`truncate text-sm font-extrabold text-start ${
-                            item.slot === "nameColor"
-                              ? getNameColorClass(item, owned ? copyCount : 1)
-                              : rarityMeta.textClass
-                          }`}
-                        >
-                          {item.name}
-                        </h3>
-                      )}
-                      <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
-                        {item.description}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Evolution Counter & Progress Bar (ALL 3 crate categories) */}
-                  {owned && (
-                    <div className="mt-3 space-y-1 rounded-lg border border-slate-800/90 bg-slate-950/60 px-2.5 py-2">
-                      <div className="flex items-center justify-between font-mono text-[10px]">
-                        <span className="text-slate-400">
-                          {t.seasonCrates.copiesCounter(copyCount, MAX_ITEM_STACK)}
-                        </span>
-                        <span
-                          className={
-                            evo.tier === 5
-                              ? "font-bold text-amber-300"
-                              : "text-sky-300"
-                          }
-                        >
-                          {evo.nextThreshold !== null
-                            ? t.seasonCrates.toNextTier(copyCount, evo.nextThreshold)
-                            : "AWAKENED ★"}
-                        </span>
-                      </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
-                        <div
-                          className={`h-full rounded-full transition-all duration-300 ${
-                            evo.tier === 5
-                              ? "bg-gradient-to-r from-amber-300 via-sky-300 to-fuchsia-400"
-                              : evo.tier === 4
-                              ? "bg-gradient-to-r from-purple-400 to-amber-300"
-                              : "bg-gradient-to-r from-sky-500 to-cyan-300"
-                          }`}
-                          style={{ width: `${evo.progressPct}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-4">
-                  {owned ? (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        equipCosmetic(equipped ? null : item.id, item.slot);
-                      }}
-                      className={`w-full rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                        equipped
-                          ? "border border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
-                          : "bg-slate-800/90 text-slate-100 hover:bg-sky-500/25 hover:text-sky-100"
-                      }`}
-                    >
-                      {equipped ? `${t.seasonCrates.equipped} ✓` : t.seasonCrates.equip}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setInspectedItemId(item.id);
-                      }}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-[11px] font-medium text-slate-400 transition hover:border-sky-400/50 hover:text-sky-200"
-                    >
-                      <Eye className="h-3 w-3" />
-                      {t.cosmeticInspector.inspectBtn}
-                    </button>
-                  )}
-                </div>
-              </div>
+                item={item}
+                owned={owned}
+                copyCount={copyCount}
+                equipped={equipped}
+                rarityLabel={t.seasonCrates.rarities[item.rarity]}
+                tierLabel={t.seasonCrates.tierLabel(evo.tier)}
+                maxTierBadge={t.seasonCrates.maxTierBadge}
+                copiesCounterText={t.seasonCrates.copiesCounter(copyCount, MAX_ITEM_STACK)}
+                nextTierText={
+                  evo.nextThreshold !== null
+                    ? t.seasonCrates.toNextTier(copyCount, evo.nextThreshold)
+                    : "AWAKENED ★"
+                }
+                inspectBtnLabel={t.cosmeticInspector.inspectBtn}
+                equippedLabel={t.seasonCrates.equipped}
+                equipLabel={t.seasonCrates.equip}
+                onInspect={handleInspect}
+                onToggleEquip={handleToggleEquip}
+              />
             );
           })}
         </div>

@@ -1330,7 +1330,7 @@ export default function Avatar3DCanvas({
       <div ref={containerRef} className="h-full w-full" />
       {isGlbLoading && (
         <div
-          className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/30 backdrop-blur-[1px]"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/45"
           aria-live="polite"
         >
           <span className="h-6 w-6 animate-spin rounded-full border-2 border-sky-400/30 border-t-sky-300" />

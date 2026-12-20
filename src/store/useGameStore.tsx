@@ -211,10 +211,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     localStorageAdapter.save(state);
   }, [state, isHydrated]);
 
-  // 1-second tick for live Season countdown & rollover detection
+  // 60-second rollover check (plus immediate check on tab re-entry)
+  // Live 1-second countdown displays live inside isolated <LiveCountdown /> leaves
+  // so the whole app tree never re-renders every second.
   useEffect(() => {
     if (!isHydrated) return;
-    const interval = setInterval(() => {
+    const runRolloverCheck = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       const now = Date.now();
       setRealNow(now);
       setState((prev) => {
@@ -229,8 +232,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
         }
         return synced;
       });
-    }, 1000);
-    return () => clearInterval(interval);
+    };
+    const interval = setInterval(runRolloverCheck, 60_000);
+    const onVisibility = () => {
+      if (!document.hidden) runRolloverCheck();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [isHydrated, pushToast]);
 
   const notifyExpSummary = useCallback(

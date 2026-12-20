@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import {
   Check,
   CheckCircle2,
@@ -26,6 +26,7 @@ import { Avatar3DViewer } from "@/components/avatar/Avatar3DViewer";
 import { AvatarPickerModal, type AvatarModalTab } from "@/components/avatar/AvatarPickerModal";
 import { FocusPointsModal } from "@/components/dashboard/FocusPointsModal";
 import { AvatarFrame } from "@/components/AvatarFrame";
+import { LiveCountdown } from "@/components/LiveCountdown";
 import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
 import { getAvatarById } from "@/lib/avatars";
@@ -38,10 +39,10 @@ import { formatTop3CountLabel, resolveCatalogItem } from "@/lib/items-catalog";
 import { getBoostAuraStyle, toRoman } from "@/lib/rarity";
 import {
   DAILY_GENERAL_EXP_CAP,
+  DAY_MS,
   EXP_PER_LEVEL,
   getActiveSubscriptionTier,
   getItemCopyCount,
-  getCurrentSeason,
   getSubscriptionDaysRemaining,
   getTodoStarStatus,
   MAX_LEVEL,
@@ -82,7 +83,7 @@ function StarSlotIcon({ fill }: { fill: "full" | "half" | "empty" }) {
   return <Star className="h-4 w-4 text-slate-700" />;
 }
 
-export function CharacterCard() {
+export const CharacterCard = memo(function CharacterCard() {
   const {
     state,
     effectiveNow,
@@ -108,7 +109,10 @@ export function CharacterCard() {
   }, [selectedAvatar.glbUrl]);
 
   const bankedHalfStar: 0 | 0.5 = state.bankedHalfStar === 0.5 ? 0.5 : 0;
-  const starStatus = getTodoStarStatus(todayTasks, bankedHalfStar);
+  const starStatus = useMemo(
+    () => getTodoStarStatus(todayTasks, bankedHalfStar),
+    [todayTasks, bankedHalfStar]
+  );
   const rewardedStarExp = STUDY_STAR_EXP[todayLog.studyStars] ?? 0;
 
   const titleItem = resolveCatalogItem(
@@ -137,8 +141,6 @@ export function CharacterCard() {
   const nowForSub = effectiveNow || state.season.startTimestamp;
   const activeSubTier = getActiveSubscriptionTier(state, nowForSub);
   const activeSubDays = getSubscriptionDaysRemaining(state, nowForSub);
-
-  const countdown = getCurrentSeason(nowForSub);
 
   const generalPct = Math.min(100, (state.general.exp / EXP_PER_LEVEL) * 100);
   const seasonPct = Math.min(100, (state.season.exp / EXP_PER_LEVEL) * 100);
@@ -455,9 +457,12 @@ export function CharacterCard() {
             <Clock className="h-3 w-3 shrink-0" />
             <span>
               {t.character.resetIn}{" "}
-              <span dir="ltr" className="inline-block">
-                {countdown.formatted}
-              </span>
+              <LiveCountdown
+                kind="season"
+                offsetMs={state.dev.simulatedDayOffset * DAY_MS}
+                fallbackTimestamp={state.season.startTimestamp}
+                className="inline-block"
+              />
             </span>
           </div>
         </div>
@@ -517,7 +522,7 @@ export function CharacterCard() {
       {/* 3D Character Stage + Controls */}
       <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border border-slate-800/80 bg-gradient-to-b from-slate-900/70 via-slate-950/85 to-[#060913] p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
         <div className="flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row">
-          <div className="relative h-48 w-44 shrink-0 overflow-hidden rounded-2xl border border-slate-700/70 bg-slate-950/80 sm:h-48 sm:w-44">
+          <div className="relative h-48 w-44 shrink-0 overflow-hidden rounded-2xl border border-slate-700/70 bg-slate-950/80 [contain:layout_style_paint] sm:h-48 sm:w-44">
             <Avatar3DViewer
               avatarId={selectedAvatar.id}
               boost={state.general.boost}
@@ -660,4 +665,4 @@ export function CharacterCard() {
       )}
     </section>
   );
-}
+});

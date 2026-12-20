@@ -23,6 +23,7 @@ import {
   Zap,
 } from "lucide-react";
 import { AvatarFrame } from "@/components/AvatarFrame";
+import { LiveCountdown } from "@/components/LiveCountdown";
 import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
 import {
@@ -33,6 +34,7 @@ import {
 import { toRoman } from "@/lib/rarity";
 import {
   assignStandardCompetitionRanks,
+  DAY_MS,
   getCurrentMonth,
   getCurrentSeason,
   getItemCopyCount,
@@ -431,9 +433,12 @@ export function LeaderboardView() {
                 <Clock className="h-3.5 w-3.5" />
                 <span>
                   {t.leaderboard.periodResetIn}{" "}
-                  <span dir="ltr" className="font-bold">
-                    {resetCountdown.formatted}
-                  </span>
+                  <LiveCountdown
+                    kind={tab === "weekly_season" ? "season" : "month"}
+                    offsetMs={state.dev.simulatedDayOffset * DAY_MS}
+                    fallbackTimestamp={clockNow}
+                    className="font-bold"
+                  />
                 </span>
               </p>
             )}

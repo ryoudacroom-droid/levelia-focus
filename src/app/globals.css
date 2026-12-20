@@ -23,7 +23,8 @@ body {
     radial-gradient(ellipse 80% 50% at 50% -20%, rgba(56, 189, 248, 0.14), transparent 60%),
     radial-gradient(ellipse 55% 40% at 95% 15%, rgba(168, 85, 247, 0.10), transparent 60%),
     radial-gradient(ellipse 50% 45% at 5% 85%, rgba(251, 191, 36, 0.06), transparent 65%);
-  background-attachment: fixed;
+  background-repeat: no-repeat;
+  background-size: 100% 100vh;
   color: #f1f5f9;
 }
 
@@ -92,125 +93,53 @@ body {
 .rpg-panel {
   background: linear-gradient(
     180deg,
-    rgba(15, 23, 42, 0.86) 0%,
-    rgba(10, 15, 29, 0.92) 100%
+    rgba(13, 19, 36, 0.94) 0%,
+    rgba(9, 14, 27, 0.97) 100%
   );
-  border: 1px solid rgba(51, 65, 85, 0.65);
-  backdrop-filter: blur(12px);
+  border: 1px solid rgba(51, 65, 85, 0.72);
 }
 
-/* Exclusive Cosmetic Animations */
-@keyframes owner-crimson-pulse {
-  0%,
-  100% {
-    box-shadow:
-      0 0 22px -2px rgba(244, 63, 94, 0.7),
-      0 0 38px -6px rgba(251, 191, 36, 0.55);
-  }
-  50% {
-    box-shadow:
-      0 0 32px 2px rgba(251, 191, 36, 0.82),
-      0 0 48px -2px rgba(225, 29, 72, 0.72);
-  }
+/* Skip painting off-screen cards in long grids */
+.cv-auto-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 210px;
 }
 
-@keyframes prismatic-shift {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
+.cv-auto-trio {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
 }
 
-@keyframes prismatic-glow {
-  0%,
-  100% {
-    box-shadow:
-      0 0 24px 0 rgba(56, 189, 248, 0.75),
-      0 0 40px -4px rgba(168, 85, 247, 0.7);
-  }
-  33% {
-    box-shadow:
-      0 0 28px 2px rgba(236, 72, 153, 0.8),
-      0 0 44px -2px rgba(251, 191, 36, 0.65);
-  }
-  66% {
-    box-shadow:
-      0 0 28px 2px rgba(52, 211, 153, 0.75),
-      0 0 44px -2px rgba(56, 189, 248, 0.72);
-  }
+.cv-auto-crate {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 136px;
 }
 
+/* Exclusive Cosmetic Styles (static GPU-cached glows to avoid continuous repaints) */
 .aura-owner-pulse {
-  animation: owner-crimson-pulse 2.8s ease-in-out infinite;
-}
-
-@keyframes admin-cyan-pulse {
-  0%,
-  100% {
-    box-shadow:
-      0 0 22px -2px rgba(34, 211, 238, 0.68),
-      0 0 38px -6px rgba(56, 189, 248, 0.5);
-  }
-  50% {
-    box-shadow:
-      0 0 32px 2px rgba(103, 232, 249, 0.85),
-      0 0 48px -2px rgba(14, 165, 233, 0.72);
-  }
-}
-
-@keyframes admin-cyan-text-pulse {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.55));
-  }
-  50% {
-    filter: drop-shadow(0 0 14px rgba(103, 232, 249, 0.9));
-  }
-}
-
-@keyframes promoter-magenta-pulse {
-  0%,
-  100% {
-    box-shadow:
-      0 0 22px -2px rgba(232, 121, 249, 0.68),
-      0 0 38px -6px rgba(251, 191, 36, 0.52);
-  }
-  50% {
-    box-shadow:
-      0 0 32px 2px rgba(251, 191, 36, 0.82),
-      0 0 48px -2px rgba(217, 70, 239, 0.74);
-  }
-}
-
-@keyframes promoter-magenta-text-pulse {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 8px rgba(232, 121, 249, 0.58));
-  }
-  50% {
-    filter: drop-shadow(0 0 14px rgba(251, 191, 36, 0.88));
-  }
+  box-shadow:
+    0 0 24px -2px rgba(244, 63, 94, 0.65),
+    0 0 40px -6px rgba(251, 191, 36, 0.48);
 }
 
 .aura-admin-pulse {
-  animation: admin-cyan-pulse 2.8s ease-in-out infinite;
+  box-shadow:
+    0 0 24px -2px rgba(34, 211, 238, 0.65),
+    0 0 40px -6px rgba(56, 189, 248, 0.48);
 }
 
 .text-aura-admin {
-  animation: admin-cyan-text-pulse 2.8s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.65));
 }
 
 .aura-promoter-pulse {
-  animation: promoter-magenta-pulse 2.8s ease-in-out infinite;
+  box-shadow:
+    0 0 24px -2px rgba(232, 121, 249, 0.65),
+    0 0 40px -6px rgba(251, 191, 36, 0.48);
 }
 
 .text-aura-promoter {
-  animation: promoter-magenta-text-pulse 2.8s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px rgba(232, 121, 249, 0.65));
 }
 
 /* First Trial Exclusive Trio — Calm Frosted Platinum / Soft Pearl-Silver (NO glow/pulse) */
@@ -247,7 +176,9 @@ body {
 }
 
 .aura-prismatic-mythic {
-  animation: prismatic-glow 3.4s ease-in-out infinite;
+  box-shadow:
+    0 0 24px 0 rgba(56, 189, 248, 0.68),
+    0 0 40px -4px rgba(168, 85, 247, 0.62);
 }
 
 .text-prismatic-mythic {
@@ -260,11 +191,9 @@ body {
     #34d399,
     #38bdf8
   );
-  background-size: 260% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: prismatic-shift 4.2s linear infinite;
 }
 
 .badge-prismatic-mythic {
@@ -276,8 +205,6 @@ body {
     rgba(251, 191, 36, 0.28),
     rgba(56, 189, 248, 0.25)
   );
-  background-size: 260% 100%;
-  animation: prismatic-shift 4.2s linear infinite;
 }
 
 /* ============================================================================
@@ -309,6 +236,7 @@ body {
   inset: -40% auto -40% -35%;
   width: 38%;
   pointer-events: none;
+  opacity: 0;
   background: linear-gradient(
     90deg,
     transparent 0%,
@@ -317,7 +245,7 @@ body {
     rgba(255, 255, 255, 0.14) 65%,
     transparent 100%
   );
-  animation: evo-light-sweep 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: none;
   z-index: 1;
 }
 
@@ -331,7 +259,17 @@ body {
     rgba(255, 255, 255, 0.22) 70%,
     transparent 100%
   );
-  animation: evo-light-sweep 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Only sweep on hover or inside active modal dialogs (0 idle animations on static grids) */
+.group:hover .evo-shimmer::after,
+.group:hover .evo-shimmer-v::after,
+.evo-shimmer:hover::after,
+.evo-shimmer-v:hover::after,
+[role="dialog"] .evo-shimmer::after,
+[role="dialog"] .evo-shimmer-v::after {
+  opacity: 1;
+  animation: evo-light-sweep 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 /* Tier I (1–9): Clean flat/matte, subtle thin border, zero glow */
@@ -454,157 +392,74 @@ body {
   color: #fffbeb;
 }
 
-/* Tier V (100/100 MAX): Awakened dual-layer pulsing aura + luminous gradient text */
-@keyframes aura-v-common-pulse {
-  0%,
-  100% {
-    box-shadow:
-      inset 0 0 10px rgba(248, 250, 252, 0.45),
-      0 0 16px 0px rgba(248, 250, 252, 0.72),
-      0 0 36px -2px rgba(203, 213, 225, 0.65);
-  }
-  50% {
-    box-shadow:
-      inset 0 0 14px rgba(255, 255, 255, 0.68),
-      0 0 26px 3px rgba(255, 255, 255, 0.92),
-      0 0 50px 0px rgba(148, 163, 184, 0.78);
-  }
-}
-
-@keyframes aura-v-rare-pulse {
-  0%,
-  100% {
-    box-shadow:
-      inset 0 0 10px rgba(186, 230, 253, 0.45),
-      0 0 18px 0px rgba(56, 189, 248, 0.78),
-      0 0 38px -2px rgba(6, 182, 212, 0.68);
-  }
-  50% {
-    box-shadow:
-      inset 0 0 14px rgba(224, 242, 254, 0.72),
-      0 0 28px 3px rgba(125, 211, 252, 0.95),
-      0 0 54px 0px rgba(6, 182, 212, 0.85);
-  }
-}
-
-@keyframes aura-v-epic-pulse {
-  0%,
-  100% {
-    box-shadow:
-      inset 0 0 10px rgba(233, 213, 255, 0.48),
-      0 0 18px 0px rgba(168, 85, 247, 0.82),
-      0 0 38px -2px rgba(217, 70, 239, 0.7);
-  }
-  50% {
-    box-shadow:
-      inset 0 0 14px rgba(250, 232, 255, 0.72),
-      0 0 30px 3px rgba(217, 70, 239, 0.96),
-      0 0 56px 0px rgba(168, 85, 247, 0.85);
-  }
-}
-
-@keyframes aura-v-legendary-pulse {
-  0%,
-  100% {
-    box-shadow:
-      inset 0 0 12px rgba(254, 240, 138, 0.52),
-      0 0 20px 1px rgba(251, 191, 36, 0.86),
-      0 0 42px -2px rgba(245, 158, 11, 0.74);
-  }
-  50% {
-    box-shadow:
-      inset 0 0 16px rgba(254, 249, 195, 0.78),
-      0 0 32px 4px rgba(254, 240, 138, 0.98),
-      0 0 60px 2px rgba(245, 158, 11, 0.88);
-  }
-}
-
-@keyframes aura-celestial-apex-pulse {
-  0%,
-  100% {
-    box-shadow:
-      inset 0 0 12px rgba(254, 249, 195, 0.55),
-      0 0 22px 1px rgba(251, 191, 36, 0.88),
-      0 0 44px -2px rgba(56, 189, 248, 0.75);
-  }
-  33% {
-    box-shadow:
-      inset 0 0 16px rgba(224, 242, 254, 0.7),
-      0 0 30px 3px rgba(56, 189, 248, 0.96),
-      0 0 56px 2px rgba(168, 85, 247, 0.85);
-  }
-  66% {
-    box-shadow:
-      inset 0 0 16px rgba(254, 240, 138, 0.75),
-      0 0 32px 4px rgba(244, 114, 182, 0.92),
-      0 0 60px 2px rgba(251, 191, 36, 0.9);
-  }
-}
-
+/* Tier V (100/100 MAX): Awakened dual-layer static aura + luminous gradient text */
 .evo-t5-common {
   background: linear-gradient(120deg, #1e293b 0%, #94a3b8 28%, #f8fafc 50%, #cbd5e1 72%, #334155 100%);
-  background-size: 240% 100%;
   border: 1.5px solid #f8fafc;
-  animation: aura-v-common-pulse 2.4s ease-in-out infinite, prismatic-shift 5s linear infinite;
+  box-shadow:
+    inset 0 0 12px rgba(248, 250, 252, 0.52),
+    0 0 20px 1px rgba(248, 250, 252, 0.72),
+    0 0 38px -2px rgba(203, 213, 225, 0.6);
 }
 .evo-t5-rare {
   background: linear-gradient(120deg, #082f49 0%, #06b6d4 28%, #bae6fd 50%, #38bdf8 72%, #0c4a6e 100%);
-  background-size: 240% 100%;
   border: 1.5px solid #bae6fd;
-  animation: aura-v-rare-pulse 2.3s ease-in-out infinite, prismatic-shift 4.6s linear infinite;
+  box-shadow:
+    inset 0 0 12px rgba(186, 230, 253, 0.55),
+    0 0 20px 1px rgba(56, 189, 248, 0.78),
+    0 0 40px -2px rgba(6, 182, 212, 0.66);
 }
 .evo-t5-epic {
   background: linear-gradient(120deg, #2e1065 0%, #a855f7 28%, #e9d5ff 50%, #d946ef 72%, #4c1d95 100%);
-  background-size: 240% 100%;
   border: 1.5px solid #e9d5ff;
-  animation: aura-v-epic-pulse 2.3s ease-in-out infinite, prismatic-shift 4.4s linear infinite;
+  box-shadow:
+    inset 0 0 12px rgba(233, 213, 255, 0.55),
+    0 0 22px 1px rgba(168, 85, 247, 0.8),
+    0 0 40px -2px rgba(217, 70, 239, 0.68);
 }
 .evo-t5-legendary {
   background: linear-gradient(120deg, #451a03 0%, #f59e0b 28%, #fef08a 50%, #fbbf24 72%, #78350f 100%);
-  background-size: 240% 100%;
   border: 1.5px solid #fef08a;
-  animation: aura-v-legendary-pulse 2.1s ease-in-out infinite, prismatic-shift 4s linear infinite;
+  box-shadow:
+    inset 0 0 14px rgba(254, 240, 138, 0.62),
+    0 0 24px 2px rgba(251, 191, 36, 0.85),
+    0 0 44px -2px rgba(245, 158, 11, 0.72);
 }
 
 .evo-text-v-common {
   background-image: linear-gradient(90deg, #f8fafc, #cbd5e1, #ffffff, #94a3b8, #f8fafc);
-  background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 0 6px rgba(248, 250, 252, 0.85));
-  animation: prismatic-shift 4s linear infinite;
 }
 .evo-text-v-rare {
   background-image: linear-gradient(90deg, #e0f2fe, #38bdf8, #ffffff, #06b6d4, #e0f2fe);
-  background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.9));
-  animation: prismatic-shift 3.6s linear infinite;
 }
 .evo-text-v-epic {
   background-image: linear-gradient(90deg, #f3e8ff, #d946ef, #ffffff, #a855f7, #f3e8ff);
-  background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 0 7px rgba(217, 70, 239, 0.9));
-  animation: prismatic-shift 3.5s linear infinite;
 }
 .evo-text-v-legendary {
   background-image: linear-gradient(90deg, #fef9c3, #fbbf24, #ffffff, #f59e0b, #fef9c3);
-  background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.95));
-  animation: prismatic-shift 3.2s linear infinite;
 }
 
 .aura-celestial-apex {
-  animation: aura-celestial-apex-pulse 2.8s ease-in-out infinite;
+  box-shadow:
+    inset 0 0 12px rgba(254, 249, 195, 0.5),
+    0 0 24px 1px rgba(251, 191, 36, 0.78),
+    0 0 44px -2px rgba(56, 189, 248, 0.65);
 }
 
 .badge-celestial-apex {
@@ -616,9 +471,11 @@ body {
     #e879f9 74%,
     #fef08a 100%
   );
-  background-size: 280% 100%;
   border: 1.5px solid #fef9c3;
-  animation: aura-celestial-apex-pulse 2.6s ease-in-out infinite, prismatic-shift 3.6s linear infinite;
+  box-shadow:
+    inset 0 0 12px rgba(254, 249, 195, 0.55),
+    0 0 22px 1px rgba(251, 191, 36, 0.8),
+    0 0 40px -2px rgba(56, 189, 248, 0.65);
 }
 
 .text-celestial-apex {
@@ -631,12 +488,10 @@ body {
     #fef9c3,
     #fef08a
   );
-  background-size: 280% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.85));
-  animation: prismatic-shift 3.4s linear infinite;
+  filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.8));
 }
 
 /* ============================================================================
@@ -767,100 +622,59 @@ body {
     0 0 44px -4px rgba(245, 158, 11, 0.74);
 }
 
-/* Tier V (100/100 MAX): Awakened Form — animated gradient border + breathing pulsing aura + shimmer */
+/* Tier V (100/100 MAX): Awakened Form — gradient border + static rich aura */
 .evo-frame-t5-common {
   border: 2.5px solid transparent;
   background-image:
     linear-gradient(145deg, #334155 0%, #0f172a 55%, #1e293b 100%),
     linear-gradient(120deg, #94a3b8, #f8fafc, #cbd5e1, #ffffff, #94a3b8);
-  background-size: 100% 100%, 260% 100%;
   background-origin: border-box;
   background-clip: padding-box, border-box;
-  animation: aura-v-common-pulse 2.4s ease-in-out infinite, prismatic-shift 4.4s linear infinite;
+  box-shadow:
+    inset 0 0 12px rgba(248, 250, 252, 0.5),
+    0 0 22px 1px rgba(248, 250, 252, 0.72),
+    0 0 40px -2px rgba(203, 213, 225, 0.6);
 }
 .evo-frame-t5-rare {
   border: 2.5px solid transparent;
   background-image:
     linear-gradient(145deg, #0c4a6e 0%, #07192d 55%, #082f49 100%),
     linear-gradient(120deg, #06b6d4, #bae6fd, #38bdf8, #ffffff, #06b6d4);
-  background-size: 100% 100%, 260% 100%;
   background-origin: border-box;
   background-clip: padding-box, border-box;
-  animation: aura-v-rare-pulse 2.3s ease-in-out infinite, prismatic-shift 4.1s linear infinite;
+  box-shadow:
+    inset 0 0 12px rgba(186, 230, 253, 0.55),
+    0 0 22px 1px rgba(56, 189, 248, 0.8),
+    0 0 42px -2px rgba(6, 182, 212, 0.68);
 }
 .evo-frame-t5-epic {
   border: 2.5px solid transparent;
   background-image:
     linear-gradient(145deg, #4c1d95 0%, #17092b 55%, #2e1065 100%),
     linear-gradient(120deg, #a855f7, #e9d5ff, #d946ef, #ffffff, #a855f7);
-  background-size: 100% 100%, 260% 100%;
   background-origin: border-box;
   background-clip: padding-box, border-box;
-  animation: aura-v-epic-pulse 2.3s ease-in-out infinite, prismatic-shift 3.9s linear infinite;
+  box-shadow:
+    inset 0 0 12px rgba(233, 213, 255, 0.55),
+    0 0 24px 1px rgba(168, 85, 247, 0.82),
+    0 0 44px -2px rgba(217, 70, 239, 0.7);
 }
 .evo-frame-t5-legendary {
   border: 2.5px solid transparent;
   background-image:
     linear-gradient(145deg, #78350f 0%, #1f1106 55%, #451a03 100%),
     linear-gradient(120deg, #f59e0b, #fef08a, #fbbf24, #ffffff, #f59e0b);
-  background-size: 100% 100%, 260% 100%;
   background-origin: border-box;
   background-clip: padding-box, border-box;
-  animation: aura-v-legendary-pulse 2.1s ease-in-out infinite, prismatic-shift 3.5s linear infinite;
+  box-shadow:
+    inset 0 0 14px rgba(254, 240, 138, 0.62),
+    0 0 26px 2px rgba(251, 191, 36, 0.86),
+    0 0 46px -2px rgba(245, 158, 11, 0.74);
 }
 
 /* ============================================================================
    5-Tier Crate Name Color Evolution (Common / Rare / Epic / Legendary)
    ============================================================================ */
-
-@keyframes evo-name-sweep {
-  0% {
-    background-position: 0% 50%;
-  }
-  100% {
-    background-position: 260% 50%;
-  }
-}
-
-@keyframes text-aura-v-common-pulse {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 6px rgba(248, 250, 252, 0.65)) drop-shadow(0 0 14px rgba(203, 213, 225, 0.45));
-  }
-  50% {
-    filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.96)) drop-shadow(0 0 22px rgba(148, 163, 184, 0.78));
-  }
-}
-
-@keyframes text-aura-v-rare-pulse {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.72)) drop-shadow(0 0 16px rgba(6, 182, 212, 0.52));
-  }
-  50% {
-    filter: drop-shadow(0 0 11px rgba(186, 230, 253, 0.98)) drop-shadow(0 0 24px rgba(6, 182, 212, 0.85));
-  }
-}
-
-@keyframes text-aura-v-epic-pulse {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 7px rgba(168, 85, 247, 0.75)) drop-shadow(0 0 16px rgba(217, 70, 239, 0.55));
-  }
-  50% {
-    filter: drop-shadow(0 0 12px rgba(245, 208, 254, 0.98)) drop-shadow(0 0 26px rgba(217, 70, 239, 0.88));
-  }
-}
-
-@keyframes text-aura-v-legendary-pulse {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.8)) drop-shadow(0 0 18px rgba(245, 158, 11, 0.6));
-  }
-  50% {
-    filter: drop-shadow(0 0 13px rgba(254, 249, 195, 1)) drop-shadow(0 0 28px rgba(245, 158, 11, 0.92));
-  }
-}
 
 /* Tier II (10–24): Crisp two-tone metallic gradient text */
 .evo-name-t2-common {
@@ -918,76 +732,64 @@ body {
   filter: drop-shadow(0 0 9px rgba(251, 191, 36, 0.75));
 }
 
-/* Tier IV (51–99): Animated specular light-sweep gradient + stronger rarity halo */
+/* Tier IV (51–99): Specular gradient + strong rarity halo (static) */
 .evo-name-t4-common {
   background-image: linear-gradient(100deg, #94a3b8 0%, #e2e8f0 32%, #ffffff 50%, #cbd5e1 68%, #94a3b8 100%);
-  background-size: 260% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 0 9px rgba(226, 232, 240, 0.68));
-  animation: evo-name-sweep 3.2s linear infinite;
 }
 .evo-name-t4-rare {
   background-image: linear-gradient(100deg, #0284c7 0%, #38bdf8 30%, #f0f9ff 50%, #22d3ee 70%, #0284c7 100%);
-  background-size: 260% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.8));
-  animation: evo-name-sweep 3s linear infinite;
 }
 .evo-name-t4-epic {
   background-image: linear-gradient(100deg, #7e22ce 0%, #c084fc 30%, #fdf4ff 50%, #e879f9 70%, #7e22ce 100%);
-  background-size: 260% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 0 10px rgba(192, 132, 252, 0.82));
-  animation: evo-name-sweep 2.9s linear infinite;
 }
 .evo-name-t4-legendary {
   background-image: linear-gradient(100deg, #b45309 0%, #fbbf24 30%, #fffbeb 50%, #fde047 70%, #b45309 100%);
-  background-size: 260% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 0 11px rgba(251, 191, 36, 0.86));
-  animation: evo-name-sweep 2.7s linear infinite;
 }
 
-/* Tier V (100/100 MAX): Awakened Form — luminous animated gradient + pulsing rarity aura text-glow */
+/* Tier V (100/100 MAX): Awakened Form — luminous gradient + static rarity aura text-glow */
 .evo-name-t5-common {
   background-image: linear-gradient(90deg, #94a3b8, #f8fafc, #ffffff, #cbd5e1, #94a3b8);
-  background-size: 240% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: prismatic-shift 3.8s linear infinite, text-aura-v-common-pulse 2.4s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px rgba(248, 250, 252, 0.82));
 }
 .evo-name-t5-rare {
   background-image: linear-gradient(90deg, #06b6d4, #bae6fd, #ffffff, #38bdf8, #06b6d4);
-  background-size: 240% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: prismatic-shift 3.5s linear infinite, text-aura-v-rare-pulse 2.3s ease-in-out infinite;
+  filter: drop-shadow(0 0 9px rgba(56, 189, 248, 0.88));
 }
 .evo-name-t5-epic {
   background-image: linear-gradient(90deg, #a855f7, #e9d5ff, #ffffff, #d946ef, #a855f7);
-  background-size: 240% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: prismatic-shift 3.3s linear infinite, text-aura-v-epic-pulse 2.3s ease-in-out infinite;
+  filter: drop-shadow(0 0 9px rgba(217, 70, 239, 0.88));
 }
 .evo-name-t5-legendary {
   background-image: linear-gradient(90deg, #f59e0b, #fef08a, #ffffff, #fbbf24, #f59e0b);
-  background-size: 240% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: prismatic-shift 3s linear infinite, text-aura-v-legendary-pulse 2.1s ease-in-out infinite;
+  filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.92));
 }
 
 /* ============================================================================
@@ -1024,36 +826,6 @@ body {
   }
 }
 
-@keyframes star2-burst-glow {
-  0%,
-  100% {
-    box-shadow:
-      0 0 28px -2px rgba(56, 189, 248, 0.72),
-      0 0 58px -8px rgba(168, 85, 247, 0.6);
-  }
-  50% {
-    box-shadow:
-      0 0 42px 4px rgba(125, 211, 252, 0.92),
-      0 0 74px -2px rgba(192, 132, 252, 0.8);
-  }
-}
-
-@keyframes star3-jackpot-glow {
-  0%,
-  100% {
-    box-shadow:
-      0 0 36px 2px rgba(251, 191, 36, 0.85),
-      0 0 78px -4px rgba(217, 70, 239, 0.7),
-      inset 0 0 24px rgba(254, 240, 138, 0.16);
-  }
-  50% {
-    box-shadow:
-      0 0 54px 8px rgba(254, 240, 138, 0.98),
-      0 0 96px 4px rgba(56, 189, 248, 0.82),
-      inset 0 0 36px rgba(251, 191, 36, 0.25);
-  }
-}
-
 .animate-star-pop {
   animation: star-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -1063,9 +835,14 @@ body {
 }
 
 .star2-burst {
-  animation: star2-burst-glow 2.4s ease-in-out infinite;
+  box-shadow:
+    0 0 34px 2px rgba(56, 189, 248, 0.82),
+    0 0 64px -4px rgba(168, 85, 247, 0.68);
 }
 
 .star3-jackpot-burst {
-  animation: star3-jackpot-glow 2.2s ease-in-out infinite;
+  box-shadow:
+    0 0 42px 4px rgba(251, 191, 36, 0.9),
+    0 0 84px 0 rgba(217, 70, 239, 0.72),
+    inset 0 0 28px rgba(254, 240, 138, 0.2);
 }

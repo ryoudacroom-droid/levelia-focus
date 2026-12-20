@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { User } from "lucide-react";
 import { toRoman } from "@/lib/rarity";
 import { getCosmeticEvolutionTier } from "@/lib/rpg-engine";
@@ -80,7 +81,7 @@ function getTierBadgeStyle(tier: EvolutionTier, rarity: CatalogItem["rarity"]): 
   return "border border-slate-500/50 bg-slate-950/95 text-slate-200";
 }
 
-export function AvatarFrame({
+export const AvatarFrame = memo(function AvatarFrame({
   item,
   count = 1,
   tierOverride,
@@ -157,4 +158,4 @@ export function AvatarFrame({
       )}
     </div>
   );
-}
+});

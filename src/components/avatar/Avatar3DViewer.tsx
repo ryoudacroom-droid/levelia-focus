@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import dynamic from "next/dynamic";
 
 const Avatar3DCanvas = dynamic(() => import("./Avatar3DCanvas"), {
@@ -19,7 +20,7 @@ interface Avatar3DViewerProps {
   className?: string;
 }
 
-export function Avatar3DViewer({
+export const Avatar3DViewer = memo(function Avatar3DViewer({
   avatarId,
   boost,
   lowPowerMode = false,
@@ -35,4 +36,4 @@ export function Avatar3DViewer({
       className={className}
     />
   );
-}
+});
