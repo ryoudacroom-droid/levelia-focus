@@ -401,7 +401,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
             [todayKey]: [...existing, newTask],
           },
         };
-        return syncTodoStarsForToday(withTask, now).state;
+        return syncTodoStarsForToday(withTask, now, { allowAward: false }).state;
       });
     },
     [commit]
@@ -424,23 +424,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
             ),
           },
         };
-        const tt = tRef.current.toasts;
-        const starResult = syncTodoStarsForToday(updatedState, now);
-        if (starResult.summary) {
-          queueMicrotask(() => {
-            notifyExpSummary(
-              tt.dailyStarsUnlocked(starResult.newStarTier),
-              starResult.summary!,
-              starResult.streakAwarded
-                ? tt.dailyStarsStreakNote
-                : tt.dailyStarsUpgradedNote(starResult.newStarTier)
-            );
-          });
-        }
-        return starResult.state;
+        return syncTodoStarsForToday(updatedState, now, { allowAward: false }).state;
       });
     },
-    [commit, notifyExpSummary]
+    [commit]
   );
 
   const toggleTask = useCallback(
@@ -473,29 +460,34 @@ export function GameProvider({ children }: { children: ReactNode }) {
           },
         };
         const tt = tRef.current.toasts;
-        const streakResult = checkAndLockDailyTasksStreak(updatedState, now);
-        if (streakResult.streakLockedNow && streakResult.summary) {
-          queueMicrotask(() => {
-            notifyExpSummary(
-              tt.tasksCompleteSource,
-              streakResult.summary!,
-              tt.tasksStreakNote
-            );
+        if (completedNow) {
+          const streakResult = checkAndLockDailyTasksStreak(updatedState, now);
+          if (streakResult.streakLockedNow && streakResult.summary) {
+            queueMicrotask(() => {
+              notifyExpSummary(
+                tt.tasksCompleteSource,
+                streakResult.summary!,
+                tt.tasksStreakNote
+              );
+            });
+          }
+          const starResult = syncTodoStarsForToday(streakResult.state, now, {
+            allowAward: true,
           });
+          if (starResult.summary) {
+            queueMicrotask(() => {
+              notifyExpSummary(
+                tt.dailyStarsUnlocked(starResult.newStarTier),
+                starResult.summary!,
+                starResult.streakAwarded
+                  ? tt.dailyStarsStreakNote
+                  : tt.dailyStarsUpgradedNote(starResult.newStarTier)
+              );
+            });
+          }
+          return starResult.state;
         }
-        const starResult = syncTodoStarsForToday(streakResult.state, now);
-        if (starResult.summary) {
-          queueMicrotask(() => {
-            notifyExpSummary(
-              tt.dailyStarsUnlocked(starResult.newStarTier),
-              starResult.summary!,
-              starResult.streakAwarded
-                ? tt.dailyStarsStreakNote
-                : tt.dailyStarsUpgradedNote(starResult.newStarTier)
-            );
-          });
-        }
-        return starResult.state;
+        return syncTodoStarsForToday(updatedState, now, { allowAward: false }).state;
       });
       if (completedNow) {
         setActiveTaskId((cur) => (cur === taskId ? null : cur));
@@ -520,33 +512,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
             [todayKey]: updatedTasks,
           },
         };
-        const tt = tRef.current.toasts;
-        const streakResult = checkAndLockDailyTasksStreak(updatedState, now);
-        if (streakResult.streakLockedNow && streakResult.summary) {
-          queueMicrotask(() => {
-            notifyExpSummary(
-              tt.tasksCompleteSource,
-              streakResult.summary!,
-              tt.tasksStreakNote
-            );
-          });
-        }
-        const starResult = syncTodoStarsForToday(streakResult.state, now);
-        if (starResult.summary) {
-          queueMicrotask(() => {
-            notifyExpSummary(
-              tt.dailyStarsUnlocked(starResult.newStarTier),
-              starResult.summary!,
-              starResult.streakAwarded
-                ? tt.dailyStarsStreakNote
-                : tt.dailyStarsUpgradedNote(starResult.newStarTier)
-            );
-          });
-        }
-        return starResult.state;
+        return syncTodoStarsForToday(updatedState, now, { allowAward: false }).state;
       });
     },
-    [commit, notifyExpSummary]
+    [commit]
   );
 
   const setStudyStars = useCallback(

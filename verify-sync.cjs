@@ -59,9 +59,9 @@ const {
   getCurrentMonth,
   getCurrentSeason,
   getCurrentWeek,
-  getDisplayedTodoStars,
   getEffectiveNow,
   getSeasonCountdown,
+  getTodoStarStatus,
   getUtcMonthCountdown,
   getUtcWeekCountdown,
   syncSeasonAndStreaks,
@@ -522,76 +522,113 @@ const todayKey = formatDateKey(t0);
   );
 }
 
-// Scenario 9: Daily To-Do stars & Tasks Streak monotonicity (never drops back to 0/5★)
+// Scenario 9: Daily Tasks full reversible lifecycle + anti-farming high-water marks
 {
   let g = createInitialGameState(t0);
+  const initialCrates = g.unopenedCrates.length;
 
-  // 1. Complete 1 #IfFree task -> Tasks Streak = 1, studyStars = 1, todoRawStars = 1, displayed = 1
+  // 1. Adding an uncompleted task NEVER grants stars, EXP, or Tasks Streak
   g = {
     ...g,
     tasksByDate: {
       [todayKey]: [
-        { id: "iffree-1", title: "Quick tidy", completed: true, createdAt: t0, priority: "eliminate" },
+        { id: "task-1", title: "Study Chapter 1", completed: false, createdAt: t0, priority: "do" },
       ],
     },
   };
-  g = checkAndLockDailyTasksStreak(g, t0).state;
-  g = syncTodoStarsForToday(g, t0).state;
+  g = syncTodoStarsForToday(g, t0, { allowAward: false }).state;
 
-  assert.equal(g.streaks.tasks.current, 1);
+  assert.equal(getTodoStarStatus(g.tasksByDate[todayKey], g.bankedHalfStar ?? 0).combinedStars, 0);
+  assert.equal(g.dailyHistory[todayKey].tasksStreakDone, false);
+  assert.equal(g.streaks.tasks.current, 0);
+  assert.equal(g.dailyHistory[todayKey].studyStars, 0);
+  assert.equal(g.general.allTimeExp, 0);
+
+  // 2. Completing the task -> 1/5★, Tasks Streak = 1, EXP granted, level up + crate rewards
+  g = {
+    ...g,
+    tasksByDate: {
+      [todayKey]: g.tasksByDate[todayKey].map((t) => ({ ...t, completed: true })),
+    },
+  };
+  g = checkAndLockDailyTasksStreak(g, t0 + 1000).state;
+  g = syncTodoStarsForToday(g, t0 + 1000, { allowAward: true }).state;
+
+  const expWhenDone = g.general.allTimeExp;
+  const genLevelWhenDone = g.general.level;
+  const seaLevelWhenDone = g.season.level;
+  const cratesAfterFirstComplete = g.unopenedCrates.length;
+  const highWaterGen = g.general.highestRewardedGeneralLevel;
+  const highWaterSea = g.season.highestRewardedSeasonLevel;
+  const highWaterLoop1 = g.loop1MaxCrateLevelAwarded;
+
+  assert.equal(getTodoStarStatus(g.tasksByDate[todayKey], g.bankedHalfStar ?? 0).combinedStars, 1);
   assert.equal(g.dailyHistory[todayKey].tasksStreakDone, true);
+  assert.equal(g.streaks.tasks.current, 1);
   assert.equal(g.dailyHistory[todayKey].studyStars, 1);
-  assert.equal(g.dailyHistory[todayKey].todoRawStars, 1);
-  assert.equal(
-    getDisplayedTodoStars(g.tasksByDate[todayKey], g.dailyHistory[todayKey], g.bankedHalfStar ?? 0),
-    1
-  );
+  assert.ok(expWhenDone >= 20, `Expected >= 20 EXP (10 streak + 10 star), got ${expWhenDone}`);
+  assert.ok(genLevelWhenDone > 1, "General level should have increased");
+  assert.ok(seaLevelWhenDone > 1, "Season level should have increased");
+  assert.ok(cratesAfterFirstComplete > initialCrates, "Should have earned level-up crate(s)");
 
-  // 2. Add 1 incomplete core (#DoNow) task (1★ cap) -> must NOT drop todoRawStars or displayed stars to 0
+  // 3. Unchecking the completed task -> full rollback to 0/5★, streak 0, EXP 0, Lv. 1, high-water marks intact
   g = {
     ...g,
     tasksByDate: {
-      [todayKey]: [
-        ...g.tasksByDate[todayKey],
-        { id: "core-1", title: "Core task 1", completed: false, createdAt: t0 + 1000, priority: "do" },
-      ],
+      [todayKey]: g.tasksByDate[todayKey].map((t) => ({ ...t, completed: false })),
     },
   };
-  g = syncTodoStarsForToday(g, t0 + 1000).state;
+  g = syncTodoStarsForToday(g, t0 + 2000, { allowAward: false }).state;
 
-  assert.equal(g.dailyHistory[todayKey].studyStars, 1);
-  assert.equal(g.dailyHistory[todayKey].todoRawStars, 1, "todoRawStars must remain monotonic");
-  assert.equal(
-    getDisplayedTodoStars(g.tasksByDate[todayKey], g.dailyHistory[todayKey], g.bankedHalfStar ?? 0),
-    1,
-    "Displayed star meter must stay 1/5★, never regress to 0/5★"
-  );
+  assert.equal(getTodoStarStatus(g.tasksByDate[todayKey], g.bankedHalfStar ?? 0).combinedStars, 0);
+  assert.equal(g.dailyHistory[todayKey].tasksStreakDone, false);
+  assert.equal(g.dailyHistory[todayKey].studyStreakDone, false);
+  assert.equal(g.dailyHistory[todayKey].studyStars, 0);
+  assert.equal(g.dailyHistory[todayKey].todoRawStars, 0);
+  assert.equal(g.streaks.tasks.current, 0);
+  assert.equal(g.streaks.studyHub.current, 0);
+  assert.equal(g.general.allTimeExp, 0);
+  assert.equal(g.general.level, 1);
+  assert.equal(g.season.totalExp, 0);
+  assert.equal(g.season.level, 1);
+  assert.equal(g.general.highestRewardedGeneralLevel, highWaterGen, "General high-water mark must not drop");
+  assert.equal(g.season.highestRewardedSeasonLevel, highWaterSea, "Season high-water mark must not drop");
+  assert.equal(g.loop1MaxCrateLevelAwarded, highWaterLoop1, "Crate track high-water mark must not drop");
+  assert.equal(g.unopenedCrates.length, cratesAfterFirstComplete, "Claimed crates must not be deleted");
 
-  // 3. Unlock 3 core tasks and complete all 3 -> reaches 5/5★
+  // 4. Re-completing the task -> EXP/level/streak return, ZERO duplicate crates granted
   g = {
     ...g,
     tasksByDate: {
-      [todayKey]: [
-        ...g.tasksByDate[todayKey].map((t) => ({ ...t, completed: true })),
-        { id: "core-2", title: "Core task 2", completed: true, createdAt: t0 + 2000, priority: "schedule" },
-        { id: "core-3", title: "Core task 3", completed: true, createdAt: t0 + 3000, priority: "delegate" },
-      ],
+      [todayKey]: g.tasksByDate[todayKey].map((t) => ({ ...t, completed: true })),
     },
   };
-  g = syncTodoStarsForToday(g, t0 + 3000).state;
+  g = checkAndLockDailyTasksStreak(g, t0 + 3000).state;
+  g = syncTodoStarsForToday(g, t0 + 3000, { allowAward: true }).state;
 
-  assert.equal(g.dailyHistory[todayKey].studyStars, 5);
-  assert.equal(g.dailyHistory[todayKey].todoRawStars, 5);
+  assert.equal(getTodoStarStatus(g.tasksByDate[todayKey], g.bankedHalfStar ?? 0).combinedStars, 1);
+  assert.equal(g.dailyHistory[todayKey].tasksStreakDone, true);
+  assert.equal(g.streaks.tasks.current, 1);
+  assert.equal(g.general.allTimeExp, expWhenDone);
+  assert.equal(g.general.level, genLevelWhenDone);
+  assert.equal(g.season.level, seaLevelWhenDone);
   assert.equal(
-    getDisplayedTodoStars(g.tasksByDate[todayKey], g.dailyHistory[todayKey], g.bankedHalfStar ?? 0),
-    5
+    g.unopenedCrates.length,
+    cratesAfterFirstComplete,
+    "Re-crossing the same level threshold must NOT grant duplicate crates"
   );
 
-  // 4. Legacy day with tasksStreakDone=true and studyStars=0/todoRawStars=0 still shows 1/5★
-  const legacyLog = { ...g.dailyHistory[todayKey], studyStars: 0, todoRawStars: 0, tasksStreakDone: true };
-  assert.equal(getDisplayedTodoStars([], legacyLog, 0), 1);
+  // 5. Deleting a completed task also cleanly rolls back without granting anything
+  g = { ...g, tasksByDate: { [todayKey]: [] } };
+  g = syncTodoStarsForToday(g, t0 + 4000, { allowAward: false }).state;
+  assert.equal(g.dailyHistory[todayKey].tasksStreakDone, false);
+  assert.equal(g.streaks.tasks.current, 0);
+  assert.equal(g.general.allTimeExp, 0);
+  assert.equal(g.dailyHistory[todayKey].studyStars, 0);
 
-  console.log("Scenario 9 passed: daily tasks star meter stayed 1/5★ under cap and reached 5/5★ with 3 core tasks");
+  console.log(
+    `Scenario 9 passed: reversible tasks lifecycle verified (0->1->0->1->0★, Lv.${genLevelWhenDone}/${seaLevelWhenDone} rolled back to Lv.1, 0 duplicate crates)`
+  );
 }
 
 console.log("ALL SYNC SIMULATIONS PASSED");

@@ -123,6 +123,12 @@ export interface StreakState {
   lastCompletedDate: string | null;
 }
 
+export interface TodoExpGrant {
+  general: number;
+  season: number;
+  track: number;
+}
+
 export interface DailyLog {
   date: string;
   generalExpEarned: number;
@@ -135,6 +141,10 @@ export interface DailyLog {
   studyStreakDone: boolean;
   todoRawStars?: number;
   seasonTrackExpEarned?: number;
+  prevTasksStreak?: StreakState;
+  prevStudyStreak?: StreakState;
+  tasksStreakExpGranted?: TodoExpGrant;
+  todoStarTierGrants?: Record<number, TodoExpGrant>;
 }
 
 export interface InventoryEntry {
@@ -154,6 +164,7 @@ export interface GameState {
     exp: number;
     boost: number;
     allTimeExp: number;
+    highestRewardedGeneralLevel?: number;
   };
   season: {
     number: number;
@@ -162,6 +173,7 @@ export interface GameState {
     totalExp: number;
     startTimestamp: number;
     starterGiftSeasonNumber?: number;
+    highestRewardedSeasonLevel?: number;
   };
   bankedMinutes: number;
   bankedHalfStar?: 0 | 0.5;

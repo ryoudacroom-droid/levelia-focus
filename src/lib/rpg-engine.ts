@@ -569,7 +569,10 @@ export function advanceSeasonCrateTrack(
 
   const prevLoop1Max = Math.max(
     1,
-    state.loop1MaxCrateLevelAwarded ?? state.season.level ?? 1
+    state.loop1MaxCrateLevelAwarded ??
+      state.season.highestRewardedSeasonLevel ??
+      state.season.level ??
+      1
   );
   const prevLoop2Max = Math.max(0, state.loop2MaxCrateLevelAwarded ?? 0);
 
@@ -984,33 +987,6 @@ export function getTodoStarStatus(
     pendingCarryoverHalfStar,
     maxPossibleRawStars,
   };
-}
-
-/**
- * Returns the monotonic displayed Daily To-Do star count (0–5★), preserving
- * already-earned whole stars (`studyStars`), persisted raw stars (`todoRawStars`),
- * and legacy `tasksStreakDone` days so the star meter never regresses to 0/5★.
- */
-export function getDisplayedTodoStars(
-  todayTasks: DailyTask[],
-  todayLog: DailyLog,
-  bankedHalfStar: 0 | 0.5 = 0
-): number {
-  const starStatus = getTodoStarStatus(todayTasks, bankedHalfStar);
-  const safeBanked: 0 | 0.5 = bankedHalfStar === 0.5 ? 0.5 : 0;
-  const bestRaw = Math.max(starStatus.rawStars, todayLog.todoRawStars ?? 0);
-  const bestCombined = Math.min(
-    5,
-    Math.round((safeBanked + bestRaw) * 2) / 2
-  );
-  return Math.min(
-    5,
-    Math.max(
-      bestCombined,
-      todayLog.studyStars ?? 0,
-      todayLog.tasksStreakDone ? 1 : 0
-    )
-  );
 }
 
 export function getTaskCompletionStatus(
@@ -1632,6 +1608,16 @@ export function awardGeneralExp(
   const prevSeasonLb =
     state.seasonPeriodId === curWeekId ? state.seasonLeaderboardExp ?? state.season.totalExp : 0;
 
+  const prevHighestGeneral =
+    state.general.highestRewardedGeneralLevel ?? state.general.level;
+  const nextHighestGeneral = Math.max(
+    prevHighestGeneral,
+    boostsGained > 0 ? MAX_LEVEL : newGeneralLevel
+  );
+  const prevHighestSeason =
+    state.season.highestRewardedSeasonLevel ?? state.season.level;
+  const nextHighestSeason = Math.max(prevHighestSeason, newSeasonLevel);
+
   const preTrackState: GameState = {
     ...state,
     general: {
@@ -1639,12 +1625,14 @@ export function awardGeneralExp(
       exp: newGeneralExp,
       boost: state.general.boost + boostsGained,
       allTimeExp: state.general.allTimeExp + grantedGeneralExp,
+      highestRewardedGeneralLevel: nextHighestGeneral,
     },
     season: {
       ...state.season,
       level: newSeasonLevel,
       exp: newSeasonExp,
       totalExp: state.season.totalExp + grantedSeasonExp,
+      highestRewardedSeasonLevel: nextHighestSeason,
     },
     monthlyPeriodId: curMonthId,
     monthlyGeneralExp: options.bypassDailyCap ? prevMonthly : prevMonthly + grantedGeneralExp,
@@ -1677,6 +1665,145 @@ export function awardGeneralExp(
       seasonLevelsGained,
       cratesEarned: trackRes.cratesEarned,
     },
+  };
+}
+
+/**
+ * Reverses previously granted Daily To-Do EXP when a completed task is
+ * unchecked or deleted. Recomputes General, Season, and Track levels downward
+ * cleanly while NEVER lowering anti-farming high-water marks or removing
+ * already-claimed crates/inventory.
+ */
+export function revokeGeneralExp(
+  inputState: GameState,
+  deduct: { general: number; season: number; track: number },
+  realNow: number = Date.now()
+): GameState {
+  const safeGen = Math.max(0, Math.floor(deduct.general));
+  const safeSea = Math.max(0, Math.floor(deduct.season));
+  const safeTrk = Math.max(0, Math.floor(deduct.track));
+  if (safeGen === 0 && safeSea === 0 && safeTrk === 0) {
+    return inputState;
+  }
+
+  const effectiveNow = getEffectiveNow(inputState, realNow);
+  const todayKey = formatDateKey(effectiveNow);
+  const todayLog = getOrCreateDailyLog(inputState, todayKey);
+
+  // Preserve anti-farming high-water marks (never lower!)
+  const preservedHighestGen = Math.max(
+    inputState.general.highestRewardedGeneralLevel ?? inputState.general.level,
+    inputState.general.level
+  );
+  const preservedHighestSea = Math.max(
+    inputState.season.highestRewardedSeasonLevel ?? inputState.season.level,
+    inputState.season.level
+  );
+  const preservedLoop1Max = Math.max(
+    1,
+    inputState.loop1MaxCrateLevelAwarded ?? preservedHighestSea
+  );
+  const preservedLoop2Max = Math.max(
+    0,
+    inputState.loop2MaxCrateLevelAwarded ?? 0
+  );
+
+  // 1. General EXP / Level / Boost downward recalculation
+  const totalGenCycleExp =
+    inputState.general.boost * EXP_PER_PRESTIGE +
+    (inputState.general.level - 1) * EXP_PER_LEVEL +
+    inputState.general.exp;
+  const nextGenCycleExp = Math.max(0, totalGenCycleExp - safeGen);
+  const nextBoost = Math.floor(nextGenCycleExp / EXP_PER_PRESTIGE);
+  const remGenCycleExp = nextGenCycleExp % EXP_PER_PRESTIGE;
+  const nextGeneralLevel = 1 + Math.floor(remGenCycleExp / EXP_PER_LEVEL);
+  const nextGeneralExp = remGenCycleExp % EXP_PER_LEVEL;
+
+  // 2. Weekly Season EXP / Level downward recalculation
+  const prevSeasonTotal = Math.max(0, inputState.season.totalExp);
+  const nextSeasonTotal = Math.max(0, prevSeasonTotal - safeSea);
+  const nextSeasonLevel = Math.min(
+    MAX_LEVEL,
+    1 + Math.floor(nextSeasonTotal / EXP_PER_LEVEL)
+  );
+  const nextSeasonExp =
+    nextSeasonLevel >= MAX_LEVEL
+      ? Math.min(EXP_PER_LEVEL, nextSeasonTotal - (MAX_LEVEL - 1) * EXP_PER_LEVEL)
+      : nextSeasonTotal % EXP_PER_LEVEL;
+
+  // 3. Season Crate Track EXP downward recalculation (high-water marks preserved!)
+  const prevTrackExp =
+    typeof inputState.seasonTrackExp === "number" &&
+    Number.isFinite(inputState.seasonTrackExp)
+      ? Math.max(0, inputState.seasonTrackExp)
+      : prevSeasonTotal;
+  const nextTrackExp = Math.max(0, prevTrackExp - safeTrk);
+
+  const curMonthId = getUtcMonthPeriodId(effectiveNow);
+  const curYearId = getUtcYearPeriodId(effectiveNow);
+  const curWeekId = getUtcWeekSeasonId(effectiveNow);
+
+  const prevTrackEarned =
+    typeof todayLog.seasonTrackExpEarned === "number"
+      ? todayLog.seasonTrackExpEarned
+      : todayLog.seasonExpEarned;
+
+  const updatedLog: DailyLog = {
+    ...todayLog,
+    generalExpEarned: Math.max(0, todayLog.generalExpEarned - safeGen),
+    seasonExpEarned: Math.max(0, todayLog.seasonExpEarned - safeSea),
+    seasonTrackExpEarned: Math.max(0, prevTrackEarned - safeTrk),
+  };
+
+  const baseState: GameState = {
+    ...inputState,
+    general: {
+      level: nextGeneralLevel,
+      exp: nextGeneralExp,
+      boost: nextBoost,
+      allTimeExp: Math.max(0, inputState.general.allTimeExp - safeGen),
+      highestRewardedGeneralLevel: preservedHighestGen,
+    },
+    season: {
+      ...inputState.season,
+      level: nextSeasonLevel,
+      exp: nextSeasonExp,
+      totalExp: nextSeasonTotal,
+      highestRewardedSeasonLevel: preservedHighestSea,
+    },
+    seasonTrackExp: nextTrackExp,
+    loop1MaxCrateLevelAwarded: preservedLoop1Max,
+    loop2MaxCrateLevelAwarded: preservedLoop2Max,
+    monthlyPeriodId: inputState.monthlyPeriodId ?? curMonthId,
+    monthlyGeneralExp:
+      inputState.monthlyPeriodId === curMonthId
+        ? Math.max(0, (inputState.monthlyGeneralExp ?? 0) - safeGen)
+        : inputState.monthlyGeneralExp,
+    yearlyPeriodId: inputState.yearlyPeriodId ?? curYearId,
+    yearlyGeneralExp:
+      inputState.yearlyPeriodId === curYearId
+        ? Math.max(0, (inputState.yearlyGeneralExp ?? 0) - safeGen)
+        : inputState.yearlyGeneralExp,
+    seasonPeriodId: inputState.seasonPeriodId ?? curWeekId,
+    seasonLeaderboardExp:
+      inputState.seasonPeriodId === curWeekId
+        ? Math.max(
+            0,
+            (inputState.seasonLeaderboardExp ?? prevSeasonTotal) - safeSea
+          )
+        : inputState.seasonLeaderboardExp,
+    dailyHistory: {
+      ...inputState.dailyHistory,
+      [todayKey]: updatedLog,
+    },
+  };
+
+  const trackInfo = getSeasonTrackInfo(baseState, realNow);
+  return {
+    ...baseState,
+    seasonLoop: trackInfo.loop,
+    seasonTrackLevel: trackInfo.level,
+    seasonTrackLevelExp: trackInfo.levelExp,
   };
 }
 
@@ -1782,14 +1909,22 @@ export function checkAndLockDailyTasksStreak(
   const todayKey = formatDateKey(effectiveNow);
   const todayLog = getOrCreateDailyLog(state, todayKey);
   const todayTasks = state.tasksByDate[todayKey] ?? [];
+  const status = getTodoStarStatus(todayTasks, state.bankedHalfStar ?? 0);
 
   const allCompleted =
-    todayTasks.length >= 1 && todayTasks.every((task) => task.completed);
+    todayTasks.length >= 1 &&
+    todayTasks.every((task) => task.completed) &&
+    status.effectiveWholeStars >= 1;
 
   if (!allCompleted || todayLog.tasksStreakDone) {
     return { state, summary: null, streakLockedNow: false };
   }
 
+  const prevTasksStreak: StreakState = { ...state.streaks.tasks };
+  const prevTrackEarned =
+    typeof todayLog.seasonTrackExpEarned === "number"
+      ? todayLog.seasonTrackExpEarned
+      : todayLog.seasonExpEarned;
   const nextTasksStreak = recordStreakCompletion(state.streaks.tasks, todayKey);
   const preAwardState: GameState = {
     ...state,
@@ -1802,6 +1937,7 @@ export function checkAndLockDailyTasksStreak(
       [todayKey]: {
         ...todayLog,
         tasksStreakDone: true,
+        prevTasksStreak,
       },
     },
   };
@@ -1811,8 +1947,27 @@ export function checkAndLockDailyTasksStreak(
     10,
     realNow
   );
+  const afterLog = getOrCreateDailyLog(awardedState, todayKey);
+  const afterTrackEarned =
+    typeof afterLog.seasonTrackExpEarned === "number"
+      ? afterLog.seasonTrackExpEarned
+      : afterLog.seasonExpEarned;
+
   return {
-    state: awardedState,
+    state: {
+      ...awardedState,
+      dailyHistory: {
+        ...awardedState.dailyHistory,
+        [todayKey]: {
+          ...afterLog,
+          tasksStreakExpGranted: {
+            general: summary.grantedGeneralExp,
+            season: summary.grantedSeasonExp,
+            track: Math.max(0, afterTrackEarned - prevTrackEarned),
+          },
+        },
+      },
+    },
     summary,
     streakLockedNow: true,
   };
@@ -1841,6 +1996,13 @@ export function applyStudyHubStars(
   const nextReward = STUDY_STAR_EXP[stars] ?? 0;
   const deltaRequested = Math.max(0, nextReward - prevReward);
   const streakAwarded = !todayLog.studyStreakDone;
+  const prevStudyStreak: StreakState | undefined = streakAwarded
+    ? { ...state.streaks.studyHub }
+    : todayLog.prevStudyStreak;
+  const prevTrackEarned =
+    typeof todayLog.seasonTrackExpEarned === "number"
+      ? todayLog.seasonTrackExpEarned
+      : todayLog.seasonExpEarned;
 
   const preAwardState: GameState = {
     ...state,
@@ -1856,6 +2018,7 @@ export function applyStudyHubStars(
         ...todayLog,
         studyStars: stars,
         studyStreakDone: true,
+        ...(prevStudyStreak ? { prevStudyStreak } : {}),
       },
     },
   };
@@ -1865,8 +2028,32 @@ export function applyStudyHubStars(
     deltaRequested,
     realNow
   );
+  const afterLog = getOrCreateDailyLog(awardedState, todayKey);
+  const afterTrackEarned =
+    typeof afterLog.seasonTrackExpEarned === "number"
+      ? afterLog.seasonTrackExpEarned
+      : afterLog.seasonExpEarned;
+
+  const nextGrants = {
+    ...(afterLog.todoStarTierGrants ?? {}),
+    [stars]: {
+      general: summary.grantedGeneralExp,
+      season: summary.grantedSeasonExp,
+      track: Math.max(0, afterTrackEarned - prevTrackEarned),
+    },
+  };
+
   return {
-    state: awardedState,
+    state: {
+      ...awardedState,
+      dailyHistory: {
+        ...awardedState.dailyHistory,
+        [todayKey]: {
+          ...afterLog,
+          todoStarTierGrants: nextGrants,
+        },
+      },
+    },
     summary,
     deltaRequested,
     streakAwarded,
@@ -1874,13 +2061,16 @@ export function applyStudyHubStars(
 }
 
 /**
- * Computes today's Daily To-Do raw stars + banked half-star carryover,
- * writes today's todoRawStars, and upgrades rewarded whole stars strictly
- * monotonically (anti-cheat: never double-grants or revokes earned EXP).
+ * Computes today's live Daily To-Do raw stars + banked half-star carryover,
+ * writes live `todoRawStars`, upgrades earned whole stars when `allowAward` is
+ * true, and cleanly rolls back stars, EXP, levels, and streaks when live stars
+ * drop (e.g. unchecking or deleting a completed task). Anti-farming high-water
+ * marks ensure re-crossing a level never grants duplicate crates/rewards.
  */
 export function syncTodoStarsForToday(
   inputState: GameState,
-  realNow: number = Date.now()
+  realNow: number = Date.now(),
+  options: { allowAward?: boolean } = {}
 ): {
   state: GameState;
   summary: ExpGrantSummary | null;
@@ -1889,6 +2079,7 @@ export function syncTodoStarsForToday(
   rawStars: number;
   combinedStars: number;
 } {
+  const allowAward = options.allowAward !== false;
   const { state } = syncSeasonAndStreaks(inputState, realNow);
   const effectiveNow = getEffectiveNow(state, realNow);
   const todayKey = formatDateKey(effectiveNow);
@@ -1897,23 +2088,25 @@ export function syncTodoStarsForToday(
 
   const status = getTodoStarStatus(todayTasks, state.bankedHalfStar ?? 0);
 
-  const stateWithRaw: GameState = {
+  let workingState: GameState = {
     ...state,
     dailyHistory: {
       ...state.dailyHistory,
       [todayKey]: {
         ...todayLog,
-        todoRawStars: Math.max(todayLog.todoRawStars ?? 0, status.rawStars),
+        todoRawStars: status.rawStars,
       },
     },
   };
 
+  // Upgrade path (only when explicitly allowed, never on task creation/edit)
   if (
+    allowAward &&
     status.effectiveWholeStars > todayLog.studyStars &&
     status.effectiveWholeStars >= 1
   ) {
     const res = applyStudyHubStars(
-      stateWithRaw,
+      workingState,
       status.effectiveWholeStars as 1 | 2 | 3 | 4 | 5,
       realNow
     );
@@ -1927,8 +2120,130 @@ export function syncTodoStarsForToday(
     };
   }
 
+  // Rollback path (when live stars drop below previously awarded stars/streaks)
+  const prevStars = todayLog.studyStars;
+  const shouldRevokeStars = status.effectiveWholeStars < prevStars;
+  const shouldRevokeStudyStreak =
+    status.effectiveWholeStars < 1 && todayLog.studyStreakDone;
+  const shouldRevokeTasksStreak =
+    status.effectiveWholeStars < 1 && todayLog.tasksStreakDone;
+
+  if (shouldRevokeStars || shouldRevokeStudyStreak || shouldRevokeTasksStreak) {
+    let deductGeneral = 0;
+    let deductSeason = 0;
+    let deductTrack = 0;
+
+    const currentLog = getOrCreateDailyLog(workingState, todayKey);
+    const remainingGrants: Record<
+      number,
+      { general: number; season: number; track: number }
+    > = { ...(currentLog.todoStarTierGrants ?? {}) };
+
+    if (shouldRevokeStars) {
+      let foundRecorded = false;
+      for (const [tierStr, grant] of Object.entries(remainingGrants)) {
+        const tier = Number(tierStr);
+        if (tier > status.effectiveWholeStars && grant) {
+          deductGeneral += Math.max(0, grant.general ?? 0);
+          deductSeason += Math.max(0, grant.season ?? 0);
+          deductTrack += Math.max(0, grant.track ?? 0);
+          delete remainingGrants[tier];
+          foundRecorded = true;
+        }
+      }
+      if (!foundRecorded) {
+        const fallbackGen = Math.max(
+          0,
+          (STUDY_STAR_EXP[prevStars] ?? 0) -
+            (STUDY_STAR_EXP[status.effectiveWholeStars] ?? 0)
+        );
+        deductGeneral += fallbackGen;
+        deductSeason += fallbackGen * SEASON_EXP_MULTIPLIER;
+        deductTrack += fallbackGen * SEASON_EXP_MULTIPLIER;
+      }
+    }
+
+    if (shouldRevokeTasksStreak) {
+      const granted = currentLog.tasksStreakExpGranted;
+      if (granted) {
+        deductGeneral += Math.max(0, granted.general ?? 0);
+        deductSeason += Math.max(0, granted.season ?? 0);
+        deductTrack += Math.max(0, granted.track ?? 0);
+      } else {
+        deductGeneral += 10;
+        deductSeason += 20;
+        deductTrack += 20;
+      }
+    }
+
+    workingState = revokeGeneralExp(
+      workingState,
+      { general: deductGeneral, season: deductSeason, track: deductTrack },
+      realNow
+    );
+
+    const postRevokeLog = getOrCreateDailyLog(workingState, todayKey);
+    const nextLog: DailyLog = {
+      ...postRevokeLog,
+      todoRawStars: status.rawStars,
+      studyStars: status.effectiveWholeStars,
+    };
+
+    if (Object.keys(remainingGrants).length > 0) {
+      nextLog.todoStarTierGrants = remainingGrants;
+    } else {
+      delete nextLog.todoStarTierGrants;
+    }
+
+    let nextStreaks = workingState.streaks;
+    if (shouldRevokeStudyStreak) {
+      nextLog.studyStreakDone = false;
+      const restoredStudy: StreakState = postRevokeLog.prevStudyStreak
+        ? { ...postRevokeLog.prevStudyStreak }
+        : {
+            current: Math.max(0, workingState.streaks.studyHub.current - 1),
+            best: workingState.streaks.studyHub.best,
+            lastCompletedDate: null,
+          };
+      delete nextLog.prevStudyStreak;
+      nextStreaks = { ...nextStreaks, studyHub: restoredStudy };
+    }
+
+    if (shouldRevokeTasksStreak) {
+      nextLog.tasksStreakDone = false;
+      const restoredTasks: StreakState = postRevokeLog.prevTasksStreak
+        ? { ...postRevokeLog.prevTasksStreak }
+        : {
+            current: Math.max(0, workingState.streaks.tasks.current - 1),
+            best: workingState.streaks.tasks.best,
+            lastCompletedDate: null,
+          };
+      delete nextLog.prevTasksStreak;
+      delete nextLog.tasksStreakExpGranted;
+      nextStreaks = { ...nextStreaks, tasks: restoredTasks };
+    }
+
+    workingState = {
+      ...workingState,
+      streaks: nextStreaks,
+      dailyHistory: {
+        ...workingState.dailyHistory,
+        [todayKey]: nextLog,
+      },
+    };
+
+    return {
+      state: workingState,
+      summary: null,
+      newStarTier: status.effectiveWholeStars,
+      streakAwarded: false,
+      rawStars: status.rawStars,
+      combinedStars: status.combinedStars,
+    };
+  }
+
   return {
-    state: stateWithRaw,
+    state: workingState,
     summary: null,
     newStarTier: todayLog.studyStars,
     streakAwarded: false,

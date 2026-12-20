@@ -721,6 +721,14 @@ export function mergeGameStates(
     primary.loop2MaxCrateLevelAwarded,
     secondary.loop2MaxCrateLevelAwarded
   );
+  const highestRewardedGeneralLevel = maxOptionalNumber(
+    primary.general.highestRewardedGeneralLevel,
+    secondary.general.highestRewardedGeneralLevel
+  );
+  const highestRewardedSeasonLevel = maxOptionalNumber(
+    primary.season.highestRewardedSeasonLevel,
+    secondary.season.highestRewardedSeasonLevel
+  );
 
   const hasLastModified =
     local.lastModifiedAt !== undefined || remote.lastModifiedAt !== undefined;
@@ -730,6 +738,18 @@ export function mergeGameStates(
 
   let merged: GameState = {
     ...primary,
+    general: {
+      ...primary.general,
+      ...(highestRewardedGeneralLevel !== undefined
+        ? { highestRewardedGeneralLevel }
+        : {}),
+    },
+    season: {
+      ...primary.season,
+      ...(highestRewardedSeasonLevel !== undefined
+        ? { highestRewardedSeasonLevel }
+        : {}),
+    },
     profile: {
       username,
       createdAt,
