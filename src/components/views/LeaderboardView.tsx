@@ -33,12 +33,9 @@ import {
 import { toRoman } from "@/lib/rarity";
 import {
   assignStandardCompetitionRanks,
+  getCurrentSeason,
   getItemCopyCount,
   getNextBracketHint,
-  getUtcMonthCountdown,
-  getUtcMonthPeriodId,
-  getUtcWeekCountdown,
-  getUtcWeekSeasonId,
   getUtcYearPeriodId,
   MONTHLY_GENERAL_REWARD_BRACKETS,
   resolveMonthlyGeneralReward,
@@ -110,11 +107,12 @@ export function LeaderboardView() {
     mode === "authenticated" && Boolean(user) && isSupabaseConfigured;
 
   const clockNow = effectiveNow || state.season.startTimestamp;
+  const currentSeason = useMemo(() => getCurrentSeason(clockNow), [clockNow]);
   const currentPeriodId = useMemo(() => {
-    if (tab === "weekly_season") return getUtcWeekSeasonId(clockNow);
-    if (tab === "monthly_general") return getUtcMonthPeriodId(clockNow);
+    if (tab === "weekly_season") return currentSeason.seasonId;
+    if (tab === "monthly_general") return currentSeason.periodKey;
     return getUtcYearPeriodId(clockNow);
-  }, [tab, clockNow]);
+  }, [tab, clockNow, currentSeason]);
 
   // Best-effort automatic settlement of completed past week/month periods
   useEffect(() => {
@@ -171,20 +169,21 @@ export function LeaderboardView() {
 
   const userLocalScore = useMemo(() => {
     if (tab === "weekly_season") {
-      const weekId = getUtcWeekSeasonId(clockNow);
-      return state.seasonPeriodId === weekId
+      return state.seasonPeriodId === currentSeason.seasonId
         ? Math.max(state.seasonLeaderboardExp ?? 0, state.season.totalExp)
         : state.season.totalExp;
     }
     if (tab === "monthly_general") {
-      const monthId = getUtcMonthPeriodId(clockNow);
-      return state.monthlyPeriodId === monthId ? state.monthlyGeneralExp ?? 0 : 0;
+      return state.monthlyPeriodId === currentSeason.periodKey
+        ? state.monthlyGeneralExp ?? 0
+        : 0;
     }
     const yearId = getUtcYearPeriodId(clockNow);
     return state.yearlyPeriodId === yearId ? state.yearlyGeneralExp ?? 0 : 0;
   }, [
     tab,
     clockNow,
+    currentSeason,
     state.seasonPeriodId,
     state.seasonLeaderboardExp,
     state.season.totalExp,
@@ -349,10 +348,8 @@ export function LeaderboardView() {
   }, [tab, userStanding.rank, userStanding.score]);
 
   const resetCountdown =
-    tab === "weekly_season"
-      ? getUtcWeekCountdown(clockNow)
-      : tab === "monthly_general"
-      ? getUtcMonthCountdown(clockNow)
+    tab === "weekly_season" || tab === "monthly_general"
+      ? currentSeason
       : null;
 
   const dailyCapValue =

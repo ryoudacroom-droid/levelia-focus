@@ -6,7 +6,26 @@ import {
   ITEMS_CATALOG,
   STARTER_ITEM_IDS,
 } from "./items-catalog";
+import {
+  getCurrentSeason,
+  getCurrentWeek,
+  getCurrentYearPeriodId,
+  getPreviousSeasonId,
+  getPreviousWeekId,
+  isMonthlySeasonId,
+  type PeriodScheduleInfo,
+} from "./season";
 import { SUBSCRIPTION_TIER_RANK } from "./topup-catalog";
+
+export {
+  getCurrentSeason,
+  getCurrentWeek,
+  getCurrentYearPeriodId,
+  getPreviousSeasonId,
+  getPreviousWeekId,
+  isMonthlySeasonId,
+  type PeriodScheduleInfo,
+};
 import type {
   AccountBadges,
   CatalogItem,
@@ -52,36 +71,23 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 // ============================================================================
 
 export function getUtcWeekSeasonId(timestamp: number = Date.now()): string {
-  const date = new Date(timestamp);
-  const utcDate = new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
-  );
-  const dayNum = utcDate.getUTCDay() || 7;
-  utcDate.setUTCDate(utcDate.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(utcDate.getUTCFullYear(), 0, 1));
-  const weekNo = Math.ceil(
-    ((utcDate.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7
-  );
-  return `${utcDate.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+  return getCurrentWeek(timestamp).periodKey;
 }
 
 export function getUtcPreviousWeekSeasonId(timestamp: number = Date.now()): string {
-  return getUtcWeekSeasonId(timestamp - 7 * DAY_MS);
+  return getPreviousWeekId(timestamp);
 }
 
 export function getUtcMonthPeriodId(timestamp: number = Date.now()): string {
-  const d = new Date(timestamp);
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  return getCurrentSeason(timestamp).periodKey;
 }
 
 export function getUtcPreviousMonthPeriodId(timestamp: number = Date.now()): string {
-  const d = new Date(timestamp);
-  const prevEnd = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 0);
-  return getUtcMonthPeriodId(prevEnd);
+  return getPreviousSeasonId(timestamp);
 }
 
 export function getUtcYearPeriodId(timestamp: number = Date.now()): string {
-  return String(new Date(timestamp).getUTCFullYear());
+  return getCurrentYearPeriodId(timestamp);
 }
 
 export function getUtcWeekCountdown(nowMs: number): {
@@ -92,30 +98,14 @@ export function getUtcWeekCountdown(nowMs: number): {
   seconds: number;
   formatted: string;
 } {
-  const d = new Date(nowMs);
-  const utcDay = d.getUTCDay() || 7; // Mon=1..Sun=7
-  const daysUntilNextMonday = 8 - utcDay;
-  const endMs = Date.UTC(
-    d.getUTCFullYear(),
-    d.getUTCMonth(),
-    d.getUTCDate() + daysUntilNextMonday,
-    0,
-    0,
-    0
-  );
-  const remainingMs = Math.max(0, endMs - nowMs);
-  const totalSeconds = Math.floor(remainingMs / 1000);
-  const days = Math.floor(totalSeconds / 86400);
-  const hours = Math.floor((totalSeconds % 86400) / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
+  const info = getCurrentWeek(nowMs);
   return {
-    remainingMs,
-    days,
-    hours,
-    minutes,
-    seconds,
-    formatted: `${days}d ${String(hours).padStart(2, "0")}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`,
+    remainingMs: info.remainingMs,
+    days: info.days,
+    hours: info.hours,
+    minutes: info.minutes,
+    seconds: info.seconds,
+    formatted: info.formatted,
   };
 }
 
@@ -127,21 +117,14 @@ export function getUtcMonthCountdown(nowMs: number): {
   seconds: number;
   formatted: string;
 } {
-  const d = new Date(nowMs);
-  const endMs = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, 0, 0, 0);
-  const remainingMs = Math.max(0, endMs - nowMs);
-  const totalSeconds = Math.floor(remainingMs / 1000);
-  const days = Math.floor(totalSeconds / 86400);
-  const hours = Math.floor((totalSeconds % 86400) / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
+  const info = getCurrentSeason(nowMs);
   return {
-    remainingMs,
-    days,
-    hours,
-    minutes,
-    seconds,
-    formatted: `${days}d ${String(hours).padStart(2, "0")}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`,
+    remainingMs: info.remainingMs,
+    days: info.days,
+    hours: info.hours,
+    minutes: info.minutes,
+    seconds: info.seconds,
+    formatted: info.formatted,
   };
 }
 
@@ -1111,6 +1094,7 @@ export function recordStreakCompletion(
 
 export function createInitialGameState(now: number = Date.now()): GameState {
   const todayKey = formatDateKey(now);
+  const curSeason = getCurrentSeason(now);
   return {
     version: 1,
     profile: {
@@ -1128,7 +1112,7 @@ export function createInitialGameState(now: number = Date.now()): GameState {
       level: 1,
       exp: 0,
       totalExp: 0,
-      startTimestamp: now,
+      startTimestamp: curSeason.startsAt,
       starterGiftSeasonNumber: 1,
     },
     bankedMinutes: 0,
@@ -1162,11 +1146,11 @@ export function createInitialGameState(now: number = Date.now()): GameState {
     loop1MaxCrateLevelAwarded: 1,
     loop2MaxCrateLevelAwarded: 0,
     monthlyGeneralExp: 0,
-    monthlyPeriodId: getUtcMonthPeriodId(now),
+    monthlyPeriodId: curSeason.periodKey,
     yearlyGeneralExp: 0,
-    yearlyPeriodId: getUtcYearPeriodId(now),
+    yearlyPeriodId: getCurrentYearPeriodId(now),
     seasonLeaderboardExp: 0,
-    seasonPeriodId: getUtcWeekSeasonId(now),
+    seasonPeriodId: curSeason.seasonId,
     inventory: {
       [STARTER_ITEM_IDS.titleId]: {
         itemId: STARTER_ITEM_IDS.titleId,
@@ -1219,23 +1203,62 @@ export function syncSeasonAndStreaks(
   let nextLoop1Max = state.loop1MaxCrateLevelAwarded ?? state.season.level;
   let nextLoop2Max = state.loop2MaxCrateLevelAwarded ?? 0;
 
-  if (effectiveNow >= state.season.startTimestamp + SEASON_DURATION_MS) {
-    const elapsed = effectiveNow - state.season.startTimestamp;
-    const cyclesPassed = Math.floor(elapsed / SEASON_DURATION_MS);
-    nextSeason = {
-      number: state.season.number + cyclesPassed,
-      level: 1,
-      exp: 0,
-      totalExp: 0,
-      startTimestamp: state.season.startTimestamp + cyclesPassed * SEASON_DURATION_MS,
-    };
-    nextSeasonTrackExp = 0;
-    nextSeasonLoop = 1;
-    nextSeasonTrackLevel = 1;
-    nextSeasonTrackLevelExp = 0;
-    nextLoop1Max = 1;
-    nextLoop2Max = 0;
-    seasonReset = true;
+  const curSeason = getCurrentSeason(effectiveNow);
+  const curMonthId = curSeason.periodKey;
+  const curYearId = getCurrentYearPeriodId(effectiveNow);
+  let periodFieldsChanged = false;
+
+  // Unified monthly UTC Season rollover (Season + Season Leaderboard + Rank Rewards)
+  if (isMonthlySeasonId(state.seasonPeriodId)) {
+    if (state.seasonPeriodId !== curSeason.seasonId) {
+      nextSeason = {
+        number: state.season.number + 1,
+        level: 1,
+        exp: 0,
+        totalExp: 0,
+        startTimestamp: curSeason.startsAt,
+      };
+      nextSeasonTrackExp = 0;
+      nextSeasonLoop = 1;
+      nextSeasonTrackLevel = 1;
+      nextSeasonTrackLevelExp = 0;
+      nextLoop1Max = 1;
+      nextLoop2Max = 0;
+      seasonReset = true;
+    } else if (state.season.startTimestamp !== curSeason.startsAt) {
+      nextSeason = {
+        ...nextSeason,
+        startTimestamp: curSeason.startsAt,
+      };
+      periodFieldsChanged = true;
+    }
+  } else {
+    // Legacy state (ISO week "YYYY-Www" or missing seasonPeriodId):
+    // Roll over if started before the current UTC month, otherwise migrate in place.
+    if (state.season.startTimestamp < curSeason.startsAt) {
+      nextSeason = {
+        number: state.season.number + 1,
+        level: 1,
+        exp: 0,
+        totalExp: 0,
+        startTimestamp: curSeason.startsAt,
+      };
+      nextSeasonTrackExp = 0;
+      nextSeasonLoop = 1;
+      nextSeasonTrackLevel = 1;
+      nextSeasonTrackLevelExp = 0;
+      nextLoop1Max = 1;
+      nextLoop2Max = 0;
+      seasonReset = true;
+    } else {
+      if (state.season.startTimestamp !== curSeason.startsAt) {
+        nextSeason = {
+          ...nextSeason,
+          startTimestamp: curSeason.startsAt,
+        };
+      }
+      periodFieldsChanged = true;
+    }
   }
 
   const nextPomodoroCurrent = getDisplayStreak(state.streaks.pomodoro, todayKey);
@@ -1337,12 +1360,7 @@ export function syncSeasonAndStreaks(
     cratesChanged = true;
   }
 
-  // Period-scoped leaderboard counters (UTC month, year, ISO week)
-  const curMonthId = getUtcMonthPeriodId(effectiveNow);
-  const curYearId = getUtcYearPeriodId(effectiveNow);
-  const curWeekId = getUtcWeekSeasonId(effectiveNow);
-  let periodFieldsChanged = false;
-
+  // Period-scoped leaderboard counters (unified monthly UTC season + UTC year)
   let nextMonthlyPeriodId = state.monthlyPeriodId ?? curMonthId;
   let nextMonthlyGeneralExp =
     typeof state.monthlyGeneralExp === "number" && Number.isFinite(state.monthlyGeneralExp)
@@ -1371,17 +1389,20 @@ export function syncSeasonAndStreaks(
     periodFieldsChanged = true;
   }
 
-  let nextSeasonPeriodId = state.seasonPeriodId ?? curWeekId;
-  let nextSeasonLeaderboardExp =
-    typeof state.seasonLeaderboardExp === "number" && Number.isFinite(state.seasonLeaderboardExp)
+  let nextSeasonPeriodId = state.seasonPeriodId ?? curSeason.seasonId;
+  let nextSeasonLeaderboardExp = seasonReset
+    ? 0
+    : typeof state.seasonLeaderboardExp === "number" && Number.isFinite(state.seasonLeaderboardExp)
       ? Math.max(0, Math.floor(state.seasonLeaderboardExp))
       : nextSeason.totalExp;
   if (state.seasonPeriodId === undefined || state.seasonLeaderboardExp === undefined) {
     periodFieldsChanged = true;
   }
-  if (nextSeasonPeriodId !== curWeekId) {
-    nextSeasonPeriodId = curWeekId;
-    nextSeasonLeaderboardExp = 0;
+  if (nextSeasonPeriodId !== curSeason.seasonId) {
+    nextSeasonPeriodId = curSeason.seasonId;
+    if (seasonReset) {
+      nextSeasonLeaderboardExp = 0;
+    }
     periodFieldsChanged = true;
   }
 
@@ -1447,7 +1468,7 @@ export function syncSeasonAndStreaks(
 }
 
 export function getSeasonCountdown(
-  seasonStartTimestamp: number,
+  _seasonStartTimestamp: number,
   effectiveNow: number
 ): {
   remainingMs: number;
@@ -1457,17 +1478,15 @@ export function getSeasonCountdown(
   seconds: number;
   formatted: string;
 } {
-  const end = seasonStartTimestamp + SEASON_DURATION_MS;
-  const remainingMs = Math.max(0, end - effectiveNow);
-  const totalSeconds = Math.floor(remainingMs / 1000);
-  const days = Math.floor(totalSeconds / 86400);
-  const hours = Math.floor((totalSeconds % 86400) / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  const formatted = `${days}d ${String(hours).padStart(2, "0")}h ${String(
-    minutes
-  ).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`;
-  return { remainingMs, days, hours, minutes, seconds, formatted };
+  const info = getCurrentSeason(effectiveNow);
+  return {
+    remainingMs: info.remainingMs,
+    days: info.days,
+    hours: info.hours,
+    minutes: info.minutes,
+    seconds: info.seconds,
+    formatted: info.formatted,
+  };
 }
 
 export function awardGeneralExp(

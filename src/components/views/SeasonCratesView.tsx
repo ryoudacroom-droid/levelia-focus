@@ -48,7 +48,7 @@ import {
   getActiveSubscriptionTier,
   getCosmeticEvolutionProgress,
   getItemCopyCount,
-  getSeasonCountdown,
+  getCurrentSeason,
   getSeasonTrackInfo,
   getSubscriptionDaysRemaining,
   MAX_ITEM_STACK,
@@ -163,10 +163,7 @@ export function SeasonCratesView({
   const activeSubDays = getSubscriptionDaysRemaining(state, nowForSub);
   const trackInfo = getSeasonTrackInfo(state, nowForSub);
 
-  const countdown = getSeasonCountdown(
-    state.season.startTimestamp,
-    nowForSub
-  );
+  const countdown = getCurrentSeason(nowForSub);
   const seasonOverallPct = Math.min(
     100,
     ((state.season.level - 1) / (MAX_LEVEL - 1)) * 100

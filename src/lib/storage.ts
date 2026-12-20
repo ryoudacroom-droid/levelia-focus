@@ -1,9 +1,9 @@
 import { encodeCosmeticIdWithCount } from "./items-catalog";
 import {
   createInitialGameState,
+  getCurrentSeason,
   getItemCopyCount,
   getUtcMonthPeriodId,
-  getUtcWeekSeasonId,
   getUtcYearPeriodId,
 } from "./rpg-engine";
 import { supabase } from "./supabase";
@@ -498,12 +498,12 @@ export async function saveCloudSnapshot(
       : authUsername;
 
   const nowMs = Date.now();
-  const curWeekId = getUtcWeekSeasonId(nowMs);
+  const curSeason = getCurrentSeason(nowMs);
   const curMonthId = getUtcMonthPeriodId(nowMs);
   const curYearId = getUtcYearPeriodId(nowMs);
 
   const syncedSeasonLbExp =
-    gameState.seasonPeriodId === curWeekId
+    gameState.seasonPeriodId === curSeason.seasonId
       ? Math.max(0, Math.floor(gameState.seasonLeaderboardExp ?? gameState.season.totalExp))
       : gameState.season.totalExp;
   const syncedMonthlyExp =
@@ -523,7 +523,7 @@ export async function saveCloudSnapshot(
     boost_count: gameState.general.boost,
     season_level: gameState.season.level,
     season_exp: gameState.season.exp,
-    season_id: curWeekId,
+    season_id: curSeason.seasonId,
     season_leaderboard_exp: syncedSeasonLbExp,
     monthly_general_exp: syncedMonthlyExp,
     monthly_period_id: curMonthId,

@@ -1022,7 +1022,7 @@ export const I18N: Record<Language, Translations> = {
       yourRank: "Your Rank",
       ofPlayers: (count) =>
         `of ${count} ${count === 1 ? "player" : "players"}`,
-      weeklySeason: "Weekly Season",
+      weeklySeason: "Monthly Season",
       monthlyGeneral: "Monthly General",
       yearlyGeneral: "Annual General",
       allTimeGeneral: "Annual General",
@@ -1040,7 +1040,7 @@ export const I18N: Record<Language, Translations> = {
       emptySeason:
         "No players ranked for this period yet. Earn EXP to claim #1!",
       base: "Base",
-      rewardStatusWeeklyTitle: "Your Weekly Reward Status",
+      rewardStatusWeeklyTitle: "Your Season Reward Status",
       rewardStatusMonthlyTitle: "Your Monthly Reward Status",
       yourCurrentReward: "Currently Qualified",
       notQualifiedYet: "Not yet qualified — keep studying!",
@@ -1228,10 +1228,10 @@ export const I18N: Record<Language, Translations> = {
       dismissAria: "Dismiss notification",
       seasonBegunTitle: (num) => `Season ${num} Has Begun!`,
       seasonBegunDesc:
-        "Weekly Season Level reset to 1. Your crates and gear are safe.",
+        "Monthly Season Level reset to 1. Your crates and gear are safe.",
       seasonStartedTitle: (num) => `Season ${num} Started!`,
       seasonStartedDesc:
-        "7-day cycle rolled over. Weekly Season Level reset to 1.",
+        "Monthly UTC cycle rolled over. Season Level reset to 1.",
       expSummaryTitle: (source, gen, szn) =>
         `${source}: +${gen} Gen / +${szn} Season EXP`,
       dailyCapReachedTitle: "Daily EXP Cap Reached (100/100)",
@@ -1927,7 +1927,7 @@ export const I18N: Record<Language, Translations> = {
       demoSubtitle: "لقبك وإطارك ولون اسمك وشارة البوست تظهر مباشرة.",
       yourRank: "ترتيبك",
       ofPlayers: (count) => `من أصل ${count} ${count === 1 ? "لاعب" : "لاعبين"}`,
-      weeklySeason: "الموسمي الأسبوعي",
+      weeklySeason: "الموسمي الشهري",
       monthlyGeneral: "الجينرال الشهري",
       yearlyGeneral: "الجينرال السنوي",
       allTimeGeneral: "الجينرال السنوي",
@@ -1944,7 +1944,7 @@ export const I18N: Record<Language, Translations> = {
       loadingLive: "جاري تحميل الترتيب المباشر...",
       emptySeason: "لا يوجد لاعبون في هذه الفترة بعد. اكسب EXP لتتصدر!",
       base: "أساسي",
-      rewardStatusWeeklyTitle: "حالة مكافأتك الأسبوعية",
+      rewardStatusWeeklyTitle: "حالة مكافأتك الموسمية",
       rewardStatusMonthlyTitle: "حالة مكافأتك الشهرية",
       yourCurrentReward: "المكافأة المؤهل لها حالياً",
       notQualifiedYet: "غير مؤهل بعد — واصل المذاكرة!",
@@ -2128,7 +2128,7 @@ export const I18N: Record<Language, Translations> = {
       dismissAria: "إغلاق الإشعار",
       seasonBegunTitle: (num) => `بدأ الموسم ${num}!`,
       seasonBegunDesc:
-        "تم تصفير مستوى الموسم الأسبوعي إلى 1. صناديقك ومقتنياتك بأمان.",
+        "تم تصفير مستوى الموسم الشهري إلى 1. صناديقك ومقتنياتك بأمان.",
       seasonStartedTitle: (num) => `انطلق الموسم ${num}!`,
       seasonStartedDesc: "انتهت دورة الـ 7 أيام وعاد مستوى الموسم إلى 1.",
       expSummaryTitle: (source, gen, szn) =>

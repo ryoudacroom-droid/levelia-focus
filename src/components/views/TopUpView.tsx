@@ -24,7 +24,7 @@ import {
   rpcSubmitTopUpOrder,
   uploadTopUpReceipt,
 } from "@/lib/storage";
-import { getCurrentWeekSeasonId } from "@/lib/supabase";
+import { getCurrentSeasonId } from "@/lib/supabase";
 import {
   DEFAULT_STORE_PRICING,
   getPackagePrice,
@@ -183,7 +183,7 @@ export function TopUpView() {
       receiptPath: uploadRes.path,
       generalExpNow: state.general.allTimeExp,
       seasonTrackExpNow: trackExpNow,
-      seasonId: getCurrentWeekSeasonId(),
+      seasonId: getCurrentSeasonId(),
     });
     setSubmitting(false);
 

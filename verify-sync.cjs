@@ -55,7 +55,12 @@ const {
   completePomodoroSession,
   createInitialGameState,
   formatDateKey,
+  getCurrentSeason,
+  getCurrentWeek,
   getEffectiveNow,
+  getSeasonCountdown,
+  getUtcMonthCountdown,
+  syncSeasonAndStreaks,
 } = require(path.join(outDir, "lib", "rpg-engine.js"));
 
 function createInitialHub(now) {
@@ -449,6 +454,60 @@ const todayKey = formatDateKey(t0);
     assert.equal(merged.dailyHistory[todayKey].pomodoroSessions, 2, "7c pomodoroSessions must be 2");
     console.log("Scenario 7c passed: 30s back-to-back skew preserved both sessions (50m, 2 sessions)");
   }
+}
+
+// Scenario 8: Unified Monthly Season & ISO Week Schedule
+{
+  const curSeason = getCurrentSeason(t0);
+  const monthCd = getUtcMonthCountdown(t0);
+  const fresh = createInitialGameState(t0);
+  const legacyCd = getSeasonCountdown(fresh.season.startTimestamp, t0);
+  const curWeek = getCurrentWeek(t0);
+
+  assert.equal(curSeason.seasonId, "2026-12", "Expected Dec 2026 seasonId");
+  assert.equal(curSeason.startsAt, Date.UTC(2026, 11, 1, 0, 0, 0, 0), "Season must start Dec 1 UTC");
+  assert.equal(curSeason.endsAt, Date.UTC(2027, 0, 1, 0, 0, 0, 0), "Season must end Jan 1 UTC");
+  assert.equal(fresh.season.startTimestamp, curSeason.startsAt, "New state must anchor to month start");
+  assert.equal(fresh.seasonPeriodId, curSeason.seasonId, "New state seasonPeriodId must match monthly seasonId");
+  assert.equal(fresh.monthlyPeriodId, curSeason.periodKey, "New state monthlyPeriodId must match monthly periodKey");
+  assert.equal(legacyCd.remainingMs, curSeason.remainingMs, "getSeasonCountdown must match getCurrentSeason");
+  assert.equal(monthCd.remainingMs, curSeason.remainingMs, "getUtcMonthCountdown must match getCurrentSeason");
+
+  // ISO week starts Monday Dec 14, 2026 00:00:00 UTC -> Monday Dec 21, 2026 00:00:00 UTC
+  assert.equal(curWeek.periodKey, "2026-W51");
+  assert.equal(curWeek.startsAt, Date.UTC(2026, 11, 14, 0, 0, 0, 0), "ISO week must start Monday UTC");
+  assert.equal(curWeek.endsAt, Date.UTC(2026, 11, 21, 0, 0, 0, 0), "ISO week must end next Monday UTC");
+
+  // Legacy ISO-week state started inside Dec 2026 migrates in-place without losing season progress
+  const legacyWeekState = {
+    ...fresh,
+    season: { ...fresh.season, totalExp: 40, level: 5, startTimestamp: Date.UTC(2026, 11, 14, 8, 0, 0) },
+    seasonPeriodId: "2026-W51",
+    seasonLeaderboardExp: 40,
+  };
+  const migrated = syncSeasonAndStreaks(legacyWeekState, t0);
+  assert.equal(migrated.seasonReset, false, "In-month ISO-week migration must not wipe progress");
+  assert.equal(migrated.state.seasonPeriodId, "2026-12");
+  assert.equal(migrated.state.season.totalExp, 40);
+  assert.equal(migrated.state.season.startTimestamp, curSeason.startsAt);
+
+  // Prior-month state rolls over cleanly
+  const prevMonthState = {
+    ...fresh,
+    season: { ...fresh.season, totalExp: 80, level: 9, startTimestamp: Date.UTC(2026, 10, 1, 0, 0, 0) },
+    seasonPeriodId: "2026-11",
+    seasonLeaderboardExp: 80,
+  };
+  const rolled = syncSeasonAndStreaks(prevMonthState, t0);
+  assert.equal(rolled.seasonReset, true, "Prior-month state must roll over");
+  assert.equal(rolled.state.seasonPeriodId, "2026-12");
+  assert.equal(rolled.state.season.totalExp, 0);
+  assert.equal(rolled.state.seasonLeaderboardExp, 0);
+  assert.equal(rolled.state.season.startTimestamp, curSeason.startsAt);
+
+  console.log(
+    `Scenario 8 passed: unified monthly season ${curSeason.seasonId} (${curSeason.formatted}), ISO week ${curWeek.periodKey} (${curWeek.formatted}), migration & rollover verified`
+  );
 }
 
 console.log("ALL SYNC SIMULATIONS PASSED");

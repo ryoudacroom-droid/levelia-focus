@@ -30,7 +30,7 @@ import {
   EXP_PER_LEVEL,
   getActiveSubscriptionTier,
   getItemCopyCount,
-  getSeasonCountdown,
+  getCurrentSeason,
   getSubscriptionDaysRemaining,
   getTodoStarStatus,
   MAX_LEVEL,
@@ -110,10 +110,7 @@ export function CharacterCard() {
   const activeSubTier = getActiveSubscriptionTier(state, nowForSub);
   const activeSubDays = getSubscriptionDaysRemaining(state, nowForSub);
 
-  const countdown = getSeasonCountdown(
-    state.season.startTimestamp,
-    nowForSub
-  );
+  const countdown = getCurrentSeason(nowForSub);
 
   const generalPct = Math.min(100, (state.general.exp / EXP_PER_LEVEL) * 100);
   const seasonPct = Math.min(100, (state.season.exp / EXP_PER_LEVEL) * 100);

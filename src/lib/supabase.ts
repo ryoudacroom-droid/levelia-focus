@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import { getCurrentSeason, getCurrentWeek } from "./season";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? "";
@@ -54,19 +55,17 @@ export function extractUsernameFromUser(user: User | null): string {
 }
 
 /**
- * Deterministic ISO week identifier (e.g. "2026-W51") so all signed-in
- * players compete in the same Weekly Season leaderboard cycle.
+ * Canonical monthly UTC Season ID (e.g. "2026-12") shared by Season,
+ * Leaderboard, and Season/Rank Rewards.
+ */
+export function getCurrentSeasonId(timestamp: number = Date.now()): string {
+  return getCurrentSeason(timestamp).seasonId;
+}
+
+/**
+ * Standard ISO week identifier (e.g. "2026-W51", Monday 00:00:00 UTC start),
+ * reserved strictly for explicitly weekly metrics.
  */
 export function getCurrentWeekSeasonId(timestamp: number = Date.now()): string {
-  const date = new Date(timestamp);
-  const utcDate = new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
-  );
-  const dayNum = utcDate.getUTCDay() || 7;
-  utcDate.setUTCDate(utcDate.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(utcDate.getUTCFullYear(), 0, 1));
-  const weekNo = Math.ceil(
-    ((utcDate.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7
-  );
-  return `${utcDate.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+  return getCurrentWeek(timestamp).periodKey;
 }

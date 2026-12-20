@@ -39,7 +39,7 @@ import {
   type AwardedSeasonRow,
   type CloudProfileRow,
 } from "@/lib/storage";
-import { getUtcMonthPeriodId, getUtcWeekSeasonId } from "@/lib/rpg-engine";
+import { getCurrentSeason, getUtcMonthPeriodId } from "@/lib/rpg-engine";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
@@ -69,7 +69,7 @@ export function OwnerPanelView() {
   >("roster");
   const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
 
-  const currentSeasonId = useMemo(() => getUtcWeekSeasonId(), []);
+  const currentSeasonId = useMemo(() => getCurrentSeason().seasonId, []);
   const currentMonthId = useMemo(() => getUtcMonthPeriodId(), []);
   const currentSeasonAlreadyAwarded = awardedSeasons.some(
     (s) => s.season_id === currentSeasonId
