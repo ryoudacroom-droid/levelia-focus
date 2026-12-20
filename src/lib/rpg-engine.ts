@@ -986,6 +986,33 @@ export function getTodoStarStatus(
   };
 }
 
+/**
+ * Returns the monotonic displayed Daily To-Do star count (0–5★), preserving
+ * already-earned whole stars (`studyStars`), persisted raw stars (`todoRawStars`),
+ * and legacy `tasksStreakDone` days so the star meter never regresses to 0/5★.
+ */
+export function getDisplayedTodoStars(
+  todayTasks: DailyTask[],
+  todayLog: DailyLog,
+  bankedHalfStar: 0 | 0.5 = 0
+): number {
+  const starStatus = getTodoStarStatus(todayTasks, bankedHalfStar);
+  const safeBanked: 0 | 0.5 = bankedHalfStar === 0.5 ? 0.5 : 0;
+  const bestRaw = Math.max(starStatus.rawStars, todayLog.todoRawStars ?? 0);
+  const bestCombined = Math.min(
+    5,
+    Math.round((safeBanked + bestRaw) * 2) / 2
+  );
+  return Math.min(
+    5,
+    Math.max(
+      bestCombined,
+      todayLog.studyStars ?? 0,
+      todayLog.tasksStreakDone ? 1 : 0
+    )
+  );
+}
+
 export function getTaskCompletionStatus(
   completedSessions: number,
   estimatedSessions: number
@@ -1876,7 +1903,7 @@ export function syncTodoStarsForToday(
       ...state.dailyHistory,
       [todayKey]: {
         ...todayLog,
-        todoRawStars: status.rawStars,
+        todoRawStars: Math.max(todayLog.todoRawStars ?? 0, status.rawStars),
       },
     },
   };

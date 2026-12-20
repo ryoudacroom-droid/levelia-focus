@@ -32,6 +32,7 @@ import {
   getItemCopyCount,
   getCurrentSeason,
   getSubscriptionDaysRemaining,
+  getDisplayedTodoStars,
   getTodoStarStatus,
   MAX_LEVEL,
   STUDY_STAR_EXP,
@@ -81,6 +82,12 @@ export function CharacterCard() {
 
   const bankedHalfStar: 0 | 0.5 = state.bankedHalfStar === 0.5 ? 0.5 : 0;
   const starStatus = getTodoStarStatus(todayTasks, bankedHalfStar);
+  const displayedStars = getDisplayedTodoStars(
+    todayTasks,
+    todayLog,
+    bankedHalfStar
+  );
+  const hasPendingHalfStar = Math.round(displayedStars * 2) % 2 === 1;
   const rewardedStarExp = STUDY_STAR_EXP[todayLog.studyStars] ?? 0;
 
   const titleItem = resolveCatalogItem(
@@ -492,23 +499,22 @@ export function CharacterCard() {
           <div
             className="flex items-center gap-1"
             dir="ltr"
-            aria-label={t.character.starMeterAria(starStatus.combinedStars)}
+            aria-label={t.character.starMeterAria(displayedStars)}
           >
             {[1, 2, 3, 4, 5].map((idx) => {
               const fill: "full" | "half" | "empty" =
-                starStatus.combinedStars >= idx
+                displayedStars >= idx
                   ? "full"
-                  : starStatus.combinedStars >= idx - 0.5
+                  : displayedStars >= idx - 0.5
                   ? "half"
                   : "empty";
               return <StarSlotIcon key={idx} fill={fill} />;
             })}
           </div>
           <span dir="ltr" className="font-mono text-sm font-bold text-amber-200">
-            {starStatus.combinedStars} / 5★
+            {displayedStars} / 5★
           </span>
-          {(bankedHalfStar === 0.5 ||
-            starStatus.pendingCarryoverHalfStar === 0.5) && (
+          {(bankedHalfStar === 0.5 || hasPendingHalfStar) && (
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
               {t.character.halfStarBanked}
             </span>

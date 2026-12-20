@@ -52,17 +52,20 @@ const {
   stampHubChange,
 } = require(path.join(outDir, "lib", "sync-merge.js"));
 const {
+  checkAndLockDailyTasksStreak,
   completePomodoroSession,
   createInitialGameState,
   formatDateKey,
   getCurrentMonth,
   getCurrentSeason,
   getCurrentWeek,
+  getDisplayedTodoStars,
   getEffectiveNow,
   getSeasonCountdown,
   getUtcMonthCountdown,
   getUtcWeekCountdown,
   syncSeasonAndStreaks,
+  syncTodoStarsForToday,
 } = require(path.join(outDir, "lib", "rpg-engine.js"));
 
 function createInitialHub(now) {
@@ -517,6 +520,78 @@ const todayKey = formatDateKey(t0);
   console.log(
     `Scenario 8 passed: unified ISO weekly season ${curSeason.seasonId} (${curSeason.formatted}), monthly general ${curMonth.periodKey} (${curMonth.formatted}), migration & rollover verified`
   );
+}
+
+// Scenario 9: Daily To-Do stars & Tasks Streak monotonicity (never drops back to 0/5★)
+{
+  let g = createInitialGameState(t0);
+
+  // 1. Complete 1 #IfFree task -> Tasks Streak = 1, studyStars = 1, todoRawStars = 1, displayed = 1
+  g = {
+    ...g,
+    tasksByDate: {
+      [todayKey]: [
+        { id: "iffree-1", title: "Quick tidy", completed: true, createdAt: t0, priority: "eliminate" },
+      ],
+    },
+  };
+  g = checkAndLockDailyTasksStreak(g, t0).state;
+  g = syncTodoStarsForToday(g, t0).state;
+
+  assert.equal(g.streaks.tasks.current, 1);
+  assert.equal(g.dailyHistory[todayKey].tasksStreakDone, true);
+  assert.equal(g.dailyHistory[todayKey].studyStars, 1);
+  assert.equal(g.dailyHistory[todayKey].todoRawStars, 1);
+  assert.equal(
+    getDisplayedTodoStars(g.tasksByDate[todayKey], g.dailyHistory[todayKey], g.bankedHalfStar ?? 0),
+    1
+  );
+
+  // 2. Add 1 incomplete core (#DoNow) task (1★ cap) -> must NOT drop todoRawStars or displayed stars to 0
+  g = {
+    ...g,
+    tasksByDate: {
+      [todayKey]: [
+        ...g.tasksByDate[todayKey],
+        { id: "core-1", title: "Core task 1", completed: false, createdAt: t0 + 1000, priority: "do" },
+      ],
+    },
+  };
+  g = syncTodoStarsForToday(g, t0 + 1000).state;
+
+  assert.equal(g.dailyHistory[todayKey].studyStars, 1);
+  assert.equal(g.dailyHistory[todayKey].todoRawStars, 1, "todoRawStars must remain monotonic");
+  assert.equal(
+    getDisplayedTodoStars(g.tasksByDate[todayKey], g.dailyHistory[todayKey], g.bankedHalfStar ?? 0),
+    1,
+    "Displayed star meter must stay 1/5★, never regress to 0/5★"
+  );
+
+  // 3. Unlock 3 core tasks and complete all 3 -> reaches 5/5★
+  g = {
+    ...g,
+    tasksByDate: {
+      [todayKey]: [
+        ...g.tasksByDate[todayKey].map((t) => ({ ...t, completed: true })),
+        { id: "core-2", title: "Core task 2", completed: true, createdAt: t0 + 2000, priority: "schedule" },
+        { id: "core-3", title: "Core task 3", completed: true, createdAt: t0 + 3000, priority: "delegate" },
+      ],
+    },
+  };
+  g = syncTodoStarsForToday(g, t0 + 3000).state;
+
+  assert.equal(g.dailyHistory[todayKey].studyStars, 5);
+  assert.equal(g.dailyHistory[todayKey].todoRawStars, 5);
+  assert.equal(
+    getDisplayedTodoStars(g.tasksByDate[todayKey], g.dailyHistory[todayKey], g.bankedHalfStar ?? 0),
+    5
+  );
+
+  // 4. Legacy day with tasksStreakDone=true and studyStars=0/todoRawStars=0 still shows 1/5★
+  const legacyLog = { ...g.dailyHistory[todayKey], studyStars: 0, todoRawStars: 0, tasksStreakDone: true };
+  assert.equal(getDisplayedTodoStars([], legacyLog, 0), 1);
+
+  console.log("Scenario 9 passed: daily tasks star meter stayed 1/5★ under cap and reached 5/5★ with 3 core tasks");
 }
 
 console.log("ALL SYNC SIMULATIONS PASSED");
