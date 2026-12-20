@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Check,
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
   Shield,
   Sparkles,
   Star,
+  UserRound,
   X,
   Zap,
 } from "lucide-react";
@@ -356,24 +358,40 @@ export const CharacterCard = memo(function CharacterCard({
           />
         )}
 
-        {/* Click-outside backdrop when drawer is open (only behind sheet/stage) */}
-        {isDrawerOpen && (
-          <div
-            className="fixed inset-0 z-40 bg-[#0E0F12]/90"
-            onClick={closeDrawer}
-            aria-hidden="true"
-          />
-        )}
+        {/* Click-outside backdrop when drawer is open (portaled to body so transforms cannot trap it) */}
+        {isDrawerOpen &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div
+              className="fixed inset-0 z-[85] bg-[#0E0F12]/90"
+              onClick={closeDrawer}
+              aria-hidden="true"
+            />,
+            document.body
+          )}
 
         <div
           onPointerDown={handleStagePointerDown}
           onPointerUp={handleStagePointerUp}
           className={
             isDrawerOpen
-              ? "fixed inset-x-0 top-0 z-50 mx-auto flex h-[44dvh] w-full max-w-2xl flex-col bg-[#0E0F12]"
-              : "relative mx-auto h-72 w-full max-w-md cursor-pointer overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D] [contain:layout_style_paint] sm:h-80"
+              ? "fixed inset-x-0 top-0 z-[90] mx-auto flex h-[44dvh] w-full max-w-2xl flex-col bg-[#111318]"
+              : "relative mx-auto h-72 w-full max-w-md cursor-pointer overflow-hidden rounded-2xl border border-[#262A33] bg-[#111318] [contain:layout_style_paint] sm:h-80"
           }
+          style={{
+            backgroundImage:
+              "radial-gradient(ellipse 68% 48% at 50% 8%, rgba(229,169,60,0.09), transparent 68%), radial-gradient(ellipse 90% 85% at 50% 50%, transparent 55%, rgba(6,7,10,0.55) 100%)",
+          }}
         >
+          {/* Subtle static grounding shadow under pedestal */}
+          <div
+            className="pointer-events-none absolute bottom-5 left-1/2 h-10 w-48 -translate-x-1/2 rounded-full"
+            style={{
+              background:
+                "radial-gradient(ellipse at center, rgba(6,7,10,0.68) 0%, transparent 72%)",
+            }}
+            aria-hidden="true"
+          />
           {/* Drawer-mode top overlay bar */}
           {isDrawerOpen && (
             <div className="flex shrink-0 items-center justify-between px-4 pb-1 pt-[max(0.75rem,env(safe-area-inset-top))]">
@@ -443,7 +461,7 @@ export const CharacterCard = memo(function CharacterCard({
                 )}
               </button>
 
-              {/* Bottom name + tap hint */}
+              {/* Bottom name + clear Avatars button */}
               <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between gap-2">
                 <div className="min-w-0 rounded-xl border border-[#262A33] bg-[#0E0F12]/90 px-2.5 py-1">
                   <p className="truncate text-xs font-bold text-[#F4F5F7]">
@@ -453,9 +471,10 @@ export const CharacterCard = memo(function CharacterCard({
                 <button
                   type="button"
                   onClick={openDrawer}
-                  className="pointer-events-auto shrink-0 rounded-full border border-[#262A33] bg-[#0E0F12]/90 px-2.5 py-1 text-[10px] font-semibold text-[#E5A93C] transition-colors hover:border-[#E5A93C]"
+                  className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#262A33] bg-[#16181D] px-3 py-1.5 text-[11px] font-bold text-[#E5A93C] transition-colors hover:border-[#E5A93C] hover:bg-[#1D2028]"
                 >
-                  {isAr ? "اضغط للتغيير" : "Tap to change"}
+                  <UserRound className="h-3.5 w-3.5" />
+                  <span>{isAr ? "الشخصيات" : "Avatars"}</span>
                 </button>
               </div>
             </>

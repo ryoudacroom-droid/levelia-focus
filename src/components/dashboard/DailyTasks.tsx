@@ -1,18 +1,21 @@
 "use client";
 
-import { memo, useMemo, useState, type FormEvent } from "react";
+import { memo, useEffect, useMemo, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import {
   Archive,
   Check,
   CheckCircle2,
   ClipboardList,
   History,
+  Info,
   LayoutGrid,
   List,
   Lock,
   Minus,
   Play,
   Plus,
+  SlidersHorizontal,
   Sparkles,
   Star,
   Trash2,
@@ -261,7 +264,7 @@ function TaskItemRow({
               >
                 {badge.label}
               </span>
-              <span className="font-mono text-[10px] text-slate-400">
+              <span className="font-mono text-[10px] text-[#9CA3AF]">
                 {t.tasks.doneIn(done, est)}
               </span>
             </>
@@ -346,6 +349,22 @@ export const DailyTasks = memo(function DailyTasks({
   );
   const [quickAddInput, setQuickAddInput] = useState("");
   const [quickAddSessions, setQuickAddSessions] = useState(1);
+  const [showAddOptions, setShowAddOptions] = useState(false);
+  const [showInfoModal, setShowInfoModal] = useState(false);
+
+  useEffect(() => {
+    if (!showInfoModal) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowInfoModal(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showInfoModal]);
 
   const todoView = controlledView ?? internalView;
   const setTodoView = (next: TodoViewMode) => {
@@ -441,78 +460,16 @@ export const DailyTasks = memo(function DailyTasks({
   };
 
   return (
-    <section className="rpg-panel flex h-full flex-col rounded-2xl p-5 sm:p-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
-              todayLog.tasksStreakDone
-                ? "border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]"
-                : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
-            }`}
-          >
-            <ClipboardList className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-[#F4F5F7] sm:text-lg">
-              {t.tasks.title}
-            </h2>
-            <p className="text-xs text-[#9CA3AF]">{t.tasks.subtitle}</p>
-          </div>
-        </div>
-
+    <section className="flex h-full flex-col rounded-2xl border border-[#262A33] bg-[#16181D] p-4 sm:p-5">
+      {/* Compact Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2">
-          {/* View Switcher */}
-          <div
-            role="group"
-            aria-label={t.tasks.title}
-            className="inline-flex items-center rounded-xl border border-[#262A33] bg-[#0E0F12] p-0.5"
-          >
-            <button
-              type="button"
-              onClick={() => setTodoView("list")}
-              aria-pressed={!showArchive && todoView === "list"}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                !showArchive && todoView === "list"
-                  ? "bg-[#E5A93C] text-[#0E0F12]"
-                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
-              }`}
-            >
-              <List className="h-3.5 w-3.5" />
-              {t.tasks.listView}
-            </button>
-            <button
-              type="button"
-              onClick={() => setTodoView("matrix")}
-              aria-pressed={!showArchive && todoView === "matrix"}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                !showArchive && todoView === "matrix"
-                  ? "bg-[#E5A93C] text-[#0E0F12]"
-                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
-              }`}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              {t.tasks.matrixView}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowArchive(true)}
-              aria-pressed={showArchive}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                showArchive
-                  ? "bg-[#E5A93C] text-[#0E0F12]"
-                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
-              }`}
-            >
-              <Archive className="h-3.5 w-3.5" />
-              {t.tasks.archiveView}
-            </button>
-          </div>
-
+          <h2 className="text-sm font-extrabold text-[#F4F5F7] sm:text-base">
+            {isAr ? "المهام اليومية" : "Daily Tasks"}
+          </h2>
           <span
             dir="ltr"
-            className={`shrink-0 rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold ${
+            className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ${
               todayLog.tasksStreakDone
                 ? "border border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]"
                 : "border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
@@ -520,69 +477,85 @@ export const DailyTasks = memo(function DailyTasks({
           >
             {completedCount}/{totalCount}
           </span>
+          <button
+            type="button"
+            onClick={() => setShowInfoModal(true)}
+            title={isAr ? "قواعد المهام والنجوم" : "Task & Star rules"}
+            aria-label={isAr ? "معلومات المهام اليومية" : "Daily Tasks info"}
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+          >
+            <Info className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* View Switcher: List | Matrix | Archive */}
+        <div
+          role="group"
+          aria-label={t.tasks.title}
+          className="inline-flex items-center rounded-xl border border-[#262A33] bg-[#0E0F12] p-0.5"
+        >
+          <button
+            type="button"
+            onClick={() => setTodoView("list")}
+            aria-pressed={!showArchive && todoView === "list"}
+            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+              !showArchive && todoView === "list"
+                ? "bg-[#E5A93C] text-[#0E0F12]"
+                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+            }`}
+          >
+            <List className="h-3 w-3" />
+            <span>{t.tasks.listView}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTodoView("matrix")}
+            aria-pressed={!showArchive && todoView === "matrix"}
+            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+              !showArchive && todoView === "matrix"
+                ? "bg-[#E5A93C] text-[#0E0F12]"
+                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+            }`}
+          >
+            <LayoutGrid className="h-3 w-3" />
+            <span>{t.tasks.matrixView}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowArchive(true)}
+            aria-pressed={showArchive}
+            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+              showArchive
+                ? "bg-[#E5A93C] text-[#0E0F12]"
+                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+            }`}
+          >
+            <Archive className="h-3 w-3" />
+            <span>{t.tasks.archiveView}</span>
+          </button>
         </div>
       </div>
 
-      {/* Progress & Streak Status */}
-      <div className="mt-4">
-        <div className="h-1.5 overflow-hidden rounded-full bg-[#262A33]">
-          <div
-            className={`h-full rounded-full transition-all duration-300 ${
-              todayLog.tasksStreakDone ? "bg-[#4ADE80]" : "bg-[#E5A93C]"
-            }`}
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-        <div className="mt-2 flex items-center justify-between text-[11px]">
-          {todayLog.tasksStreakDone ? (
-            <span className="inline-flex items-center gap-1 font-semibold text-[#4ADE80]">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              {t.tasks.streakLocked}
-            </span>
-          ) : totalCount === 0 ? (
-            <span className="text-[#6B7280]">
-              {renderTextWithLtrHashtags(t.tasks.emptyHint)}
-            </span>
-          ) : (
-            <span className="text-[#9CA3AF]">
-              {t.tasks.leftForStreak(totalCount - completedCount)}
-            </span>
-          )}
-          <span dir="ltr" className="font-mono text-[#6B7280]">
-            {progressPct}%
-          </span>
-        </div>
-
-        {isIfFreeOnlyDay ? (
-          <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-[#262A33] bg-[#0E0F12] px-2.5 py-1.5 text-[11px] text-[#9CA3AF]">
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
-            <span>{renderTextWithLtrHashtags(t.tasks.ifFreeOnlyHint)}</span>
-          </div>
-        ) : (
-          coreCount > 0 &&
-          coreCount < 3 && (
-            <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-[#E5A93C]/35 bg-[#E5A93C]/10 px-2.5 py-1.5 text-[11px] text-[#E5A93C]">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#E5A93C]" />
-              <span>
-                {renderTextWithLtrHashtags(
-                  t.tasks.addMoreCoreHint(maxPossibleStars)
-                )}
-              </span>
-            </div>
-          )
-        )}
+      {/* Compact Thin Progress Bar */}
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#262A33]">
+        <div
+          className={`h-full rounded-full transition-all duration-300 ${
+            todayLog.tasksStreakDone ? "bg-[#4ADE80]" : "bg-[#E5A93C]"
+          }`}
+          style={{ width: `${progressPct}%` }}
+        />
       </div>
 
       {/* Read-Only Archive View OR Today's Tasks */}
       {showArchive ? (
         <div className="mt-4 flex-1 space-y-3 overflow-y-auto pe-1">
           {archivedDays.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-700/80 bg-slate-950/35 px-4 py-10 text-center">
-              <Archive className="h-8 w-8 text-slate-600" />
-              <p className="mt-2 text-sm font-medium text-slate-400">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] px-4 py-10 text-center">
+              <Archive className="h-8 w-8 text-[#6B7280]" />
+              <p className="mt-2 text-sm font-medium text-[#9CA3AF]">
                 {t.tasks.archiveEmptyTitle}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-[#6B7280]">
                 {t.tasks.archiveEmptyBody}
               </p>
             </div>
@@ -590,14 +563,14 @@ export const DailyTasks = memo(function DailyTasks({
             archivedDays.map((day) => (
               <div
                 key={day.dateKey}
-                className="rounded-xl border border-slate-800/90 bg-slate-950/45 p-3.5"
+                className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-200">
+                    <span className="text-xs font-bold text-[#F4F5F7]">
                       {formatArchiveDate(day.dateKey)}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-full border border-slate-700/80 bg-slate-900/90 px-2 py-0.5 text-[10px] font-medium text-slate-400">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#262A33] bg-[#16181D] px-2 py-0.5 text-[10px] font-medium text-[#9CA3AF]">
                       <Lock className="h-2.5 w-2.5" />
                       {t.tasks.archiveReadOnly}
                     </span>
@@ -625,7 +598,7 @@ export const DailyTasks = memo(function DailyTasks({
                     return (
                       <li
                         key={task.id}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-800/60 bg-slate-900/50 px-2.5 py-2 text-xs"
+                        className="flex items-center justify-between gap-2 rounded-lg border border-[#262A33] bg-[#16181D] px-2.5 py-2 text-xs"
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           {task.completed ? (
@@ -636,8 +609,8 @@ export const DailyTasks = memo(function DailyTasks({
                           <span
                             className={`truncate ${
                               task.completed
-                                ? "text-slate-500 line-through"
-                                : "text-slate-200"
+                                ? "text-[#6B7280] line-through"
+                                : "text-[#F4F5F7]"
                             }`}
                           >
                             {task.title}
@@ -687,107 +660,126 @@ export const DailyTasks = memo(function DailyTasks({
               </div>
             )}
 
-          {/* Add Task Form (Title + Estimated Sessions + Eisenhower Priority) */}
-      <form onSubmit={handleSubmit} className="mt-4 space-y-2">
+          {/* Add Task Form (Clean default input + progressive disclosure options) */}
+      <form onSubmit={handleSubmit} className="mt-3.5 space-y-2">
         <div className="flex gap-2">
           <input
             type="text"
             value={input}
             maxLength={120}
+            onFocus={() => setShowAddOptions(true)}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={t.tasks.addPlaceholder}
+            placeholder={isAr ? "أضف مهمة يومية..." : "Add a daily task..."}
             className="min-w-0 flex-1 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 py-2.5 text-sm text-[#F4F5F7] placeholder:text-[#6B7280] outline-none transition-colors focus:border-[#E5A93C]"
           />
+          <button
+            type="button"
+            onClick={() => setShowAddOptions((v) => !v)}
+            aria-expanded={showAddOptions}
+            aria-label={isAr ? "خيارات المهمة" : "Task options"}
+            title={isAr ? "الأولوية والجلسات" : "Priority & sessions"}
+            className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border transition-colors ${
+              showAddOptions
+                ? "border-[#E5A93C] bg-[#1D2028] text-[#E5A93C]"
+                : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+          </button>
           <button
             type="submit"
             disabled={!input.trim()}
             aria-label={t.tasks.add}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] px-3.5 py-2.5 text-sm font-bold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl bg-[#E5A93C] text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">{t.tasks.add}</span>
+            <Plus className="h-4 w-4 stroke-[2.5]" />
           </button>
         </div>
 
-        {/* Quadrant Selector Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {PRIORITY_ORDER.map((key) => {
-            const style = PRIORITY_STYLES[key];
-            const copy = t.tasks.quadrants[key];
-            const active = selectedPriority === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setSelectedPriority(key)}
-                aria-pressed={active}
-                title={
-                  key === "eliminate"
-                    ? `${style.quadrant}: ${copy.subtitle} — ${t.tasks.ifFreeRuleShort}`
-                    : `${style.quadrant}: ${copy.subtitle}`
-                }
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold transition ${
-                  active ? style.pillActive : style.pillIdle
-                }`}
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
-                <span dir="ltr" className="inline-block">
-                  {copy.hashtag}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {(showAddOptions || input.trim().length > 0) && (
+          <div className="space-y-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-2.5">
+            {/* Quadrant Selector Pills */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {PRIORITY_ORDER.map((key) => {
+                const style = PRIORITY_STYLES[key];
+                const copy = t.tasks.quadrants[key];
+                const active = selectedPriority === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setSelectedPriority(key)}
+                    aria-pressed={active}
+                    title={
+                      key === "eliminate"
+                        ? `${style.quadrant}: ${copy.subtitle} — ${t.tasks.ifFreeRuleShort}`
+                        : `${style.quadrant}: ${copy.subtitle}`
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold transition-colors ${
+                      active ? style.pillActive : style.pillIdle
+                    }`}
+                  >
+                    <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+                    <span dir="ltr" className="inline-block">
+                      {copy.hashtag}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-1.5">
-          <span className="text-[11px] font-medium text-[#9CA3AF]">
-            {t.tasks.estimatedLabel}
-          </span>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] text-[#E5A93C]">
-              {t.tasks.sessionsValue(estimatedSessions, estimatedSessions * 25)}
-            </span>
-            <div className="inline-flex items-center rounded-lg border border-[#262A33] bg-[#16181D] p-0.5">
-              <button
-                type="button"
-                disabled={estimatedSessions <= 1}
-                onClick={() =>
-                  setEstimatedSessions((n) => Math.max(1, n - 1))
-                }
-                aria-label="-"
-                className="rounded p-1 text-[#9CA3AF] hover:bg-[#1D2028] disabled:opacity-35"
-              >
-                <Minus className="h-3 w-3" />
-              </button>
-              <span className="min-w-6 text-center font-mono text-xs font-bold text-[#F4F5F7]">
-                {estimatedSessions}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span className="text-[11px] font-medium text-[#9CA3AF]">
+                {t.tasks.estimatedLabel}
               </span>
-              <button
-                type="button"
-                disabled={estimatedSessions >= 20}
-                onClick={() =>
-                  setEstimatedSessions((n) => Math.min(20, n + 1))
-                }
-                aria-label="+"
-                className="rounded p-1 text-[#9CA3AF] hover:bg-[#1D2028] disabled:opacity-35"
-              >
-                <Plus className="h-3 w-3" />
-              </button>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] text-[#E5A93C]">
+                  {t.tasks.sessionsValue(estimatedSessions, estimatedSessions * 25)}
+                </span>
+                <div className="inline-flex items-center rounded-lg border border-[#262A33] bg-[#16181D] p-0.5">
+                  <button
+                    type="button"
+                    disabled={estimatedSessions <= 1}
+                    onClick={() =>
+                      setEstimatedSessions((n) => Math.max(1, n - 1))
+                    }
+                    aria-label="-"
+                    className="rounded p-1 text-[#9CA3AF] hover:bg-[#1D2028] disabled:opacity-35"
+                  >
+                    <Minus className="h-3 w-3" />
+                  </button>
+                  <span className="min-w-6 text-center font-mono text-xs font-bold text-[#F4F5F7]">
+                    {estimatedSessions}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={estimatedSessions >= 20}
+                    onClick={() =>
+                      setEstimatedSessions((n) => Math.min(20, n + 1))
+                    }
+                    aria-label="+"
+                    className="rounded p-1 text-[#9CA3AF] hover:bg-[#1D2028] disabled:opacity-35"
+                  >
+                    <Plus className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </form>
 
       {/* Content Area: List View or Eisenhower Matrix View */}
       {todoView === "list" ? (
-        <div className="mt-4 flex-1 space-y-2 overflow-y-auto pe-1">
+        <div className="mt-3.5 flex-1 space-y-2 overflow-y-auto pe-1">
           {todayTasks.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] px-4 py-10 text-center">
-              <ClipboardList className="h-8 w-8 text-[#6B7280]" />
-              <p className="mt-2 text-sm font-medium text-[#9CA3AF]">
-                {t.tasks.emptyTitle}
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] px-4 py-7 text-center">
+              <p className="text-sm font-semibold text-[#9CA3AF]">
+                {isAr ? "لا توجد مهام مخططة بعد." : "Nothing planned yet."}
               </p>
-              <p className="mt-1 text-xs text-[#6B7280]">{t.tasks.emptyBody}</p>
+              <p className="mt-1 text-xs text-[#6B7280]">
+                {isAr ? "أضف أول مهمة لك." : "Add your first task."}
+              </p>
             </div>
           ) : (
             todayTasks.map((task) => {
@@ -844,11 +836,11 @@ export const DailyTasks = memo(function DailyTasks({
                         {copy.hashtag}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-slate-400">
+                    <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
                       {copy.subtitle}
                     </p>
                     {key === "eliminate" && (
-                      <p className="mt-0.5 text-[10px] font-medium text-slate-500">
+                      <p className="mt-0.5 text-[10px] font-medium text-[#6B7280]">
                         {t.tasks.ifFreeRuleShort}
                       </p>
                     )}
@@ -880,7 +872,7 @@ export const DailyTasks = memo(function DailyTasks({
                 {isAddingHere && (
                   <form
                     onSubmit={(e) => handleQuickAddSubmit(e, key)}
-                    className="mt-2.5 space-y-1.5 rounded-xl border border-slate-700/80 bg-slate-950/75 p-2"
+                    className="mt-2.5 space-y-1.5 rounded-xl border border-[#262A33] bg-[#0E0F12] p-2"
                   >
                     <div className="flex gap-1.5">
                       <input
@@ -900,9 +892,9 @@ export const DailyTasks = memo(function DailyTasks({
                         {t.tasks.add}
                       </button>
                     </div>
-                    <div className="flex items-center justify-between text-[10px] text-slate-400">
+                    <div className="flex items-center justify-between text-[10px] text-[#9CA3AF]">
                       <span>{t.tasks.sessionsShort}</span>
-                      <div className="inline-flex items-center rounded-md border border-slate-700/80 bg-slate-900 p-0.5">
+                      <div className="inline-flex items-center rounded-md border border-[#262A33] bg-[#16181D] p-0.5">
                         <button
                           type="button"
                           disabled={quickAddSessions <= 1}
@@ -910,11 +902,11 @@ export const DailyTasks = memo(function DailyTasks({
                             setQuickAddSessions((n) => Math.max(1, n - 1))
                           }
                           aria-label="-"
-                          className="rounded p-0.5 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
+                          className="rounded p-0.5 text-[#9CA3AF] hover:bg-slate-800 disabled:opacity-35"
                         >
                           <Minus className="h-2.5 w-2.5" />
                         </button>
-                        <span className="min-w-5 text-center font-mono text-[10px] font-bold text-slate-100">
+                        <span className="min-w-5 text-center font-mono text-[10px] font-bold text-[#F4F5F7]">
                           {quickAddSessions}
                         </span>
                         <button
@@ -924,7 +916,7 @@ export const DailyTasks = memo(function DailyTasks({
                             setQuickAddSessions((n) => Math.min(20, n + 1))
                           }
                           aria-label="+"
-                          className="rounded p-0.5 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
+                          className="rounded p-0.5 text-[#9CA3AF] hover:bg-slate-800 disabled:opacity-35"
                         >
                           <Plus className="h-2.5 w-2.5" />
                         </button>
@@ -936,7 +928,7 @@ export const DailyTasks = memo(function DailyTasks({
                 {/* Quadrant Tasks */}
                 <div className="mt-2.5 flex-1 space-y-2">
                   {quadrantTasks.length === 0 ? (
-                    <div className="flex h-full min-h-[76px] items-center justify-center rounded-xl border border-dashed border-slate-800/80 bg-slate-950/25 px-3 py-4 text-center text-[11px] text-slate-500">
+                    <div className="flex h-full min-h-[76px] items-center justify-center rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] px-3 py-4 text-center text-[11px] text-[#6B7280]">
                       {t.tasks.emptyQuadrant(style.quadrant)}
                     </div>
                   ) : (
@@ -973,6 +965,81 @@ export const DailyTasks = memo(function DailyTasks({
       )}
         </>
       )}
+
+      {/* Daily Tasks Rules & Stars Info Modal */}
+      {showInfoModal &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={isAr ? "قواعد المهام اليومية" : "Daily Tasks Rules"}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowInfoModal(false);
+            }}
+          >
+            <div className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
+              <div className="flex items-center justify-between border-b border-[#262A33] pb-3">
+                <h3 className="text-sm font-extrabold text-[#F4F5F7]">
+                  {t.tasks.title}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowInfoModal(false)}
+                  aria-label={t.common.close}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="mt-4 space-y-2.5 text-xs leading-relaxed text-[#9CA3AF]">
+                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                  <p className="font-bold text-[#4ADE80]">{t.tasks.subtitle}</p>
+                  <p className="mt-1">
+                    {todayLog.tasksStreakDone
+                      ? t.tasks.streakLocked
+                      : totalCount === 0
+                      ? renderTextWithLtrHashtags(t.tasks.emptyHint)
+                      : t.tasks.leftForStreak(totalCount - completedCount)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                  <p className="font-bold text-[#E5A93C]">
+                    {isAr ? "نجوم اليوم (0–5★)" : "Daily Stars (0–5★)"}
+                  </p>
+                  <p className="mt-1">
+                    {isIfFreeOnlyDay
+                      ? renderTextWithLtrHashtags(t.tasks.ifFreeOnlyHint)
+                      : coreCount > 0 && coreCount < 3
+                      ? renderTextWithLtrHashtags(
+                          t.tasks.addMoreCoreHint(maxPossibleStars)
+                        )
+                      : renderTextWithLtrHashtags(t.tasks.emptyHint)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                  <p className="mb-1.5 font-bold text-[#F4F5F7]">
+                    {isAr ? "وسوم الأولوية" : "Priority Tags"}
+                  </p>
+                  <div className="space-y-1 text-[11px]">
+                    {PRIORITY_ORDER.map((k) => (
+                      <p key={k} className="flex items-center justify-between gap-2">
+                        <span dir="ltr" className="font-mono font-bold text-[#F4F5F7]">
+                          {t.tasks.quadrants[k].hashtag}
+                        </span>
+                        <span className="text-end text-[#9CA3AF]">
+                          {t.tasks.quadrants[k].subtitle}
+                        </span>
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </section>
   );
 });

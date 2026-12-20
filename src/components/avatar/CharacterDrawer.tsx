@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, Clock, Coins, Lock, ShieldAlert, X } from "lucide-react";
 import {
   AVATAR_CATALOG,
@@ -122,7 +123,7 @@ export function CharacterDrawer({
     prefetchGlbUrls(urls, 2);
   }, [open, visibleAvatars, previewId]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   const focusPoints = Math.max(0, Math.floor(state.focusPoints ?? 0));
 
@@ -228,9 +229,9 @@ export function CharacterDrawer({
     { key: "anime", label: isAr ? "أنمي" : "Anime" },
   ];
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[56dvh] w-full max-w-2xl flex-col rounded-t-2xl border-x border-t border-[#262A33] bg-[#16181D] shadow-2xl"
+      className="fixed inset-x-0 bottom-0 z-[95] mx-auto flex h-[56dvh] w-full max-w-2xl flex-col rounded-t-2xl border-x border-t border-[#262A33] bg-[#16181D] shadow-2xl"
       role="dialog"
       aria-modal="true"
       aria-label={isAr ? "تخصيص الشخصية" : "Character Drawer"}
@@ -479,6 +480,7 @@ export function CharacterDrawer({
           </button>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

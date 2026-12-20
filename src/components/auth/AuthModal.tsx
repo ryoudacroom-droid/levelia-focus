@@ -9,7 +9,6 @@ import {
   Lock,
   LogIn,
   ShieldCheck,
-  Sparkles,
   User,
   UserPlus,
   X,
@@ -77,28 +76,31 @@ export function AuthModal() {
 
   return createPortal(
     <div
-      className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/85 backdrop-blur-md sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-[#0E0F12]/90 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Levelia Focus Account"
       dir={dir}
     >
-      <div className="rpg-panel animate-float-in relative flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-sky-400/35 shadow-[0_0_60px_-15px_rgba(56,189,248,0.45)]">
-        {/* Glow strip */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/70 to-transparent" />
-
+      <div className="animate-float-in relative flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D] shadow-2xl">
         {/* Header */}
-        <div className="flex items-start justify-between px-6 pt-6 pb-4">
+        <div className="flex items-start justify-between px-6 pb-4 pt-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-sky-400/50 bg-gradient-to-br from-sky-500/25 via-indigo-500/20 to-purple-500/25 shadow-[0_0_20px_-4px_rgba(56,189,248,0.5)]">
-              <Sparkles className="h-5 w-5 text-sky-300" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/levelia-focus.svg"
+              alt="Levelia Focus"
+              className="h-9 w-auto shrink-0"
+            />
             <div>
-              <h2 className="text-lg font-extrabold tracking-tight text-slate-100">
-                Levelia Focus
+              <h2 className="text-base font-extrabold tracking-tight text-[#F4F5F7]">
+                Levelia{" "}
+                <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#E5A93C]">
+                  FOCUS
+                </span>
               </h2>
-              <p className="flex items-center gap-1 text-xs text-slate-400">
-                <Cloud className="h-3.5 w-3.5 text-sky-400" />
+              <p className="mt-0.5 flex items-center gap-1 text-xs text-[#9CA3AF]">
+                <Cloud className="h-3.5 w-3.5 text-[#E5A93C]" />
                 {t.auth.cloudSubtitle}
               </p>
             </div>
@@ -108,24 +110,24 @@ export function AuthModal() {
             type="button"
             onClick={closeAuthModal}
             aria-label={t.auth.closeAria}
-            className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-800 hover:text-slate-200"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Mode Tabs */}
-        <div className="mx-6 grid grid-cols-2 rounded-xl border border-slate-700/80 bg-slate-950/75 p-1">
+        <div className="mx-6 grid grid-cols-2 gap-1 rounded-xl border border-[#262A33] bg-[#0E0F12] p-1">
           <button
             type="button"
             onClick={() => {
               setTab("signin");
               setError(null);
             }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-colors ${
               tab === "signin"
-                ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/45"
-                : "text-slate-400 hover:text-slate-200"
+                ? "bg-[#E5A93C] text-[#0E0F12]"
+                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
             }`}
           >
             <LogIn className="h-3.5 w-3.5 rtl:rotate-180" />
@@ -137,10 +139,10 @@ export function AuthModal() {
               setTab("signup");
               setError(null);
             }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-colors ${
               tab === "signup"
-                ? "bg-purple-500/20 text-purple-200 ring-1 ring-purple-400/45"
-                : "text-slate-400 hover:text-slate-200"
+                ? "bg-[#E5A93C] text-[#0E0F12]"
+                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
             }`}
           >
             <UserPlus className="h-3.5 w-3.5" />
@@ -149,23 +151,23 @@ export function AuthModal() {
         </div>
 
         {/* Form Body */}
-        <div className="flex-1 overflow-y-auto px-6 pt-5 pb-6">
+        <div className="flex-1 overflow-y-auto px-6 pb-6 pt-5">
           {!isSupabaseConfigured ? (
-            <div className="rounded-xl border border-amber-400/45 bg-amber-500/10 p-4 text-xs text-amber-200">
+            <div className="rounded-xl border border-[#E5A93C]/40 bg-[#E5A93C]/10 p-4 text-xs text-[#E5A93C]">
               <p className="font-bold">{t.auth.envMissingTitle}</p>
-              <p className="mt-1 text-amber-200/80">{t.auth.envMissingBody}</p>
+              <p className="mt-1 opacity-85">{t.auth.envMissingBody}</p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-3.5">
               <div>
                 <label
                   htmlFor="auth-username"
-                  className="mb-1.5 block text-xs font-semibold text-slate-300"
+                  className="mb-1.5 block text-xs font-semibold text-[#F4F5F7]"
                 >
                   {t.auth.username}
                 </label>
                 <div className="relative">
-                  <User className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                  <User className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
                   <input
                     id="auth-username"
                     type="text"
@@ -179,10 +181,10 @@ export function AuthModal() {
                       setError(null);
                     }}
                     placeholder={t.auth.usernamePlaceholder}
-                    className="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 py-2.5 ps-9 pe-3 text-start text-sm text-slate-100 placeholder:text-slate-600 outline-none transition focus:border-sky-400/70 focus:ring-2 focus:ring-sky-500/20"
+                    className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] py-2.5 pe-3 ps-9 text-start text-sm text-[#F4F5F7] placeholder:text-[#6B7280] outline-none transition-colors focus:border-[#E5A93C]"
                   />
                 </div>
-                <p className="mt-1 text-[10px] text-slate-500">
+                <p className="mt-1 text-[10px] text-[#6B7280]">
                   {t.auth.usernameHint}
                 </p>
               </div>
@@ -190,12 +192,12 @@ export function AuthModal() {
               <div>
                 <label
                   htmlFor="auth-password"
-                  className="mb-1.5 block text-xs font-semibold text-slate-300"
+                  className="mb-1.5 block text-xs font-semibold text-[#F4F5F7]"
                 >
                   {t.auth.password}
                 </label>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                  <Lock className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
                   <input
                     id="auth-password"
                     type="password"
@@ -211,14 +213,14 @@ export function AuthModal() {
                       setError(null);
                     }}
                     placeholder={t.auth.passwordPlaceholder}
-                    className="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 py-2.5 ps-9 pe-3 text-start text-sm text-slate-100 placeholder:text-slate-600 outline-none transition focus:border-sky-400/70 focus:ring-2 focus:ring-sky-500/20"
+                    className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] py-2.5 pe-3 ps-9 text-start text-sm text-[#F4F5F7] placeholder:text-[#6B7280] outline-none transition-colors focus:border-[#E5A93C]"
                   />
                 </div>
               </div>
 
               {error && (
-                <div className="flex items-start gap-2 rounded-xl border border-rose-400/50 bg-rose-500/10 p-3 text-xs text-rose-200">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                <div className="flex items-start gap-2 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-3 text-xs text-rose-200">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
                   <span className="leading-relaxed">{error}</span>
                 </div>
               )}
@@ -226,7 +228,7 @@ export function AuthModal() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 py-2.5 text-sm font-bold text-slate-950 shadow-[0_0_24px_-4px_rgba(56,189,248,0.65)] transition hover:from-sky-300 hover:to-cyan-200 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#E5A93C] text-sm font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? (
                   <>
@@ -249,16 +251,16 @@ export function AuthModal() {
           )}
 
           {/* Divider + Guest Option */}
-          <div className="my-4 flex items-center gap-3 text-[10px] uppercase tracking-widest text-slate-600">
-            <span className="h-px flex-1 bg-slate-800" />
+          <div className="my-4 flex items-center gap-3 text-[10px] uppercase tracking-widest text-[#6B7280]">
+            <span className="h-px flex-1 bg-[#262A33]" />
             {t.common.or}
-            <span className="h-px flex-1 bg-slate-800" />
+            <span className="h-px flex-1 bg-[#262A33]" />
           </div>
 
           <button
             type="button"
             onClick={continueAsGuest}
-            className="w-full rounded-xl border border-slate-700/80 bg-slate-900/70 py-2.5 text-xs font-semibold text-slate-300 transition hover:border-slate-500 hover:text-slate-100"
+            className="h-10 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] text-xs font-semibold text-[#9CA3AF] transition-colors hover:border-[#6B7280] hover:text-[#F4F5F7]"
           >
             {t.auth.continueGuest}
           </button>
