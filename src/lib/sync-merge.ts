@@ -831,10 +831,44 @@ export function mergeGameStates(
       selectedId = newer.avatar?.selectedId ?? primary.avatar?.selectedId ?? null;
     }
 
+    // Merge free avatar 3-day cooldown pair monotonically (strictly later cooldown wins)
+    const lUntil =
+      typeof la?.freeAvatarCooldownUntil === "number" &&
+      Number.isFinite(la.freeAvatarCooldownUntil)
+        ? la.freeAvatarCooldownUntil
+        : null;
+    const rUntil =
+      typeof ra?.freeAvatarCooldownUntil === "number" &&
+      Number.isFinite(ra.freeAvatarCooldownUntil)
+        ? ra.freeAvatarCooldownUntil
+        : null;
+    let lockedFreeAvatarId: string | null | undefined;
+    let freeAvatarCooldownUntil: number | null | undefined;
+    if (lUntil !== null || rUntil !== null) {
+      if ((lUntil ?? -1) > (rUntil ?? -1)) {
+        freeAvatarCooldownUntil = lUntil;
+        lockedFreeAvatarId = normalizeAvatarId(la?.lockedFreeAvatarId);
+      } else if ((rUntil ?? -1) > (lUntil ?? -1)) {
+        freeAvatarCooldownUntil = rUntil;
+        lockedFreeAvatarId = normalizeAvatarId(ra?.lockedFreeAvatarId);
+      } else {
+        freeAvatarCooldownUntil = lUntil;
+        lockedFreeAvatarId =
+          normalizeAvatarId(la?.lockedFreeAvatarId) ??
+          normalizeAvatarId(ra?.lockedFreeAvatarId);
+      }
+    }
+
     mergedAvatar = {
       selectedId: normalizeAvatarId(selectedId),
       hasPickedInitial,
       lastChangedAt,
+      ...(freeAvatarCooldownUntil !== undefined
+        ? {
+            freeAvatarCooldownUntil,
+            lockedFreeAvatarId: lockedFreeAvatarId ?? null,
+          }
+        : {}),
       ownedIds: Array.from(ownedSet).sort(),
       ...(la?.lowPowerMode !== undefined ? { lowPowerMode: la.lowPowerMode } : {}),
     };
@@ -1044,9 +1078,22 @@ export function mergeGameStates(
         }
       : undefined;
 
+  // Merge Deep Focus blocklist configuration (newer updatedAt wins)
+  const ldcfg = local.deepFocusConfig;
+  const rdcfg = remote.deepFocusConfig;
+  const mergedDeepFocusConfig: GameState["deepFocusConfig"] =
+    ldcfg && rdcfg
+      ? (ldcfg.updatedAt ?? 0) >= (rdcfg.updatedAt ?? 0)
+        ? ldcfg
+        : rdcfg
+      : ldcfg ?? rdcfg;
+
   let merged: GameState = {
     ...primary,
     ...(mergedAvatar !== undefined ? { avatar: mergedAvatar } : {}),
+    ...(mergedDeepFocusConfig !== undefined
+      ? { deepFocusConfig: mergedDeepFocusConfig }
+      : {}),
     ...(mergedFocusPoints !== undefined ? { focusPoints: mergedFocusPoints } : {}),
     ...(mergedFocusPointsSpent !== undefined
       ? { focusPointsSpent: mergedFocusPointsSpent }

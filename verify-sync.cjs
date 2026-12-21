@@ -820,27 +820,29 @@ const {
   assert.ok(unlocked.state.avatar.ownedIds.includes("sung_jinwoo"));
 
   let g = createInitialGameState(t0);
-  // 1. Initial pick is FREE with NO cooldown
+  // 1. Initial free avatar pick sets lockedFreeAvatarId & starts 3-day free cooldown
   const firstPick = selectAvatarState(g, "female_scholar", t0);
   assert.equal(firstPick.ok, true);
   assert.equal(firstPick.state.avatar.selectedId, "female_scholar");
   assert.equal(firstPick.state.avatar.hasPickedInitial, true);
-  assert.equal(firstPick.state.avatar.lastChangedAt, null);
+  assert.equal(firstPick.state.avatar.lockedFreeAvatarId, "female_scholar");
+  assert.equal(firstPick.state.avatar.freeAvatarCooldownUntil, t0 + AVATAR_SWITCH_COOLDOWN_MS);
 
-  // 2. First switch after initial pick works (legacy male_guardian migrates to azure_sentinel) and starts 7-day cooldown
-  const tSwitch1 = t0 + 10_000;
+  // 2. Switching to another free avatar after 3 days succeeds (legacy male_guardian migrates to azure_sentinel)
+  const tSwitch1 = t0 + AVATAR_SWITCH_COOLDOWN_MS + 10_000;
   const switch1 = selectAvatarState(firstPick.state, "male_guardian", tSwitch1);
   assert.equal(switch1.ok, true);
   assert.equal(switch1.state.avatar.selectedId, "azure_sentinel");
-  assert.equal(switch1.state.avatar.lastChangedAt, tSwitch1);
+  assert.equal(switch1.state.avatar.lockedFreeAvatarId, "azure_sentinel");
+  assert.equal(switch1.state.avatar.freeAvatarCooldownUntil, tSwitch1 + AVATAR_SWITCH_COOLDOWN_MS);
 
-  // 3. Attempting another switch 2 days later is blocked by 7-day cooldown
+  // 3. Attempting another free avatar switch 2 days later is blocked by 3-day cooldown
   const blocked = selectAvatarState(switch1.state, "female_sage", tSwitch1 + 2 * 86_400_000);
   assert.equal(blocked.ok, false);
   assert.equal(blocked.reason, "COOLDOWN");
   assert.ok(blocked.remainingMs > 0);
 
-  // 4. Switching after 7 days succeeds
+  // 4. Switching after 3 days succeeds
   const afterCooldown = selectAvatarState(
     switch1.state,
     "female_sage",
@@ -849,7 +851,7 @@ const {
   assert.equal(afterCooldown.ok, true);
   assert.equal(afterCooldown.state.avatar.selectedId, "female_sage");
 
-  // 5. Cross-device merge unions ownedIds and keeps max lastChangedAt (no cooldown bypass)
+  // 5. Cross-device merge unions ownedIds and keeps max lastChangedAt + later cooldown pair
   const devA = {
     ...switch1.state,
     avatar: { ...switch1.state.avatar, ownedIds: ["shop_a"], lowPowerMode: true },
@@ -862,9 +864,10 @@ const {
   assert.deepEqual(merged.avatar.ownedIds, ["event_b", "shop_a"]);
   assert.equal(merged.avatar.lastChangedAt, tSwitch1);
   assert.equal(merged.avatar.selectedId, "azure_sentinel");
+  assert.equal(merged.avatar.lockedFreeAvatarId, "azure_sentinel");
   assert.equal(merged.avatar.lowPowerMode, true, "Per-device lowPowerMode stays local");
 
-  console.log("Scenario 12 passed: 6 starter avatars, free initial pick, 7-day cooldown, and avatar sync merge verified");
+  console.log("Scenario 12 passed: 6 starter avatars, 3-day free cooldown, and avatar sync merge verified");
 }
 
 const {

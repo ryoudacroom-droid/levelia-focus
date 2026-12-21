@@ -32,6 +32,7 @@ export const STUDY_HUB_STORAGE_KEY = "levelia_focus_hub_v1";
 export const GUEST_MODE_KEY = "levelia_focus_guest_mode_v1";
 export const LAST_RESET_NONCE_KEY = "levelia_focus_reset_nonce_v1";
 export const ACTIVE_TIMER_SESSION_KEY = "levelia_active_timer_v1";
+export const PERSISTED_TIMER_SESSION_KEY = "levelia_focus_timer_session_v2";
 
 /**
  * Clean persistence interface keeping localStorage as instant cache & guest
@@ -268,6 +269,7 @@ export function clearActiveTimerSession() {
   if (typeof window === "undefined") return;
   try {
     window.sessionStorage.removeItem(ACTIVE_TIMER_SESSION_KEY);
+    window.localStorage.removeItem(PERSISTED_TIMER_SESSION_KEY);
   } catch {
     // Ignore storage errors gracefully
   }
@@ -1213,4 +1215,53 @@ export async function rpcOwnerSendDirectGift(input: {
   const { data, error } = await supabase.rpc("owner_send_direct_gift", rpcArgs);
   if (error) return { message: null, error: error.message };
   return { message: (data as InboxMessage) ?? null };
+}
+
+/**
+ * Calls server-authoritative equip_avatar RPC to enforce the 3-day free avatar
+ * cooldown vs. immediate Focus Points avatar switching on Supabase.
+ * Gracefully degrades if offline or if the migration hasn't been executed yet.
+ */
+export async function equipAvatarOnServer(avatarId: string): Promise<{
+  ok: boolean;
+  reason?: string;
+  selectedId?: string;
+  lockedFreeAvatarId?: string | null;
+  freeAvatarCooldownUntil?: number | null;
+  remainingMs?: number;
+  unavailable?: boolean;
+}> {
+  if (!supabase) return { ok: false, unavailable: true };
+  try {
+    const { data, error } = await supabase.rpc("equip_avatar", {
+      p_avatar_id: avatarId,
+    });
+    if (error) {
+      // Missing function/migration or network error -> do not block optimistic local state
+      return { ok: false, unavailable: true, reason: error.message };
+    }
+    const row = data as {
+      ok?: boolean;
+      reason?: string;
+      selected_id?: string;
+      locked_free_avatar_id?: string | null;
+      free_avatar_cooldown_until?: string | null;
+      remaining_ms?: number;
+    } | null;
+    if (!row) return { ok: false, unavailable: true };
+    const untilMs = row.free_avatar_cooldown_until
+      ? Date.parse(row.free_avatar_cooldown_until)
+      : null;
+    return {
+      ok: Boolean(row.ok),
+      reason: row.reason,
+      selectedId: row.selected_id,
+      lockedFreeAvatarId: row.locked_free_avatar_id ?? null,
+      freeAvatarCooldownUntil:
+        untilMs !== null && Number.isFinite(untilMs) ? untilMs : null,
+      remainingMs: typeof row.remaining_ms === "number" ? row.remaining_ms : 0,
+    };
+  } catch {
+    return { ok: false, unavailable: true };
+  }
 }

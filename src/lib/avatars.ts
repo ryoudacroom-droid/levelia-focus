@@ -56,7 +56,7 @@ export function normalizeAvatarId(id: string | null | undefined): string | null 
   return LEGACY_AVATAR_ID_MAP[id] ?? id;
 }
 
-export const AVATAR_SWITCH_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+export const AVATAR_SWITCH_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000;
 export const MAX_BOOST_AURA_TIER = 10;
 
 export interface BoostAuraMeta {
@@ -328,8 +328,8 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
     id: "character_01",
     gender: "male",
     archetype: "guardian",
-    nameEn: "Character 01",
-    nameAr: "الشخصية 01",
+    nameEn: "Owen",
+    nameAr: "أوين",
     roleEn: "Exclusive custom 3D model · Admin only (Owner toggleable)",
     roleAr: "مجسم 3D حصري · للإدارة فقط (قابل للتعديل من الأونر)",
     tier: "admin",
@@ -387,7 +387,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   },
   {
     id: "royal_butler",
-    gender: "male",
+    gender: "female",
     archetype: "sage",
     nameEn: "Royal Butler",
     nameAr: "النادل الملكي",
@@ -588,9 +588,57 @@ export function createDefaultAvatarState(): AvatarState {
     selectedId: null,
     hasPickedInitial: false,
     lastChangedAt: null,
+    lockedFreeAvatarId: null,
+    freeAvatarCooldownUntil: null,
     ownedIds: [],
     lowPowerMode: false,
   };
+}
+
+export function isFreeAvatar(item: AvatarCatalogItem): boolean {
+  return item.tier === "starter";
+}
+
+function resolveFreeCooldownFields(
+  avatar: AvatarState | undefined
+): { lockedFreeAvatarId: string | null; cooldownUntil: number | null } {
+  if (!avatar) {
+    return { lockedFreeAvatarId: null, cooldownUntil: null };
+  }
+  const hasExplicitUntil = avatar.freeAvatarCooldownUntil !== undefined;
+  const explicitUntil =
+    typeof avatar.freeAvatarCooldownUntil === "number" &&
+    Number.isFinite(avatar.freeAvatarCooldownUntil) &&
+    avatar.freeAvatarCooldownUntil > 0
+      ? avatar.freeAvatarCooldownUntil
+      : null;
+
+  const hasExplicitLocked = avatar.lockedFreeAvatarId !== undefined;
+  const explicitLocked = normalizeAvatarId(avatar.lockedFreeAvatarId);
+
+  if (hasExplicitUntil || hasExplicitLocked) {
+    return {
+      lockedFreeAvatarId: explicitLocked,
+      cooldownUntil: explicitUntil,
+    };
+  }
+
+  // Legacy migration fallback (before Phase 2 explicit fields existed):
+  // derive 3-day lock from lastChangedAt if selected avatar is a starter.
+  if (
+    avatar.hasPickedInitial &&
+    typeof avatar.lastChangedAt === "number" &&
+    Number.isFinite(avatar.lastChangedAt) &&
+    avatar.lastChangedAt > 0
+  ) {
+    const selectedItem = avatar.selectedId ? AVATAR_MAP.get(normalizeAvatarId(avatar.selectedId) ?? "") : undefined;
+    return {
+      lockedFreeAvatarId: selectedItem && isFreeAvatar(selectedItem) ? selectedItem.id : null,
+      cooldownUntil: avatar.lastChangedAt + AVATAR_SWITCH_COOLDOWN_MS,
+    };
+  }
+
+  return { lockedFreeAvatarId: null, cooldownUntil: null };
 }
 
 export function getAvatarById(
@@ -637,6 +685,7 @@ export function getAvatarSwitchCooldownStatus(
   isFirstPick: boolean;
   remainingMs: number;
   nextAllowedAt: number | null;
+  lockedFreeAvatarId: string | null;
 } {
   if (!avatar || !avatar.hasPickedInitial) {
     return {
@@ -644,24 +693,144 @@ export function getAvatarSwitchCooldownStatus(
       isFirstPick: true,
       remainingMs: 0,
       nextAllowedAt: null,
+      lockedFreeAvatarId: null,
     };
   }
-  const last = avatar.lastChangedAt;
-  if (typeof last !== "number" || !Number.isFinite(last) || last <= 0) {
+  const { lockedFreeAvatarId, cooldownUntil } = resolveFreeCooldownFields(avatar);
+  if (!cooldownUntil || cooldownUntil <= now) {
     return {
       canSwitch: true,
       isFirstPick: false,
       remainingMs: 0,
       nextAllowedAt: null,
+      lockedFreeAvatarId,
     };
   }
-  const nextAllowedAt = last + AVATAR_SWITCH_COOLDOWN_MS;
-  const remainingMs = Math.max(0, nextAllowedAt - now);
+  const remainingMs = Math.max(0, cooldownUntil - now);
   return {
     canSwitch: remainingMs === 0,
     isFirstPick: false,
     remainingMs,
-    nextAllowedAt,
+    nextAllowedAt: cooldownUntil,
+    lockedFreeAvatarId,
+  };
+}
+
+export interface AvatarEquipEligibility {
+  canEquip: boolean;
+  reason?: "NOT_FOUND" | "LOCKED" | "SAME_AVATAR" | "COOLDOWN";
+  isFreeAvatar: boolean;
+  /** True when equipping this free avatar starts a fresh 3-day cooldown */
+  startsCooldown: boolean;
+  remainingMs: number;
+  nextAllowedAt: number | null;
+  lockedFreeAvatarId: string | null;
+}
+
+/**
+ * Authoritative equip eligibility check enforcing:
+ * 1. Focus Points / Paid / Admin avatars: ALWAYS equippable immediately; never modify free cooldown.
+ * 2. Free avatar with NO active cooldown: equippable immediately; starts 3-day lock on selected avatar.
+ * 3. Free avatar WHILE cooldown is active:
+ *    - target === lockedFreeAvatarId -> ALLOWED immediately (does NOT extend/reset lock).
+ *    - target !== lockedFreeAvatarId -> BLOCKED until cooldown expires.
+ */
+export function getAvatarEquipEligibility(
+  avatar: AvatarState | undefined,
+  rawAvatarId: string,
+  now: number = Date.now(),
+  options?: { isAdminOrOwner?: boolean; pricing?: StorePricingConfig }
+): AvatarEquipEligibility {
+  const avatarId = normalizeAvatarId(rawAvatarId) ?? rawAvatarId;
+  const item = AVATAR_MAP.get(avatarId);
+  const { lockedFreeAvatarId, cooldownUntil } = resolveFreeCooldownFields(avatar);
+  const activeUntil = cooldownUntil && cooldownUntil > now ? cooldownUntil : null;
+  const remainingMs = activeUntil ? Math.max(0, activeUntil - now) : 0;
+
+  if (!item) {
+    return {
+      canEquip: false,
+      reason: "NOT_FOUND",
+      isFreeAvatar: false,
+      startsCooldown: false,
+      remainingMs,
+      nextAllowedAt: activeUntil,
+      lockedFreeAvatarId,
+    };
+  }
+
+  const free = isFreeAvatar(item);
+
+  if (!isAvatarUnlocked(avatar, avatarId, options)) {
+    return {
+      canEquip: false,
+      reason: "LOCKED",
+      isFreeAvatar: free,
+      startsCooldown: false,
+      remainingMs,
+      nextAllowedAt: activeUntil,
+      lockedFreeAvatarId,
+    };
+  }
+
+  const currentSelected = normalizeAvatarId(avatar?.selectedId);
+  if (avatar?.hasPickedInitial && currentSelected === avatarId) {
+    return {
+      canEquip: false,
+      reason: "SAME_AVATAR",
+      isFreeAvatar: free,
+      startsCooldown: false,
+      remainingMs,
+      nextAllowedAt: activeUntil,
+      lockedFreeAvatarId,
+    };
+  }
+
+  // Rule 1: Focus Points / Paid / Admin avatars are ALWAYS immediately equippable
+  if (!free) {
+    return {
+      canEquip: true,
+      isFreeAvatar: false,
+      startsCooldown: false,
+      remainingMs: 0,
+      nextAllowedAt: activeUntil,
+      lockedFreeAvatarId,
+    };
+  }
+
+  // Rule 2: Free avatar when NO cooldown is active -> allowed & starts 3-day cooldown
+  if (!activeUntil) {
+    return {
+      canEquip: true,
+      isFreeAvatar: true,
+      startsCooldown: true,
+      remainingMs: 0,
+      nextAllowedAt: null,
+      lockedFreeAvatarId,
+    };
+  }
+
+  // Rule 3a: Returning to the locked free avatar during active cooldown -> ALLOWED without resetting lock
+  if (lockedFreeAvatarId && avatarId === lockedFreeAvatarId) {
+    return {
+      canEquip: true,
+      isFreeAvatar: true,
+      startsCooldown: false,
+      remainingMs: 0,
+      nextAllowedAt: activeUntil,
+      lockedFreeAvatarId,
+    };
+  }
+
+  // Rule 3b: Different free avatar while cooldown is active -> BLOCKED
+  return {
+    canEquip: false,
+    reason: "COOLDOWN",
+    isFreeAvatar: true,
+    startsCooldown: false,
+    remainingMs,
+    nextAllowedAt: activeUntil,
+    lockedFreeAvatarId,
   };
 }
 
@@ -693,6 +862,7 @@ export function selectAvatarState(
   state: GameState;
   reason?: "NOT_FOUND" | "LOCKED" | "SAME_AVATAR" | "COOLDOWN";
   remainingMs?: number;
+  lockedFreeAvatarId?: string | null;
 } {
   const avatarId = normalizeAvatarId(rawAvatarId) ?? rawAvatarId;
   const item = AVATAR_MAP.get(avatarId);
@@ -700,12 +870,21 @@ export function selectAvatarState(
     return { ok: false, state, reason: "NOT_FOUND" };
   }
   const current = state.avatar ?? createDefaultAvatarState();
-  if (!isAvatarUnlocked(current, avatarId, options)) {
-    return { ok: false, state, reason: "LOCKED" };
+  const { lockedFreeAvatarId, cooldownUntil } = resolveFreeCooldownFields(current);
+
+  const elig = getAvatarEquipEligibility(current, avatarId, now, options);
+  if (!elig.canEquip) {
+    return {
+      ok: false,
+      state,
+      reason: elig.reason,
+      remainingMs: elig.remainingMs,
+      lockedFreeAvatarId: elig.lockedFreeAvatarId,
+    };
   }
 
-  // Initial pick is free with NO cooldown
-  if (!current.hasPickedInitial) {
+  // Rule 1: Focus Points / Paid / Admin avatars NEVER touch free cooldown fields
+  if (!isFreeAvatar(item)) {
     return {
       ok: true,
       state: {
@@ -714,26 +893,33 @@ export function selectAvatarState(
           ...current,
           selectedId: avatarId,
           hasPickedInitial: true,
-          lastChangedAt: null,
+          lockedFreeAvatarId: lockedFreeAvatarId,
+          freeAvatarCooldownUntil: cooldownUntil,
+          lastChangedAt: now,
         },
       },
     };
   }
 
-  if (current.selectedId === avatarId) {
-    return { ok: false, state, reason: "SAME_AVATAR" };
-  }
-
-  const cooldown = getAvatarSwitchCooldownStatus(current, now);
-  if (!cooldown.canSwitch) {
+  // Rule 2: Free avatar when NO cooldown is active -> start 3-day lock on this free avatar
+  if (elig.startsCooldown) {
     return {
-      ok: false,
-      state,
-      reason: "COOLDOWN",
-      remainingMs: cooldown.remainingMs,
+      ok: true,
+      state: {
+        ...state,
+        avatar: {
+          ...current,
+          selectedId: avatarId,
+          hasPickedInitial: true,
+          lockedFreeAvatarId: avatarId,
+          freeAvatarCooldownUntil: now + AVATAR_SWITCH_COOLDOWN_MS,
+          lastChangedAt: now,
+        },
+      },
     };
   }
 
+  // Rule 3a: Returning to lockedFreeAvatarId during active cooldown -> preserve lock unchanged
   return {
     ok: true,
     state: {
@@ -742,7 +928,9 @@ export function selectAvatarState(
         ...current,
         selectedId: avatarId,
         hasPickedInitial: true,
-        lastChangedAt: now,
+        lockedFreeAvatarId: lockedFreeAvatarId,
+        freeAvatarCooldownUntil: cooldownUntil,
+        lastChangedAt: current.lastChangedAt ?? now,
       },
     },
   };

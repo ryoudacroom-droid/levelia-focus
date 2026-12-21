@@ -241,6 +241,7 @@ export interface GameState {
     nameColorId: string | null;
   };
   avatar?: AvatarState;
+  deepFocusConfig?: DeepFocusConfig;
   focusPoints?: number;
   focusPointsSpent?: number;
   focusPointsDaily?: Record<string, FocusPointsDailyLedger>;
@@ -489,10 +490,21 @@ export interface LiveLeaderboardCaller {
   score: number;
 }
 
+export interface DeepFocusConfig {
+  enabled: boolean;
+  blockedDomains: string[];
+  blockedPackages: string[];
+  updatedAt: number;
+}
+
 export interface AvatarState {
   selectedId: string | null;
   hasPickedInitial: boolean;
   lastChangedAt: number | null;
+  /** Most recently chosen free (starter) avatar that started the current 3-day cooldown */
+  lockedFreeAvatarId?: string | null;
+  /** UTC epoch ms (now + 3 days) when switching to a DIFFERENT free avatar becomes allowed */
+  freeAvatarCooldownUntil?: number | null;
   ownedIds: string[];
   lowPowerMode?: boolean;
 }

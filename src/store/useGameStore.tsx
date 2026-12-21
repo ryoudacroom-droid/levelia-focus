@@ -45,7 +45,7 @@ import {
   syncTodoStarsForToday,
 } from "@/lib/rpg-engine";
 import { toRoman } from "@/lib/rarity";
-import { loadOrCreateInitialState, localStorageAdapter } from "@/lib/storage";
+import { equipAvatarOnServer, loadOrCreateInitialState, localStorageAdapter } from "@/lib/storage";
 import {
   appendFocusSession,
   mergeGameStates,
@@ -57,6 +57,7 @@ import type {
   CrateDropResult,
   DailyLog,
   DailyTask,
+  DeepFocusConfig,
   ExpGrantSummary,
   GameState,
   InboxRewardPayload,
@@ -107,7 +108,9 @@ interface GameContextValue {
     ok: boolean;
     reason?: string;
     remainingMs?: number;
+    lockedFreeAvatarId?: string | null;
   };
+  updateDeepFocusConfig: (config: DeepFocusConfig) => void;
   purchaseAvatarWithPoints: (
     avatarId: string,
     pointsCost: number,
@@ -154,7 +157,7 @@ interface GameContextValue {
 const GameContext = createContext<GameContextValue | null>(null);
 
 export function GameProvider({ children }: { children: ReactNode }) {
-  const { accountBadges } = useAuth();
+  const { mode, accountBadges } = useAuth();
   const { t } = useLanguage();
   const tRef = useRef(t);
   useEffect(() => {
@@ -711,15 +714,62 @@ export function GameProvider({ children }: { children: ReactNode }) {
           ok: false,
           reason: preview.reason,
           remainingMs: preview.remainingMs,
+          lockedFreeAvatarId: preview.lockedFreeAvatarId,
         };
       }
       commit((prev) => {
         const res = selectAvatarState(prev, avatarId, now, opts);
         return res.ok ? res.state : prev;
       });
+      // Fire-and-reconcile server-validated RPC when authenticated only
+      if (mode === "authenticated") {
+        void equipAvatarOnServer(avatarId).then((serverRes) => {
+          if (serverRes.unavailable) return;
+          if (serverRes.ok) {
+            commit((prev) => ({
+              ...prev,
+              avatar: {
+                ...(prev.avatar ?? {
+                  selectedId: serverRes.selectedId ?? avatarId,
+                  hasPickedInitial: true,
+                  lastChangedAt: now,
+                  ownedIds: [],
+                }),
+                selectedId: serverRes.selectedId ?? avatarId,
+                lockedFreeAvatarId: serverRes.lockedFreeAvatarId ?? null,
+                freeAvatarCooldownUntil: serverRes.freeAvatarCooldownUntil ?? null,
+              },
+            }));
+          } else if (serverRes.reason === "COOLDOWN") {
+            commit((prev) => ({
+              ...prev,
+              avatar: {
+                ...(prev.avatar ?? {
+                  selectedId: serverRes.lockedFreeAvatarId ?? null,
+                  hasPickedInitial: true,
+                  lastChangedAt: now,
+                  ownedIds: [],
+                }),
+                lockedFreeAvatarId: serverRes.lockedFreeAvatarId ?? null,
+                freeAvatarCooldownUntil: serverRes.freeAvatarCooldownUntil ?? null,
+              },
+            }));
+          }
+        });
+      }
       return { ok: true };
     },
-    [commit, isAdminOrOwner]
+    [commit, isAdminOrOwner, mode]
+  );
+
+  const updateDeepFocusConfig = useCallback(
+    (config: DeepFocusConfig) => {
+      commit((prev) => ({
+        ...prev,
+        deepFocusConfig: config,
+      }));
+    },
+    [commit]
   );
 
   const purchaseAvatarWithPoints = useCallback(
@@ -920,6 +970,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openAllUnopenedCrates,
       equipCosmetic,
       selectAvatar,
+      updateDeepFocusConfig,
       purchaseAvatarWithPoints,
       toggleAvatarLowPower,
       recordStudyHubPointsEvent,
@@ -954,6 +1005,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openAllUnopenedCrates,
       equipCosmetic,
       selectAvatar,
+      updateDeepFocusConfig,
       purchaseAvatarWithPoints,
       toggleAvatarLowPower,
       recordStudyHubPointsEvent,

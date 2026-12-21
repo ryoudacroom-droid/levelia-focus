@@ -7,7 +7,7 @@ import {
   AVATAR_CATALOG,
   formatAvatarCooldown,
   getAvatarById,
-  getAvatarSwitchCooldownStatus,
+  getAvatarEquipEligibility,
   isAvatarAdminOnly,
   isAvatarUnlocked,
 } from "@/lib/avatars";
@@ -146,14 +146,24 @@ export function CharacterDrawer({
   });
   const isCurrentEquipped =
     Boolean(avatarState?.hasPickedInitial) && previewItem.id === currentId;
-  const cooldown = getAvatarSwitchCooldownStatus(
-    avatarState,
-    effectiveNow || undefined
-  );
-  const canEquip =
-    previewUnlocked &&
-    !isCurrentEquipped &&
-    (cooldown.isFirstPick || cooldown.canSwitch);
+  const nowMs = effectiveNow || Date.now();
+  const equipElig = getAvatarEquipEligibility(avatarState, previewItem.id, nowMs, {
+    isAdminOrOwner,
+    pricing,
+  });
+  const lockedFreeItem = equipElig.lockedFreeAvatarId
+    ? getAvatarById(equipElig.lockedFreeAvatarId)
+    : null;
+  const lockedFreeLabel = lockedFreeItem
+    ? isAr
+      ? lockedFreeItem.nameAr
+      : lockedFreeItem.nameEn
+    : isAr
+    ? "شخصيتك المجانية"
+    : "your locked free avatar";
+  const canEquip = previewUnlocked && !isCurrentEquipped && equipElig.canEquip;
+  const isBlockedByCooldown =
+    previewUnlocked && !isCurrentEquipped && equipElig.reason === "COOLDOWN";
   const canAfford =
     previewPointsCost > 0 && focusPoints >= previewPointsCost;
 
@@ -161,11 +171,12 @@ export function CharacterDrawer({
     const res = selectAvatar(previewItem.id, pricing);
     if (!res.ok) {
       if (res.reason === "COOLDOWN" && res.remainingMs) {
+        const remText = formatAvatarCooldown(res.remainingMs, isAr);
         pushToast({
           title: av.cooldownToastTitle,
-          description: av.cooldownToastDesc(
-            formatAvatarCooldown(res.remainingMs, isAr)
-          ),
+          description: isAr
+            ? `مقفل لمدة ${remText} — يمكنك تجهيز ${lockedFreeLabel} أو أي شخصية من نقاط التركيز`
+            : `Locked for ${remText} — You can still equip ${lockedFreeLabel} or any Focus Points avatar`,
           tone: "warning",
         });
       } else if (res.reason === "LOCKED") {
@@ -317,6 +328,12 @@ export function CharacterDrawer({
                 isAdminOrOwner,
                 pricing,
               });
+              const itemElig = getAvatarEquipEligibility(avatarState, item.id, nowMs, {
+                isAdminOrOwner,
+                pricing,
+              });
+              const itemCooldownBlocked =
+                itemUnlocked && !isEquipped && itemElig.reason === "COOLDOWN";
               const cost = getAvatarPointsCost(item);
               const name = isAr ? item.nameAr : item.nameEn;
               const thumbFailed = Boolean(failedThumbs[item.id]);
@@ -388,6 +405,13 @@ export function CharacterDrawer({
                         <Lock className="h-2.5 w-2.5 text-[#E5A93C]" />
                         {cost > 0 ? cost.toLocaleString() : ""}
                       </span>
+                    ) : itemCooldownBlocked ? (
+                      <span
+                        className="absolute end-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full border border-[#262A33] bg-[#0E0F12]/90 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#E5A93C]"
+                        aria-label="Cooldown locked"
+                      >
+                        <Clock className="h-2.5 w-2.5" />
+                      </span>
                     ) : null}
                   </div>
 
@@ -410,17 +434,16 @@ export function CharacterDrawer({
 
       {/* Sticky Bottom Action Bar */}
       <div className="shrink-0 border-t border-[#262A33] bg-[#16181D] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-        {previewUnlocked &&
-          !isCurrentEquipped &&
-          !cooldown.isFirstPick &&
-          !cooldown.canSwitch && (
-            <p className="mb-2 flex items-center justify-center gap-1 text-[11px] font-medium text-[#E5A93C]">
-              <Clock className="h-3 w-3" />
-              {av.cooldownActive(
-                formatAvatarCooldown(cooldown.remainingMs, isAr)
-              )}
-            </p>
-          )}
+        {isBlockedByCooldown && (
+          <p className="mb-2 flex items-center justify-center gap-1.5 text-center text-[11px] font-medium leading-snug text-[#E5A93C]">
+            <Clock className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              {isAr
+                ? `مقفل لمدة ${formatAvatarCooldown(equipElig.remainingMs, true)} — يمكنك تجهيز ${lockedFreeLabel} أو أي شخصية من نقاط التركيز`
+                : `Locked for ${formatAvatarCooldown(equipElig.remainingMs, false)} — You can still equip ${lockedFreeLabel} or any Focus Points avatar`}
+            </span>
+          </p>
+        )}
 
         {previewIsAdminOnly && !isAdminOrOwner ? (
           <button
@@ -447,10 +470,10 @@ export function CharacterDrawer({
             onClick={handleEquip}
             className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {cooldown.isFirstPick
+            {isBlockedByCooldown
               ? isAr
-                ? "تجهيز (مجاني)"
-                : "Equip"
+                ? `مقفل · ${formatAvatarCooldown(equipElig.remainingMs, true)}`
+                : `Locked · ${formatAvatarCooldown(equipElig.remainingMs, false)}`
               : isAr
               ? "تجهيز"
               : "Equip"}

@@ -8,7 +8,7 @@ import {
   AVATAR_CATALOG,
   formatAvatarCooldown,
   getAvatarById,
-  getAvatarSwitchCooldownStatus,
+  getAvatarEquipEligibility,
   isAvatarAdminOnly,
   isAvatarUnlocked,
   type AvatarCatalogItem,
@@ -108,11 +108,22 @@ export function StoreAvatarsSection({
     const res = selectAvatar(item.id, pricing);
     if (!res.ok) {
       if (res.reason === "COOLDOWN" && res.remainingMs) {
+        const lockedItem = res.lockedFreeAvatarId
+          ? getAvatarById(res.lockedFreeAvatarId)
+          : null;
+        const lockedName = lockedItem
+          ? isAr
+            ? lockedItem.nameAr
+            : lockedItem.nameEn
+          : isAr
+          ? "شخصيتك المجانية"
+          : "your locked free avatar";
+        const rem = formatAvatarCooldown(res.remainingMs, isAr);
         pushToast({
           title: av.cooldownToastTitle,
-          description: av.cooldownToastDesc(
-            formatAvatarCooldown(res.remainingMs, isAr)
-          ),
+          description: isAr
+            ? `مقفل لمدة ${rem} — يمكنك تجهيز ${lockedName} أو أي شخصية من نقاط التركيز`
+            : `Locked for ${rem} — You can still equip ${lockedName} or any Focus Points avatar`,
           tone: "warning",
         });
       }
@@ -368,14 +379,25 @@ export function StoreAvatarsSection({
             const isEquipped =
               Boolean(avatarState?.hasPickedInitial) &&
               currentEquippedId === selectedItem.id;
-            const cooldown = getAvatarSwitchCooldownStatus(
+            const equipElig = getAvatarEquipEligibility(
               avatarState,
-              effectiveNow || undefined
+              selectedItem.id,
+              effectiveNow || Date.now(),
+              { isAdminOrOwner, pricing }
             );
-            const canEquip =
-              isOwned &&
-              !isEquipped &&
-              (cooldown.isFirstPick || cooldown.canSwitch);
+            const lockedItem = equipElig.lockedFreeAvatarId
+              ? getAvatarById(equipElig.lockedFreeAvatarId)
+              : null;
+            const lockedLabel = lockedItem
+              ? isAr
+                ? lockedItem.nameAr
+                : lockedItem.nameEn
+              : isAr
+              ? "شخصيتك المجانية"
+              : "your locked free avatar";
+            const canEquip = isOwned && !isEquipped && equipElig.canEquip;
+            const isBlockedByCooldown =
+              isOwned && !isEquipped && equipElig.reason === "COOLDOWN";
             const canAfford = cost > 0 && focusPoints >= cost;
             const missingPoints = Math.max(0, cost - focusPoints);
 
@@ -458,20 +480,29 @@ export function StoreAvatarsSection({
                           {isAr ? "مُجهّزة حالياً" : "Equipped"}
                         </button>
                       ) : (
-                        <button
-                          type="button"
-                          disabled={!canEquip}
-                          onClick={() => handleEquip(selectedItem)}
-                          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-50"
-                        >
-                          {canEquip
-                            ? isAr
-                              ? "تجهيز الشخصية"
-                              : "Equip"
-                            : isAr
-                            ? `متاح بعد ${formatAvatarCooldown(cooldown.remainingMs, true)}`
-                            : `Switch ready in ${formatAvatarCooldown(cooldown.remainingMs, false)}`}
-                        </button>
+                        <div className="space-y-2">
+                          {isBlockedByCooldown && (
+                            <p className="text-center text-[11px] font-medium text-[#E5A93C]">
+                              {isAr
+                                ? `مقفل لمدة ${formatAvatarCooldown(equipElig.remainingMs, true)} — يمكنك تجهيز ${lockedLabel} أو أي شخصية من نقاط التركيز`
+                                : `Locked for ${formatAvatarCooldown(equipElig.remainingMs, false)} — You can still equip ${lockedLabel} or any Focus Points avatar`}
+                            </p>
+                          )}
+                          <button
+                            type="button"
+                            disabled={!canEquip}
+                            onClick={() => handleEquip(selectedItem)}
+                            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-50"
+                          >
+                            {canEquip
+                              ? isAr
+                                ? "تجهيز الشخصية"
+                                : "Equip"
+                              : isAr
+                              ? `مقفل · ${formatAvatarCooldown(equipElig.remainingMs, true)}`
+                              : `Locked · ${formatAvatarCooldown(equipElig.remainingMs, false)}`}
+                          </button>
+                        </div>
                       )
                     ) : isAdminOnly ? (
                       <div className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 py-2.5 text-center text-xs font-bold text-[#EF4444]">
