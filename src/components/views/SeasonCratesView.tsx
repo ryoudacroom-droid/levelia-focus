@@ -1642,49 +1642,39 @@ export function SeasonCratesView({
                   {
                     tier: "I",
                     req: isAr ? "1–9 نسخ" : "1–9 copies",
-                    desc: isAr ? "الشكل الأساسي المطفي" : "Clean matte base style",
                   },
                   {
                     tier: "II",
                     req: isAr ? "10–24 نسخة" : "10–24 copies",
-                    desc: isAr ? "إطار معدني مصقول ولمعان هادئ" : "Forged metallic trim & satin sheen",
                   },
                   {
                     tier: "III",
                     req: isAr ? "25–50 نسخة" : "25–50 copies",
-                    desc: isAr ? "تدرّج متعدد الألوان وحواف بارزة" : "Multi-stop gradient & bevel highlight",
                   },
                   {
                     tier: "IV",
                     req: isAr ? "51–99 نسخة" : "51–99 copies",
-                    desc: isAr ? "رقاقة مزدوجة وبريق متصاعد" : "Double foil border & shimmer sweep",
                   },
                   {
                     tier: "V · MAX",
-                    req: isAr ? "100 / 100 نسخة" : "100 / 100 copies",
-                    desc: isAr ? "الهيئة المتوهجة الكاملة" : "Awakened luminous max evolution",
+                    req: isAr ? "100 نسخة" : "100 copies",
                   },
                 ].map((row, idx) => (
                   <div
                     key={row.tier}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs"
                   >
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        dir="ltr"
-                        className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-bold ${
-                          idx === 4
-                            ? "bg-[#E5A93C] text-[#0E0F12]"
-                            : "bg-[#1D2028] text-[#E5A93C]"
-                        }`}
-                      >
-                        Tier {row.tier}
-                      </span>
-                      <span className="text-[11px] text-[#9CA3AF]">
-                        {row.desc}
-                      </span>
-                    </div>
-                    <span className="shrink-0 font-mono text-[10px] font-bold text-[#F4F5F7]">
+                    <span
+                      dir="ltr"
+                      className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-bold ${
+                        idx === 4
+                          ? "bg-[#E5A93C] text-[#0E0F12]"
+                          : "bg-[#1D2028] text-[#E5A93C]"
+                      }`}
+                    >
+                      Tier {row.tier}
+                    </span>
+                    <span className="shrink-0 font-mono text-xs font-bold text-[#F4F5F7]">
                       {row.req}
                     </span>
                   </div>

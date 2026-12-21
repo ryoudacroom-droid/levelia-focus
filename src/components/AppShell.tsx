@@ -12,7 +12,6 @@ import {
   Download,
   Gift,
   HelpCircle,
-  History,
   Home,
   Loader2,
   LogIn,
@@ -192,12 +191,6 @@ export function AppShell() {
     Icon: typeof Home;
   }> = [
     ...primaryNavItems,
-    {
-      id: "streak-history",
-      label: t.nav.streakHistory,
-      shortLabel: t.nav.streakHistoryShort,
-      Icon: History,
-    },
     ...(isOwner
       ? [
           {
@@ -571,7 +564,9 @@ export function AppShell() {
           <div className="flex items-center gap-3">
             <div className="lg:hidden">{renderBrand(true)}</div>
             <p className="hidden text-sm font-bold tracking-tight text-[#F4F5F7] lg:block">
-              {activeNavMeta?.label ?? t.nav.dashboard}
+              {activeView === "streak-history"
+                ? t.nav.streakHistory
+                : activeNavMeta?.label ?? t.nav.dashboard}
             </p>
           </div>
           {renderHeaderControls()}

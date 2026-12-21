@@ -354,6 +354,29 @@ export interface Translations {
     settleWeeklyBtn: string;
     settlementHistoryTitle: string;
     settledRewardsCount: (count: number) => string;
+    ranksHeading: string;
+    sampleInlineNotice: string;
+    viewRewardsBtn: string;
+    rewardsShortBtn: string;
+    guideTitle: string;
+    guideRankingLabel: string;
+    guideRankingBody: string;
+    guideTiesLabel: string;
+    guideTiesBody: string;
+    guideDailyLimitLabel: string;
+    guideDailyLimitBody: (period: "weekly_season" | "monthly_general" | "yearly_general", cap: number) => string;
+    guideRewardsLabel: string;
+    guideRewardsBody: string;
+    guideLowerBracketLabel: string;
+    guideLowerBracketBody: string;
+    guideResetLabel: string;
+    guideResetBody: (period: "weekly_season" | "monthly_general" | "yearly_general") => string;
+    guideTop3Label: string;
+    guideTop3Body: (period: "weekly_season" | "monthly_general" | "yearly_general") => string;
+    top3SharedNoteWeekly: string;
+    top3SharedNoteMonthly: string;
+    scrollToMyRankAria: string;
+    tiedBadge: string;
   };
   history: {
     title: string;
@@ -371,6 +394,14 @@ export interface Translations {
     dayFocusMeta: (mins: number, sessions: number) => string;
     pomoPill: string;
     tasksPill: string;
+    downloadCardBtn: string;
+    generatingCard: string;
+    downloadSuccess: string;
+    downloadError: string;
+    viewDailyLogBtn: string;
+    hideDailyLogBtn: string;
+    currentStreakHighlight: string;
+    allTimeStatsTag: string;
   };
   studyHub: {
     optionalBadge: string;
@@ -1177,6 +1208,45 @@ export const I18N: Record<Language, Translations> = {
       settleWeeklyBtn: "Settle Weekly Rewards",
       settlementHistoryTitle: "Recent Leaderboard Settlements",
       settledRewardsCount: (count) => `${count} rewarded`,
+      ranksHeading: "Ranks",
+      sampleInlineNotice: "Sample rankings · Sign in to compete",
+      viewRewardsBtn: "View Rewards",
+      rewardsShortBtn: "Rewards",
+      guideTitle: "How Ranking Works",
+      guideRankingLabel: "Ranking",
+      guideRankingBody: "Earn EXP through studying and tasks to climb the board.",
+      guideTiesLabel: "Ties",
+      guideTiesBody: "Players with equal scores share the same rank and reward.",
+      guideDailyLimitLabel: "Daily Limit",
+      guideDailyLimitBody: (period, cap) =>
+        period === "weekly_season"
+          ? `Up to ${cap} Season EXP counts toward your ranking each day.`
+          : `Up to ${cap} General EXP counts toward your ranking each day.`,
+      guideRewardsLabel: "Rewards",
+      guideRewardsBody: "Meet both the rank and minimum EXP requirements to qualify.",
+      guideLowerBracketLabel: "Lower Reward Brackets",
+      guideLowerBracketBody:
+        "If you miss a bracket's EXP requirement, you receive the highest lower reward you qualify for.",
+      guideResetLabel: "Reset",
+      guideResetBody: (period) =>
+        period === "weekly_season"
+          ? "Weekly Season rankings reset every week."
+          : period === "monthly_general"
+          ? "Monthly General rankings reset at the end of each month."
+          : "Annual General rankings reset at the end of each year.",
+      guideTop3Label: "Top 3",
+      guideTop3Body: (period) =>
+        period === "weekly_season"
+          ? "Ranks #1–#3 earn Top 3 status and Focus Points."
+          : period === "monthly_general"
+          ? "Top 3 earn exclusive rewards; the 100-crate prize is for Rank #3 only."
+          : "Top finishers hold prestigious annual standing.",
+      top3SharedNoteWeekly:
+        "Ranks #1–#3 earn Top 3 status and Focus Points when meeting the minimum EXP requirement. Below minimum EXP or past Rank 10,000 earns no reward.",
+      top3SharedNoteMonthly:
+        "The 100-crate bonus is exclusive to Rank #3. Below minimum EXP or past Rank 10,000 earns no reward.",
+      scrollToMyRankAria: "Jump to your rank",
+      tiedBadge: "Tie",
     },
     history: {
       title: "Streak History",
@@ -1196,6 +1266,14 @@ export const I18N: Record<Language, Translations> = {
       dayFocusMeta: (mins, sessions) => `${mins}m focused • ${sessions} pomo`,
       pomoPill: "Pomo",
       tasksPill: "Tasks",
+      downloadCardBtn: "Download Card",
+      generatingCard: "Generating PNG...",
+      downloadSuccess: "Flex Card saved!",
+      downloadError: "Could not export card. Please try again.",
+      viewDailyLogBtn: "View Daily Log",
+      hideDailyLogBtn: "Hide Daily Log",
+      currentStreakHighlight: "Focus Streak",
+      allTimeStatsTag: "All-Time Record",
     },
     studyHub: {
       optionalBadge: "Optional Study Workspace",
@@ -2144,9 +2222,9 @@ export const I18N: Record<Language, Translations> = {
       notQualifiedYet: "غير مؤهل بعد — واصل المذاكرة!",
       nextBracketHint: (label, expNeed, rankNeed) => {
         const parts: string[] = [];
-        if (expNeed > 0) parts.push(`+${expNeed} EXP`);
+        if (expNeed > 0) parts.push(`\u2066+${expNeed} EXP\u2069`);
         if (rankNeed > 0) parts.push(`تقدّم ${rankNeed} ${rankNeed === 1 ? "مركز" : "مراكز"}`);
-        return `الدرجة التالية (${label}): ${parts.join(" و ")}`;
+        return `الدرجة التالية (\u2066${label}\u2069): ${parts.join(" و ")}`;
       },
       highestBracketReached: "أنت مؤهل لأعلى فئة مكافآت!",
       showRewardsTable: "عرض جدول المكافآت والحد الأدنى للخبرة",
@@ -2165,6 +2243,45 @@ export const I18N: Record<Language, Translations> = {
       settleWeeklyBtn: "توزيع مكافآت الأسبوع",
       settlementHistoryTitle: "سجل تسويات لوحة المتصدرين",
       settledRewardsCount: (count) => `${count} مكافأة`,
+      ranksHeading: "الترتيب",
+      sampleInlineNotice: "ترتيب تجريبي · سجّل دخولك للمنافسة",
+      viewRewardsBtn: "عرض المكافآت",
+      rewardsShortBtn: "المكافآت",
+      guideTitle: "كيف يعمل الترتيب؟",
+      guideRankingLabel: "الترتيب",
+      guideRankingBody: "اجمع نقاط الخبرة من الدراسة والمهام للتقدم في الترتيب.",
+      guideTiesLabel: "التعادل",
+      guideTiesBody: "اللاعبون المتساوون في النقاط يحصلون على نفس المركز والمكافأة.",
+      guideDailyLimitLabel: "الحد اليومي",
+      guideDailyLimitBody: (period, cap) =>
+        period === "weekly_season"
+          ? `يُحتسب حتى \u2066${cap}\u2069 نقطة خبرة موسمية يوميًا في ترتيبك.`
+          : `يُحتسب حتى \u2066${cap}\u2069 نقطة خبرة عامة يوميًا في ترتيبك.`,
+      guideRewardsLabel: "المكافآت",
+      guideRewardsBody: "استوفِ شرط المركز والحد الأدنى من الخبرة للحصول على المكافأة.",
+      guideLowerBracketLabel: "المكافأة البديلة",
+      guideLowerBracketBody:
+        "إذا لم تستوفِ شرط الخبرة، تحصل على أعلى مكافأة أقل تستحقها.",
+      guideResetLabel: "إعادة التعيين",
+      guideResetBody: (period) =>
+        period === "weekly_season"
+          ? "يبدأ ترتيب الموسم الأسبوعي من جديد كل أسبوع."
+          : period === "monthly_general"
+          ? "يبدأ الترتيب الشهري العام من جديد في نهاية كل شهر."
+          : "يبدأ الترتيب السنوي العام من جديد في نهاية كل عام.",
+      guideTop3Label: "المراكز الثلاثة الأولى",
+      guideTop3Body: (period) =>
+        period === "weekly_season"
+          ? "المراكز الثلاثة الأولى تحصل على شارة Top 3 ونقاط التركيز."
+          : period === "monthly_general"
+          ? "الثلاثة الأوائل يحصلون على مكافآت حصرية؛ جائزة الـ 100 صندوق للمركز #3 فقط."
+          : "المراكز الأولى تحظى بمكانة سنوية مميزة.",
+      top3SharedNoteWeekly:
+        "المراكز الثلاثة الأولى تحصل على شارة Top 3 ونقاط التركيز عند استيفاء الحد الأدنى للخبرة. أقل من الحد الأدنى أو بعد المركز 10,000 لا يحصل على مكافأة.",
+      top3SharedNoteMonthly:
+        "مكافأة الـ 100 صندوق حصرية للمركز #3 فقط. أقل من الحد الأدنى أو بعد المركز 10,000 لا يحصل على مكافأة.",
+      scrollToMyRankAria: "الانتقال إلى مركزك",
+      tiedBadge: "تعادل",
     },
     history: {
       title: "سجل الستريك",
@@ -2177,11 +2294,19 @@ export const I18N: Record<Language, Translations> = {
       totalStars: "إجمالي النجوم",
       bestStars: (d) => `أفضل نجوم: ${d} يوم`,
       last14Days: "نشاط آخر 14 يوماً",
-      dailyCapLabel: (cap) => `الحد اليومي: ${cap} Gen EXP`,
+      dailyCapLabel: (cap) => `الحد اليومي: \u2066${cap} Gen EXP\u2069`,
       dailyLog: "السجل اليومي",
       dayFocusMeta: (mins, sessions) => `${mins}د تركيز • ${sessions} بومودورو`,
       pomoPill: "بومودورو",
       tasksPill: "المهام",
+      downloadCardBtn: "تحميل البطاقة",
+      generatingCard: "جاري إنشاء الصورة...",
+      downloadSuccess: "تم حفظ البطاقة!",
+      downloadError: "تعذر تصدير البطاقة. حاول مرة أخرى.",
+      viewDailyLogBtn: "عرض السجل اليومي",
+      hideDailyLogBtn: "إخفاء السجل اليومي",
+      currentStreakHighlight: "سلسلة التركيز",
+      allTimeStatsTag: "السجل الشامل",
     },
     studyHub: {
       optionalBadge: "مساحة دراسة اختيارية",

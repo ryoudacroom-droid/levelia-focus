@@ -1,17 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Calendar,
-  ChevronDown,
-  ChevronUp,
+  ChevronRight,
   Clock,
-  Cloud,
   CloudOff,
   Crown,
   Flame,
   Gift,
   History,
+  Info,
   Loader2,
   LogIn,
   Medal,
@@ -21,12 +21,14 @@ import {
   ShieldCheck,
   Sparkles,
   Trophy,
+  X,
   Zap,
 } from "lucide-react";
 import { AvatarFrame } from "@/components/AvatarFrame";
 import { LiveCountdown } from "@/components/LiveCountdown";
 import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
+import { HistoryFlexCard } from "@/components/views/HistoryFlexCard";
 import {
   formatTop3CountLabel,
   parseEncodedCosmeticId,
@@ -35,6 +37,8 @@ import {
 import { toRoman } from "@/lib/rarity";
 import {
   assignStandardCompetitionRanks,
+  DAILY_GENERAL_EXP_CAP,
+  DAILY_SEASON_LEADERBOARD_CAP,
   DAY_MS,
   getCurrentMonth,
   getCurrentSeason,
@@ -88,14 +92,53 @@ interface BoardRow {
   pomodoroStreak?: number;
 }
 
+function getRankVisualStyle(rank: number) {
+  if (rank === 1) {
+    return {
+      border: "border-[#E5A93C]",
+      badgeCls: "border-[#E5A93C]/60 bg-[#E5A93C]/15 text-[#E5A93C]",
+      heightCls: "pt-4 pb-3.5 sm:pt-5 sm:pb-4",
+      orderCls: "order-2",
+      Icon: Crown,
+    };
+  }
+  if (rank === 2) {
+    return {
+      border: "border-[#9CA3AF]/55",
+      badgeCls: "border-[#9CA3AF]/45 bg-[#1D2028] text-[#F4F5F7]",
+      heightCls: "pt-3 pb-3 sm:pt-4 sm:pb-3.5",
+      orderCls: "order-1",
+      Icon: Medal,
+    };
+  }
+  if (rank === 3) {
+    return {
+      border: "border-[#B47A4A]/55",
+      badgeCls: "border-[#B47A4A]/45 bg-[#1D2028] text-[#D7A274]",
+      heightCls: "pt-3 pb-3 sm:pt-4 sm:pb-3.5",
+      orderCls: "order-3",
+      Icon: Medal,
+    };
+  }
+  return {
+    border: "border-[#262A33]",
+    badgeCls: "border-[#262A33] bg-[#1D2028] text-[#9CA3AF]",
+    heightCls: "pt-3 pb-3",
+    orderCls: "order-3",
+    Icon: Trophy,
+  };
+}
+
 export function LeaderboardView({
-  onNavigate,
+  onNavigate: _onNavigate,
 }: {
   onNavigate?: (view: NavView) => void;
 } = {}) {
+  void _onNavigate;
   const { state, effectiveNow } = useGameStore();
   const { refreshInbox } = useInbox();
-  const { isAr, t } = useLanguage();
+  const { isAr, dir, t } = useLanguage();
+  const lb = t.leaderboard;
   const {
     user,
     mode,
@@ -106,11 +149,16 @@ export function LeaderboardView({
   } = useAuth();
 
   const [tab, setTab] = useState<LeaderboardType>("weekly_season");
-  const [liveData, setLiveData] = useState<LiveLeaderboardResponse<RankedCloudProfileRow> | null>(null);
+  const [liveData, setLiveData] =
+    useState<LiveLeaderboardResponse<RankedCloudProfileRow> | null>(null);
   const [liveLoading, setLiveLoading] = useState(false);
   const [liveError, setLiveError] = useState<string | null>(null);
-  const [showRewardsTable, setShowRewardsTable] = useState(true);
+  const [showRewardsModal, setShowRewardsModal] = useState(false);
+  const [showGuideModal, setShowGuideModal] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [isUserEntryOffscreen, setIsUserEntryOffscreen] = useState(false);
   const settledCheckRef = useRef(false);
+  const userEntryRef = useRef<HTMLDivElement | null>(null);
 
   const canUseLive =
     mode === "authenticated" && Boolean(user) && isSupabaseConfigured;
@@ -163,6 +211,25 @@ export function LeaderboardView({
       void loadLive();
     });
   }, [canUseLive, loadLive, lastSyncedAt]);
+
+  // Modal Escape key & scroll lock
+  useEffect(() => {
+    if (!showRewardsModal && !showGuideModal && !showHistoryModal) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (showHistoryModal) setShowHistoryModal(false);
+        else if (showRewardsModal) setShowRewardsModal(false);
+        else if (showGuideModal) setShowGuideModal(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showRewardsModal, showGuideModal, showHistoryModal]);
 
   const userPomodoroStreak = state.streaks.pomodoro.current;
   const userEquippedTitleCount = state.equipped.titleId
@@ -237,7 +304,8 @@ export function LeaderboardView({
           role: p.role ?? "user",
           isPromoter: Boolean(p.is_promoter),
           isFirstTrial: Boolean(p.is_first_trial),
-          top3Finishes: typeof p.top3_finishes === "number" ? p.top3_finishes : 0,
+          top3Finishes:
+            typeof p.top3_finishes === "number" ? p.top3_finishes : 0,
         };
       });
     }
@@ -293,7 +361,10 @@ export function LeaderboardView({
       pomodoroStreak: r.pomodoroStreak,
     }));
 
-    return assignStandardCompetitionRanks([...rivalItems, baseUser], (x) => x.score);
+    return assignStandardCompetitionRanks(
+      [...rivalItems, baseUser],
+      (x) => x.score
+    );
   }, [
     isShowingLive,
     liveData,
@@ -335,6 +406,31 @@ export function LeaderboardView({
     };
   }, [isShowingLive, liveData, rows]);
 
+  const hasUserRowInDom = useMemo(() => rows.some((r) => r.isUser), [rows]);
+
+  // Observe whether the current user's rendered leaderboard entry is visible in viewport.
+  useEffect(() => {
+    if (!hasUserRowInDom) {
+      setIsUserEntryOffscreen(userStanding.rank > 0);
+      return;
+    }
+    const el = userEntryRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setIsUserEntryOffscreen(!entry.isIntersecting);
+        }
+      },
+      { threshold: 0.25 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasUserRowInDom, rows, tab, userStanding.rank]);
+
   const activeBrackets =
     tab === "weekly_season"
       ? WEEKLY_SEASON_REWARD_BRACKETS
@@ -358,6 +454,14 @@ export function LeaderboardView({
     return getNextBracketHint(tab, userStanding.rank, userStanding.score);
   }, [tab, userStanding.rank, userStanding.score]);
 
+  const nextProgressPct = useMemo(() => {
+    if (!nextHint || nextHint.target.minExp <= 0) return null;
+    return Math.min(
+      100,
+      Math.max(0, Math.round((userStanding.score / nextHint.target.minExp) * 100))
+    );
+  }, [nextHint, userStanding.score]);
+
   const resetCountdown =
     tab === "weekly_season"
       ? currentSeason
@@ -366,503 +470,723 @@ export function LeaderboardView({
       : null;
 
   const dailyCapValue =
-    tab === "weekly_season" ? 200 : tab === "monthly_general" ? 100 : null;
+    tab === "weekly_season"
+      ? DAILY_SEASON_LEADERBOARD_CAP
+      : DAILY_GENERAL_EXP_CAP;
+
+  const podiumRows = useMemo(() => rows.slice(0, 3), [rows]);
+  const remainingRows = useMemo(() => rows.slice(3), [rows]);
+
+  // Count occurrences of each rank to detect real ties clearly
+  const rankCounts = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const r of rows) {
+      map.set(r.rank, (map.get(r.rank) ?? 0) + 1);
+    }
+    return map;
+  }, [rows]);
+
+  const anyModalOpen = showRewardsModal || showGuideModal || showHistoryModal;
+  const showPinnedYourRank =
+    !anyModalOpen && userStanding.rank > 0 && isUserEntryOffscreen;
+
+  const scrollToMyRank = () => {
+    if (!userEntryRef.current) return;
+    userEntryRef.current.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  };
 
   return (
-    <div className="space-y-5 animate-float-in">
-      {/* Demo Mode / Live Status Banner */}
-      {!isShowingLive && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-100">
-          <div className="flex items-center gap-2.5">
-            <CloudOff className="h-4 w-4 shrink-0 text-amber-300" />
-            <span>
-              {liveError ? (
-                <>
-                  <strong>{t.leaderboard.demoOfflinePrefix}</strong> —{" "}
-                  {t.leaderboard.demoOfflineBody}
-                </>
-              ) : (
-                <>
-                  <strong>{t.leaderboard.demoModePrefix}</strong> —{" "}
-                  {t.leaderboard.demoModeBody}
-                </>
-              )}
-            </span>
-          </div>
-          {!canUseLive && (
-            <button
-              type="button"
-              onClick={() => openAuthModal("signin")}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
-            >
-              <LogIn className="h-3.5 w-3.5 rtl:rotate-180" />
-              {t.leaderboard.signIn}
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Header Banner */}
-      <section className="rpg-panel rounded-2xl p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-500/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-300">
-                <Trophy className="h-3.5 w-3.5" />
-                {t.leaderboard.arenaBadge}
-              </span>
-              {isShowingLive ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
-                  <Cloud className="h-3 w-3" />
-                  {t.leaderboard.liveSupabase(liveData?.period_id ?? currentPeriodId)}
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-400">
-                  {t.leaderboard.sampleRivals}
-                </span>
-              )}
-              {dailyCapValue !== null && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-purple-400/40 bg-purple-500/15 px-2.5 py-1 font-mono text-[10px] font-bold text-purple-200">
-                  <Zap className="h-3 w-3" />
-                  {t.leaderboard.dailyCapBadge(dailyCapValue)}
-                </span>
-              )}
-            </div>
-            <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-slate-100 sm:text-3xl">
-              {t.leaderboard.title}
+    <div
+      className={`mx-auto max-w-3xl space-y-4 animate-float-in ${
+        showPinnedYourRank ? "pb-16 lg:pb-14" : ""
+      }`}
+    >
+      {/* 1. Compact Ranks Header */}
+      <header className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7] sm:text-2xl">
+              {lb.ranksHeading}
             </h1>
-            <p className="mt-1 text-xs text-slate-400 sm:text-sm">
-              {t.leaderboard.rankTieHint}
-            </p>
-            {resetCountdown && (
-              <p className="mt-1.5 inline-flex items-center gap-1.5 font-mono text-xs text-sky-300">
-                <Clock className="h-3.5 w-3.5" />
-                <span>
-                  {t.leaderboard.periodResetIn}{" "}
-                  <LiveCountdown
-                    kind={tab === "weekly_season" ? "season" : "month"}
-                    offsetMs={state.dev.simulatedDayOffset * DAY_MS}
-                    fallbackTimestamp={clockNow}
-                    className="font-bold"
-                  />
-                </span>
-              </p>
+            {isShowingLive && (
+              <span className="inline-flex shrink-0 items-center rounded-full border border-[#4ADE80]/35 bg-[#4ADE80]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#4ADE80]">
+                {liveData?.period_id ?? currentPeriodId}
+              </span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {onNavigate && (
-              <button
-                type="button"
-                onClick={() => onNavigate("streak-history")}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#1D2028] px-3 py-2 text-xs font-semibold text-[#F4F5F7] transition-colors hover:border-[#E5A93C]/60 hover:text-[#E5A93C]"
-              >
-                <History className="h-3.5 w-3.5" />
-                {t.nav.streakHistoryShort}
-              </button>
-            )}
+          <div className="flex shrink-0 items-center gap-1.5">
             {canUseLive && (
               <button
                 type="button"
                 onClick={() => void loadLive()}
                 disabled={liveLoading}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:border-sky-400/50 hover:text-sky-200 disabled:opacity-50"
+                aria-label={t.common.refresh}
+                title={t.common.refresh}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C] disabled:opacity-50"
               >
                 {liveLoading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <RefreshCw className="h-3.5 w-3.5" />
+                  <RefreshCw className="h-4 w-4" />
                 )}
-                {t.common.refresh}
               </button>
             )}
-
-            <div className="rounded-xl border border-amber-400/35 bg-slate-950/70 px-4 py-3 text-center">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                {t.leaderboard.yourRank}
-              </p>
-              <p
-                dir="ltr"
-                className="mt-0.5 font-mono text-2xl font-extrabold text-amber-300"
-              >
-                {userStanding.rank > 0 ? `#${userStanding.rank}` : "—"}
-              </p>
-              <p className="text-[10px] text-slate-500">
-                {t.leaderboard.ofPlayers(userStanding.total)}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* 3 Leaderboard Tabs */}
-        <div className="mt-5 flex flex-wrap gap-1 rounded-xl border border-slate-700/80 bg-slate-950/70 p-1">
-          <button
-            type="button"
-            onClick={() => setTab("weekly_season")}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
-              tab === "weekly_season"
-                ? "bg-purple-500/20 text-purple-200 ring-1 ring-purple-400/50"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <Zap className="h-4 w-4" />
-            {t.leaderboard.weeklySeason}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("monthly_general")}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
-              tab === "monthly_general"
-                ? "bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/50"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <Calendar className="h-4 w-4" />
-            {t.leaderboard.monthlyGeneral}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("yearly_general")}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
-              tab === "yearly_general"
-                ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <Shield className="h-4 w-4" />
-            {t.leaderboard.yearlyGeneral}
-          </button>
-        </div>
-      </section>
-
-      {/* Reward Status & Full Bracket Table (Weekly Season & Monthly General) */}
-      {tab !== "yearly_general" && (
-        <section className="rpg-panel overflow-hidden rounded-2xl border border-amber-400/30">
-          <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-200">
-                  <Gift className="h-4 w-4 text-amber-300" />
-                  {tab === "weekly_season"
-                    ? t.leaderboard.rewardStatusWeeklyTitle
-                    : t.leaderboard.rewardStatusMonthlyTitle}
-                </span>
-                <span
-                  dir="ltr"
-                  className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200"
-                >
-                  #{userStanding.rank || "—"} • {userStanding.score} EXP
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="text-slate-400">
-                  {t.leaderboard.yourCurrentReward}:
-                </span>
-                {qualifiedBracket ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/55 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-extrabold text-emerald-200">
-                    <Sparkles className="h-3 w-3" />
-                    {isAr ? qualifiedBracket.labelAr : qualifiedBracket.labelEn}
-                  </span>
-                ) : (
-                  <span className="text-xs font-semibold text-slate-400">
-                    {t.leaderboard.notQualifiedYet}
-                  </span>
-                )}
-              </div>
-
-              <p className="text-[11px] text-sky-300/90">
-                {nextHint
-                  ? t.leaderboard.nextBracketHint(
-                      nextHint.target.rankRangeLabel,
-                      nextHint.expNeeded,
-                      nextHint.rankNeeded
-                    )
-                  : t.leaderboard.highestBracketReached}
-              </p>
-            </div>
-
             <button
               type="button"
-              onClick={() => setShowRewardsTable((v) => !v)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/90 px-3.5 py-2 text-xs font-bold text-slate-200 transition hover:border-amber-400/50 hover:text-amber-200"
+              onClick={() => setShowGuideModal(true)}
+              aria-label={lb.guideTitle}
+              title={lb.guideTitle}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
             >
-              {showRewardsTable ? (
-                <ChevronUp className="h-4 w-4" />
-              ) : (
-                <ChevronDown className="h-4 w-4" />
-              )}
-              {showRewardsTable
-                ? t.leaderboard.hideRewardsTable
-                : t.leaderboard.showRewardsTable}
+              <Info className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowHistoryModal(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#262A33] bg-[#16181D] px-3 text-xs font-bold text-[#F4F5F7] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+            >
+              <History className="h-3.5 w-3.5 text-[#E5A93C]" />
+              <span>{t.nav.streakHistoryShort}</span>
             </button>
           </div>
-
-          {showRewardsTable && (
-            <div className="border-t border-slate-800/80 bg-slate-950/60 px-5 py-4">
-              <p className="mb-3 text-[11px] leading-relaxed text-slate-400">
-                {tab === "weekly_season"
-                  ? t.leaderboard.tableFallbackNoteWeekly
-                  : t.leaderboard.tableFallbackNoteMonthly}
-              </p>
-              <div className="overflow-x-auto rounded-xl border border-slate-800/80">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-800 bg-slate-900/80 text-slate-400">
-                      <th className="px-3.5 py-2 text-start font-semibold">
-                        {t.leaderboard.tableColBracket}
-                      </th>
-                      <th className="px-3.5 py-2 text-center font-semibold">
-                        {t.leaderboard.tableColMinExp}
-                      </th>
-                      <th className="px-3.5 py-2 text-end font-semibold">
-                        {t.leaderboard.tableColReward}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/60">
-                    {activeBrackets.map((b) => {
-                      const isCurrent = qualifiedBracket?.id === b.id;
-                      const isWeeklyTop3 = tab === "weekly_season" && b.top3BadgeOnly;
-                      const isMonthlyRank3 = tab === "monthly_general" && b.id === "m_r3";
-                      return (
-                        <tr
-                          key={b.id}
-                          className={
-                            isCurrent
-                              ? "bg-emerald-500/12 text-emerald-100"
-                              : "text-slate-300"
-                          }
-                        >
-                          <td className="px-3.5 py-2 font-mono font-bold">
-                            <span dir="ltr" className="inline-flex items-center gap-2">
-                              {b.rankRangeLabel}
-                              {isCurrent && (
-                                <span className="rounded bg-emerald-400 px-1.5 py-px font-sans text-[9px] font-extrabold text-slate-950">
-                                  {t.leaderboard.qualifiedBadge}
-                                </span>
-                              )}
-                            </span>
-                          </td>
-                          <td dir="ltr" className="px-3.5 py-2 text-center font-mono text-amber-200">
-                            ≥ {b.minExp} EXP
-                          </td>
-                          <td className="px-3.5 py-2 text-end font-semibold">
-                            <span>{isAr ? b.labelAr : b.labelEn}</span>
-                            {isWeeklyTop3 && (
-                              <span className="ms-1.5 text-[10px] text-amber-300/80">
-                                ({t.leaderboard.weeklyTop3NoCratesNote})
-                              </span>
-                            )}
-                            {isMonthlyRank3 && (
-                              <span className="ms-1.5 text-[10px] text-amber-300/85">
-                                ({t.leaderboard.rank3ExclusiveNote})
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Standings List */}
-      <section className="rpg-panel overflow-hidden rounded-2xl">
-        <div className="hidden grid-cols-12 border-b border-slate-800/90 bg-slate-950/60 px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:grid">
-          <span className="col-span-1">{t.leaderboard.colRank}</span>
-          <span className="col-span-6">{t.leaderboard.colPlayer}</span>
-          <span className="col-span-2 text-center">
-            {isShowingLive ? t.leaderboard.colBoost : t.leaderboard.colStreak}
-          </span>
-          <span className="col-span-3 text-end">
-            {t.leaderboard.colPeriodExp}
-          </span>
         </div>
 
-        {liveLoading && rows.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 py-14 text-sm text-slate-400">
-            <Loader2 className="h-5 w-5 animate-spin text-sky-400" />
-            {t.leaderboard.loadingLive}
-          </div>
-        ) : rows.length === 0 ? (
-          <div className="py-12 text-center text-sm text-slate-400">
-            {t.leaderboard.emptySeason}
-          </div>
+        {resetCountdown ? (
+          <p className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-[#9CA3AF]">
+            <Clock className="h-3.5 w-3.5 shrink-0 text-[#E5A93C]" />
+            <span>{lb.periodResetIn}</span>
+            <LiveCountdown
+              kind={tab === "weekly_season" ? "season" : "month"}
+              offsetMs={state.dev.simulatedDayOffset * DAY_MS}
+              fallbackTimestamp={clockNow}
+              className="font-mono font-bold text-[#F4F5F7]"
+            />
+          </p>
         ) : (
-          <div className="divide-y divide-slate-800/70">
-            {rows.map((row) => {
-              const rank = row.rank;
-              const titleItem = resolveCatalogItem(row.titleId, row.top3Finishes);
-              const frameItem = resolveCatalogItem(row.frameId, row.top3Finishes);
-              const colorItem = resolveCatalogItem(row.nameColorId, row.top3Finishes);
+          <p className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-[#9CA3AF]">
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-[#E5A93C]" />
+            <span>{currentPeriodId}</span>
+          </p>
+        )}
+      </header>
 
-              const rankBadge =
-                rank === 1 ? (
-                  <span
-                    title="#1"
-                    className="flex h-8 min-w-8 items-center justify-center gap-0.5 rounded-lg border border-amber-400/70 bg-amber-500/20 px-1.5 font-mono text-xs font-extrabold text-amber-300 shadow-[0_0_16px_-4px_rgba(251,191,36,0.6)]"
-                  >
-                    <Crown className="h-3.5 w-3.5" />1
-                  </span>
-                ) : rank === 2 ? (
-                  <span
-                    title="#2"
-                    className="flex h-8 min-w-8 items-center justify-center gap-0.5 rounded-lg border border-slate-300/50 bg-slate-300/15 px-1.5 font-mono text-xs font-extrabold text-slate-200"
-                  >
-                    <Medal className="h-3.5 w-3.5" />2
-                  </span>
-                ) : rank === 3 ? (
-                  <span
-                    title="#3"
-                    className="flex h-8 min-w-8 items-center justify-center gap-0.5 rounded-lg border border-orange-500/55 bg-orange-500/15 px-1.5 font-mono text-xs font-extrabold text-orange-300"
-                  >
-                    <Medal className="h-3.5 w-3.5" />3
-                  </span>
-                ) : (
-                  <span
-                    dir="ltr"
-                    className="flex h-8 min-w-8 items-center justify-center font-mono text-sm font-bold text-slate-500"
-                  >
-                    #{rank}
-                  </span>
+      {/* Subtle Guest / Demo Inline Strip */}
+      {!isShowingLive && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#262A33] bg-[#16181D] px-3.5 py-2 text-xs text-[#9CA3AF]">
+          <span className="inline-flex items-center gap-2">
+            <CloudOff className="h-3.5 w-3.5 shrink-0 text-[#E5A93C]" />
+            <span>
+              {liveError ? lb.demoOfflinePrefix : lb.sampleInlineNotice}
+            </span>
+          </span>
+          {!canUseLive && (
+            <button
+              type="button"
+              onClick={() => openAuthModal("signin")}
+              className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#E5A93C] px-2.5 text-[11px] font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+            >
+              <LogIn className="h-3 w-3 rtl:rotate-180" />
+              <span>{lb.signIn}</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* 2. Matte Carbon Period Switcher */}
+      <div
+        role="tablist"
+        aria-label={lb.ranksHeading}
+        className="grid grid-cols-3 gap-1 rounded-xl border border-[#262A33] bg-[#16181D] p-1"
+      >
+        {(
+          [
+            { id: "weekly_season", label: lb.weeklySeason, Icon: Zap },
+            { id: "monthly_general", label: lb.monthlyGeneral, Icon: Calendar },
+            { id: "yearly_general", label: lb.yearlyGeneral, Icon: Shield },
+          ] as const
+        ).map(({ id, label, Icon }) => {
+          const active = tab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(id)}
+              className={`inline-flex min-h-[2.5rem] items-center justify-center gap-1.5 rounded-lg px-1.5 py-1 text-center text-[11px] font-bold leading-tight transition-colors sm:h-9 sm:min-h-0 sm:px-2 sm:py-0 sm:text-xs ${
+                active
+                  ? "bg-[#E5A93C] text-[#0E0F12]"
+                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+              }`}
+            >
+              <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
+              <span className="whitespace-normal sm:whitespace-nowrap">{label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Loading / Empty State */}
+      {liveLoading && rows.length === 0 ? (
+        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#262A33] bg-[#16181D] py-14 text-sm text-[#9CA3AF]">
+          <Loader2 className="h-5 w-5 animate-spin text-[#E5A93C]" />
+          {lb.loadingLive}
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="rounded-2xl border border-[#262A33] bg-[#16181D] py-12 text-center text-sm text-[#9CA3AF]">
+          {lb.emptySeason}
+        </div>
+      ) : (
+        <>
+          {/* 3. Top 3 Competitive Podium (Tie-Safe: rank styling uses REAL row.rank, never index+1!) */}
+          {podiumRows.length > 0 && (
+            <section
+              aria-label="Top 3 Podium"
+              className={`grid items-end gap-1.5 sm:gap-3 ${
+                podiumRows.length === 1
+                  ? "mx-auto max-w-xs grid-cols-1"
+                  : podiumRows.length === 2
+                  ? "grid-cols-2"
+                  : "grid-cols-3"
+              }`}
+            >
+              {podiumRows.map((row, idx) => {
+                const visual = getRankVisualStyle(row.rank);
+                const RankIcon = visual.Icon;
+                const isTied = (rankCounts.get(row.rank) ?? 0) > 1;
+                const titleItem = resolveCatalogItem(
+                  row.titleId,
+                  row.top3Finishes
                 );
+                const frameItem = resolveCatalogItem(
+                  row.frameId,
+                  row.top3Finishes
+                );
+                const colorItem = resolveCatalogItem(
+                  row.nameColorId,
+                  row.top3Finishes
+                );
+                // Slot ordering for classic [2 | 1 | 3] podium only when 3 cards exist.
+                // Equal ranks naturally keep equal styling and elevation.
+                const orderClass =
+                  podiumRows.length === 3
+                    ? idx === 0
+                      ? "order-2"
+                      : idx === 1
+                      ? "order-1"
+                      : "order-3"
+                    : "";
+                const isElevatedWinner = row.rank === 1;
 
-              return (
-                <div
-                  key={row.id}
-                  className={`grid grid-cols-12 items-center gap-2 px-4 py-3.5 transition sm:px-5 ${
-                    row.isUser
-                      ? "bg-sky-500/10 ring-1 ring-inset ring-sky-400/40"
-                      : "hover:bg-slate-800/35"
-                  }`}
-                >
-                  {/* Rank (Standard Competition RANK()) */}
-                  <div className="col-span-2 flex items-center sm:col-span-1">
-                    {rankBadge}
-                  </div>
+                return (
+                  <div
+                    key={row.id}
+                    ref={row.isUser ? userEntryRef : undefined}
+                    className={`${orderClass} relative flex flex-col items-center rounded-2xl border bg-[#16181D] px-1.5 text-center transition-colors sm:px-3 ${
+                      isElevatedWinner
+                        ? "border-[#E5A93C] pb-4 pt-4 sm:pb-5 sm:pt-5"
+                        : `${visual.border} ${visual.heightCls}`
+                    } ${row.isUser ? "ring-1 ring-[#E5A93C]/70" : ""}`}
+                  >
+                    {/* Actual Authoritative Rank Badge */}
+                    <div className="mb-2 flex items-center gap-1">
+                      <span
+                        dir="ltr"
+                        className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-extrabold ${visual.badgeCls}`}
+                      >
+                        <RankIcon className="h-3 w-3" />#{row.rank}
+                      </span>
+                      {isTied && (
+                        <span className="hidden rounded-full bg-[#1D2028] px-1.5 py-0.5 text-[8px] font-bold uppercase text-[#9CA3AF] sm:inline">
+                          {lb.tiedBadge}
+                        </span>
+                      )}
+                    </div>
 
-                  {/* Player Identity */}
-                  <div className="col-span-7 flex min-w-0 items-center gap-3 sm:col-span-6">
+                    {/* Authentic Avatar Frame */}
                     <AvatarFrame
                       item={frameItem}
                       count={row.frameCount}
-                      size="sm"
+                      size={isElevatedWinner ? "md" : "sm"}
                     />
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          dir="ltr"
-                          className={`truncate text-sm font-extrabold sm:text-[15px] ${getNameColorClass(
-                            colorItem,
-                            row.nameColorCount
-                          )}`}
-                        >
-                          {row.username}
-                        </span>
-                        {row.isUser && (
-                          <span className="rounded bg-sky-400 px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase text-slate-950">
-                            {t.common.you}
-                          </span>
-                        )}
-                        {row.role === "owner" && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full border border-rose-400/70 bg-rose-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-amber-200">
-                            <Crown className="h-2.5 w-2.5 text-amber-300" />
-                            {t.common.owner}
-                          </span>
-                        )}
-                        {row.role === "admin" && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full border border-cyan-400/60 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-cyan-200">
-                            <ShieldCheck className="h-2.5 w-2.5" />
-                            {t.common.admin}
-                          </span>
-                        )}
-                        {row.isPromoter && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full border border-fuchsia-400/60 bg-fuchsia-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-fuchsia-200">
-                            <Megaphone className="h-2.5 w-2.5" />
-                            {t.common.promoter}
-                          </span>
-                        )}
-                        {row.top3Finishes > 0 && (
-                          <span
-                            dir="ltr"
-                            className="inline-flex items-center gap-0.5 rounded-full border border-amber-400/60 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-200"
-                          >
-                            <Trophy className="h-2.5 w-2.5" />×
-                            {formatTop3CountLabel(row.top3Finishes)}
-                          </span>
-                        )}
-                        {row.isFirstTrial && (
-                          <span className="platinum-pearl-badge inline-flex items-center rounded-full px-1.5 py-0.5 font-mono text-[9px] font-semibold">
-                            {t.common.firstTrial}
-                          </span>
-                        )}
-                        {row.boost > 0 && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-300">
-                            {t.common.boost} {toRoman(row.boost)}
-                          </span>
-                        )}
-                      </div>
-                      {titleItem && (
-                        <div className="mt-1">
-                          <TitleBadge
-                            item={titleItem}
-                            count={row.titleCount}
-                            size="sm"
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </div>
 
-                  {/* Middle Stat */}
-                  <div className="hidden items-center justify-center gap-1 font-mono text-xs sm:col-span-2 sm:flex">
-                    {isShowingLive ? (
-                      <span className="text-amber-300">
-                        {row.boost > 0
-                          ? `${t.common.boost} ${toRoman(row.boost)}`
-                          : t.leaderboard.base}
-                      </span>
-                    ) : (
-                      <span
-                        dir="ltr"
-                        className="inline-flex items-center gap-1 text-orange-300"
-                      >
-                        <Flame className="h-3.5 w-3.5" />
-                        {row.pomodoroStreak ?? 0}d
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Score */}
-                  <div className="col-span-3 text-end" dir="ltr">
+                    {/* Authentic Username & Name Color */}
                     <p
-                      className={`font-mono text-sm font-extrabold sm:text-base ${
-                        tab === "weekly_season"
-                          ? "text-purple-300"
-                          : tab === "monthly_general"
-                          ? "text-amber-300"
-                          : "text-sky-300"
+                      dir="ltr"
+                      className={`mt-2 max-w-full truncate text-xs font-extrabold sm:text-sm ${getNameColorClass(
+                        colorItem,
+                        row.nameColorCount
+                      )}`}
+                    >
+                      {row.username}
+                    </p>
+
+                    {/* Authentic Title */}
+                    {titleItem && (
+                      <div className="mt-1 flex w-full justify-center">
+                        <TitleBadge
+                          item={titleItem}
+                          count={row.titleCount}
+                          size="sm"
+                          className="max-w-full px-1.5 text-[9.5px] sm:px-2 sm:text-[10px]"
+                        />
+                      </div>
+                    )}
+
+                    {/* Period Score */}
+                    <p
+                      dir="ltr"
+                      className={`mt-2 font-mono text-xs font-extrabold sm:text-sm ${
+                        isElevatedWinner ? "text-[#E5A93C]" : "text-[#F4F5F7]"
                       }`}
                     >
                       {row.score.toLocaleString()} EXP
                     </p>
-                    <p className="font-mono text-[10px] text-slate-400">
-                      {tab === "weekly_season"
-                        ? `Lv. ${row.seasonLevel}`
-                        : `Gen Lv. ${row.generalLevel}`}
+
+                    {/* Compact Meta */}
+                    <p
+                      dir="ltr"
+                      className="mt-0.5 flex items-center justify-center gap-1.5 font-mono text-[9px] text-[#6B7280] sm:text-[10px]"
+                    >
+                      <span>
+                        Lv.{tab === "weekly_season" ? row.seasonLevel : row.generalLevel}
+                      </span>
+                      {row.boost > 0 && (
+                        <span className="text-[#E5A93C]">
+                          B{toRoman(row.boost)}
+                        </span>
+                      )}
+                      {!isShowingLive && (row.pomodoroStreak ?? 0) > 0 && (
+                        <span className="hidden items-center gap-0.5 text-[#9CA3AF] sm:inline-flex">
+                          <Flame className="h-2.5 w-2.5 text-[#E5A93C]" />
+                          {row.pomodoroStreak}d
+                        </span>
+                      )}
                     </p>
                   </div>
+                );
+              })}
+            </section>
+          )}
+
+          {/* 4. Compact Personal Reward Status (Weekly Season & Monthly General) */}
+          {tab !== "yearly_general" && (
+            <section className="rounded-2xl border border-[#262A33] bg-[#16181D] px-4 py-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#E5A93C]">
+                    <Gift className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">
+                      {tab === "weekly_season"
+                        ? lb.rewardStatusWeeklyTitle
+                        : lb.rewardStatusMonthlyTitle}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-sm font-extrabold leading-snug text-[#F4F5F7]">
+                    {qualifiedBracket
+                      ? isAr
+                        ? qualifiedBracket.labelAr
+                        : qualifiedBracket.labelEn
+                      : lb.notQualifiedYet}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+                    {nextHint
+                      ? lb.nextBracketHint(
+                          nextHint.target.rankRangeLabel,
+                          nextHint.expNeeded,
+                          nextHint.rankNeeded
+                        )
+                      : lb.highestBracketReached}
+                  </p>
+                  {nextProgressPct !== null && (
+                    <div className="mt-2 h-1.5 max-w-xs overflow-hidden rounded-full bg-[#262A33]">
+                      <div
+                        className="h-full rounded-full bg-[#E5A93C] transition-all duration-300"
+                        style={{ width: `${nextProgressPct}%` }}
+                      />
+                    </div>
+                  )}
                 </div>
-              );
-            })}
-          </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowRewardsModal(true)}
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 text-xs font-bold text-[#F4F5F7] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+                >
+                  <span>{lb.rewardsShortBtn}</span>
+                  <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* 5. Remaining Ranked Players (compact scannable list with real ranks) */}
+          {remainingRows.length > 0 && (
+            <section className="overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D]">
+              <div className="divide-y divide-[#262A33]">
+                {remainingRows.map((row) => {
+                  const titleItem = resolveCatalogItem(
+                    row.titleId,
+                    row.top3Finishes
+                  );
+                  const frameItem = resolveCatalogItem(
+                    row.frameId,
+                    row.top3Finishes
+                  );
+                  const colorItem = resolveCatalogItem(
+                    row.nameColorId,
+                    row.top3Finishes
+                  );
+                  const isTied = (rankCounts.get(row.rank) ?? 0) > 1;
+                  const isTop3Rank = row.rank <= 3;
+
+                  return (
+                    <div
+                      key={row.id}
+                      ref={row.isUser ? userEntryRef : undefined}
+                      className={`flex items-center justify-between gap-2.5 px-3.5 py-3 transition-colors sm:px-4 ${
+                        row.isUser
+                          ? "bg-[#1D2028] ring-1 ring-inset ring-[#E5A93C]/55"
+                          : "hover:bg-[#1D2028]/50"
+                      }`}
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+                        {/* Real Rank */}
+                        <div className="flex w-9 shrink-0 flex-col items-center">
+                          <span
+                            dir="ltr"
+                            className={`font-mono text-xs font-extrabold sm:text-sm ${
+                              row.rank === 1
+                                ? "text-[#E5A93C]"
+                                : isTop3Rank
+                                ? "text-[#F4F5F7]"
+                                : "text-[#9CA3AF]"
+                            }`}
+                          >
+                            #{row.rank}
+                          </span>
+                          {isTied && (
+                            <span className="text-[8px] font-bold uppercase text-[#6B7280]">
+                              {lb.tiedBadge}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Authentic Avatar Frame */}
+                        <AvatarFrame
+                          item={frameItem}
+                          count={row.frameCount}
+                          size="sm"
+                        />
+
+                        {/* Player Identity */}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              dir="ltr"
+                              className={`truncate text-sm font-extrabold ${getNameColorClass(
+                                colorItem,
+                                row.nameColorCount
+                              )}`}
+                            >
+                              {row.username}
+                            </span>
+                            {row.isUser && (
+                              <span className="rounded bg-[#E5A93C] px-1.5 py-px font-mono text-[9px] font-extrabold uppercase text-[#0E0F12]">
+                                {t.common.you}
+                              </span>
+                            )}
+                            {row.role === "owner" && (
+                              <Crown className="h-3 w-3 shrink-0 text-[#E5A93C]" />
+                            )}
+                            {row.role === "admin" && (
+                              <ShieldCheck className="h-3 w-3 shrink-0 text-cyan-300" />
+                            )}
+                            {row.isPromoter && (
+                              <Megaphone className="h-3 w-3 shrink-0 text-fuchsia-300" />
+                            )}
+                            {row.top3Finishes > 0 && (
+                              <span
+                                dir="ltr"
+                                className="inline-flex items-center gap-0.5 rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-1.5 py-px font-mono text-[9px] font-bold text-[#E5A93C]"
+                              >
+                                <Trophy className="h-2.5 w-2.5" />×
+                                {formatTop3CountLabel(row.top3Finishes)}
+                              </span>
+                            )}
+                            {row.boost > 0 && (
+                              <span className="hidden rounded bg-[#1D2028] px-1.5 py-px font-mono text-[9px] font-bold text-[#E5A93C] sm:inline">
+                                {t.common.boost} {toRoman(row.boost)}
+                              </span>
+                            )}
+                          </div>
+                          {titleItem && (
+                            <div className="mt-0.5">
+                              <TitleBadge
+                                item={titleItem}
+                                count={row.titleCount}
+                                size="sm"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Middle Streak (desktop) */}
+                      {!isShowingLive && (
+                        <span
+                          dir="ltr"
+                          className="hidden shrink-0 items-center gap-1 font-mono text-xs text-[#9CA3AF] sm:inline-flex"
+                        >
+                          <Flame className="h-3.5 w-3.5 text-[#E5A93C]" />
+                          {row.pomodoroStreak ?? 0}d
+                        </span>
+                      )}
+
+                      {/* Right Score & Level */}
+                      <div className="shrink-0 text-end" dir="ltr">
+                        <p className="font-mono text-xs font-extrabold text-[#F4F5F7] sm:text-sm">
+                          {row.score.toLocaleString()} EXP
+                        </p>
+                        <p className="font-mono text-[10px] text-[#6B7280]">
+                          Lv.{" "}
+                          {tab === "weekly_season"
+                            ? row.seasonLevel
+                            : row.generalLevel}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+
+      {/* 6. Contextual Pinned Your Rank Card (only when real entry is off-screen & no modal open) */}
+      {showPinnedYourRank && (
+        <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-3xl px-4 lg:bottom-5">
+          <button
+            type="button"
+            onClick={scrollToMyRank}
+            aria-label={lb.scrollToMyRankAria}
+            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#E5A93C] bg-[#16181D] px-4 py-2.5 shadow-xl transition-colors hover:bg-[#1D2028]"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                dir="ltr"
+                className="rounded-lg bg-[#E5A93C] px-2 py-1 font-mono text-xs font-extrabold text-[#0E0F12]"
+              >
+                #{userStanding.rank}
+              </span>
+              <div className="min-w-0 text-start">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+                  {lb.yourRank}
+                </p>
+                <p dir="ltr" className="truncate text-xs font-extrabold text-[#F4F5F7]">
+                  {state.profile.username}
+                </p>
+              </div>
+            </div>
+            <span
+              dir="ltr"
+              className="shrink-0 font-mono text-xs font-extrabold text-[#E5A93C]"
+            >
+              {userStanding.score.toLocaleString()} EXP
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Rewards Modal (mobile-friendly cards, no horizontal scroll table) */}
+      {showRewardsModal &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="safe-modal-pad fixed inset-0 z-[90] flex items-end justify-center bg-[#0E0F12]/90 sm:items-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={lb.viewRewardsBtn}
+            dir={dir}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowRewardsModal(false);
+            }}
+          >
+            <div className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-[#262A33] bg-[#16181D] sm:rounded-2xl">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#262A33] px-5 py-4">
+                <div>
+                  <h2 className="text-base font-extrabold text-[#F4F5F7]">
+                    {tab === "weekly_season"
+                      ? lb.rewardStatusWeeklyTitle
+                      : lb.rewardStatusMonthlyTitle}
+                  </h2>
+                  <p className="text-[11px] text-[#9CA3AF]">
+                    {tab === "weekly_season"
+                      ? lb.weeklySeason
+                      : lb.monthlyGeneral}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowRewardsModal(false)}
+                  aria-label={t.common.close}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
+                {activeBrackets.map((b) => {
+                  const isCurrent = qualifiedBracket?.id === b.id;
+                  return (
+                    <div
+                      key={b.id}
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
+                        isCurrent
+                          ? "border-[#4ADE80]/55 bg-[#4ADE80]/10"
+                          : "border-[#262A33] bg-[#0E0F12]"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            dir="ltr"
+                            className="font-mono text-xs font-extrabold text-[#F4F5F7]"
+                          >
+                            {b.rankRangeLabel}
+                          </span>
+                          {isCurrent && (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-[#4ADE80] px-1.5 py-px text-[9px] font-extrabold text-[#0E0F12]">
+                              <Sparkles className="h-2.5 w-2.5" />
+                              {lb.qualifiedBadge}
+                            </span>
+                          )}
+                        </div>
+                        <p dir="ltr" className="mt-0.5 font-mono text-[10px] text-[#9CA3AF]">
+                          ≥ {b.minExp} EXP
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-end text-xs font-bold text-[#E5A93C]">
+                        {isAr ? b.labelAr : b.labelEn}
+                      </span>
+                    </div>
+                  );
+                })}
+
+                <p className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 py-2.5 text-[11px] leading-relaxed text-[#9CA3AF]">
+                  {tab === "weekly_season"
+                    ? lb.top3SharedNoteWeekly
+                    : lb.top3SharedNoteMonthly}
+                </p>
+              </div>
+            </div>
+          </div>,
+          document.body
         )}
-      </section>
+
+      {/* Simplified Human-Language Ranking Guide Modal */}
+      {showGuideModal &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="safe-modal-pad fixed inset-0 z-[90] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={lb.guideTitle}
+            dir={dir}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowGuideModal(false);
+            }}
+          >
+            <div className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl">
+              <div className="flex items-center justify-between border-b border-[#262A33] pb-3">
+                <h2 className="text-base font-extrabold text-[#F4F5F7]">
+                  {lb.guideTitle}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowGuideModal(false)}
+                  aria-label={t.common.close}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-3.5 divide-y divide-[#262A33] rounded-xl border border-[#262A33] bg-[#0E0F12]">
+                {[
+                  { label: lb.guideRankingLabel, body: lb.guideRankingBody },
+                  { label: lb.guideTiesLabel, body: lb.guideTiesBody },
+                  {
+                    label: lb.guideDailyLimitLabel,
+                    body: lb.guideDailyLimitBody(tab, dailyCapValue),
+                  },
+                  ...(tab !== "yearly_general"
+                    ? [
+                        { label: lb.guideRewardsLabel, body: lb.guideRewardsBody },
+                        {
+                          label: lb.guideLowerBracketLabel,
+                          body: lb.guideLowerBracketBody,
+                        },
+                      ]
+                    : []),
+                  { label: lb.guideResetLabel, body: lb.guideResetBody(tab) },
+                  { label: lb.guideTop3Label, body: lb.guideTop3Body(tab) },
+                ].map((item) => (
+                  <div key={item.label} className="px-3.5 py-2.5 text-xs">
+                    <p className="font-bold text-[#E5A93C]">{item.label}</p>
+                    <p className="mt-0.5 leading-relaxed text-[#9CA3AF]">
+                      {item.body}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* History Flex Card Modal Overlay (rgba(14, 15, 18, 0.92) scrim, zero blur) */}
+      {showHistoryModal &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="safe-modal-pad fixed inset-0 z-[95] overflow-y-auto px-4 py-6"
+            style={{ backgroundColor: "rgba(14, 15, 18, 0.92)" }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.history.title}
+            dir={dir}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowHistoryModal(false);
+            }}
+          >
+            <div className="mx-auto max-w-md space-y-3">
+              {/* Close button OUTSIDE the shareable card */}
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#9CA3AF]">
+                  {t.history.title}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowHistoryModal(false)}
+                  aria-label={t.common.close}
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#F4F5F7] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <HistoryFlexCard />
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
