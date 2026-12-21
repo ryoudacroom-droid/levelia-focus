@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import {
   Award,
   Check,
+  Coins,
   CreditCard,
   Gift,
   Info,
@@ -17,6 +18,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { getAvatarById } from "@/lib/avatars";
 import { useAuth } from "@/store/useAuthStore";
 import { useInbox } from "@/store/useInboxStore";
 import { useLanguage } from "@/store/useLanguageStore";
@@ -100,6 +102,7 @@ export function InboxModal() {
       label: string;
       cls: string;
       Icon: typeof Gift;
+      avatarThumb?: string;
     }> = [];
     if ((p.star1Crates ?? 0) > 0) {
       chips.push({
@@ -171,6 +174,29 @@ export function InboxModal() {
         label: ti.firstTrialTrioChip,
         cls: "platinum-pearl-badge",
         Icon: Award,
+      });
+    }
+    if ((p.focusPoints ?? 0) > 0) {
+      chips.push({
+        key: "fp",
+        label: isAr
+          ? `+${p.focusPoints!.toLocaleString()} نقطة تركيز`
+          : `+${p.focusPoints!.toLocaleString()} Focus Points`,
+        cls: "border-[#E5A93C]/50 bg-[#E5A93C]/10 text-[#E5A93C]",
+        Icon: Coins,
+      });
+    }
+    if (Array.isArray(p.unlockAvatarIds) && p.unlockAvatarIds.length > 0) {
+      p.unlockAvatarIds.forEach((aid, idx) => {
+        if (typeof aid !== "string" || !aid.trim()) return;
+        const meta = getAvatarById(aid.trim());
+        chips.push({
+          key: `av-${idx}-${aid}`,
+          label: isAr ? meta.nameAr : meta.nameEn,
+          cls: "border-[#E5A93C]/45 bg-[#16181D] text-[#F4F5F7]",
+          Icon: Award,
+          avatarThumb: `/thumbnails/${meta.id}.webp`,
+        });
       });
     }
     if (p.top3Awarded) {
@@ -383,13 +409,22 @@ export function InboxModal() {
 
                   {chips.length > 0 && (
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      {chips.map(({ key, label, cls, Icon }) => (
+                      {chips.map(({ key, label, cls, Icon, avatarThumb }) => (
                         <span
                           key={key}
                           dir="ltr"
                           className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${cls}`}
                         >
-                          <Icon className="h-3 w-3" />
+                          {avatarThumb ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={avatarThumb}
+                              alt=""
+                              className="h-4 w-4 rounded-full bg-[#0E0F12] object-cover"
+                            />
+                          ) : (
+                            <Icon className="h-3 w-3" />
+                          )}
                           {label}
                         </span>
                       ))}

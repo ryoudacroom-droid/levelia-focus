@@ -1,58 +1,152 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import { Gift, Loader2, Search, Send } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
-  rpcOwnerSendDirectGift,
-  type CloudProfileRow,
-} from "@/lib/storage";
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Coins,
+  Gift,
+  Loader2,
+  Plus,
+  Search,
+  Send,
+  Sparkles,
+  User,
+  Zap,
+} from "lucide-react";
+import { AVATAR_CATALOG } from "@/lib/avatars";
+import { rpcOwnerSendDirectGift, type CloudProfileRow } from "@/lib/storage";
 import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
 import type { SubscriptionTier } from "@/types/game";
+
+type RewardChipKey = "crates" | "points" | "avatar" | "pass" | "exp";
+
+interface OwnerDirectGiftSectionProps {
+  profiles: CloudProfileRow[];
+  initialRecipientId?: string;
+  onDirtyChange?: (dirty: boolean) => void;
+}
 
 export function OwnerDirectGiftSection({
   profiles,
-}: {
-  profiles: CloudProfileRow[];
-}) {
+  initialRecipientId,
+  onDirtyChange,
+}: OwnerDirectGiftSectionProps) {
   const { pushToast } = useGameStore();
+  const { isAr, dir, t } = useLanguage();
 
-  const [search, setSearch] = useState("");
-  const [targetUserId, setTargetUserId] = useState<string>(profiles[0]?.id ?? "");
+  const [targetUserId, setTargetUserId] = useState<string>(
+    initialRecipientId ?? profiles[0]?.id ?? ""
+  );
+  const [selectedChips, setSelectedChips] = useState<RewardChipKey[]>([]);
+
+  // Only included when the corresponding chip is active
+  const [star1, setStar1] = useState(1);
+  const [star2, setStar2] = useState(0);
+  const [star3, setStar3] = useState(0);
+  const [focusPoints, setFocusPoints] = useState(500);
+  const [avatarSearch, setAvatarSearch] = useState("");
+  const [selectedAvatarId, setSelectedAvatarId] = useState<string>(
+    AVATAR_CATALOG.find((a) => a.tier !== "starter")?.id ?? AVATAR_CATALOG[0].id
+  );
+  const [subTier, setSubTier] = useState<Exclude<SubscriptionTier, "none">>("standard");
+  const [subDays, setSubDays] = useState(30);
+  const [expUnits, setExpUnits] = useState(10);
+
+  // Collapsible custom message
+  const [customizeMsg, setCustomizeMsg] = useState(false);
   const [titleEn, setTitleEn] = useState("Special Gift from Levelia Focus");
   const [titleAr, setTitleAr] = useState("هدية خاصة من Levelia Focus");
   const [bodyEn, setBodyEn] = useState("Enjoy this special reward from the Owner!");
   const [bodyAr, setBodyAr] = useState("استمتع بهذه الهدية الخاصة من مالك الموقع!");
-  const [star1, setStar1] = useState(0);
-  const [star2, setStar2] = useState(0);
-  const [star3, setStar3] = useState(0);
-  const [expUnits, setExpUnits] = useState(0);
-  const [subTier, setSubTier] = useState<SubscriptionTier>("none");
-  const [subDays, setSubDays] = useState(30);
+
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [sending, setSending] = useState(false);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return profiles;
-    return profiles.filter((p) => p.username.toLowerCase().includes(q));
-  }, [profiles, search]);
-
-  const handleSend = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!targetUserId) return;
-    if (
-      star1 <= 0 &&
-      star2 <= 0 &&
-      star3 <= 0 &&
-      expUnits <= 0 &&
-      (subTier === "none" || subDays <= 0)
-    ) {
-      pushToast({
-        title: "Add at least one reward",
-        tone: "warning",
-      });
-      return;
+  useEffect(() => {
+    if (initialRecipientId) {
+      setTargetUserId(initialRecipientId);
     }
+  }, [initialRecipientId]);
 
+  useEffect(() => {
+    onDirtyChange?.(selectedChips.length > 0);
+  }, [selectedChips.length, onDirtyChange]);
+
+  const recipient = profiles.find((p) => p.id === targetUserId) ?? null;
+
+  const toggleChip = (key: RewardChipKey) => {
+    setSelectedChips((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
+
+  const filteredAvatars = useMemo(() => {
+    const q = avatarSearch.trim().toLowerCase();
+    if (!q) return AVATAR_CATALOG;
+    return AVATAR_CATALOG.filter(
+      (a) =>
+        a.nameEn.toLowerCase().includes(q) ||
+        a.nameAr.includes(q) ||
+        a.id.toLowerCase().includes(q)
+    );
+  }, [avatarSearch]);
+
+  const selectedAvatarMeta = AVATAR_CATALOG.find(
+    (a) => a.id === selectedAvatarId
+  );
+
+  // Compute strict payload summary (removed chips are NEVER sent)
+  const payloadSummary = useMemo(() => {
+    const items: string[] = [];
+    const hasCrates = selectedChips.includes("crates");
+    const hasPoints = selectedChips.includes("points") && focusPoints > 0;
+    const hasAvatar = selectedChips.includes("avatar") && Boolean(selectedAvatarMeta);
+    const hasPass = selectedChips.includes("pass") && subDays > 0;
+    const hasExp = selectedChips.includes("exp") && expUnits > 0;
+
+    if (hasCrates) {
+      if (star1 > 0) items.push(`${star1} × 1★`);
+      if (star2 > 0) items.push(`${star2} × 2★`);
+      if (star3 > 0) items.push(`${star3} × 3★`);
+    }
+    if (hasPoints) {
+      items.push(
+        isAr
+          ? `${focusPoints.toLocaleString()} نقطة تركيز`
+          : `${focusPoints.toLocaleString()} Focus Points`
+      );
+    }
+    if (hasAvatar && selectedAvatarMeta) {
+      items.push(isAr ? selectedAvatarMeta.nameAr : selectedAvatarMeta.nameEn);
+    }
+    if (hasPass) {
+      items.push(
+        `${subTier.toUpperCase()} Pass · ${subDays}${isAr ? " يوم" : "d"}`
+      );
+    }
+    if (hasExp) {
+      items.push(`+${(expUnits * 10).toLocaleString()} General EXP`);
+    }
+    return items;
+  }, [
+    selectedChips,
+    star1,
+    star2,
+    star3,
+    focusPoints,
+    selectedAvatarMeta,
+    subTier,
+    subDays,
+    expUnits,
+    isAr,
+  ]);
+
+  const handleConfirmSend = async () => {
+    if (!targetUserId || payloadSummary.length === 0) return;
     setSending(true);
     const res = await rpcOwnerSendDirectGift({
       targetUserId,
@@ -60,263 +154,418 @@ export function OwnerDirectGiftSection({
       titleAr: titleAr.trim(),
       bodyEn: bodyEn.trim(),
       bodyAr: bodyAr.trim(),
-      star1Crates: star1,
-      star2Crates: star2,
-      star3Crates: star3,
-      generalExpUnits: expUnits,
-      subTier: subTier === "none" ? "none" : subTier,
-      subDays: subTier === "none" ? 0 : subDays,
+      star1Crates: selectedChips.includes("crates") ? Math.max(0, star1) : 0,
+      star2Crates: selectedChips.includes("crates") ? Math.max(0, star2) : 0,
+      star3Crates: selectedChips.includes("crates") ? Math.max(0, star3) : 0,
+      generalExpUnits: selectedChips.includes("exp") ? Math.max(0, expUnits) : 0,
+      subTier: selectedChips.includes("pass") ? subTier : "none",
+      subDays: selectedChips.includes("pass") ? Math.max(1, subDays) : 0,
+      focusPoints: selectedChips.includes("points")
+        ? Math.max(0, Math.floor(focusPoints))
+        : 0,
+      avatarId: selectedChips.includes("avatar") ? selectedAvatarId : null,
     });
     setSending(false);
+    setConfirmOpen(false);
 
     if (res.error || !res.message) {
       pushToast({
-        title: "Failed to Send Gift",
+        title: isAr ? "فشل إرسال الهدية" : "Failed to Send Gift",
         description: res.error,
         tone: "warning",
       });
       return;
     }
 
-    const target = profiles.find((p) => p.id === targetUserId);
     pushToast({
-      title: `Gift Sent to ${target?.username ?? "Player"}!`,
-      description: "Delivered directly to their Rewards Inbox.",
+      title: isAr
+        ? `تم إرسال الهدية إلى ${recipient?.username ?? "اللاعب"}!`
+        : `Gift Sent to ${recipient?.username ?? "Player"}!`,
+      description: isAr
+        ? "تم التوصيل مباشرة إلى صندوق الوارد."
+        : "Delivered directly to their Rewards Inbox.",
       tone: "level",
     });
-    setStar1(0);
-    setStar2(0);
-    setStar3(0);
-    setExpUnits(0);
-    setSubTier("none");
+    setSelectedChips([]);
   };
 
+  const chipDefs: Array<{
+    key: RewardChipKey;
+    label: string;
+    Icon: typeof Gift;
+  }> = [
+    { key: "crates", label: isAr ? "+ صناديق" : "+ Crates", Icon: Gift },
+    {
+      key: "points",
+      label: isAr ? "+ نقاط التركيز" : "+ Focus Points",
+      Icon: Coins,
+    },
+    { key: "avatar", label: isAr ? "+ شخصية" : "+ Avatar", Icon: User },
+    { key: "pass", label: isAr ? "+ باقة 2×" : "+ 2× Pass", Icon: Sparkles },
+    { key: "exp", label: isAr ? "+ خبرة عامة" : "+ EXP", Icon: Zap },
+  ];
+
   return (
-    <form
-      onSubmit={(e) => void handleSend(e)}
-      className="rpg-panel space-y-4 rounded-2xl border border-emerald-400/35 p-5 sm:p-6"
-    >
-      <div>
-        <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-100">
-          <Gift className="h-5 w-5 text-emerald-300" />
-          Direct Gift Sender
-        </h2>
-        <p className="mt-0.5 text-xs text-slate-400">
-          Send crates, General EXP (×10), or any 2× EXP subscription tier straight to a player&apos;s Inbox.
-        </p>
-      </div>
-
-      {/* Recipient Picker */}
-      <div className="grid gap-3 sm:grid-cols-2">
+    <div className="space-y-4">
+      {/* Recipient banner */}
+      {!initialRecipientId && (
         <div>
-          <label className="mb-1 block text-[11px] font-semibold text-slate-300">
-            Search Player
-          </label>
-          <div className="relative">
-            <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter username..."
-              className="w-full rounded-xl border border-slate-700 bg-slate-950/80 py-2 ps-8 pe-3 text-xs text-slate-100 outline-none focus:border-emerald-400"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label className="mb-1 block text-[11px] font-semibold text-slate-300">
-            Recipient
+          <label className="mb-1.5 block text-[11px] font-bold text-[#9CA3AF]">
+            {isAr ? "المستلم" : "Recipient"}
           </label>
           <select
             value={targetUserId}
             onChange={(e) => setTargetUserId(e.target.value)}
-            className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-xs text-slate-100 outline-none focus:border-emerald-400"
+            className="h-10 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 text-xs font-bold text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
           >
-            {filtered.map((p) => (
+            {profiles.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.username} ({p.role}) — Lv. {p.general_level}
               </option>
             ))}
           </select>
         </div>
-      </div>
+      )}
 
-      {/* Titles & Bodies */}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label className="mb-1 block text-[11px] font-semibold text-slate-300">
-            Title (EN)
-          </label>
-          <input
-            type="text"
-            dir="ltr"
-            value={titleEn}
-            onChange={(e) => setTitleEn(e.target.value)}
-            className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-xs text-slate-100 outline-none"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-[11px] font-semibold text-slate-300">
-            Title (AR)
-          </label>
-          <input
-            type="text"
-            dir="rtl"
-            value={titleAr}
-            onChange={(e) => setTitleAr(e.target.value)}
-            className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-xs text-slate-100 outline-none"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-[11px] font-semibold text-slate-300">
-            Message (EN)
-          </label>
-          <input
-            type="text"
-            dir="ltr"
-            value={bodyEn}
-            onChange={(e) => setBodyEn(e.target.value)}
-            className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-xs text-slate-100 outline-none"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-[11px] font-semibold text-slate-300">
-            Message (AR)
-          </label>
-          <input
-            type="text"
-            dir="rtl"
-            value={bodyAr}
-            onChange={(e) => setBodyAr(e.target.value)}
-            className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-xs text-slate-100 outline-none"
-          />
+      {/* Reward Type Chips */}
+      <div>
+        <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+          {isAr ? "اختر المكافآت" : "Choose Rewards"}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {chipDefs.map(({ key, label, Icon }) => {
+            const active = selectedChips.includes(key);
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => toggleChip(key)}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors ${
+                  active
+                    ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
+                    : "border-[#262A33] bg-[#0E0F12] text-[#F4F5F7] hover:border-[#E5A93C]/55"
+                }`}
+              >
+                {active ? (
+                  <Check className="h-3.5 w-3.5" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5 text-[#E5A93C]" />
+                )}
+                <Icon className="hidden h-3 w-3 sm:block" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Rewards */}
-      <div className="grid gap-3 sm:grid-cols-4">
-        <div>
-          <label className="mb-1 block text-[11px] font-semibold text-slate-300">
-            1★ Crates
-          </label>
-          <input
-            type="number"
-            min={0}
-            dir="ltr"
-            value={star1}
-            onChange={(e) => setStar1(Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0))}
-            className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 font-mono text-xs text-slate-100"
-          />
+      {/* Selected Reward Editors (ZERO permanent wall of 0s) */}
+      {selectedChips.includes("crates") && (
+        <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5">
+          <p className="mb-2 text-xs font-bold text-[#F4F5F7]">
+            {isAr ? "الصناديق" : "Crates"}
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { label: "1★", val: star1, set: setStar1 },
+              { label: "2★", val: star2, set: setStar2 },
+              { label: "3★", val: star3, set: setStar3 },
+            ].map((c) => (
+              <label key={c.label} className="block">
+                <span className="font-mono text-[10px] font-bold text-[#E5A93C]">
+                  {c.label}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  dir="ltr"
+                  value={c.val}
+                  onChange={(e) =>
+                    c.set(Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0))
+                  }
+                  className="mt-1 h-9 w-full rounded-lg border border-[#262A33] bg-[#16181D] px-2.5 font-mono text-xs font-bold text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+                />
+              </label>
+            ))}
+          </div>
         </div>
-        <div>
-          <label className="mb-1 block text-[11px] font-semibold text-sky-300">
-            2★ Crates
-          </label>
-          <input
-            type="number"
-            min={0}
-            dir="ltr"
-            value={star2}
-            onChange={(e) => setStar2(Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0))}
-            className="w-full rounded-xl border border-sky-500/45 bg-slate-950/80 px-3 py-2 font-mono text-xs text-sky-100"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-[11px] font-semibold text-amber-300">
-            3★ Crates
-          </label>
-          <input
-            type="number"
-            min={0}
-            dir="ltr"
-            value={star3}
-            onChange={(e) => setStar3(Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0))}
-            className="w-full rounded-xl border border-amber-400/45 bg-slate-950/80 px-3 py-2 font-mono text-xs text-amber-100"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-[11px] font-semibold text-emerald-300">
-            General EXP (×10)
-          </label>
-          <input
-            type="number"
-            min={0}
-            dir="ltr"
-            value={expUnits}
-            onChange={(e) => setExpUnits(Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0))}
-            className="w-full rounded-xl border border-emerald-400/45 bg-slate-950/80 px-3 py-2 font-mono text-xs text-emerald-100"
-          />
-          {expUnits > 0 && (
-            <p dir="ltr" className="mt-1 font-mono text-[10px] text-emerald-300">
-              = +{expUnits * 10} General EXP
-            </p>
-          )}
-        </div>
-      </div>
+      )}
 
-      {/* 2x Subscription Grant */}
-      <div className="grid gap-3 rounded-xl border border-purple-500/35 bg-purple-950/15 p-3.5 sm:grid-cols-3">
-        <div>
-          <label className="mb-1 block text-[11px] font-semibold text-purple-200">
-            2× Subscription Tier
+      {selectedChips.includes("points") && (
+        <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5">
+          <label className="block">
+            <span className="text-xs font-bold text-[#E5A93C]">
+              {isAr ? "نقاط التركيز" : "Focus Points"}
+            </span>
+            <input
+              type="number"
+              min={1}
+              dir="ltr"
+              value={focusPoints}
+              onChange={(e) =>
+                setFocusPoints(
+                  Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0)
+                )
+              }
+              className="mt-1.5 h-9 w-full rounded-lg border border-[#262A33] bg-[#16181D] px-3 font-mono text-xs font-bold text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+            />
           </label>
-          <select
-            value={subTier}
-            onChange={(e) => setSubTier(e.target.value as SubscriptionTier)}
-            className="w-full rounded-xl border border-purple-400/45 bg-slate-950 px-3 py-2 text-xs text-slate-100"
-          >
-            <option value="none">None</option>
-            <option value="standard">2× Standard</option>
-            <option value="premium">2× Premium (Loop 2: 1–50)</option>
-            <option value="legendary">2× Legendary (Loop 2: 1–100)</option>
-          </select>
         </div>
+      )}
 
-        <div>
-          <label className="mb-1 block text-[11px] font-semibold text-purple-200">
-            Duration (Days)
-          </label>
+      {selectedChips.includes("avatar") && (
+        <div className="space-y-2.5 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5">
+          <p className="text-xs font-bold text-[#F4F5F7]">
+            {isAr ? "اختر شخصية" : "Select Avatar"}
+          </p>
+          <div className="relative">
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]" />
+            <input
+              type="text"
+              value={avatarSearch}
+              onChange={(e) => setAvatarSearch(e.target.value)}
+              placeholder={isAr ? "ابحث عن شخصية..." : "Search avatars..."}
+              className="h-9 w-full rounded-lg border border-[#262A33] bg-[#16181D] ps-8 pe-3 text-xs text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+            />
+          </div>
+          <div className="grid max-h-48 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
+            {filteredAvatars.map((av) => {
+              const active = selectedAvatarId === av.id;
+              return (
+                <button
+                  key={av.id}
+                  type="button"
+                  onClick={() => setSelectedAvatarId(av.id)}
+                  className={`flex flex-col items-center rounded-xl border p-1.5 text-center transition-colors ${
+                    active
+                      ? "border-[#E5A93C] bg-[#1D2028]"
+                      : "border-[#262A33] bg-[#16181D] hover:border-[#6B7280]"
+                  }`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`/thumbnails/${av.id}.webp`}
+                    alt={av.nameEn}
+                    loading="lazy"
+                    className="h-12 w-12 object-contain"
+                  />
+                  <span className="mt-1 w-full truncate text-[10px] font-bold text-[#F4F5F7]">
+                    {isAr ? av.nameAr : av.nameEn}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {selectedChips.includes("pass") && (
+        <div className="space-y-2.5 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5">
+          <p className="text-xs font-bold text-[#F4F5F7]">
+            {isAr ? "باقة 2× برستيج" : "2× Pass"}
+          </p>
+          <div className="grid grid-cols-3 gap-1.5">
+            {(["standard", "premium", "legendary"] as const).map((tier) => (
+              <button
+                key={tier}
+                type="button"
+                onClick={() => setSubTier(tier)}
+                className={`h-8 rounded-lg border text-xs font-bold capitalize transition-colors ${
+                  subTier === tier
+                    ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
+                    : "border-[#262A33] bg-[#16181D] text-[#9CA3AF]"
+                }`}
+              >
+                {tier}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[7, 30, 365].map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setSubDays(d)}
+                className={`h-8 rounded-lg border px-3 font-mono text-[11px] font-bold ${
+                  subDays === d
+                    ? "border-[#E5A93C] bg-[#E5A93C]/15 text-[#E5A93C]"
+                    : "border-[#262A33] bg-[#16181D] text-[#9CA3AF]"
+                }`}
+              >
+                {d}d
+              </button>
+            ))}
+            <input
+              type="number"
+              min={1}
+              dir="ltr"
+              value={subDays}
+              onChange={(e) =>
+                setSubDays(
+                  Math.max(1, Number.parseInt(e.target.value || "1", 10) || 1)
+                )
+              }
+              className="h-8 w-20 rounded-lg border border-[#262A33] bg-[#16181D] px-2 font-mono text-xs font-bold text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+            />
+          </div>
+        </div>
+      )}
+
+      {selectedChips.includes("exp") && (
+        <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-xs font-bold text-[#F4F5F7]">
+              {isAr ? "وحدات خبرة عامة (×10)" : "General EXP units (×10)"}
+            </label>
+            <span dir="ltr" className="font-mono text-xs font-bold text-[#4ADE80]">
+              = +{(expUnits * 10).toLocaleString()} EXP
+            </span>
+          </div>
           <input
             type="number"
             min={1}
             dir="ltr"
-            disabled={subTier === "none"}
-            value={subDays}
-            onChange={(e) => setSubDays(Math.max(1, Number.parseInt(e.target.value || "1", 10) || 1))}
-            className="w-full rounded-xl border border-purple-400/45 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 disabled:opacity-40"
+            value={expUnits}
+            onChange={(e) =>
+              setExpUnits(
+                Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0)
+              )
+            }
+            className="mt-2 h-9 w-full rounded-lg border border-[#262A33] bg-[#16181D] px-3 font-mono text-xs font-bold text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
           />
         </div>
+      )}
 
-        <div className="flex items-end gap-2">
-          {[7, 30, 365].map((d) => (
-            <button
-              key={d}
-              type="button"
-              disabled={subTier === "none"}
-              onClick={() => setSubDays(d)}
-              className="flex-1 rounded-lg border border-purple-400/45 bg-purple-500/15 py-2 font-mono text-[11px] font-bold text-purple-200 hover:bg-purple-500/25 disabled:opacity-40"
-            >
-              {d}d
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="flex justify-end">
+      {/* Collapsible Custom Message */}
+      <div className="overflow-hidden rounded-xl border border-[#262A33] bg-[#0E0F12]">
         <button
-          type="submit"
-          disabled={sending || !targetUserId}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-sky-400 px-5 py-2.5 text-xs font-extrabold text-slate-950 hover:from-emerald-300 hover:to-sky-300 disabled:opacity-50"
+          type="button"
+          onClick={() => setCustomizeMsg((v) => !v)}
+          className="flex h-10 w-full items-center justify-between px-3.5 text-xs font-bold text-[#9CA3AF] hover:text-[#F4F5F7]"
         >
-          {sending ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <span>{isAr ? "تخصيص الرسالة" : "Customize Message"}</span>
+          {customizeMsg ? (
+            <ChevronUp className="h-4 w-4" />
           ) : (
-            <Send className="h-3.5 w-3.5" />
+            <ChevronDown className="h-4 w-4" />
           )}
-          Send Direct Gift
         </button>
+        {customizeMsg && (
+          <div className="grid gap-2.5 border-t border-[#262A33] p-3.5 sm:grid-cols-2">
+            <input
+              type="text"
+              dir="ltr"
+              value={titleEn}
+              onChange={(e) => setTitleEn(e.target.value)}
+              placeholder="Title (EN)"
+              className="h-9 rounded-lg border border-[#262A33] bg-[#16181D] px-3 text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+            />
+            <input
+              type="text"
+              dir="rtl"
+              value={titleAr}
+              onChange={(e) => setTitleAr(e.target.value)}
+              placeholder="العنوان (AR)"
+              className="h-9 rounded-lg border border-[#262A33] bg-[#16181D] px-3 text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+            />
+            <input
+              type="text"
+              dir="ltr"
+              value={bodyEn}
+              onChange={(e) => setBodyEn(e.target.value)}
+              placeholder="Message (EN)"
+              className="h-9 rounded-lg border border-[#262A33] bg-[#16181D] px-3 text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+            />
+            <input
+              type="text"
+              dir="rtl"
+              value={bodyAr}
+              onChange={(e) => setBodyAr(e.target.value)}
+              placeholder="الرسالة (AR)"
+              className="h-9 rounded-lg border border-[#262A33] bg-[#16181D] px-3 text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+            />
+          </div>
+        )}
       </div>
-    </form>
+
+      {/* Review Summary & Submit */}
+      {payloadSummary.length > 0 && (
+        <div className="rounded-xl border border-[#E5A93C]/40 bg-[#0E0F12] p-3 text-xs">
+          <p className="font-bold text-[#E5A93C]">
+            {isAr
+              ? `إلى: ${recipient?.username ?? "—"}`
+              : `Recipient: ${recipient?.username ?? "—"}`}
+          </p>
+          <ul className="mt-1 space-y-0.5 text-[#F4F5F7]">
+            {payloadSummary.map((line, idx) => (
+              <li key={idx}>• {line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <button
+        type="button"
+        disabled={sending || !targetUserId || payloadSummary.length === 0}
+        onClick={() => setConfirmOpen(true)}
+        className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-45"
+      >
+        {sending ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <Send className="h-4 w-4" />
+        )}
+        <span>{isAr ? "إرسال الهدية" : "Send Direct Gift"}</span>
+      </button>
+
+      {confirmOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="safe-modal-pad fixed inset-0 z-[105] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            role="dialog"
+            aria-modal="true"
+            dir={dir}
+            onClick={() => setConfirmOpen(false)}
+          >
+            <div
+              className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-base font-extrabold text-[#F4F5F7]">
+                {isAr ? "تأكيد إرسال الهدية" : "Confirm Direct Gift"}
+              </h3>
+              <div className="space-y-1 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3 text-xs">
+                <p className="font-bold text-[#E5A93C]">
+                  {recipient?.username}
+                </p>
+                {payloadSummary.map((line, i) => (
+                  <p key={i} className="text-[#F4F5F7]">
+                    • {line}
+                  </p>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmOpen(false)}
+                  className="h-10 rounded-xl border border-[#262A33] bg-[#0E0F12] text-xs font-bold text-[#9CA3AF]"
+                >
+                  {t.common.cancel}
+                </button>
+                <button
+                  type="button"
+                  disabled={sending}
+                  onClick={() => void handleConfirmSend()}
+                  className="h-10 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] disabled:opacity-50"
+                >
+                  {t.common.confirm}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+    </div>
   );
 }

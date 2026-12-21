@@ -1,20 +1,46 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Loader2, Save, Store } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Loader2, Save, Search } from "lucide-react";
+import { AVATAR_CATALOG } from "@/lib/avatars";
 import {
   fetchStoreSettings,
   rpcOwnerUpdateStoreSettings,
 } from "@/lib/storage";
 import { DEFAULT_STORE_PRICING, TOPUP_PACKAGES } from "@/lib/topup-catalog";
 import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
 import type { StorePricingConfig, TopUpPackageId } from "@/types/game";
 
-export function OwnerStoreSettingsSection() {
+type PricingTab = "passes" | "points" | "crates" | "avatars";
+
+interface OwnerStoreSettingsSectionProps {
+  onDirtyChange?: (dirty: boolean) => void;
+  onStoreStatusSaved?: (isOpen: boolean) => void;
+}
+
+export function OwnerStoreSettingsSection({
+  onDirtyChange,
+  onStoreStatusSaved,
+}: OwnerStoreSettingsSectionProps) {
   const { pushToast } = useGameStore();
+  const { isAr } = useLanguage();
+
+  const [tab, setTab] = useState<PricingTab>("passes");
+  const [avatarSearch, setAvatarSearch] = useState("");
+
+  const [savedLink, setSavedLink] = useState("");
+  const [savedOpen, setSavedOpen] = useState(true);
+  const [savedPricing, setSavedPricing] = useState<StorePricingConfig>(
+    DEFAULT_STORE_PRICING
+  );
+
   const [link, setLink] = useState("");
   const [isOpen, setIsOpen] = useState(true);
-  const [pricing, setPricing] = useState<StorePricingConfig>(DEFAULT_STORE_PRICING);
+  const [pricing, setPricing] = useState<StorePricingConfig>(
+    DEFAULT_STORE_PRICING
+  );
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -22,12 +48,16 @@ export function OwnerStoreSettingsSection() {
     setLoading(true);
     const res = await fetchStoreSettings();
     if (res.settings) {
-      setLink(res.settings.instapay_link ?? "");
-      setIsOpen(Boolean(res.settings.is_store_open));
-      setPricing({
+      const merged: StorePricingConfig = {
         ...DEFAULT_STORE_PRICING,
         ...(res.settings.pricing_config ?? {}),
-      });
+      };
+      setSavedLink(res.settings.instapay_link ?? "");
+      setSavedOpen(Boolean(res.settings.is_store_open));
+      setSavedPricing(merged);
+      setLink(res.settings.instapay_link ?? "");
+      setIsOpen(Boolean(res.settings.is_store_open));
+      setPricing(merged);
     }
     setLoading(false);
   }, []);
@@ -38,16 +68,26 @@ export function OwnerStoreSettingsSection() {
     });
   }, [load]);
 
+  const isDirty = useMemo(() => {
+    if (link !== savedLink || isOpen !== savedOpen) return true;
+    return JSON.stringify(pricing) !== JSON.stringify(savedPricing);
+  }, [link, savedLink, isOpen, savedOpen, pricing, savedPricing]);
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
   const setPriceField = (
     pkgId: TopUpPackageId,
     field: "egp" | "usd" | "points",
     val: string
   ) => {
-    const num = Math.max(0, Number.parseFloat(val || "0") || 0);
+    const parsed = Number.parseFloat(val);
+    const num = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
     setPricing((prev) => ({
       ...prev,
       [pkgId]: {
-        ...prev[pkgId],
+        ...(prev[pkgId] ?? DEFAULT_STORE_PRICING[pkgId]),
         [field]: field === "points" ? Math.round(num) : num,
       },
     }));
@@ -66,95 +106,283 @@ export function OwnerStoreSettingsSection() {
     });
   };
 
-  const handleSave = async (e: FormEvent) => {
-    e.preventDefault();
+  const handleCancel = () => {
+    setLink(savedLink);
+    setIsOpen(savedOpen);
+    setPricing(savedPricing);
+  };
+
+  const handleSave = async () => {
+    // Basic validation on Focus Points packs
+    const pointsPacks = TOPUP_PACKAGES.filter((p) => p.kind === "points");
+    for (const pk of pointsPacks) {
+      const row = pricing[pk.id];
+      if (!row || (row.points ?? 0) <= 0 || row.egp <= 0 || row.usd <= 0) {
+        pushToast({
+          title: isAr
+            ? "تحقق من باقات نقاط التركيز"
+            : "Check Focus Points Packs",
+          description: isAr
+            ? "يجب أن تكون النقاط والأسعار أكبر من 0."
+            : "Points amount, EGP, and USD must all be greater than 0.",
+          tone: "warning",
+        });
+        setTab("points");
+        return;
+      }
+    }
+
     setSaving(true);
     const res = await rpcOwnerUpdateStoreSettings(link.trim(), isOpen, pricing);
     setSaving(false);
+
     if (res.error || !res.settings) {
       pushToast({
-        title: "Save Failed",
+        title: isAr ? "فشل الحفظ" : "Save Failed",
         description: res.error,
         tone: "warning",
       });
       return;
     }
+
+    const merged: StorePricingConfig = {
+      ...DEFAULT_STORE_PRICING,
+      ...(res.settings.pricing_config ?? pricing),
+    };
+    setSavedLink(res.settings.instapay_link ?? link.trim());
+    setSavedOpen(Boolean(res.settings.is_store_open));
+    setSavedPricing(merged);
+    setLink(res.settings.instapay_link ?? link.trim());
+    setIsOpen(Boolean(res.settings.is_store_open));
+    setPricing(merged);
+    onStoreStatusSaved?.(Boolean(res.settings.is_store_open));
     pushToast({
-      title: "Store Settings Saved",
-      description: `Store is ${res.settings.is_store_open ? "OPEN" : "CLOSED"}. Live pricing updated.`,
-      tone: "info",
+      title: isAr ? "تم حفظ إعدادات المتجر" : "Store Settings Saved",
+      tone: "level",
     });
   };
 
+  const filteredAvatarPkgs = useMemo(() => {
+    const q = avatarSearch.trim().toLowerCase();
+    return TOPUP_PACKAGES.filter((p) => {
+      if (p.kind !== "avatar") return false;
+      if (!q) return true;
+      return (
+        p.nameEn.toLowerCase().includes(q) ||
+        p.nameAr.includes(q) ||
+        (p.avatarId ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [avatarSearch]);
+
   if (loading) {
     return (
-      <div className="rpg-panel flex items-center justify-center gap-2 rounded-2xl py-12 text-xs text-slate-400">
-        <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
-        Loading store settings...
+      <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#262A33] bg-[#16181D] py-12 text-xs text-[#9CA3AF]">
+        <Loader2 className="h-4 w-4 animate-spin text-[#E5A93C]" />
+        {isAr ? "جاري تحميل الإعدادات..." : "Loading store settings..."}
       </div>
     );
   }
 
+  const tabs: Array<{ id: PricingTab; label: string }> = [
+    { id: "passes", label: isAr ? "الباقات" : "Passes" },
+    { id: "points", label: isAr ? "نقاط التركيز (3)" : "Focus Points (3)" },
+    { id: "crates", label: isAr ? "الصناديق" : "Crates" },
+    { id: "avatars", label: isAr ? "الشخصيات" : "Avatars" },
+  ];
+
+  const passTiers = [
+    {
+      key: "standard" as const,
+      label: isAr ? "العادية (Standard)" : "Standard",
+      monthlyId: "sub_standard_monthly" as TopUpPackageId,
+      yearlyId: "sub_standard_yearly" as TopUpPackageId,
+    },
+    {
+      key: "premium" as const,
+      label: isAr ? "المميزة (Premium)" : "Premium",
+      monthlyId: "sub_premium_monthly" as TopUpPackageId,
+      yearlyId: "sub_premium_yearly" as TopUpPackageId,
+    },
+    {
+      key: "legendary" as const,
+      label: isAr ? "الأسطورية (Legendary)" : "Legendary",
+      monthlyId: "sub_legendary_monthly" as TopUpPackageId,
+      yearlyId: "sub_legendary_yearly" as TopUpPackageId,
+    },
+  ];
+
   return (
-    <form onSubmit={(e) => void handleSave(e)} className="rpg-panel space-y-5 rounded-2xl p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-100">
-            <Store className="h-5 w-5 text-amber-300" />
-            Live Store Settings
+    <div className={`space-y-4 ${isDirty ? "pb-20" : ""}`}>
+      {/* Top Compact Payment Settings Card */}
+      <section className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#E5A93C]">
+            {isAr ? "إعدادات الدفع" : "Payment Settings"}
           </h2>
-          <p className="mt-0.5 text-xs text-slate-400">
-            Update InstaPay link, pause/open store, or adjust any package price live.
-          </p>
+          <button
+            type="button"
+            onClick={() => setIsOpen((v) => !v)}
+            className={`h-7 rounded-full border px-3 font-mono text-[10px] font-extrabold transition-colors ${
+              isOpen
+                ? "border-[#4ADE80]/45 bg-[#4ADE80]/10 text-[#4ADE80]"
+                : "border-[#EF4444]/45 bg-[#EF4444]/10 text-[#EF4444]"
+            }`}
+          >
+            {isOpen
+              ? isAr
+                ? "المتجر: مفتوح"
+                : "STORE: OPEN"
+              : isAr
+              ? "المتجر: متوقف"
+              : "STORE: PAUSED"}
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsOpen((v) => !v)}
-          className={`rounded-xl border px-4 py-2 text-xs font-extrabold transition ${
-            isOpen
-              ? "border-emerald-400/55 bg-emerald-500/15 text-emerald-200"
-              : "border-rose-400/55 bg-rose-500/15 text-rose-200"
-          }`}
-        >
-          {isOpen ? "STORE: OPEN" : "STORE: PAUSED"}
-        </button>
+        <div>
+          <label className="mb-1 block text-[11px] font-semibold text-[#9CA3AF]">
+            {isAr ? "رابط InstaPay" : "InstaPay Payment Link"}
+          </label>
+          <input
+            type="url"
+            dir="ltr"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="https://ipn.eg/S/..."
+            className="h-10 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 font-mono text-xs text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+          />
+        </div>
+      </section>
+
+      {/* 4 Pricing Category Filters (Drafts preserved across switches) */}
+      <div
+        role="tablist"
+        className="grid grid-cols-2 gap-1 rounded-xl border border-[#262A33] bg-[#16181D] p-1 sm:grid-cols-4"
+      >
+        {tabs.map((tItem) => {
+          const active = tab === tItem.id;
+          return (
+            <button
+              key={tItem.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(tItem.id)}
+              className={`h-9 rounded-lg px-2 text-xs font-bold transition-colors ${
+                active
+                  ? "bg-[#E5A93C] text-[#0E0F12]"
+                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+              }`}
+            >
+              {tItem.label}
+            </button>
+          );
+        })}
       </div>
 
-      <div>
-        <label className="mb-1.5 block text-xs font-semibold text-slate-300">
-          InstaPay Payment Link
-        </label>
-        <input
-          type="url"
-          dir="ltr"
-          value={link}
-          onChange={(e) => setLink(e.target.value)}
-          placeholder="https://ipn.eg/S/..."
-          className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3.5 py-2.5 font-mono text-xs text-slate-100 outline-none focus:border-amber-400"
-        />
-      </div>
+      {/* Category 1: Passes (3 Tier Cards, Monthly & Yearly EGP/USD) */}
+      {tab === "passes" && (
+        <div className="grid gap-3 md:grid-cols-3">
+          {passTiers.map((tier) => (
+            <div
+              key={tier.key}
+              className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4 space-y-3"
+            >
+              <h3 className="text-sm font-extrabold text-[#F4F5F7]">
+                {tier.label}
+              </h3>
+              <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 text-[10px] font-bold text-[#6B7280]">
+                <span />
+                <span className="text-center font-mono">EGP</span>
+                <span className="text-center font-mono">USD</span>
 
-      <div className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {TOPUP_PACKAGES.filter((p) => p.kind !== "avatar").map((pkg) => (
+                <span className="text-xs font-semibold text-[#9CA3AF]">
+                  {isAr ? "شهري" : "Monthly"}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  dir="ltr"
+                  value={pricing[tier.monthlyId]?.egp ?? 0}
+                  onChange={(e) =>
+                    setPriceField(tier.monthlyId, "egp", e.target.value)
+                  }
+                  className="h-9 w-full rounded-lg border border-[#262A33] bg-[#0E0F12] px-2 font-mono text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  dir="ltr"
+                  value={pricing[tier.monthlyId]?.usd ?? 0}
+                  onChange={(e) =>
+                    setPriceField(tier.monthlyId, "usd", e.target.value)
+                  }
+                  className="h-9 w-full rounded-lg border border-[#262A33] bg-[#0E0F12] px-2 font-mono text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+                />
+
+                <span className="text-xs font-semibold text-[#9CA3AF]">
+                  {isAr ? "سنوي" : "Yearly"}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  dir="ltr"
+                  value={pricing[tier.yearlyId]?.egp ?? 0}
+                  onChange={(e) =>
+                    setPriceField(tier.yearlyId, "egp", e.target.value)
+                  }
+                  className="h-9 w-full rounded-lg border border-[#262A33] bg-[#0E0F12] px-2 font-mono text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  dir="ltr"
+                  value={pricing[tier.yearlyId]?.usd ?? 0}
+                  onChange={(e) =>
+                    setPriceField(tier.yearlyId, "usd", e.target.value)
+                  }
+                  className="h-9 w-full rounded-lg border border-[#262A33] bg-[#0E0F12] px-2 font-mono text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Category 2: Exactly 3 Focus Points Pack Editors */}
+      {tab === "points" && (
+        <div className="grid gap-3 md:grid-cols-3">
+          {TOPUP_PACKAGES.filter((p) => p.kind === "points").map((pkg, idx) => (
             <div
               key={pkg.id}
-              className="rounded-xl border border-slate-700/80 bg-slate-950/60 p-3.5"
+              className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4 space-y-2.5"
             >
-              <p className="text-xs font-bold text-slate-100">
-                {pkg.nameEn}{" "}
-                {pkg.billing ? (
-                  <span className="font-mono text-[10px] text-slate-400">
-                    ({pkg.billing})
-                  </span>
-                ) : null}
+              <p className="text-sm font-extrabold text-[#F4F5F7]">
+                {isAr ? `الباقة ${idx + 1} · ${pkg.nameAr}` : `Pack ${idx + 1} · ${pkg.nameEn}`}
               </p>
-              <div className="mt-2.5 grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-mono text-[10px] text-slate-400">
-                    EGP ج.م
-                  </label>
+              <label className="block">
+                <span className="text-[10px] font-bold text-[#E5A93C]">
+                  {isAr ? "نقاط التركيز" : "Focus Points"}
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  dir="ltr"
+                  value={pricing[pkg.id]?.points ?? pkg.pointsAmount ?? 0}
+                  onChange={(e) => setPriceField(pkg.id, "points", e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-[#262A33] bg-[#0E0F12] px-3 font-mono text-xs font-bold text-[#E5A93C] outline-none focus:border-[#E5A93C]"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="font-mono text-[10px] font-bold text-[#9CA3AF]">
+                    EGP
+                  </span>
                   <input
                     type="number"
                     min={0}
@@ -162,13 +390,13 @@ export function OwnerStoreSettingsSection() {
                     dir="ltr"
                     value={pricing[pkg.id]?.egp ?? 0}
                     onChange={(e) => setPriceField(pkg.id, "egp", e.target.value)}
-                    className="mt-0.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-emerald-400"
+                    className="mt-1 h-9 w-full rounded-lg border border-[#262A33] bg-[#0E0F12] px-2.5 font-mono text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
                   />
-                </div>
-                <div>
-                  <label className="block font-mono text-[10px] text-slate-400">
-                    USD $
-                  </label>
+                </label>
+                <label className="block">
+                  <span className="font-mono text-[10px] font-bold text-[#9CA3AF]">
+                    USD
+                  </span>
                   <input
                     type="number"
                     min={0}
@@ -176,116 +404,189 @@ export function OwnerStoreSettingsSection() {
                     dir="ltr"
                     value={pricing[pkg.id]?.usd ?? 0}
                     onChange={(e) => setPriceField(pkg.id, "usd", e.target.value)}
-                    className="mt-0.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-sky-400"
+                    className="mt-1 h-9 w-full rounded-lg border border-[#262A33] bg-[#0E0F12] px-2.5 font-mono text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
                   />
-                </div>
+                </label>
               </div>
             </div>
           ))}
         </div>
+      )}
 
-        <div className="border-t border-slate-800/80 pt-4">
-          <h3 className="mb-2.5 text-xs font-extrabold uppercase tracking-wider text-cyan-300">
-            Exclusive 3D Avatars (EGP / USD / Points)
-          </h3>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {TOPUP_PACKAGES.filter((p) => p.kind === "avatar").map((pkg) => {
+      {/* Category 3: 3 Compact Jackpot Crate Rows */}
+      {tab === "crates" && (
+        <div className="divide-y divide-[#262A33] overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D]">
+          {TOPUP_PACKAGES.filter((p) => p.kind === "crates").map((pkg) => (
+            <div
+              key={pkg.id}
+              className="flex flex-col gap-2.5 p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <span className="text-sm font-extrabold text-[#F4F5F7]">
+                {isAr ? pkg.nameAr : pkg.nameEn}
+              </span>
+              <div className="grid grid-cols-2 gap-2 sm:w-56">
+                <label className="flex items-center gap-1.5 rounded-lg border border-[#262A33] bg-[#0E0F12] px-2.5">
+                  <span className="font-mono text-[10px] font-bold text-[#6B7280]">
+                    EGP
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    dir="ltr"
+                    value={pricing[pkg.id]?.egp ?? 0}
+                    onChange={(e) => setPriceField(pkg.id, "egp", e.target.value)}
+                    className="h-9 w-full bg-transparent font-mono text-xs text-[#F4F5F7] outline-none"
+                  />
+                </label>
+                <label className="flex items-center gap-1.5 rounded-lg border border-[#262A33] bg-[#0E0F12] px-2.5">
+                  <span className="font-mono text-[10px] font-bold text-[#6B7280]">
+                    USD
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    dir="ltr"
+                    value={pricing[pkg.id]?.usd ?? 0}
+                    onChange={(e) => setPriceField(pkg.id, "usd", e.target.value)}
+                    className="h-9 w-full bg-transparent font-mono text-xs text-[#F4F5F7] outline-none"
+                  />
+                </label>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Category 4: Avatars — Slim Focus Points ONLY Rows (NO EGP/USD inputs; legacy fields preserved on save!) */}
+      {tab === "avatars" && (
+        <div className="overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D]">
+          <div className="border-b border-[#262A33] p-3">
+            <div className="relative w-full sm:max-w-xs">
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]" />
+              <input
+                type="text"
+                value={avatarSearch}
+                onChange={(e) => setAvatarSearch(e.target.value)}
+                placeholder={isAr ? "ابحث عن شخصية..." : "Search avatars..."}
+                className="h-9 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] ps-8 pe-3 text-xs text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+              />
+            </div>
+          </div>
+
+          <div className="divide-y divide-[#262A33]">
+            {filteredAvatarPkgs.map((pkg) => {
+              const avMeta = AVATAR_CATALOG.find((a) => a.id === pkg.avatarId);
               const isAdminOnly = Boolean(
-                pricing[pkg.id]?.adminOnly ?? DEFAULT_STORE_PRICING[pkg.id]?.adminOnly
+                pricing[pkg.id]?.adminOnly ??
+                  DEFAULT_STORE_PRICING[pkg.id]?.adminOnly
               );
+              const displayName = avMeta
+                ? isAr
+                  ? avMeta.nameAr
+                  : avMeta.nameEn
+                : isAr
+                ? pkg.nameAr
+                : pkg.nameEn;
+
               return (
                 <div
                   key={pkg.id}
-                  className={`rounded-xl border p-3.5 ${
-                    isAdminOnly
-                      ? "border-rose-500/45 bg-rose-950/15"
-                      : "border-cyan-500/30 bg-slate-950/70"
-                  }`}
+                  className="flex items-center justify-between gap-2.5 px-3.5 py-2.5"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-bold text-slate-100">
-                      {pkg.nameEn}{" "}
-                      <span className="block font-mono text-[10px] text-slate-400">
-                        {pkg.nameAr}
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {pkg.avatarId && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={`/thumbnails/${pkg.avatarId}.webp`}
+                        alt={displayName}
+                        loading="lazy"
+                        className="h-10 w-10 shrink-0 rounded-lg border border-[#262A33] bg-[#0E0F12] object-contain p-0.5"
+                      />
+                    )}
+                    <span className="truncate text-xs font-extrabold text-[#F4F5F7]">
+                      {displayName}
+                    </span>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <label className="flex items-center gap-1 rounded-lg border border-[#262A33] bg-[#0E0F12] px-2">
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        dir="ltr"
+                        aria-label={`${displayName} Focus Points`}
+                        value={pricing[pkg.id]?.points ?? 0}
+                        onChange={(e) =>
+                          setPriceField(pkg.id, "points", e.target.value)
+                        }
+                        className="h-8 w-16 bg-transparent text-end font-mono text-xs font-bold text-[#E5A93C] outline-none"
+                      />
+                      <span className="text-[10px] font-semibold text-[#6B7280]">
+                        {isAr ? "ن" : "pts"}
                       </span>
-                    </p>
+                    </label>
+
                     <button
                       type="button"
                       onClick={() => toggleAdminOnly(pkg.id)}
-                      className={`shrink-0 rounded-lg border px-2 py-1 font-mono text-[9px] font-extrabold transition ${
+                      className={`h-8 rounded-lg border px-2.5 text-[10px] font-bold transition-colors ${
                         isAdminOnly
-                          ? "border-rose-400/55 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30"
-                          : "border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
+                          ? "border-[#EF4444]/45 bg-[#EF4444]/10 text-[#EF4444]"
+                          : "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]"
                       }`}
                     >
-                      {isAdminOnly ? "ADMIN ONLY" : "PUBLIC SHOP"}
+                      {isAdminOnly
+                        ? isAr
+                          ? "إدارة"
+                          : "Admin"
+                        : isAr
+                        ? "عام"
+                        : "Public"}
                     </button>
                   </div>
-                  <div className="mt-2.5 grid grid-cols-3 gap-2">
-                  <div>
-                    <label className="block font-mono text-[10px] text-slate-400">
-                      EGP ج.م
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
-                      dir="ltr"
-                      value={pricing[pkg.id]?.egp ?? 0}
-                      onChange={(e) => setPriceField(pkg.id, "egp", e.target.value)}
-                      className="mt-0.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-emerald-400"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-mono text-[10px] text-slate-400">
-                      USD $
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
-                      dir="ltr"
-                      value={pricing[pkg.id]?.usd ?? 0}
-                      onChange={(e) => setPriceField(pkg.id, "usd", e.target.value)}
-                      className="mt-0.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-sky-400"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-mono text-[10px] text-amber-300">
-                      Points نقاط
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step={1}
-                      dir="ltr"
-                      value={pricing[pkg.id]?.points ?? 0}
-                      onChange={(e) => setPriceField(pkg.id, "points", e.target.value)}
-                      className="mt-0.5 w-full rounded-lg border border-amber-500/40 bg-slate-900 px-2 py-1.5 font-mono text-xs text-amber-100 outline-none focus:border-amber-400"
-                    />
-                  </div>
-                </div>
                 </div>
               );
             })}
           </div>
         </div>
-      </div>
+      )}
 
-      <div className="flex justify-end">
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-5 py-2.5 text-xs font-extrabold text-slate-950 hover:from-amber-300 hover:to-orange-300 disabled:opacity-50"
-        >
-          {saving ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Save className="h-3.5 w-3.5" />
-          )}
-          Save Settings
-        </button>
-      </div>
-    </form>
+      {/* Sticky Save Changes Bar (ONLY shown when unsaved changes exist) */}
+      {isDirty && (
+        <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-3xl px-4 lg:bottom-5">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E5A93C] bg-[#16181D] px-4 py-3 shadow-2xl">
+            <span className="text-xs font-bold text-[#F4F5F7]">
+              {isAr ? "تغييرات غير محفوظة" : "Unsaved changes"}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleCancel}
+                className="h-9 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 text-xs font-bold text-[#9CA3AF] hover:text-[#F4F5F7]"
+              >
+                {isAr ? "إلغاء" : "Cancel"}
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void handleSave()}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#E5A93C] px-4 text-xs font-extrabold text-[#0E0F12] hover:opacity-90 disabled:opacity-50"
+              >
+                {saving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="h-3.5 w-3.5" />
+                )}
+                <span>{isAr ? "حفظ التغييرات" : "Save Changes"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

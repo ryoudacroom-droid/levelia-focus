@@ -1,15 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Coins,
   Gift,
   Loader2,
   Plus,
   RefreshCw,
-  Ticket,
+  Search,
+  Sparkles,
   Trash2,
+  User,
+  X,
   Zap,
 } from "lucide-react";
+import { AVATAR_CATALOG } from "@/lib/avatars";
 import {
   rpcOwnerCreatePromoCode,
   rpcOwnerDeletePromoCode,
@@ -19,6 +28,8 @@ import {
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import type { PromoCodeRecord } from "@/types/game";
+
+type PromoRewardChip = "crates" | "points" | "avatar" | "standardPass" | "exp";
 
 function getPromoStatus(
   c: PromoCodeRecord,
@@ -31,41 +42,56 @@ function getPromoStatus(
   return "active";
 }
 
-export function OwnerPromoCodesSection() {
+export function OwnerPromoCodesSection({
+  onDirtyChange,
+}: {
+  onDirtyChange?: (dirty: boolean) => void;
+} = {}) {
   const { pushToast } = useGameStore();
-  const { t } = useLanguage();
+  const { isAr, dir, t } = useLanguage();
   const tp = t.ownerPromoCodes;
 
   const [codes, setCodes] = useState<PromoCodeRecord[]>([]);
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(0);
 
-  // Create form state
+  // Create modal state
+  const [showCreate, setShowCreate] = useState(false);
   const [code, setCode] = useState("");
-  const [titleEn, setTitleEn] = useState("");
-  const [titleAr, setTitleAr] = useState("");
-  const [star1, setStar1] = useState(0);
+  const [selectedChips, setSelectedChips] = useState<PromoRewardChip[]>([]);
+  const [star1, setStar1] = useState(1);
   const [star2, setStar2] = useState(0);
   const [star3, setStar3] = useState(0);
-  const [expUnits, setExpUnits] = useState(0);
-  const [standardSubDays, setStandardSubDays] = useState(0);
+  const [focusPoints, setFocusPoints] = useState(500);
+  const [avatarSearch, setAvatarSearch] = useState("");
+  const [avatarId, setAvatarId] = useState(
+    AVATAR_CATALOG.find((a) => a.tier !== "starter")?.id ?? AVATAR_CATALOG[0].id
+  );
+  const [standardSubDays, setStandardSubDays] = useState(7);
+  const [expUnits, setExpUnits] = useState(10);
+
+  const [showDetails, setShowDetails] = useState(false);
+  const [titleEn, setTitleEn] = useState("");
+  const [titleAr, setTitleAr] = useState("");
+  const [showAvailability, setShowAvailability] = useState(false);
   const [startsAt, setStartsAt] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [maxUses, setMaxUses] = useState("");
+
+  const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteRow, setConfirmDeleteRow] =
+    useState<PromoCodeRecord | null>(null);
 
   const loadCodes = useCallback(async () => {
     setLoading(true);
     setError(null);
     const res = await rpcOwnerListPromoCodes();
-    if (res.error) {
-      setError(res.error);
-    } else {
-      setCodes(res.codes);
-    }
+    if (res.error) setError(res.error);
+    else setCodes(res.codes);
     setNowMs(Date.now());
     setLoading(false);
   }, []);
@@ -76,33 +102,84 @@ export function OwnerPromoCodesSection() {
     });
   }, [loadCodes]);
 
+  useEffect(() => {
+    onDirtyChange?.(showCreate && (code.trim().length > 0 || selectedChips.length > 0));
+  }, [showCreate, code, selectedChips.length, onDirtyChange]);
+
+  const toggleChip = (chip: PromoRewardChip) => {
+    setSelectedChips((prev) =>
+      prev.includes(chip) ? prev.filter((c) => c !== chip) : [...prev, chip]
+    );
+  };
+
+  const filteredCodes = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return codes;
+    return codes.filter(
+      (c) =>
+        c.code.toLowerCase().includes(q) ||
+        (c.title_en ?? "").toLowerCase().includes(q) ||
+        (c.title_ar ?? "").includes(q)
+    );
+  }, [codes, search]);
+
+  const filteredAvatars = useMemo(() => {
+    const q = avatarSearch.trim().toLowerCase();
+    if (!q) return AVATAR_CATALOG;
+    return AVATAR_CATALOG.filter(
+      (a) =>
+        a.nameEn.toLowerCase().includes(q) ||
+        a.nameAr.includes(q) ||
+        a.id.toLowerCase().includes(q)
+    );
+  }, [avatarSearch]);
+
+  const resetForm = () => {
+    setCode("");
+    setSelectedChips([]);
+    setTitleEn("");
+    setTitleAr("");
+    setStartsAt("");
+    setExpiresAt("");
+    setMaxUses("");
+    setCreateError(null);
+  };
+
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
-    const normCode = code.trim().toUpperCase();
-    if (normCode.length < 2) return;
-    if (
-      star1 <= 0 &&
-      star2 <= 0 &&
-      star3 <= 0 &&
-      expUnits <= 0 &&
-      standardSubDays <= 0
-    ) {
-      setError(tp.rewardRequiredErr);
+    const normCode = code.trim().toUpperCase().replace(/\s+/g, "");
+    if (normCode.length < 2) {
+      setCreateError(isAr ? "أدخل كوداً صالحاً." : "Code must be at least 2 characters.");
+      return;
+    }
+
+    const s1 = selectedChips.includes("crates") ? Math.max(0, star1) : 0;
+    const s2 = selectedChips.includes("crates") ? Math.max(0, star2) : 0;
+    const s3 = selectedChips.includes("crates") ? Math.max(0, star3) : 0;
+    const fp = selectedChips.includes("points") ? Math.max(0, Math.floor(focusPoints)) : 0;
+    const avId = selectedChips.includes("avatar") ? avatarId : null;
+    const stdDays = selectedChips.includes("standardPass") ? Math.max(0, standardSubDays) : 0;
+    const eu = selectedChips.includes("exp") ? Math.max(0, expUnits) : 0;
+
+    if (s1 <= 0 && s2 <= 0 && s3 <= 0 && fp <= 0 && !avId && stdDays <= 0 && eu <= 0) {
+      setCreateError(tp.rewardRequiredErr);
       return;
     }
 
     setCreating(true);
-    setError(null);
+    setCreateError(null);
     const parsedMax = maxUses.trim() ? Number.parseInt(maxUses.trim(), 10) : null;
     const res = await rpcOwnerCreatePromoCode({
       code: normCode,
       titleEn: titleEn.trim() || undefined,
       titleAr: titleAr.trim() || undefined,
-      star1Crates: Math.max(0, star1),
-      star2Crates: Math.max(0, star2),
-      star3Crates: Math.max(0, star3),
-      generalExpUnits: Math.max(0, expUnits),
-      standardSubDays: Math.max(0, standardSubDays),
+      star1Crates: s1,
+      star2Crates: s2,
+      star3Crates: s3,
+      generalExpUnits: eu,
+      standardSubDays: stdDays,
+      focusPoints: fp,
+      avatarId: avId,
       startsAt: startsAt ? new Date(startsAt).toISOString() : null,
       expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
       maxUses: parsedMax && parsedMax > 0 ? parsedMax : null,
@@ -110,27 +187,17 @@ export function OwnerPromoCodesSection() {
     setCreating(false);
 
     if (res.error || !res.record) {
-      setError(res.error ?? "Failed to create promo code.");
+      setCreateError(res.error ?? "Failed to create promo code.");
       return;
     }
 
     setCodes((prev) => [res.record!, ...prev]);
-    setCode("");
-    setTitleEn("");
-    setTitleAr("");
-    setStar1(0);
-    setStar2(0);
-    setStar3(0);
-    setExpUnits(0);
-    setStandardSubDays(0);
-    setStartsAt("");
-    setExpiresAt("");
-    setMaxUses("");
     setNowMs(Date.now());
+    resetForm();
+    setShowCreate(false);
     pushToast({
-      title: `Created code ${res.record.code}`,
-      description: "Ready for players to redeem in Season & Crates.",
-      tone: "info",
+      title: isAr ? `تم إنشاء الكود ${res.record.code}` : `Created code ${res.record.code}`,
+      tone: "level",
     });
   };
 
@@ -140,8 +207,8 @@ export function OwnerPromoCodesSection() {
     setBusyId(null);
     if (res.error || !res.record) {
       pushToast({
-        title: "Toggle Failed",
-        description: res.error ?? "Could not update code.",
+        title: isAr ? "فشل التحديث" : "Toggle Failed",
+        description: res.error,
         tone: "warning",
       });
       return;
@@ -153,305 +220,133 @@ export function OwnerPromoCodesSection() {
     setBusyId(row.id);
     const res = await rpcOwnerDeletePromoCode(row.id);
     setBusyId(null);
-    setConfirmDeleteId(null);
+    setConfirmDeleteRow(null);
     if (!res.ok) {
       pushToast({
-        title: "Delete Failed",
-        description: res.error ?? "Could not delete code.",
+        title: isAr ? "فشل الحذف" : "Delete Failed",
+        description: res.error,
         tone: "warning",
       });
       return;
     }
     setCodes((prev) => prev.filter((c) => c.id !== row.id));
     pushToast({
-      title: `Deleted code ${row.code}`,
+      title: isAr ? `تم حذف الكود ${row.code}` : `Deleted code ${row.code}`,
       tone: "warning",
     });
   };
 
   const statusMeta = (status: ReturnType<typeof getPromoStatus>) => {
-    if (status === "active") {
+    if (status === "active")
       return {
         label: tp.statusActive,
-        cls: "border-emerald-400/50 bg-emerald-500/15 text-emerald-300",
+        cls: "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]",
       };
-    }
-    if (status === "scheduled") {
+    if (status === "scheduled")
       return {
         label: tp.statusScheduled,
-        cls: "border-sky-400/50 bg-sky-500/15 text-sky-200",
+        cls: "border-[#E5A93C]/35 bg-[#E5A93C]/10 text-[#E5A93C]",
       };
-    }
-    if (status === "expired") {
+    if (status === "expired")
       return {
         label: tp.statusExpired,
-        cls: "border-rose-400/50 bg-rose-500/15 text-rose-300",
+        cls: "border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444]",
       };
-    }
-    if (status === "maxed") {
+    if (status === "maxed")
       return {
         label: tp.statusMaxed,
-        cls: "border-amber-400/50 bg-amber-500/15 text-amber-200",
+        cls: "border-[#E5A93C]/45 bg-[#E5A93C]/10 text-[#E5A93C]",
       };
-    }
     return {
       label: tp.statusDisabled,
-      cls: "border-slate-600 bg-slate-800 text-slate-300",
+      cls: "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]",
     };
   };
 
+  const chipDefs: Array<{ key: PromoRewardChip; label: string; Icon: typeof Gift }> = [
+    { key: "crates", label: isAr ? "+ صناديق" : "+ Crates", Icon: Gift },
+    { key: "points", label: isAr ? "+ نقاط التركيز" : "+ Focus Points", Icon: Coins },
+    { key: "avatar", label: isAr ? "+ شخصية" : "+ Avatar", Icon: User },
+    {
+      key: "standardPass",
+      label: isAr ? "+ باقة عادية 2×" : "+ 2× Standard",
+      Icon: Sparkles,
+    },
+    { key: "exp", label: isAr ? "+ خبرة عامة" : "+ General EXP", Icon: Zap },
+  ];
+
   return (
-    <div className="space-y-5">
-      {/* Create Form */}
-      <form
-        onSubmit={handleCreate}
-        className="rpg-panel rounded-2xl border border-purple-500/35 p-5 sm:p-6"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-100 sm:text-lg">
-              <Ticket className="h-5 w-5 text-purple-300" />
-              {tp.createTitle}
-            </h2>
-            <p className="mt-1 text-xs text-slate-400">{tp.createSubtitle}</p>
-          </div>
+    <div className="space-y-4">
+      {/* Top Bar: Search + + New Code */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="relative min-w-0 flex-1 sm:max-w-xs">
+          <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={isAr ? "ابحث عن كود..." : "Search promo codes..."}
+            className="h-9 w-full rounded-xl border border-[#262A33] bg-[#16181D] ps-8 pe-3 text-xs text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+          />
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-300">
-              {tp.codeLabel}
-            </label>
-            <input
-              type="text"
-              required
-              dir="ltr"
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s+/g, ""))}
-              placeholder={tp.codePlaceholder}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 font-mono text-xs font-bold uppercase text-slate-100 placeholder:text-slate-600 outline-none focus:border-purple-400"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-300">
-              {tp.titleEnLabel}
-            </label>
-            <input
-              type="text"
-              dir="ltr"
-              value={titleEn}
-              onChange={(e) => setTitleEn(e.target.value)}
-              placeholder={tp.titleEnPlaceholder}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 outline-none focus:border-purple-400"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-300">
-              {tp.titleArLabel}
-            </label>
-            <input
-              type="text"
-              dir="rtl"
-              value={titleAr}
-              onChange={(e) => setTitleAr(e.target.value)}
-              placeholder={tp.titleArPlaceholder}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 outline-none focus:border-purple-400"
-            />
-          </div>
-        </div>
-
-        {/* Reward Quantities */}
-        <div className="mt-4 grid gap-3 sm:grid-cols-5">
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-300">
-              {tp.star1Label}
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              dir="ltr"
-              value={star1}
-              onChange={(e) => setStar1(Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0))}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 font-mono text-xs font-bold text-slate-100 outline-none focus:border-sky-400"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-sky-300">
-              {tp.star2Label}
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              dir="ltr"
-              value={star2}
-              onChange={(e) => setStar2(Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0))}
-              className="w-full rounded-xl border border-sky-500/45 bg-slate-950/80 px-3 py-2 font-mono text-xs font-bold text-sky-100 outline-none focus:border-sky-400"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-amber-300">
-              {tp.star3Label}
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              dir="ltr"
-              value={star3}
-              onChange={(e) => setStar3(Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0))}
-              className="w-full rounded-xl border border-amber-400/45 bg-slate-950/80 px-3 py-2 font-mono text-xs font-bold text-amber-100 outline-none focus:border-amber-300"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-emerald-300">
-              {tp.genExpUnitsLabel}
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={1000}
-              dir="ltr"
-              value={expUnits}
-              onChange={(e) => setExpUnits(Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0))}
-              className="w-full rounded-xl border border-emerald-400/45 bg-slate-950/80 px-3 py-2 font-mono text-xs font-bold text-emerald-100 outline-none focus:border-emerald-300"
-            />
-            {expUnits > 0 && (
-              <p dir="ltr" className="mt-1 font-mono text-[10px] font-bold text-emerald-300">
-                {tp.genExpPreview(expUnits * 10)}
-              </p>
-            )}
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-purple-300">
-              {tp.standardSubDaysLabel}
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={365}
-              dir="ltr"
-              value={standardSubDays}
-              onChange={(e) =>
-                setStandardSubDays(
-                  Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0)
-                )
-              }
-              className="w-full rounded-xl border border-purple-400/45 bg-slate-950/80 px-3 py-2 font-mono text-xs font-bold text-purple-100 outline-none focus:border-purple-300"
-            />
-            <p className="mt-1 text-[10px] leading-tight text-purple-300/85">
-              {tp.standardSubOnlyNote}
-            </p>
-          </div>
-        </div>
-
-        {/* Schedule & Max Uses */}
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-300">
-              {tp.startsAtLabel}
-            </label>
-            <input
-              type="datetime-local"
-              dir="ltr"
-              value={startsAt}
-              onChange={(e) => setStartsAt(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 font-mono text-xs text-slate-200 outline-none focus:border-sky-400"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-300">
-              {tp.expiresAtLabel}
-            </label>
-            <input
-              type="datetime-local"
-              dir="ltr"
-              value={expiresAt}
-              onChange={(e) => setExpiresAt(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 font-mono text-xs text-slate-200 outline-none focus:border-sky-400"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-300">
-              {tp.maxUsesLabel}
-            </label>
-            <input
-              type="number"
-              min={1}
-              dir="ltr"
-              value={maxUses}
-              onChange={(e) => setMaxUses(e.target.value)}
-              placeholder={tp.maxUsesPlaceholder}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 font-mono text-xs text-slate-100 placeholder:text-slate-600 outline-none focus:border-sky-400"
-            />
-          </div>
-        </div>
-
-        {error && (
-          <p className="mt-3 rounded-xl border border-rose-400/50 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
-            {error}
-          </p>
-        )}
-
-        <div className="mt-4 flex justify-end">
-          <button
-            type="submit"
-            disabled={creating}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-400 to-sky-400 px-5 py-2 text-xs font-extrabold text-slate-950 transition hover:from-purple-300 hover:to-sky-300 disabled:opacity-50"
-          >
-            {creating ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Plus className="h-3.5 w-3.5" />
-            )}
-            {creating ? tp.creating : tp.createBtn}
-          </button>
-        </div>
-      </form>
-
-      {/* Codes Management List */}
-      <section className="rpg-panel overflow-hidden rounded-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800/80 px-5 py-3.5">
-          <h3 className="text-sm font-bold text-slate-100">
-            {tp.listTitle(codes.length)}
-          </h3>
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             disabled={loading}
             onClick={() => void loadCodes()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1 text-[11px] font-semibold text-slate-300 hover:border-sky-400/50 hover:text-sky-200"
+            aria-label={t.common.refresh}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:border-[#E5A93C]/50 hover:text-[#F4F5F7]"
           >
-            <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
-            {t.common.refresh}
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              resetForm();
+              setShowCreate(true);
+            }}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#E5A93C] px-3.5 text-xs font-extrabold text-[#0E0F12] hover:opacity-90"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{isAr ? "كود جديد" : "New Code"}</span>
           </button>
         </div>
+      </div>
 
+      {error && (
+        <div className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 py-2.5 text-xs text-[#EF4444]">
+          {error}
+        </div>
+      )}
+
+      {/* Codes List */}
+      <section className="overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D]">
         {loading && codes.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 py-10 text-xs text-slate-400">
-            <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+          <div className="flex items-center justify-center gap-2 py-12 text-xs text-[#9CA3AF]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#E5A93C]" />
             {t.common.loading}
           </div>
-        ) : codes.length === 0 ? (
-          <p className="py-10 text-center text-xs text-slate-500">
+        ) : filteredCodes.length === 0 ? (
+          <p className="py-10 text-center text-xs text-[#6B7280]">
             {tp.emptyList}
           </p>
         ) : (
-          <div className="divide-y divide-slate-800/70">
-            {codes.map((row) => {
+          <div className="divide-y divide-[#262A33]">
+            {filteredCodes.map((row) => {
               const status = getPromoStatus(row, nowMs);
               const meta = statusMeta(status);
               const busy = busyId === row.id;
               return (
                 <div
                   key={row.id}
-                  className="flex flex-col gap-3 p-4 sm:px-5 lg:flex-row lg:items-center lg:justify-between"
+                  className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between"
                 >
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         dir="ltr"
-                        className="rounded-lg border border-purple-400/45 bg-purple-500/15 px-2.5 py-0.5 font-mono text-xs font-extrabold text-purple-100"
+                        className="rounded-lg border border-[#E5A93C]/45 bg-[#0E0F12] px-2.5 py-0.5 font-mono text-xs font-extrabold text-[#E5A93C]"
                       >
                         {row.code}
                       </span>
@@ -462,55 +357,48 @@ export function OwnerPromoCodesSection() {
                       </span>
                       <span
                         dir="ltr"
-                        className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-300"
+                        className="rounded-full border border-[#262A33] bg-[#0E0F12] px-2 py-0.5 font-mono text-[10px] text-[#9CA3AF]"
                       >
                         {tp.usesLabel(row.used_count, row.max_uses)}
                       </span>
                     </div>
 
-                    {(row.title_en || row.title_ar) && (
-                      <p className="text-xs text-slate-300">
-                        {[row.title_en, row.title_ar].filter(Boolean).join(" • ")}
-                      </p>
-                    )}
-
-                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-[#9CA3AF]">
                       {row.star1_crates > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-0.5 text-slate-200">
-                          <Gift className="h-2.5 w-2.5" />
+                        <span className="rounded bg-[#0E0F12] px-2 py-0.5">
                           {row.star1_crates}× 1★
                         </span>
                       )}
                       {row.star2_crates > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded bg-sky-500/15 px-2 py-0.5 text-sky-200">
+                        <span className="rounded bg-[#0E0F12] px-2 py-0.5">
                           {row.star2_crates}× 2★
                         </span>
                       )}
                       {row.star3_crates > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded bg-amber-500/20 px-2 py-0.5 text-amber-200">
+                        <span className="rounded bg-[#0E0F12] px-2 py-0.5 text-[#E5A93C]">
                           {row.star3_crates}× 3★
                         </span>
                       )}
+                      {(row.focus_points ?? 0) > 0 && (
+                        <span className="rounded bg-[#0E0F12] px-2 py-0.5 text-[#E5A93C]">
+                          +{row.focus_points} pts
+                        </span>
+                      )}
+                      {row.avatar_id && (
+                        <span className="rounded bg-[#0E0F12] px-2 py-0.5 text-[#F4F5F7]">
+                          {row.avatar_id}
+                        </span>
+                      )}
                       {row.general_exp_units > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-emerald-200">
-                          <Zap className="h-2.5 w-2.5" />
-                          +{row.general_exp_units * 10} GEN EXP
+                        <span className="rounded bg-[#0E0F12] px-2 py-0.5 text-[#4ADE80]">
+                          +{row.general_exp_units * 10} EXP
                         </span>
                       )}
                       {(row.standard_sub_days ?? 0) > 0 && (
-                        <span
-                          dir="ltr"
-                          className="inline-flex items-center gap-1 rounded bg-purple-500/20 px-2 py-0.5 text-purple-200"
-                        >
-                          <Zap className="h-2.5 w-2.5" />
+                        <span className="rounded bg-[#0E0F12] px-2 py-0.5 text-[#E5A93C]">
                           {tp.standardSubChip(row.standard_sub_days!)}
                         </span>
                       )}
-                      <span dir="ltr" className="text-slate-500">
-                        {row.starts_at || row.expires_at
-                          ? `${row.starts_at ? new Date(row.starts_at).toLocaleDateString() : "Now"} → ${row.expires_at ? new Date(row.expires_at).toLocaleDateString() : "∞"}`
-                          : tp.windowAny}
-                      </span>
                     </div>
                   </div>
 
@@ -519,45 +407,23 @@ export function OwnerPromoCodesSection() {
                       type="button"
                       disabled={busy}
                       onClick={() => void handleToggle(row)}
-                      className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
+                      className={`h-8 rounded-lg border px-3 text-xs font-bold transition-colors disabled:opacity-50 ${
                         row.is_active
-                          ? "border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
-                          : "border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
+                          ? "border-[#E5A93C]/45 bg-[#E5A93C]/10 text-[#E5A93C]"
+                          : "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]"
                       }`}
                     >
                       {row.is_active ? tp.disableBtn : tp.enableBtn}
                     </button>
-
-                    {confirmDeleteId === row.id ? (
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void handleDelete(row)}
-                          className="rounded-lg bg-rose-500 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-rose-400"
-                        >
-                          {t.common.yes}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="rounded-lg bg-slate-800 px-2 py-1.5 text-xs text-slate-300"
-                        >
-                          {t.common.no}
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setConfirmDeleteId(row.id)}
-                        aria-label={tp.deleteBtn}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        {tp.deleteBtn}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setConfirmDeleteRow(row)}
+                      aria-label={tp.deleteBtn}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444] hover:bg-[#EF4444]/20"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               );
@@ -565,6 +431,377 @@ export function OwnerPromoCodesSection() {
           </div>
         )}
       </section>
+
+      {/* Delete Confirmation Modal */}
+      {confirmDeleteRow &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="safe-modal-pad fixed inset-0 z-[105] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            role="dialog"
+            aria-modal="true"
+            dir={dir}
+            onClick={() => setConfirmDeleteRow(null)}
+          >
+            <div
+              className="w-full max-w-sm space-y-4 rounded-2xl border border-[#EF4444]/50 bg-[#16181D] p-5"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-base font-extrabold text-[#F4F5F7]">
+                {isAr ? `حذف الكود ${confirmDeleteRow.code}؟` : `Delete code ${confirmDeleteRow.code}?`}
+              </h3>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteRow(null)}
+                  className="h-10 rounded-xl border border-[#262A33] bg-[#0E0F12] text-xs font-bold text-[#9CA3AF]"
+                >
+                  {t.common.cancel}
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId === confirmDeleteRow.id}
+                  onClick={() => void handleDelete(confirmDeleteRow)}
+                  className="h-10 rounded-xl bg-[#EF4444] text-xs font-extrabold text-white"
+                >
+                  {tp.deleteBtn}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Dynamic Create Promo Code Modal */}
+      {showCreate &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="safe-modal-pad fixed inset-0 z-[105] flex items-end justify-center bg-[#0E0F12]/90 sm:items-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={isAr ? "إنشاء كود جديد" : "Create Promo Code"}
+            dir={dir}
+            onClick={() => setShowCreate(false)}
+          >
+            <form
+              onSubmit={(e) => void handleCreate(e)}
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-[#262A33] bg-[#16181D] shadow-2xl sm:rounded-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-[#262A33] px-5 py-3.5">
+                <h2 className="text-base font-extrabold text-[#F4F5F7]">
+                  {isAr ? "كود ترويجي جديد" : "New Promo Code"}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowCreate(false)}
+                  aria-label={t.common.close}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-[#F4F5F7]">
+                    {isAr ? "اسم الكود" : "Code Name"}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    dir="ltr"
+                    value={code}
+                    onChange={(e) =>
+                      setCode(e.target.value.toUpperCase().replace(/\s+/g, ""))
+                    }
+                    placeholder="RAMADAN26"
+                    className="h-11 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 font-mono text-sm font-extrabold uppercase text-[#E5A93C] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+                  />
+                </div>
+
+                {/* Reward Chips */}
+                <div>
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+                    {isAr ? "المكافآت" : "Rewards"}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {chipDefs.map(({ key, label, Icon }) => {
+                      const active = selectedChips.includes(key);
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => toggleChip(key)}
+                          className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold transition-colors ${
+                            active
+                              ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
+                              : "border-[#262A33] bg-[#0E0F12] text-[#F4F5F7] hover:border-[#E5A93C]/55"
+                          }`}
+                        >
+                          {active ? (
+                            <Check className="h-3 w-3" />
+                          ) : (
+                            <Icon className="h-3 w-3 text-[#E5A93C]" />
+                          )}
+                          <span>{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {selectedChips.includes("crates") && (
+                  <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                    {[
+                      { label: "1★", val: star1, set: setStar1 },
+                      { label: "2★", val: star2, set: setStar2 },
+                      { label: "3★", val: star3, set: setStar3 },
+                    ].map((c) => (
+                      <label key={c.label} className="block">
+                        <span className="font-mono text-[10px] font-bold text-[#E5A93C]">
+                          {c.label}
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          dir="ltr"
+                          value={c.val}
+                          onChange={(e) =>
+                            c.set(
+                              Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0)
+                            )
+                          }
+                          className="mt-1 h-9 w-full rounded-lg border border-[#262A33] bg-[#16181D] px-2 font-mono text-xs text-[#F4F5F7] outline-none"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                )}
+
+                {selectedChips.includes("points") && (
+                  <label className="block rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                    <span className="text-xs font-bold text-[#E5A93C]">
+                      {isAr ? "نقاط التركيز" : "Focus Points"}
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      dir="ltr"
+                      value={focusPoints}
+                      onChange={(e) =>
+                        setFocusPoints(
+                          Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0)
+                        )
+                      }
+                      className="mt-1 h-9 w-full rounded-lg border border-[#262A33] bg-[#16181D] px-3 font-mono text-xs text-[#F4F5F7] outline-none"
+                    />
+                  </label>
+                )}
+
+                {selectedChips.includes("avatar") && (
+                  <div className="space-y-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                    <input
+                      type="text"
+                      value={avatarSearch}
+                      onChange={(e) => setAvatarSearch(e.target.value)}
+                      placeholder={isAr ? "ابحث عن شخصية..." : "Search avatars..."}
+                      className="h-8 w-full rounded-lg border border-[#262A33] bg-[#16181D] px-3 text-xs text-[#F4F5F7] outline-none"
+                    />
+                    <div className="grid max-h-36 grid-cols-3 gap-1.5 overflow-y-auto">
+                      {filteredAvatars.map((av) => (
+                        <button
+                          key={av.id}
+                          type="button"
+                          onClick={() => setAvatarId(av.id)}
+                          className={`flex flex-col items-center rounded-lg border p-1 ${
+                            avatarId === av.id
+                              ? "border-[#E5A93C] bg-[#1D2028]"
+                              : "border-[#262A33] bg-[#16181D]"
+                          }`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={`/thumbnails/${av.id}.webp`}
+                            alt={av.nameEn}
+                            loading="lazy"
+                            className="h-10 w-10 object-contain"
+                          />
+                          <span className="w-full truncate text-center text-[9px] font-bold text-[#F4F5F7]">
+                            {isAr ? av.nameAr : av.nameEn}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* STRICTLY Standard-tier only for Promo Codes */}
+                {selectedChips.includes("standardPass") && (
+                  <label className="block rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                    <span className="text-xs font-bold text-[#E5A93C]">
+                      {isAr
+                        ? "أيام باقة 2× العادية فقط (Standard)"
+                        : "2× Standard Pass Days (Standard Only)"}
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={365}
+                      dir="ltr"
+                      value={standardSubDays}
+                      onChange={(e) =>
+                        setStandardSubDays(
+                          Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0)
+                        )
+                      }
+                      className="mt-1 h-9 w-full rounded-lg border border-[#262A33] bg-[#16181D] px-3 font-mono text-xs text-[#F4F5F7] outline-none"
+                    />
+                  </label>
+                )}
+
+                {selectedChips.includes("exp") && (
+                  <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#F4F5F7]">
+                        {isAr ? "وحدات خبرة عامة (×10)" : "General EXP units (×10)"}
+                      </span>
+                      <span dir="ltr" className="font-mono text-xs font-bold text-[#4ADE80]">
+                        +{(expUnits * 10).toLocaleString()} EXP
+                      </span>
+                    </div>
+                    <input
+                      type="number"
+                      min={1}
+                      dir="ltr"
+                      value={expUnits}
+                      onChange={(e) =>
+                        setExpUnits(
+                          Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0)
+                        )
+                      }
+                      className="mt-1.5 h-9 w-full rounded-lg border border-[#262A33] bg-[#16181D] px-3 font-mono text-xs text-[#F4F5F7] outline-none"
+                    />
+                  </div>
+                )}
+
+                {/* Collapsible Optional Details */}
+                <div className="overflow-hidden rounded-xl border border-[#262A33] bg-[#0E0F12]">
+                  <button
+                    type="button"
+                    onClick={() => setShowDetails((v) => !v)}
+                    className="flex h-9 w-full items-center justify-between px-3 text-xs font-bold text-[#9CA3AF]"
+                  >
+                    <span>{isAr ? "تفاصيل اختيارية (العنوان)" : "Optional details"}</span>
+                    {showDetails ? (
+                      <ChevronUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                  </button>
+                  {showDetails && (
+                    <div className="grid gap-2 border-t border-[#262A33] p-3 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={titleEn}
+                        onChange={(e) => setTitleEn(e.target.value)}
+                        placeholder="Title EN"
+                        className="h-9 rounded-lg border border-[#262A33] bg-[#16181D] px-3 text-xs text-[#F4F5F7]"
+                      />
+                      <input
+                        type="text"
+                        dir="rtl"
+                        value={titleAr}
+                        onChange={(e) => setTitleAr(e.target.value)}
+                        placeholder="العنوان AR"
+                        className="h-9 rounded-lg border border-[#262A33] bg-[#16181D] px-3 text-xs text-[#F4F5F7]"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Collapsible Optional Availability */}
+                <div className="overflow-hidden rounded-xl border border-[#262A33] bg-[#0E0F12]">
+                  <button
+                    type="button"
+                    onClick={() => setShowAvailability((v) => !v)}
+                    className="flex h-9 w-full items-center justify-between px-3 text-xs font-bold text-[#9CA3AF]"
+                  >
+                    <span>{isAr ? "الصلاحية والحد الأقصى" : "Optional availability"}</span>
+                    {showAvailability ? (
+                      <ChevronUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                  </button>
+                  {showAvailability && (
+                    <div className="grid gap-2 border-t border-[#262A33] p-3 sm:grid-cols-3">
+                      <label className="block">
+                        <span className="text-[10px] text-[#6B7280]">{tp.startsAtLabel}</span>
+                        <input
+                          type="datetime-local"
+                          dir="ltr"
+                          value={startsAt}
+                          onChange={(e) => setStartsAt(e.target.value)}
+                          className="mt-0.5 h-9 w-full rounded-lg border border-[#262A33] bg-[#16181D] px-2 font-mono text-[10px] text-[#F4F5F7]"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[10px] text-[#6B7280]">{tp.expiresAtLabel}</span>
+                        <input
+                          type="datetime-local"
+                          dir="ltr"
+                          value={expiresAt}
+                          onChange={(e) => setExpiresAt(e.target.value)}
+                          className="mt-0.5 h-9 w-full rounded-lg border border-[#262A33] bg-[#16181D] px-2 font-mono text-[10px] text-[#F4F5F7]"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[10px] text-[#6B7280]">{tp.maxUsesLabel}</span>
+                        <input
+                          type="number"
+                          min={1}
+                          dir="ltr"
+                          value={maxUses}
+                          onChange={(e) => setMaxUses(e.target.value)}
+                          placeholder="∞"
+                          className="mt-0.5 h-9 w-full rounded-lg border border-[#262A33] bg-[#16181D] px-2 font-mono text-xs text-[#F4F5F7]"
+                        />
+                      </label>
+                    </div>
+                  )}
+                </div>
+
+                {createError && (
+                  <p className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-xs font-semibold text-[#EF4444]">
+                    {createError}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-[#262A33] px-5 py-3.5">
+                <button
+                  type="button"
+                  onClick={() => setShowCreate(false)}
+                  className="h-10 rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 text-xs font-bold text-[#9CA3AF]"
+                >
+                  {t.common.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#E5A93C] px-5 text-xs font-extrabold text-[#0E0F12] disabled:opacity-50"
+                >
+                  {creating && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {tp.createBtn}
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

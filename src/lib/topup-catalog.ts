@@ -22,6 +22,9 @@ export const DEFAULT_STORE_PRICING: StorePricingConfig = {
   crates_3star_2: { egp: 60, usd: 1 },
   crates_3star_10: { egp: 250, usd: 5 },
   crates_3star_100: { egp: 2000, usd: 40 },
+  points_pack_starter: { egp: 60, usd: 1.5, points: 1000 },
+  points_pack_popular: { egp: 150, usd: 3.5, points: 3000 },
+  points_pack_mega: { egp: 320, usd: 7, points: 7500 },
   avatar_formal_girl: { egp: 120, usd: 2.5, points: 2500 },
   avatar_cyber_runner: { egp: 150, usd: 3, points: 3000 },
   avatar_sung_jinwoo: { egp: 220, usd: 4.5, points: 4500 },
@@ -47,11 +50,12 @@ export const DEFAULT_STORE_PRICING: StorePricingConfig = {
 
 export interface TopUpPackageMeta {
   id: TopUpPackageId;
-  kind: "subscription" | "crates" | "avatar";
+  kind: "subscription" | "crates" | "points" | "avatar";
   tier?: Exclude<SubscriptionTier, "none">;
   billing?: "monthly" | "yearly";
   days?: number;
   star3Crates?: number;
+  pointsAmount?: number;
   avatarId?: string;
   maxWeeklyCrates?: number;
   loop2MaxLevel?: number;
@@ -170,6 +174,32 @@ export const TOPUP_PACKAGES: TopUpPackageMeta[] = [
     accentClass: "border-amber-300/80 bg-gradient-to-br from-amber-950/35 via-fuchsia-950/20 to-slate-950",
     badgeEn: "Mega Bundle",
     badgeAr: "باقة عملاقة",
+  },
+  {
+    id: "points_pack_starter",
+    kind: "points",
+    pointsAmount: 1000,
+    nameEn: "Starter",
+    nameAr: "البداية",
+    accentClass: "border-[#262A33] bg-[#16181D]",
+  },
+  {
+    id: "points_pack_popular",
+    kind: "points",
+    pointsAmount: 3000,
+    nameEn: "Recommended",
+    nameAr: "الموصى بها",
+    accentClass: "border-[#E5A93C]/60 bg-[#16181D]",
+    badgeEn: "Recommended",
+    badgeAr: "الموصى بها",
+  },
+  {
+    id: "points_pack_mega",
+    kind: "points",
+    pointsAmount: 7500,
+    nameEn: "Mega",
+    nameAr: "الكبرى",
+    accentClass: "border-[#262A33] bg-[#16181D]",
   },
   {
     id: "avatar_formal_girl",

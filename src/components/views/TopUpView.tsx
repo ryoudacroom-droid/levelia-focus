@@ -1,27 +1,33 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { createPortal } from "react-dom";
 import {
+  AlertCircle,
   Check,
   Clock,
-  Coins,
-  Crown,
   ExternalLink,
   ImagePlus,
   Loader2,
   Mail,
   ShieldCheck,
-  Sparkles,
-  Store,
+  Ticket,
   Upload,
   X,
-  Zap,
 } from "lucide-react";
-import { Avatar3DViewer } from "@/components/avatar/Avatar3DViewer";
-import { AVATAR_CATALOG, getAvatarById } from "@/lib/avatars";
-import { prefetchGlbUrls } from "@/lib/glb-cache";
-import { getActiveSubscriptionTier, getSubscriptionDaysRemaining } from "@/lib/rpg-engine";
+import { StoreAvatarsSection } from "@/components/views/StoreAvatarsSection";
+import { StoreTreasurySection } from "@/components/views/StoreTreasurySection";
+import {
+  getActiveSubscriptionTier,
+  getSubscriptionDaysRemaining,
+} from "@/lib/rpg-engine";
 import {
   fetchStoreSettings,
   rpcGetMyTopUpOrders,
@@ -31,10 +37,8 @@ import {
 import { getCurrentSeasonId } from "@/lib/supabase";
 import {
   DEFAULT_STORE_PRICING,
-  getPackageBadge,
   getPackagePrice,
   getTopUpPackage,
-  TOPUP_PACKAGES,
   type TopUpPackageMeta,
 } from "@/lib/topup-catalog";
 import { useAuth } from "@/store/useAuthStore";
@@ -49,8 +53,11 @@ import type {
 
 export interface StoreDeepLinkTarget {
   section: "treasury";
+  focus?: "passes" | "points";
   nonce: number;
 }
+
+type StoreTab = "avatars" | "treasury";
 
 export function TopUpView({
   initialTarget,
@@ -59,10 +66,13 @@ export function TopUpView({
 } = {}) {
   const { user, mode, openAuthModal } = useAuth();
   const { state, pushToast } = useGameStore();
-  const { openInbox } = useInbox();
+  const { openInbox, redeemCode } = useInbox();
   const { isAr, dir, t } = useLanguage();
   const tp = t.topUp;
 
+  const [storeTab, setStoreTab] = useState<StoreTab>(
+    initialTarget?.section === "treasury" ? "treasury" : "avatars"
+  );
   const [currency, setCurrency] = useState<StoreCurrency>("EGP");
   const [billing, setBilling] = useState<"monthly" | "yearly">("monthly");
   const [settings, setSettings] = useState<StoreSettings>({
@@ -71,23 +81,44 @@ export function TopUpView({
     is_store_open: true,
     pricing_config: DEFAULT_STORE_PRICING,
   });
+  const [livePricingLoaded, setLivePricingLoaded] = useState(false);
   const [myOrders, setMyOrders] = useState<TopUpOrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [nowMs, setNowMs] = useState(0);
 
-  // Checkout Modal State
+  // Modals
   const [selectedPkg, setSelectedPkg] = useState<TopUpPackageMeta | null>(null);
   const [instapayRef, setInstapayRef] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [nowMs, setNowMs] = useState(0);
-  const [previewAvatarId, setPreviewAvatarId] = useState<string | null>(null);
+
+  const [showPassInfo, setShowPassInfo] = useState(false);
+  const [showPaymentInfo, setShowPaymentInfo] = useState(false);
+  const [showRedeemModal, setShowRedeemModal] = useState(false);
+  const [promoInput, setPromoInput] = useState("");
+  const [promoBusy, setPromoBusy] = useState(false);
+  const [promoFeedback, setPromoFeedback] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
+
+  const consumedNonceRef = useRef<number | null>(null);
 
   const loadStore = useCallback(async () => {
     setLoading(true);
     const sRes = await fetchStoreSettings();
-    if (sRes.settings) setSettings(sRes.settings);
+    if (sRes.settings) {
+      setSettings({
+        ...sRes.settings,
+        pricing_config: {
+          ...DEFAULT_STORE_PRICING,
+          ...(sRes.settings.pricing_config ?? {}),
+        },
+      });
+      setLivePricingLoaded(true);
+    }
     if (mode === "authenticated" && user) {
       const oRes = await rpcGetMyTopUpOrders();
       if (!oRes.error) setMyOrders(oRes.orders);
@@ -104,50 +135,73 @@ export function TopUpView({
     });
   }, [loadStore]);
 
+  // Consume deep-link target ONCE per nonce so manual tab switching never snaps back
   useEffect(() => {
-    const activeId = previewAvatarId ?? TOPUP_PACKAGES.find((p) => p.kind === "avatar")?.avatarId ?? null;
-    const urls = AVATAR_CATALOG.filter(
-      (a) => a.tier === "shop" && a.id !== activeId && a.glbUrl
-    )
-      .slice(0, 4)
-      .map((a) => a.glbUrl);
-    prefetchGlbUrls(urls, 2);
-  }, [previewAvatarId]);
+    if (!initialTarget || consumedNonceRef.current === initialTarget.nonce) {
+      return;
+    }
+    consumedNonceRef.current = initialTarget.nonce;
+    if (initialTarget.section === "treasury") {
+      setStoreTab("treasury");
+      const targetId =
+        initialTarget.focus === "passes"
+          ? "store-passes"
+          : initialTarget.focus === "points"
+          ? "store-focus-points"
+          : "store-treasury-top";
+      window.requestAnimationFrame(() => {
+        window.setTimeout(() => {
+          document
+            .getElementById(targetId)
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 40);
+      });
+    }
+  }, [initialTarget]);
 
+  // Modal Escape key & scroll lock
   useEffect(() => {
-    if (!selectedPkg) return;
+    const anyOpen =
+      Boolean(selectedPkg) || showPassInfo || showPaymentInfo || showRedeemModal;
+    if (!anyOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedPkg(null);
+      if (e.key === "Escape") {
+        if (selectedPkg) setSelectedPkg(null);
+        else if (showRedeemModal) setShowRedeemModal(false);
+        else if (showPassInfo) setShowPassInfo(false);
+        else if (showPaymentInfo) setShowPaymentInfo(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [selectedPkg]);
+  }, [selectedPkg, showPassInfo, showPaymentInfo, showRedeemModal]);
 
   const activeTier = nowMs > 0 ? getActiveSubscriptionTier(state, nowMs) : "none";
   const daysLeft = nowMs > 0 ? getSubscriptionDaysRemaining(state, nowMs) : 0;
-
-  const subPackages = TOPUP_PACKAGES.filter(
-    (p) => p.kind === "subscription" && p.billing === billing
-  );
-  const cratePackages = TOPUP_PACKAGES.filter((p) => p.kind === "crates");
-  const avatarPackages = TOPUP_PACKAGES.filter(
-    (p) =>
-      p.kind === "avatar" &&
-      !Boolean(getPackagePrice(settings.pricing_config, p.id).adminOnly)
-  );
-  const ownedAvatarIds = state.avatar?.ownedIds ?? [];
 
   const formatPrice = (pkgId: TopUpPackageMeta["id"]) => {
     const p = getPackagePrice(settings.pricing_config, pkgId);
     return currency === "EGP" ? `${p.egp} ج.م` : `$${p.usd}`;
   };
 
+  const handleGetFocusPoints = () => {
+    setStoreTab("treasury");
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        document
+          .getElementById("store-focus-points")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 40);
+    });
+  };
+
   const openCheckout = (pkg: TopUpPackageMeta) => {
+    if (pkg.kind === "avatar") return; // Cash avatar purchases discontinued
     if (mode !== "authenticated" || !user) {
       pushToast({ title: tp.signInToBuy, tone: "info" });
       openAuthModal("signin");
@@ -166,19 +220,20 @@ export function TopUpView({
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
       setCheckoutError(
-        isAr ? "حجم الصورة يجب ألا يتجاوز 5MB." : "Screenshot must be 5 MB or smaller."
+        isAr
+          ? "حجم الصورة يجب ألا يتجاوز 5MB."
+          : "Screenshot must be 5 MB or smaller."
       );
       return;
     }
     setReceiptFile(file);
     setCheckoutError(null);
-    const url = URL.createObjectURL(file);
-    setReceiptPreview(url);
+    setReceiptPreview(URL.createObjectURL(file));
   };
 
   const handleSubmitOrder = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selectedPkg || !user) return;
+    if (!selectedPkg || !user || selectedPkg.kind === "avatar") return;
     if (instapayRef.trim().length < 2) {
       setCheckoutError(
         isAr
@@ -189,7 +244,9 @@ export function TopUpView({
     }
     if (!receiptFile) {
       setCheckoutError(
-        isAr ? "يرجى رفع صورة الإيصال." : "Please upload your transfer receipt screenshot."
+        isAr
+          ? "يرجى رفع صورة الإيصال."
+          : "Please upload your transfer receipt screenshot."
       );
       return;
     }
@@ -199,7 +256,9 @@ export function TopUpView({
     const uploadRes = await uploadTopUpReceipt(user.id, receiptFile);
     if (uploadRes.error || !uploadRes.path) {
       setSubmitting(false);
-      setCheckoutError(uploadRes.error ?? "Receipt upload failed.");
+      setCheckoutError(
+        isAr ? "تعذّر رفع صورة الإيصال." : "Receipt upload failed. Please retry."
+      );
       return;
     }
 
@@ -219,7 +278,20 @@ export function TopUpView({
     setSubmitting(false);
 
     if (orderRes.error || !orderRes.order) {
-      setCheckoutError(orderRes.error ?? "Failed to submit order.");
+      const msg = orderRes.error ?? "";
+      setCheckoutError(
+        msg.includes("INVALID_PACKAGE") || msg.includes("POINTS_AMOUNT_NOT_CONFIGURED")
+          ? isAr
+            ? "هذه الباقة بانتظار تفعيلها من الإدارة حالياً."
+            : "This pack is awaiting activation on the server."
+          : msg.includes("STORE_CLOSED")
+          ? isAr
+            ? "المتجر متوقف مؤقتًا."
+            : "Store temporarily paused."
+          : isAr
+          ? "تعذّر إرسال الطلب. حاول مرة أخرى."
+          : "Could not submit order. Please try again."
+      );
       return;
     }
 
@@ -232,472 +304,191 @@ export function TopUpView({
     });
   };
 
-  useEffect(() => {
-    if (!initialTarget) return;
-    const raf = window.requestAnimationFrame(() => {
-      document
-        .getElementById("store-treasury")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const handleRedeem = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = promoInput.trim();
+    if (!trimmed || promoBusy) return;
+    if (mode !== "authenticated" || !user) {
+      setShowRedeemModal(false);
+      openAuthModal("signin");
+      return;
+    }
+    setPromoBusy(true);
+    setPromoFeedback(null);
+    const res = await redeemCode(trimmed);
+    setPromoBusy(false);
+
+    if (!res.ok) {
+      const code = res.errorCode ?? "INVALID_CODE";
+      const errMap = t.redeemCode.errors as Record<string, string>;
+      setPromoFeedback({
+        ok: false,
+        text:
+          errMap[code] ??
+          (isAr ? "تعذّر تفعيل الكود." : "Could not redeem this code."),
+      });
+      return;
+    }
+
+    setPromoInput("");
+    setPromoFeedback({
+      ok: true,
+      text: isAr
+        ? "تم تفعيل الكود وإرسال المكافأة لصندوق الوارد!"
+        : "Code redeemed! Reward sent to your Inbox.",
     });
-    return () => window.cancelAnimationFrame(raf);
-  }, [initialTarget]);
+  };
 
   return (
-    <div className="space-y-5 animate-float-in">
-      {/* Header + Controls */}
-      <section
-        id="store-treasury"
-        className="rpg-panel scroll-mt-20 relative overflow-hidden rounded-2xl border border-amber-400/35 p-5 sm:p-6"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/45 bg-amber-500/15 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200">
-                <Store className="h-3.5 w-3.5" />
-                {tp.badge}
-              </span>
-              {activeTier !== "none" && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-purple-400/60 bg-purple-500/20 px-2.5 py-1 font-mono text-[10px] font-bold text-purple-100">
-                  <Zap className="h-3 w-3 text-amber-300" />
-                  {tp.activeSubLabel(activeTier, daysLeft)}
-                </span>
-              )}
-            </div>
-            <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-slate-100 sm:text-3xl">
-              {tp.title}
-            </h1>
-            <p className="mt-1 max-w-2xl text-xs text-slate-400 sm:text-sm">
-              {tp.subtitle}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Currency Switcher */}
-            <div className="inline-flex rounded-xl border border-slate-700/80 bg-slate-950/80 p-1">
-              {(["EGP", "USD"] as StoreCurrency[]).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setCurrency(c)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                    currency === c
-                      ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/50"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  {c === "EGP" ? tp.currencyEgp : tp.currencyUsd}
-                </button>
-              ))}
-            </div>
-          </div>
+    <div id="store-treasury-top" className="mx-auto max-w-4xl space-y-4 animate-float-in">
+      {/* Compact Store Header */}
+      <header className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7] sm:text-2xl">
+            {isAr ? "المتجر" : "Store"}
+          </h1>
+          {activeTier !== "none" && (
+            <span className="hidden rounded-full border border-[#4ADE80]/35 bg-[#4ADE80]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#4ADE80] sm:inline-flex">
+              {tp.activeSubLabel(activeTier, daysLeft)}
+            </span>
+          )}
         </div>
 
-        {/* Trust & Pending-Window Compensation Banner */}
-        <div className="mt-4 flex items-start gap-3 rounded-xl border border-sky-400/40 bg-sky-950/25 p-4 text-xs text-sky-100">
-          <Clock className="mt-0.5 h-5 w-5 shrink-0 text-sky-300" />
-          <div>
-            <p className="font-extrabold text-sky-200">{tp.trustBannerTitle}</p>
-            <p className="mt-1 leading-relaxed text-slate-200/90">
-              {tp.trustBannerBody}
-            </p>
-          </div>
-        </div>
-
-        {!loading && !settings.is_store_open && (
-          <div className="mt-4 rounded-xl border border-rose-400/50 bg-rose-500/10 p-4 text-xs text-rose-100">
-            <p className="font-bold">{tp.storeClosedTitle}</p>
-            <p className="mt-0.5 text-rose-200/85">{tp.storeClosedBody}</p>
+        {/* Currency switcher shown where cash prices exist (The Treasury) */}
+        {storeTab === "treasury" && (
+          <div
+            role="tablist"
+            aria-label={isAr ? "العملة" : "Currency"}
+            className="inline-flex shrink-0 rounded-xl border border-[#262A33] bg-[#16181D] p-1"
+          >
+            {(["EGP", "USD"] as StoreCurrency[]).map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="tab"
+                aria-selected={currency === c}
+                onClick={() => setCurrency(c)}
+                className={`rounded-lg px-2.5 py-1 font-mono text-[11px] font-bold transition-colors ${
+                  currency === c
+                    ? "bg-[#E5A93C] text-[#0E0F12]"
+                    : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                }`}
+              >
+                {c}
+              </button>
+            ))}
           </div>
         )}
-      </section>
+      </header>
 
-      {/* Section 1: 2x EXP Subscriptions */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-100">
-              <Zap className="h-5 w-5 text-amber-300" />
-              {tp.subsSectionTitle}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-400">{tp.subsSectionSub}</p>
-          </div>
+      {/* Primary 2-Tab Segmented Switcher: Avatars | The Treasury */}
+      <div
+        role="tablist"
+        aria-label={isAr ? "أقسام المتجر" : "Store sections"}
+        className="grid grid-cols-2 gap-1 rounded-xl border border-[#262A33] bg-[#16181D] p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={storeTab === "avatars"}
+          onClick={() => setStoreTab("avatars")}
+          className={`h-10 rounded-lg text-xs font-extrabold transition-colors ${
+            storeTab === "avatars"
+              ? "bg-[#E5A93C] text-[#0E0F12]"
+              : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+          }`}
+        >
+          {isAr ? "الشخصيات" : "Avatars"}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={storeTab === "treasury"}
+          onClick={() => setStoreTab("treasury")}
+          className={`h-10 rounded-lg text-xs font-extrabold transition-colors ${
+            storeTab === "treasury"
+              ? "bg-[#E5A93C] text-[#0E0F12]"
+              : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+          }`}
+        >
+          {isAr ? "الخزينة" : "The Treasury"}
+        </button>
+      </div>
 
-          <div className="inline-flex rounded-xl border border-slate-700/80 bg-slate-950/80 p-1">
-            <button
-              type="button"
-              onClick={() => setBilling("monthly")}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
-                billing === "monthly"
-                  ? "bg-purple-500/20 text-purple-200 ring-1 ring-purple-400/50"
-                  : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              {tp.monthly}
-            </button>
-            <button
-              type="button"
-              onClick={() => setBilling("yearly")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
-                billing === "yearly"
-                  ? "bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/50"
-                  : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              {tp.yearly}
-              <span className="rounded bg-amber-400/25 px-1.5 py-px font-mono text-[9px] text-amber-200">
-                {tp.yearlySavings}
-              </span>
-            </button>
-          </div>
+      {/* Compact Store Paused Notice */}
+      {!loading && !settings.is_store_open && (
+        <div className="flex items-center gap-2 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 py-2.5 text-xs font-bold text-[#EF4444]">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{isAr ? "المتجر متوقف مؤقتًا." : "Store temporarily paused."}</span>
         </div>
+      )}
 
-        <div className="grid gap-4 md:grid-cols-3">
-          {subPackages.map((pkg) => {
-            const tierKey = pkg.tier ?? "standard";
-            const benefits = tp.subBenefits[tierKey];
-            const badgeText = getPackageBadge(
-              pkg,
-              settings.pricing_config,
-              currency,
-              isAr
-            );
-            const TierIcon =
-              tierKey === "legendary"
-                ? Crown
-                : tierKey === "premium"
-                ? Sparkles
-                : Zap;
-            return (
-              <div
-                key={pkg.id}
-                className={`rpg-panel flex flex-col justify-between rounded-2xl border p-5 transition hover:-translate-y-0.5 ${pkg.accentClass}`}
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <TierIcon
-                        className={`h-5 w-5 ${
-                          tierKey === "legendary"
-                            ? "text-amber-300"
-                            : tierKey === "premium"
-                            ? "text-purple-300"
-                            : "text-sky-300"
-                        }`}
-                      />
-                      <h3 className="text-base font-extrabold text-slate-100">
-                        {isAr ? pkg.nameAr : pkg.nameEn}
-                      </h3>
-                    </div>
-                    {badgeText && (
-                      <span className="shrink-0 rounded-full border border-white/20 bg-slate-950/70 px-2 py-0.5 font-mono text-[9px] font-bold text-amber-200">
-                        {badgeText}
-                      </span>
-                    )}
-                  </div>
+      {/* Active Store Section */}
+      {storeTab === "avatars" ? (
+        <StoreAvatarsSection
+          pricing={settings.pricing_config}
+          onGetFocusPoints={handleGetFocusPoints}
+        />
+      ) : (
+        <StoreTreasurySection
+          settings={settings}
+          currency={currency}
+          billing={billing}
+          onBillingChange={setBilling}
+          activeTier={activeTier}
+          daysLeft={daysLeft}
+          livePricingLoaded={livePricingLoaded}
+          onBuy={openCheckout}
+          onOpenPassInfo={() => setShowPassInfo(true)}
+          onOpenPaymentInfo={() => setShowPaymentInfo(true)}
+          onOpenRedeem={() => {
+            setPromoFeedback(null);
+            setShowRedeemModal(true);
+          }}
+        />
+      )}
 
-                  <div className="mt-4 flex items-baseline gap-1.5" dir="ltr">
-                    <span className="font-mono text-3xl font-extrabold text-slate-100">
-                      {formatPrice(pkg.id)}
-                    </span>
-                    <span className="text-xs text-slate-400">
-                      {billing === "monthly" ? tp.perMonth : tp.perYear}
-                    </span>
-                  </div>
-
-                  <ul className="mt-4 space-y-2 text-xs text-slate-200">
-                    {benefits.map((b, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                        <span>{b}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={!settings.is_store_open}
-                  onClick={() => openCheckout(pkg)}
-                  className={`mt-5 w-full rounded-xl py-2.5 text-xs font-extrabold transition disabled:cursor-not-allowed disabled:opacity-45 ${
-                    tierKey === "legendary"
-                      ? "bg-gradient-to-r from-amber-300 to-orange-400 text-slate-950 hover:from-amber-200 hover:to-orange-300"
-                      : tierKey === "premium"
-                      ? "bg-gradient-to-r from-purple-400 to-fuchsia-400 text-slate-950 hover:from-purple-300 hover:to-fuchsia-300"
-                      : "bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950 hover:from-sky-300 hover:to-cyan-200"
-                  }`}
-                >
-                  {tp.buyBtn}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Section 2: Instant 3★ Jackpot Crates */}
-      <section className="space-y-4">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-100">
-            <Crown className="h-5 w-5 text-amber-300" />
-            {tp.cratesSectionTitle}
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-400">{tp.cratesSectionSub}</p>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-3">
-          {cratePackages.map((pkg) => (
-            <div
-              key={pkg.id}
-              className={`rpg-panel flex flex-col justify-between rounded-2xl border p-5 transition hover:-translate-y-0.5 ${pkg.accentClass}`}
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-base font-extrabold text-amber-100">
-                    {isAr ? pkg.nameAr : pkg.nameEn}
-                  </h3>
-                  {(pkg.badgeEn || pkg.badgeAr) && (
-                    <span className="rounded-full border border-amber-300/50 bg-amber-500/20 px-2 py-0.5 font-mono text-[9px] font-bold text-amber-200">
-                      {isAr ? pkg.badgeAr : pkg.badgeEn}
-                    </span>
-                  )}
-                </div>
-                <div className="mt-3 flex items-baseline gap-1.5" dir="ltr">
-                  <span className="font-mono text-3xl font-extrabold text-slate-100">
-                    {formatPrice(pkg.id)}
-                  </span>
-                  <span className="text-xs text-slate-400">{tp.oneTime}</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={!settings.is_store_open}
-                onClick={() => openCheckout(pkg)}
-                className="mt-5 w-full rounded-xl bg-gradient-to-r from-amber-300 to-orange-400 py-2.5 text-xs font-extrabold text-slate-950 transition hover:from-amber-200 hover:to-orange-300 disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {tp.buyBtn}
-              </button>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Section 3: Exclusive 3D Avatars (Single shared 3D stage to prevent WebGL context limits) */}
-      {(() => {
-        const activePreviewId =
-          previewAvatarId && avatarPackages.some((p) => p.avatarId === previewAvatarId)
-            ? previewAvatarId
-            : avatarPackages[0]?.avatarId ?? null;
-        const activePreviewMeta = activePreviewId ? getAvatarById(activePreviewId) : null;
-        const activePreviewPkg = avatarPackages.find((p) => p.avatarId === activePreviewId) ?? null;
-        return (
-          <section className="space-y-4">
-            <div>
-              <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-100">
-                <Sparkles className="h-5 w-5 text-cyan-300" />
-                {isAr ? "شخصيات 3D حصرية" : "Exclusive 3D Avatars"}
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-400">
-                {isAr
-                  ? "اختر أي شخصية للمعاينة الحية ثلاثية الأبعاد، أو اشترها مباشرة / افتحها بالنقاط."
-                  : "Click any avatar below for live 3D preview, then purchase directly or unlock with Focus Points."}
-              </p>
-            </div>
-
-            {activePreviewMeta && (
-              <div className="rpg-panel flex flex-col items-center gap-4 rounded-2xl border border-cyan-500/35 bg-gradient-to-b from-slate-900/80 via-slate-950/90 to-[#060913] p-4 sm:flex-row sm:items-stretch">
-                <div className="relative h-64 w-full shrink-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/70 sm:h-72 sm:w-72">
-                  <Avatar3DViewer
-                    avatarId={activePreviewMeta.id}
-                    boost={state.general.boost}
-                    lowPowerMode={Boolean(state.avatar?.lowPowerMode)}
-                  />
-                </div>
-                <div className="flex flex-1 flex-col justify-between text-center sm:text-start">
-                  <div>
-                    <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                      <h3 className="text-xl font-extrabold text-slate-100">
-                        {isAr ? activePreviewMeta.nameAr : activePreviewMeta.nameEn}
-                      </h3>
-                      {activePreviewMeta.lockRotation && (
-                        <span className="rounded-full border border-rose-400/45 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-200">
-                          {isAr ? "عرض أمامي" : "Front View"}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs text-slate-400">
-                      {isAr ? activePreviewMeta.roleAr : activePreviewMeta.roleEn}
-                    </p>
-                    {activePreviewPkg && (
-                      <div className="mt-3 flex flex-wrap items-baseline justify-center gap-2.5 sm:justify-start">
-                        <span className="font-mono text-2xl font-extrabold text-slate-100" dir="ltr">
-                          {formatPrice(activePreviewPkg.id)}
-                        </span>
-                        {(() => {
-                          const lp = getPackagePrice(settings.pricing_config, activePreviewPkg.id);
-                          const pts = lp.points ?? activePreviewMeta.defaultPointsPrice ?? 0;
-                          return pts > 0 ? (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-                              <Coins className="h-3 w-3" />
-                              {isAr ? `أو ${pts.toLocaleString()} نقطة` : `or ${pts.toLocaleString()} pts`}
-                            </span>
-                          ) : null;
-                        })()}
-                      </div>
-                    )}
-                  </div>
-                  {activePreviewPkg && (
-                    <div className="mt-4">
-                      {ownedAvatarIds.includes(activePreviewMeta.id) ? (
-                        <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-5 py-2.5 text-xs font-extrabold text-emerald-200">
-                          <Check className="h-4 w-4" />
-                          {isAr ? "مملوكة في حسابك" : "Owned"}
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={!settings.is_store_open}
-                          onClick={() => openCheckout(activePreviewPkg)}
-                          className="rounded-xl bg-gradient-to-r from-cyan-400 to-sky-400 px-6 py-2.5 text-xs font-extrabold text-slate-950 transition hover:from-cyan-300 hover:to-sky-300 disabled:cursor-not-allowed disabled:opacity-45"
-                        >
-                          {tp.buyBtn}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {avatarPackages.map((pkg) => {
-                const avatarMeta = pkg.avatarId ? getAvatarById(pkg.avatarId) : null;
-                const livePrice = getPackagePrice(settings.pricing_config, pkg.id);
-                const pointsCost = livePrice.points ?? avatarMeta?.defaultPointsPrice ?? 0;
-                const isOwned = Boolean(pkg.avatarId && ownedAvatarIds.includes(pkg.avatarId));
-                const isPreviewing = activePreviewId === pkg.avatarId;
-                return (
-                  <div
-                    key={pkg.id}
-                    className={`rpg-panel flex flex-col justify-between rounded-2xl border p-3.5 transition ${
-                      isPreviewing ? "ring-2 ring-cyan-400/70" : "hover:-translate-y-0.5"
-                    } ${pkg.accentClass}`}
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          {avatarMeta && (
-                            <div
-                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
-                              style={{
-                                background: `linear-gradient(155deg, ${avatarMeta.palette.cloak}, ${avatarMeta.palette.cloakInner})`,
-                                borderColor: avatarMeta.palette.trim,
-                              }}
-                            >
-                              <span
-                                className="h-3.5 w-3.5 rounded-full"
-                                style={{ backgroundColor: avatarMeta.palette.head }}
-                              />
-                            </div>
-                          )}
-                          <h3 className="truncate text-sm font-extrabold text-slate-100">
-                            {isAr ? pkg.nameAr : pkg.nameEn}
-                          </h3>
-                        </div>
-                        {(pkg.badgeEn || pkg.badgeAr) && (
-                          <span className="shrink-0 rounded-full border border-cyan-300/40 bg-cyan-500/15 px-2 py-0.5 font-mono text-[9px] font-bold text-cyan-200">
-                            {isAr ? pkg.badgeAr : pkg.badgeEn}
-                          </span>
-                        )}
-                      </div>
-
-                      {avatarMeta && (
-                        <p className="mt-2 line-clamp-2 text-[11px] text-slate-400">
-                          {isAr ? avatarMeta.roleAr : avatarMeta.roleEn}
-                        </p>
-                      )}
-
-                      <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-2">
-                        <span className="font-mono text-lg font-extrabold text-slate-100" dir="ltr">
-                          {formatPrice(pkg.id)}
-                        </span>
-                        {pointsCost > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-                            <Coins className="h-3 w-3" />
-                            {pointsCost.toLocaleString()} {isAr ? "نقطة" : "pts"}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex items-center gap-2">
-                      {pkg.avatarId && (
-                        <button
-                          type="button"
-                          onClick={() => setPreviewAvatarId(pkg.avatarId ?? null)}
-                          className="rounded-xl border border-slate-600/80 bg-slate-900/80 px-3 py-2 text-[11px] font-bold text-slate-200 transition hover:border-cyan-400/60 hover:text-cyan-200"
-                        >
-                          {isAr ? "معاينة 3D" : "3D Preview"}
-                        </button>
-                      )}
-                      {isOwned ? (
-                        <div className="flex flex-1 items-center justify-center gap-1 rounded-xl border border-emerald-400/45 bg-emerald-500/15 py-2 text-[11px] font-extrabold text-emerald-200">
-                          <Check className="h-3.5 w-3.5" />
-                          {isAr ? "مملوكة" : "Owned"}
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={!settings.is_store_open}
-                          onClick={() => openCheckout(pkg)}
-                          className="flex-1 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-400 py-2 text-[11px] font-extrabold text-slate-950 transition hover:from-cyan-300 hover:to-sky-300 disabled:cursor-not-allowed disabled:opacity-45"
-                        >
-                          {tp.buyBtn}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        );
-      })()}
-
-      {/* Section 4: My Orders */}
-      {mode === "authenticated" && (
-        <section className="rpg-panel overflow-hidden rounded-2xl">
-          <div className="border-b border-slate-800/80 px-5 py-3.5">
-            <h2 className="text-base font-extrabold text-slate-100">
+      {/* My Orders (authenticated users only — matte cards) */}
+      {mode === "authenticated" && storeTab === "treasury" && (
+        <section className="overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D]">
+          <div className="border-b border-[#262A33] px-4 py-3">
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#9CA3AF]">
               {tp.myOrdersTitle}
             </h2>
           </div>
 
           {myOrders.length === 0 ? (
-            <p className="py-10 text-center text-xs text-slate-500">
+            <p className="py-8 text-center text-xs text-[#6B7280]">
               {tp.noOrdersYet}
             </p>
           ) : (
-            <div className="divide-y divide-slate-800/70">
+            <div className="divide-y divide-[#262A33]">
               {myOrders.map((o) => {
                 const pkgMeta = getTopUpPackage(o.package_id);
                 return (
                   <div
                     key={o.id}
-                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                    className="flex flex-col gap-2.5 p-4 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold text-slate-100">
-                          {pkgMeta ? (isAr ? pkgMeta.nameAr : pkgMeta.nameEn) : o.package_id}
+                        <span className="text-xs font-extrabold text-[#F4F5F7]">
+                          {pkgMeta
+                            ? isAr
+                              ? pkgMeta.nameAr
+                              : pkgMeta.nameEn
+                            : o.package_id}
+                          {o.points_amount && o.points_amount > 0
+                            ? ` (${o.points_amount.toLocaleString()} ${isAr ? "نقطة" : "pts"})`
+                            : ""}
                         </span>
                         <span
                           className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${
                             o.status === "approved"
-                              ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
+                              ? "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]"
                               : o.status === "rejected"
-                              ? "border-rose-400/50 bg-rose-500/15 text-rose-300"
-                              : "border-amber-400/50 bg-amber-500/15 text-amber-200"
+                              ? "border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444]"
+                              : "border-[#E5A93C]/45 bg-[#E5A93C]/10 text-[#E5A93C]"
                           }`}
                         >
                           {o.status === "approved"
@@ -707,12 +498,15 @@ export function TopUpView({
                             : tp.statusPending}
                         </span>
                       </div>
-                      <p dir="ltr" className="mt-1 text-start font-mono text-[11px] text-slate-400">
+                      <p
+                        dir="ltr"
+                        className="mt-1 text-start font-mono text-[10px] text-[#9CA3AF]"
+                      >
                         {o.amount} {o.currency} · {o.instapay_ref} ·{" "}
                         {new Date(o.created_at).toLocaleString()}
                       </p>
                       {o.status === "rejected" && o.rejection_reason && (
-                        <p className="mt-1 text-xs text-rose-300">
+                        <p className="mt-1 text-[11px] text-[#EF4444]">
                           {tp.rejectedReasonPrefix} {o.rejection_reason}
                         </p>
                       )}
@@ -722,7 +516,7 @@ export function TopUpView({
                       <button
                         type="button"
                         onClick={openInbox}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 transition hover:bg-emerald-300"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[#E5A93C] px-3 text-[11px] font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
                       >
                         <Mail className="h-3.5 w-3.5" />
                         {tp.openInboxBtn}
@@ -736,12 +530,175 @@ export function TopUpView({
         </section>
       )}
 
-      {/* Portaled InstaPay Checkout Modal */}
+      {/* Prestige Pass Info Modal */}
+      {showPassInfo &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={isAr ? "تفاصيل باقات البرستيج" : "Prestige Pass Details"}
+            dir={dir}
+            onClick={() => setShowPassInfo(false)}
+          >
+            <div
+              className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-[#262A33] pb-3">
+                <h2 className="text-base font-extrabold text-[#F4F5F7]">
+                  {isAr ? "قواعد باقات البرستيج" : "Prestige Pass Rules"}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowPassInfo(false)}
+                  aria-label={t.common.close}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="mt-3.5 space-y-2.5 text-xs leading-relaxed text-[#9CA3AF]">
+                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                  <p className="font-bold text-[#E5A93C]">
+                    {isAr ? "مضاعفة الخبرة وحدود الترتيب" : "2× EXP & Leaderboard Caps"}
+                  </p>
+                  <p className="mt-1">
+                    {isAr
+                      ? "تُسرّع الباقات التقدّم اليومي والموسمي دون تجاوز الحد اليومي التنافسي (100 General EXP / 200 Season EXP)."
+                      : "Passes double eligible EXP speed while keeping competitive leaderboard daily caps fair for everyone (100 General EXP / 200 Season EXP)."}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                  <p className="font-bold text-[#E5A93C]">
+                    {isAr ? "قواعد Loop 2" : "Loop 2 Access Rules"}
+                  </p>
+                  <p className="mt-1">
+                    {isAr
+                      ? "يتطلب Loop 2 إكمال Loop 1 (Lv. 100) أولاً. الباقة العادية لا تفتح Loop 2؛ المميزة تفتح حتى Lv. 50؛ الأسطورية تفتح بالكامل حتى Lv. 100."
+                      : "Loop 2 unlocks only after completing Loop 1 (Lv. 100). Standard has no Loop 2 access; Premium unlocks Lv. 1–50; Legendary unlocks full Lv. 1–100."}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Payment & Delivery Info Modal */}
+      {showPaymentInfo &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={isAr ? "الدفع والاستلام" : "Payment & Delivery"}
+            dir={dir}
+            onClick={() => setShowPaymentInfo(false)}
+          >
+            <div
+              className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-[#262A33] pb-3">
+                <h2 className="flex items-center gap-2 text-base font-extrabold text-[#F4F5F7]">
+                  <Clock className="h-4 w-4 text-[#E5A93C]" />
+                  {tp.trustBannerTitle}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowPaymentInfo(false)}
+                  aria-label={t.common.close}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="mt-3.5 text-xs leading-relaxed text-[#9CA3AF]">
+                {tp.trustBannerBody}
+              </p>
+              <div className="mt-3 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3 text-xs text-[#9CA3AF]">
+                {isAr
+                  ? "بعد مراجعة التحويل والموافقة، تصل المكافأة تلقائياً إلى صندوق الوارد لاستلامها."
+                  : "Once your InstaPay transfer is approved, your reward is delivered straight to your Rewards Inbox to claim."}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Redeem Code Modal (reuses authoritative useInbox().redeemCode) */}
+      {showRedeemModal &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={isAr ? "استرداد كود" : "Redeem Code"}
+            dir={dir}
+            onClick={() => setShowRedeemModal(false)}
+          >
+            <form
+              onSubmit={(e) => void handleRedeem(e)}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-[#262A33] pb-3">
+                <h2 className="flex items-center gap-2 text-base font-extrabold text-[#F4F5F7]">
+                  <Ticket className="h-4 w-4 text-[#E5A93C]" />
+                  {isAr ? "استرداد كود" : "Redeem Code"}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowRedeemModal(false)}
+                  aria-label={t.common.close}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <input
+                type="text"
+                dir="ltr"
+                value={promoInput}
+                onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                placeholder={isAr ? "أدخل الكود..." : "ENTER CODE"}
+                className="mt-4 h-11 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 font-mono text-sm font-bold uppercase text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+              />
+              {promoFeedback && (
+                <p
+                  className={`mt-2.5 flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                    promoFeedback.ok
+                      ? "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]"
+                      : "border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444]"
+                  }`}
+                >
+                  {promoFeedback.ok && <Check className="h-3.5 w-3.5 shrink-0" />}
+                  {promoFeedback.text}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={promoBusy || !promoInput.trim()}
+                className="mt-4 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-50"
+              >
+                {promoBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {isAr ? "تفعيل الكود" : "Redeem"}
+              </button>
+            </form>
+          </div>,
+          document.body
+        )}
+
+      {/* Portaled Matte Carbon InstaPay Checkout Modal (ZERO backdrop-blur) */}
       {selectedPkg &&
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/85 backdrop-blur-md sm:p-4"
+            className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-[#0E0F12]/90 sm:p-4"
             role="dialog"
             aria-modal="true"
             dir={dir}
@@ -750,15 +707,22 @@ export function TopUpView({
             <form
               onSubmit={(e) => void handleSubmitOrder(e)}
               onClick={(e) => e.stopPropagation()}
-              className="rpg-panel animate-float-in flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-amber-400/45 shadow-2xl"
+              className="animate-float-in flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D] shadow-2xl"
             >
-              <div className="flex items-center justify-between border-b border-slate-800/80 px-5 py-4">
+              <div className="flex items-center justify-between border-b border-[#262A33] px-5 py-4">
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-100">
+                  <h3 className="text-base font-extrabold text-[#F4F5F7]">
                     {tp.checkoutTitle}
                   </h3>
-                  <p className="text-xs text-amber-200">
-                    {isAr ? selectedPkg.nameAr : selectedPkg.nameEn} •{" "}
+                  <p className="text-xs text-[#E5A93C]">
+                    {isAr ? selectedPkg.nameAr : selectedPkg.nameEn}
+                    {selectedPkg.kind === "points"
+                      ? ` (${(
+                          getPackagePrice(settings.pricing_config, selectedPkg.id)
+                            .points ?? selectedPkg.pointsAmount ?? 0
+                        ).toLocaleString()} ${isAr ? "نقطة" : "pts"})`
+                      : ""}{" "}
+                    ·{" "}
                     <span dir="ltr" className="font-mono font-bold">
                       {formatPrice(selectedPkg.id)}
                     </span>
@@ -767,14 +731,15 @@ export function TopUpView({
                 <button
                   type="button"
                   onClick={() => setSelectedPkg(null)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                  aria-label={t.common.close}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
               <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-                <p className="text-xs leading-relaxed text-slate-300">
+                <p className="text-xs leading-relaxed text-[#9CA3AF]">
                   {tp.instapayStep1}
                 </p>
 
@@ -783,92 +748,91 @@ export function TopUpView({
                     href={settings.instapay_link}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-4 py-2.5 text-xs font-extrabold text-emerald-200 transition hover:bg-emerald-500/25"
+                    className="flex items-center justify-center gap-2 rounded-xl border border-[#4ADE80]/40 bg-[#4ADE80]/10 px-4 py-2.5 text-xs font-extrabold text-[#4ADE80] transition-opacity hover:opacity-90"
                   >
                     <ExternalLink className="h-4 w-4" />
                     {tp.openInstapayBtn}
                   </a>
                 ) : (
-                  <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                  <p className="rounded-xl border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-3 py-2 text-xs text-[#E5A93C]">
                     {tp.instapayNotSet}
                   </p>
                 )}
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-300">
+                  <label className="mb-1.5 block text-xs font-semibold text-[#F4F5F7]">
                     {tp.instapayRefLabel}
                   </label>
                   <input
                     type="text"
                     required
-                    dir="ltr"
                     value={instapayRef}
                     onChange={(e) => setInstapayRef(e.target.value)}
                     placeholder={tp.instapayRefPlaceholder}
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3.5 py-2.5 font-mono text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-amber-400"
+                    className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 py-2.5 text-xs text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-300">
+                  <label className="mb-1.5 block text-xs font-semibold text-[#F4F5F7]">
                     {tp.receiptLabel}
                   </label>
-                  <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-950/60 p-4 text-center transition hover:border-sky-400/60">
+                  <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] p-4 text-center transition-colors hover:border-[#E5A93C]/60">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
                     {receiptPreview ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={receiptPreview}
                         alt="Receipt preview"
-                        className="max-h-40 rounded-lg object-contain"
+                        className="max-h-40 w-auto rounded-lg object-contain"
                       />
                     ) : (
                       <>
-                        <ImagePlus className="h-7 w-7 text-slate-500" />
-                        <span className="mt-1.5 text-[11px] text-slate-400">
+                        <ImagePlus className="h-6 w-6 text-[#9CA3AF]" />
+                        <span className="text-xs text-[#9CA3AF]">
                           {tp.receiptHint}
                         </span>
                       </>
                     )}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={handleFileChange}
-                    />
                   </label>
                 </div>
 
                 {checkoutError && (
-                  <p className="rounded-xl border border-rose-400/50 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                  <p className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-xs font-semibold text-[#EF4444]">
                     {checkoutError}
                   </p>
                 )}
 
-                <div className="flex items-start gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-[11px] text-slate-400">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                  <span>{tp.trustBannerBody}</span>
+                <div className="flex items-start gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3 text-[11px] text-[#9CA3AF]">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#4ADE80]" />
+                  <span>{tp.trustBannerTitle}</span>
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-slate-800/80 bg-slate-950/70 px-5 py-3.5">
+              <div className="flex items-center justify-end gap-2 border-t border-[#262A33] px-5 py-3.5">
                 <button
                   type="button"
                   onClick={() => setSelectedPkg(null)}
-                  className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-300"
+                  className="h-10 rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 text-xs font-bold text-[#9CA3AF] hover:text-[#F4F5F7]"
                 >
                   {t.common.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-5 py-2 text-xs font-extrabold text-slate-950 transition hover:from-amber-300 hover:to-orange-300 disabled:opacity-50"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#E5A93C] px-5 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-50"
                 >
                   {submitting ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <Upload className="h-3.5 w-3.5" />
+                    <Upload className="h-4 w-4" />
                   )}
-                  {submitting ? tp.submittingOrder : tp.submitOrderBtn}
+                  {tp.submitOrderBtn}
                 </button>
               </div>
             </form>

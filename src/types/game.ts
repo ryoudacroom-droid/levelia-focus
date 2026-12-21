@@ -321,6 +321,8 @@ export interface PromoCodeRecord {
   star3_crates: number;
   general_exp_units: number;
   standard_sub_days?: number;
+  focus_points?: number;
+  avatar_id?: string | null;
   starts_at: string | null;
   expires_at: string | null;
   max_uses: number | null;
@@ -365,6 +367,9 @@ export type TopUpPackageId =
   | "crates_3star_2"
   | "crates_3star_10"
   | "crates_3star_100"
+  | "points_pack_starter"
+  | "points_pack_popular"
+  | "points_pack_mega"
   | "avatar_formal_girl"
   | "avatar_cyber_runner"
   | "avatar_sung_jinwoo"
@@ -408,6 +413,7 @@ export interface TopUpOrderRecord {
   package_id: TopUpPackageId;
   currency: StoreCurrency;
   amount: number;
+  points_amount?: number;
   instapay_ref: string;
   receipt_path: string;
   status: TopUpOrderStatus;

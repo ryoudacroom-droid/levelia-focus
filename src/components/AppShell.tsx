@@ -94,10 +94,13 @@ export function AppShell() {
     []
   );
 
-  const navigateToStore = useCallback((section: "treasury") => {
-    setStoreTarget({ section, nonce: Date.now() });
-    setActiveView("top-up");
-  }, []);
+  const navigateToStore = useCallback(
+    (section: "treasury", focus?: "passes" | "points") => {
+      setStoreTarget({ section, focus, nonce: Date.now() });
+      setActiveView("top-up");
+    },
+    []
+  );
 
   // Close profile dropdown on outside click or Escape
   useEffect(() => {

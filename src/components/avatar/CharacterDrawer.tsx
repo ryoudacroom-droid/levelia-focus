@@ -347,7 +347,7 @@ export function CharacterDrawer({
                             prev[item.id] ? prev : { ...prev, [item.id]: true }
                           )
                         }
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-contain p-1"
                       />
                     ) : (
                       <div

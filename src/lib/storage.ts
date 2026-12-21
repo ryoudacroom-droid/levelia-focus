@@ -987,6 +987,8 @@ export interface CreatePromoCodeInput {
   star3Crates: number;
   generalExpUnits: number;
   standardSubDays?: number;
+  focusPoints?: number;
+  avatarId?: string | null;
   startsAt?: string | null;
   expiresAt?: string | null;
   maxUses?: number | null;
@@ -996,7 +998,7 @@ export async function rpcOwnerCreatePromoCode(
   input: CreatePromoCodeInput
 ): Promise<{ record: PromoCodeRecord | null; error?: string }> {
   if (!supabase) return { record: null, error: "Supabase is not configured." };
-  const { data, error } = await supabase.rpc("owner_create_promo_code", {
+  const rpcArgs: Record<string, unknown> = {
     p_code: input.code,
     p_title_en: input.titleEn ?? null,
     p_title_ar: input.titleAr ?? null,
@@ -1008,7 +1010,14 @@ export async function rpcOwnerCreatePromoCode(
     p_expires_at: input.expiresAt ?? null,
     p_max_uses: input.maxUses ?? null,
     p_standard_sub_days: input.standardSubDays ?? 0,
-  });
+  };
+  if ((input.focusPoints ?? 0) > 0) {
+    rpcArgs.p_focus_points = Math.floor(input.focusPoints!);
+  }
+  if (input.avatarId && input.avatarId.trim()) {
+    rpcArgs.p_avatar_id = input.avatarId.trim();
+  }
+  const { data, error } = await supabase.rpc("owner_create_promo_code", rpcArgs);
   if (error) return { record: null, error: error.message };
   return { record: (data as PromoCodeRecord) ?? null };
 }
@@ -1184,9 +1193,11 @@ export async function rpcOwnerSendDirectGift(input: {
   generalExpUnits: number;
   subTier?: Exclude<SubscriptionTier, "none"> | "none";
   subDays?: number;
+  focusPoints?: number;
+  avatarId?: string | null;
 }): Promise<{ message: InboxMessage | null; error?: string }> {
   if (!supabase) return { message: null, error: "Supabase is not configured." };
-  const { data, error } = await supabase.rpc("owner_send_direct_gift", {
+  const rpcArgs: Record<string, unknown> = {
     p_target_user_id: input.targetUserId,
     p_title_en: input.titleEn,
     p_title_ar: input.titleAr,
@@ -1198,7 +1209,14 @@ export async function rpcOwnerSendDirectGift(input: {
     p_general_exp_units: input.generalExpUnits,
     p_sub_tier: input.subTier && input.subTier !== "none" ? input.subTier : null,
     p_sub_days: input.subDays ?? 0,
-  });
+  };
+  if ((input.focusPoints ?? 0) > 0) {
+    rpcArgs.p_focus_points = Math.floor(input.focusPoints!);
+  }
+  if (input.avatarId && input.avatarId.trim()) {
+    rpcArgs.p_avatar_id = input.avatarId.trim();
+  }
+  const { data, error } = await supabase.rpc("owner_send_direct_gift", rpcArgs);
   if (error) return { message: null, error: error.message };
   return { message: (data as InboxMessage) ?? null };
 }
