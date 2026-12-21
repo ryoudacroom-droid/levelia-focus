@@ -2,6 +2,7 @@ import type {
   FocusPointsDailyLedger,
   FocusPointsWeeklyLedger,
   GameState,
+  StudyRewardRegistry,
 } from "@/types/game";
 
 // ── Focus Points Constants & Exact Caps ──────────────────────────────────────
@@ -11,14 +12,32 @@ export const POMODORO_BONUS_POINTS = 10;
 export const POMODORO_MAX_BONUS_SESSIONS = 3;
 export const POMODORO_DAILY_POINTS_CAP = 100;
 
-export const STUDY_HUB_UPLOAD_POINTS = 10;
-export const STUDY_HUB_COMPLETE_POINTS = 15;
-export const STUDY_HUB_BASE_CAP = 50;
-export const STUDY_HUB_OVERLIMIT_CAP = 5;
+// Phase 5 — Study Focus Points Economy 2.0
+export const STUDY_HUB_PLANNING_NORMAL_POINTS = 10;
+export const STUDY_HUB_PLANNING_LARGE_POINTS = 20;
+export const STUDY_HUB_PLANNING_CAP = 20;
+
+export const STUDY_HUB_COMPLETION_NORMAL_POINTS = 15;
+export const STUDY_HUB_COMPLETION_LARGE_POINTS = 30;
+export const STUDY_HUB_COMPLETION_CAP = 30;
+
+export const STUDY_HUB_LARGE_PAGE_THRESHOLD = 21;
+export const STUDY_HUB_LARGE_QUESTION_THRESHOLD = 41;
+
+export const STUDY_HUB_BASE_CAP = 50; // 20 Planning + 30 Completion (inside 200 global base cap)
+export const STUDY_HUB_OVERLIMIT_CAP = 10; // Independent Extra Effort Bonus (replaces legacy +5)
+
+export const STUDY_EFFORT_UNITS_PER_PAGE = 2;
+export const STUDY_EFFORT_UNITS_PER_QUESTION = 1;
+export const STUDY_EFFORT_UNITS_PER_POINT = 20;
+
+// Legacy aliases kept solely for backward compatibility of external imports
+export const STUDY_HUB_UPLOAD_POINTS = STUDY_HUB_PLANNING_NORMAL_POINTS;
+export const STUDY_HUB_COMPLETE_POINTS = STUDY_HUB_COMPLETION_NORMAL_POINTS;
 
 export const DAILY_5STAR_BONUS_POINTS = 50;
 export const DAILY_BASE_POINTS_CAP = 200;
-export const DAILY_TRUE_POINTS_CAP = 205; // 200 base + 5 Study Hub over-limit
+export const DAILY_TRUE_POINTS_CAP = 210; // 200 base + 10 independent Study Extra Effort Bonus
 
 export const WEEKLY_STREAK_MIN_DAYS = 7;
 export const WEEKLY_STREAK_TRACK_POINTS = 50;
@@ -88,8 +107,40 @@ export function createEmptyFocusPointsDailyLedger(): FocusPointsDailyLedger {
     studyHubBasePoints: 0,
     studyHubOverLimitPoints: 0,
     studyHubRewardedFileIds: [],
+    studyPlanningPoints: 0,
+    studyCompletionPoints: 0,
+    studyEffortUnits: 0,
+    studyBonusPages: 0,
+    studyBonusQuestions: 0,
     daily5StarAwarded: false,
   };
+}
+
+export function createEmptyStudyRewardRegistry(): StudyRewardRegistry {
+  return {
+    plannedHashes: [],
+    completedHashes: [],
+    effortUnitHashes: [],
+  };
+}
+
+function getStudyRewardRegistry(state: GameState): StudyRewardRegistry {
+  const raw = state.studyRewardRegistry;
+  return {
+    plannedHashes: raw?.plannedHashes ?? [],
+    completedHashes: raw?.completedHashes ?? [],
+    effortUnitHashes: raw?.effortUnitHashes ?? [],
+  };
+}
+
+export function getStudyRewardSizeTier(
+  type: "study" | "mcq",
+  eligibleCount: number
+): "normal" | "large" {
+  if (type === "study") {
+    return eligibleCount >= STUDY_HUB_LARGE_PAGE_THRESHOLD ? "large" : "normal";
+  }
+  return eligibleCount >= STUDY_HUB_LARGE_QUESTION_THRESHOLD ? "large" : "normal";
 }
 
 export function createEmptyFocusPointsWeeklyLedger(): FocusPointsWeeklyLedger {
@@ -110,21 +161,53 @@ function getWeeklyLedger(state: GameState, isoWeekKey: string): FocusPointsWeekl
 export function getDailyFocusPointsSummary(state: GameState, dateKey: string) {
   const ledger = getDailyLedger(state, dateKey);
   const pomodoro = Math.min(POMODORO_DAILY_POINTS_CAP, Math.max(0, ledger.pomodoroPoints));
-  const studyBase = Math.min(STUDY_HUB_BASE_CAP, Math.max(0, ledger.studyHubBasePoints));
-  const studyOver = Math.min(STUDY_HUB_OVERLIMIT_CAP, Math.max(0, ledger.studyHubOverLimitPoints));
+  const legacyPlanning =
+    (ledger.studyUploadDone ? 10 : 0) + (ledger.mcqUploadDone ? 10 : 0);
+  const legacyCompletion =
+    (ledger.studyCompleteDone ? 15 : 0) + (ledger.mcqCompleteDone ? 15 : 0);
+  const studyPlanning = Math.min(
+    STUDY_HUB_PLANNING_CAP,
+    Math.max(0, ledger.studyPlanningPoints ?? legacyPlanning)
+  );
+  const studyCompletion = Math.min(
+    STUDY_HUB_COMPLETION_CAP,
+    Math.max(0, ledger.studyCompletionPoints ?? legacyCompletion)
+  );
+  const studyBase = Math.min(
+    STUDY_HUB_BASE_CAP,
+    Math.max(0, ledger.studyHubBasePoints, studyPlanning + studyCompletion)
+  );
+  const studyOver = Math.min(
+    STUDY_HUB_OVERLIMIT_CAP,
+    Math.max(0, ledger.studyHubOverLimitPoints)
+  );
+  const studyEffortUnits = Math.max(0, Math.floor(ledger.studyEffortUnits ?? 0));
   const daily5Star = ledger.daily5StarAwarded ? DAILY_5STAR_BONUS_POINTS : 0;
+  const baseTotalEarned = Math.min(
+    DAILY_BASE_POINTS_CAP,
+    pomodoro + studyBase + daily5Star
+  );
   return {
     pomodoro,
     pomodoroCap: POMODORO_DAILY_POINTS_CAP,
     pomodoroBonusSessions: Math.min(POMODORO_MAX_BONUS_SESSIONS, ledger.pomodoroBonusSessions),
     pomodoroMinutes: ledger.pomodoroMinutes,
+    studyPlanning,
+    studyPlanningCap: STUDY_HUB_PLANNING_CAP,
+    studyCompletion,
+    studyCompletionCap: STUDY_HUB_COMPLETION_CAP,
     studyBase,
     studyBaseCap: STUDY_HUB_BASE_CAP,
     studyOver,
     studyOverCap: STUDY_HUB_OVERLIMIT_CAP,
+    studyEffortUnits,
+    studyBonusPages: Math.max(0, Math.floor(ledger.studyBonusPages ?? 0)),
+    studyBonusQuestions: Math.max(0, Math.floor(ledger.studyBonusQuestions ?? 0)),
     daily5Star,
     daily5StarCap: DAILY_5STAR_BONUS_POINTS,
-    totalEarned: pomodoro + studyBase + studyOver + daily5Star,
+    baseTotalEarned,
+    baseCap: DAILY_BASE_POINTS_CAP,
+    totalEarned: baseTotalEarned + studyOver,
     totalCap: DAILY_TRUE_POINTS_CAP,
   };
 }
@@ -218,70 +301,171 @@ export function awardPomodoroFocusPoints(
   };
 }
 
-/**
- * Study Hub Focus Points:
- * - Base (50 pts/day): Upload Study (+10), Upload MCQs (+10), Complete Study (+15), Complete MCQs (+15)
- * - Over-limit (+5 pts/day ABOVE caps): each additional UNIQUE completed file earns +1 pt up to +5/day
- */
-export function awardStudyHubFocusPoints(
-  inputState: GameState,
-  event: StudyHubPointsEvent,
+// ── Phase 5: Study Focus Points Economy 2.0 ──────────────────────────────────
+
+export type PlanningProjectionReason =
+  | "eligible"
+  | "partial_cap"
+  | "planning_cap_reached"
+  | "global_base_cap_reached"
+  | "already_rewarded"
+  | "sample"
+  | "invalid";
+
+export interface StudyPlanningProjection {
+  projectedPoints: number;
+  tierAmount: number;
+  reason: PlanningProjectionReason;
+}
+
+export function projectStudyPlanningFocusPoints(
+  state: GameState,
   dateKey: string,
-  isoWeekKey: string,
-  fileId?: string
-): { state: GameState; pointsEarned: number; overLimit: boolean; streakWeeklyPoints: number } {
-  const ledger = getDailyLedger(inputState, dateKey);
-  const rewardedIds = new Set(ledger.studyHubRewardedFileIds ?? []);
-  const cleanFileId = typeof fileId === "string" && fileId.trim() ? fileId.trim() : null;
+  params: {
+    type: "study" | "mcq";
+    eligibleCount: number;
+    contentHash?: string | null;
+    isSample?: boolean;
+  }
+): StudyPlanningProjection {
+  if (params.isSample) {
+    return { projectedPoints: 0, tierAmount: 0, reason: "sample" };
+  }
+  const safeCount = Math.floor(params.eligibleCount);
+  if (!Number.isFinite(safeCount) || safeCount <= 0) {
+    return { projectedPoints: 0, tierAmount: 0, reason: "invalid" };
+  }
 
-  let baseEarned = 0;
-  let overEarned = 0;
-  let nextLedger: FocusPointsDailyLedger = { ...ledger };
+  const tier = getStudyRewardSizeTier(params.type, safeCount);
+  const tierAmount =
+    tier === "large"
+      ? STUDY_HUB_PLANNING_LARGE_POINTS
+      : STUDY_HUB_PLANNING_NORMAL_POINTS;
 
-  if (event === "upload_study" && !ledger.studyUploadDone) {
-    baseEarned = Math.min(STUDY_HUB_UPLOAD_POINTS, STUDY_HUB_BASE_CAP - ledger.studyHubBasePoints);
-    nextLedger.studyUploadDone = true;
-    nextLedger.studyHubBasePoints = Math.min(STUDY_HUB_BASE_CAP, ledger.studyHubBasePoints + baseEarned);
-  } else if (event === "upload_mcq" && !ledger.mcqUploadDone) {
-    baseEarned = Math.min(STUDY_HUB_UPLOAD_POINTS, STUDY_HUB_BASE_CAP - ledger.studyHubBasePoints);
-    nextLedger.mcqUploadDone = true;
-    nextLedger.studyHubBasePoints = Math.min(STUDY_HUB_BASE_CAP, ledger.studyHubBasePoints + baseEarned);
-  } else if (event === "complete_study" || event === "complete_mcq") {
-    const isStudy = event === "complete_study";
-    const slotDone = isStudy ? ledger.studyCompleteDone : ledger.mcqCompleteDone;
-
-    if (!slotDone && ledger.studyHubBasePoints < STUDY_HUB_BASE_CAP) {
-      baseEarned = Math.min(STUDY_HUB_COMPLETE_POINTS, STUDY_HUB_BASE_CAP - ledger.studyHubBasePoints);
-      if (isStudy) nextLedger.studyCompleteDone = true;
-      else nextLedger.mcqCompleteDone = true;
-      nextLedger.studyHubBasePoints = Math.min(STUDY_HUB_BASE_CAP, ledger.studyHubBasePoints + baseEarned);
-      if (cleanFileId) rewardedIds.add(cleanFileId);
-    } else if (
-      ledger.studyHubBasePoints >= STUDY_HUB_BASE_CAP &&
-      ledger.studyHubOverLimitPoints < STUDY_HUB_OVERLIMIT_CAP &&
-      (!cleanFileId || !rewardedIds.has(cleanFileId))
-    ) {
-      overEarned = 1;
-      nextLedger.studyHubOverLimitPoints = Math.min(
-        STUDY_HUB_OVERLIMIT_CAP,
-        ledger.studyHubOverLimitPoints + 1
-      );
-      if (cleanFileId) rewardedIds.add(cleanFileId);
+  const cleanHash = params.contentHash?.trim() ?? "";
+  if (cleanHash) {
+    const registry = getStudyRewardRegistry(state);
+    if (registry.plannedHashes.includes(cleanHash)) {
+      return { projectedPoints: 0, tierAmount, reason: "already_rewarded" };
     }
   }
 
-  nextLedger = {
-    ...nextLedger,
-    studyHubRewardedFileIds: Array.from(rewardedIds),
+  const summary = getDailyFocusPointsSummary(state, dateKey);
+  const planningRemaining = Math.max(0, STUDY_HUB_PLANNING_CAP - summary.studyPlanning);
+  const studyBaseRemaining = Math.max(0, STUDY_HUB_BASE_CAP - summary.studyBase);
+  const globalBaseRemaining = Math.max(0, DAILY_BASE_POINTS_CAP - summary.baseTotalEarned);
+
+  if (globalBaseRemaining <= 0) {
+    return { projectedPoints: 0, tierAmount, reason: "global_base_cap_reached" };
+  }
+  if (planningRemaining <= 0 || studyBaseRemaining <= 0) {
+    return { projectedPoints: 0, tierAmount, reason: "planning_cap_reached" };
+  }
+
+  const projectedPoints = Math.min(
+    tierAmount,
+    planningRemaining,
+    studyBaseRemaining,
+    globalBaseRemaining
+  );
+  return {
+    projectedPoints,
+    tierAmount,
+    reason: projectedPoints < tierAmount ? "partial_cap" : "eligible",
+  };
+}
+
+/**
+ * Grants Planning Focus Points on the first eligible addition to Today's Study.
+ * Raw library imports NEVER call this.
+ * Restoring yesterday's unfinished materials passes isRecoveryRestore: true -> 0 pts.
+ */
+export function awardStudyPlanningFocusPoints(
+  inputState: GameState,
+  dateKey: string,
+  isoWeekKey: string,
+  params: {
+    type: "study" | "mcq";
+    eligibleCount: number;
+    contentHash: string;
+    isSample?: boolean;
+    isRecoveryRestore?: boolean;
+  }
+): {
+  state: GameState;
+  pointsEarned: number;
+  streakWeeklyPoints: number;
+  reason: PlanningProjectionReason | "recovery_restore";
+} {
+  if (params.isRecoveryRestore) {
+    return {
+      state: inputState,
+      pointsEarned: 0,
+      streakWeeklyPoints: 0,
+      reason: "recovery_restore",
+    };
+  }
+  const cleanHash = params.contentHash?.trim() ?? "";
+  if (!cleanHash) {
+    return {
+      state: inputState,
+      pointsEarned: 0,
+      streakWeeklyPoints: 0,
+      reason: "invalid",
+    };
+  }
+
+  const projection = projectStudyPlanningFocusPoints(inputState, dateKey, {
+    type: params.type,
+    eligibleCount: params.eligibleCount,
+    contentHash: cleanHash,
+    isSample: params.isSample,
+  });
+
+  if (projection.projectedPoints <= 0) {
+    return {
+      state: inputState,
+      pointsEarned: 0,
+      streakWeeklyPoints: 0,
+      reason: projection.reason,
+    };
+  }
+
+  const ledger = getDailyLedger(inputState, dateKey);
+  const summary = getDailyFocusPointsSummary(inputState, dateKey);
+  const registry = getStudyRewardRegistry(inputState);
+  const nextPlannedHashes = registry.plannedHashes.includes(cleanHash)
+    ? registry.plannedHashes
+    : [...registry.plannedHashes, cleanHash];
+
+  const nextPlanning = Math.min(
+    STUDY_HUB_PLANNING_CAP,
+    summary.studyPlanning + projection.projectedPoints
+  );
+  const nextBase = Math.min(
+    STUDY_HUB_BASE_CAP,
+    summary.studyBase + projection.projectedPoints
+  );
+
+  const nextLedger: FocusPointsDailyLedger = {
+    ...ledger,
+    studyPlanningPoints: nextPlanning,
+    studyCompletionPoints: summary.studyCompletion,
+    studyHubBasePoints: nextBase,
   };
 
-  const pointsEarned = Math.max(0, baseEarned + overEarned);
   let nextState: GameState = {
     ...inputState,
-    focusPoints: Math.max(0, Math.floor(inputState.focusPoints ?? 0)) + pointsEarned,
+    focusPoints:
+      Math.max(0, Math.floor(inputState.focusPoints ?? 0)) +
+      projection.projectedPoints,
     focusPointsDaily: {
       ...(inputState.focusPointsDaily ?? {}),
       [dateKey]: nextLedger,
+    },
+    studyRewardRegistry: {
+      ...registry,
+      plannedHashes: nextPlannedHashes,
     },
   };
 
@@ -290,9 +474,273 @@ export function awardStudyHubFocusPoints(
 
   return {
     state: nextState,
-    pointsEarned,
-    overLimit: overEarned > 0,
+    pointsEarned: projection.projectedPoints,
     streakWeeklyPoints: streakRes.granted,
+    reason: projection.reason,
+  };
+}
+
+/**
+ * Grants Completion Focus Points on the first eligible genuine completion of a material.
+ * Always records contentHash in durable completedHashes upon first genuine completion
+ * so resetting/re-completing later NEVER repeats the first-completion reward.
+ */
+export function awardStudyCompletionFocusPoints(
+  inputState: GameState,
+  dateKey: string,
+  isoWeekKey: string,
+  params: {
+    type: "study" | "mcq";
+    eligibleCount: number;
+    contentHash: string;
+    isSample?: boolean;
+  }
+): {
+  state: GameState;
+  pointsEarned: number;
+  streakWeeklyPoints: number;
+  alreadyRewarded: boolean;
+} {
+  if (params.isSample) {
+    return {
+      state: inputState,
+      pointsEarned: 0,
+      streakWeeklyPoints: 0,
+      alreadyRewarded: false,
+    };
+  }
+  const safeCount = Math.floor(params.eligibleCount);
+  const cleanHash = params.contentHash?.trim() ?? "";
+  if (!cleanHash || !Number.isFinite(safeCount) || safeCount <= 0) {
+    return {
+      state: inputState,
+      pointsEarned: 0,
+      streakWeeklyPoints: 0,
+      alreadyRewarded: false,
+    };
+  }
+
+  const registry = getStudyRewardRegistry(inputState);
+  if (registry.completedHashes.includes(cleanHash)) {
+    return {
+      state: inputState,
+      pointsEarned: 0,
+      streakWeeklyPoints: 0,
+      alreadyRewarded: true,
+    };
+  }
+
+  const tier = getStudyRewardSizeTier(params.type, safeCount);
+  const tierAmount =
+    tier === "large"
+      ? STUDY_HUB_COMPLETION_LARGE_POINTS
+      : STUDY_HUB_COMPLETION_NORMAL_POINTS;
+
+  const ledger = getDailyLedger(inputState, dateKey);
+  const summary = getDailyFocusPointsSummary(inputState, dateKey);
+  const completionRemaining = Math.max(
+    0,
+    STUDY_HUB_COMPLETION_CAP - summary.studyCompletion
+  );
+  const studyBaseRemaining = Math.max(0, STUDY_HUB_BASE_CAP - summary.studyBase);
+  const globalBaseRemaining = Math.max(
+    0,
+    DAILY_BASE_POINTS_CAP - summary.baseTotalEarned
+  );
+
+  const granted = Math.min(
+    tierAmount,
+    completionRemaining,
+    studyBaseRemaining,
+    globalBaseRemaining
+  );
+
+  const nextCompletedHashes = [...registry.completedHashes, cleanHash];
+  const nextCompletion = Math.min(
+    STUDY_HUB_COMPLETION_CAP,
+    summary.studyCompletion + granted
+  );
+  const nextBase = Math.min(STUDY_HUB_BASE_CAP, summary.studyBase + granted);
+
+  const nextLedger: FocusPointsDailyLedger = {
+    ...ledger,
+    studyPlanningPoints: summary.studyPlanning,
+    studyCompletionPoints: nextCompletion,
+    studyHubBasePoints: nextBase,
+  };
+
+  let nextState: GameState = {
+    ...inputState,
+    focusPoints: Math.max(0, Math.floor(inputState.focusPoints ?? 0)) + granted,
+    focusPointsDaily: {
+      ...(inputState.focusPointsDaily ?? {}),
+      [dateKey]: nextLedger,
+    },
+    studyRewardRegistry: {
+      ...registry,
+      completedHashes: nextCompletedHashes,
+    },
+  };
+
+  const streakRes = maybeAwardWeeklyStreakTrack(nextState, "studyHub", isoWeekKey);
+  nextState = streakRes.state;
+
+  return {
+    state: nextState,
+    pointsEarned: granted,
+    streakWeeklyPoints: streakRes.granted,
+    alreadyRewarded: false,
+  };
+}
+
+/**
+ * Independent Extra Effort Bonus (+1 FP per 10 eligible Study pages OR 20 MCQ questions, max +10/day).
+ * Completely independent of the 200 global base cap and the 50 Study base cap.
+ * Order of earning activities never affects entitlement.
+ * Durable effortUnitHashes prevent retrying identical pages/questions for duplicate units.
+ */
+export function awardStudyEffortUnitsFocusPoints(
+  inputState: GameState,
+  dateKey: string,
+  isoWeekKey: string,
+  params: {
+    type: "study" | "mcq";
+    unitHashes: string[];
+    isSample?: boolean;
+  }
+): {
+  state: GameState;
+  pointsEarned: number;
+  newUnitsAdded: number;
+  totalDailyUnits: number;
+  streakWeeklyPoints: number;
+} {
+  if (params.isSample || !Array.isArray(params.unitHashes) || params.unitHashes.length === 0) {
+    const ledger = getDailyLedger(inputState, dateKey);
+    return {
+      state: inputState,
+      pointsEarned: 0,
+      newUnitsAdded: 0,
+      totalDailyUnits: Math.max(0, Math.floor(ledger.studyEffortUnits ?? 0)),
+      streakWeeklyPoints: 0,
+    };
+  }
+
+  const registry = getStudyRewardRegistry(inputState);
+  const existingSet = new Set(registry.effortUnitHashes);
+  const uniqueNew: string[] = [];
+  for (const raw of params.unitHashes) {
+    const h = raw?.trim();
+    if (!h || existingSet.has(h)) continue;
+    existingSet.add(h);
+    uniqueNew.push(h);
+  }
+
+  const ledger = getDailyLedger(inputState, dateKey);
+  const prevUnits = Math.max(0, Math.floor(ledger.studyEffortUnits ?? 0));
+  if (uniqueNew.length === 0) {
+    return {
+      state: inputState,
+      pointsEarned: 0,
+      newUnitsAdded: 0,
+      totalDailyUnits: prevUnits,
+      streakWeeklyPoints: 0,
+    };
+  }
+
+  const unitWeight =
+    params.type === "study"
+      ? STUDY_EFFORT_UNITS_PER_PAGE
+      : STUDY_EFFORT_UNITS_PER_QUESTION;
+  const addedUnits = uniqueNew.length * unitWeight;
+  const nextUnits = prevUnits + addedUnits;
+
+  const entitledBonus = Math.min(
+    STUDY_HUB_OVERLIMIT_CAP,
+    Math.floor(nextUnits / STUDY_EFFORT_UNITS_PER_POINT)
+  );
+  const prevBonus = Math.min(
+    STUDY_HUB_OVERLIMIT_CAP,
+    Math.max(0, ledger.studyHubOverLimitPoints)
+  );
+  const bonusDelta = Math.max(0, entitledBonus - prevBonus);
+  const nextBonus = Math.max(prevBonus, entitledBonus);
+
+  const nextLedger: FocusPointsDailyLedger = {
+    ...ledger,
+    studyEffortUnits: nextUnits,
+    studyBonusPages:
+      Math.max(0, Math.floor(ledger.studyBonusPages ?? 0)) +
+      (params.type === "study" ? uniqueNew.length : 0),
+    studyBonusQuestions:
+      Math.max(0, Math.floor(ledger.studyBonusQuestions ?? 0)) +
+      (params.type === "mcq" ? uniqueNew.length : 0),
+    studyHubOverLimitPoints: nextBonus,
+  };
+
+  let nextState: GameState = {
+    ...inputState,
+    focusPoints: Math.max(0, Math.floor(inputState.focusPoints ?? 0)) + bonusDelta,
+    focusPointsDaily: {
+      ...(inputState.focusPointsDaily ?? {}),
+      [dateKey]: nextLedger,
+    },
+    studyRewardRegistry: {
+      ...registry,
+      effortUnitHashes: [...registry.effortUnitHashes, ...uniqueNew],
+    },
+  };
+
+  const streakRes = maybeAwardWeeklyStreakTrack(nextState, "studyHub", isoWeekKey);
+  nextState = streakRes.state;
+
+  return {
+    state: nextState,
+    pointsEarned: bonusDelta,
+    newUnitsAdded: addedUnits,
+    totalDailyUnits: nextUnits,
+    streakWeeklyPoints: streakRes.granted,
+  };
+}
+
+/**
+ * Legacy compatibility wrapper — delegates to Economy 2.0 caps so NO caller can
+ * ever re-enable legacy +5 stacking or produce a 215 daily total.
+ */
+export function awardStudyHubFocusPoints(
+  inputState: GameState,
+  event: StudyHubPointsEvent,
+  dateKey: string,
+  isoWeekKey: string,
+  fileId?: string
+): { state: GameState; pointsEarned: number; overLimit: boolean; streakWeeklyPoints: number } {
+  const cleanId =
+    typeof fileId === "string" && fileId.trim()
+      ? fileId.trim()
+      : `legacy_${event}_${dateKey}`;
+  if (event === "upload_study" || event === "upload_mcq") {
+    const res = awardStudyPlanningFocusPoints(inputState, dateKey, isoWeekKey, {
+      type: event === "upload_study" ? "study" : "mcq",
+      eligibleCount: 1,
+      contentHash: cleanId,
+    });
+    return {
+      state: res.state,
+      pointsEarned: res.pointsEarned,
+      overLimit: false,
+      streakWeeklyPoints: res.streakWeeklyPoints,
+    };
+  }
+  const res = awardStudyCompletionFocusPoints(inputState, dateKey, isoWeekKey, {
+    type: event === "complete_study" ? "study" : "mcq",
+    eligibleCount: 1,
+    contentHash: cleanId,
+  });
+  return {
+    state: res.state,
+    pointsEarned: res.pointsEarned,
+    overLimit: false,
+    streakWeeklyPoints: res.streakWeeklyPoints,
   };
 }
 

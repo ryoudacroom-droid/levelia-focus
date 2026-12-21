@@ -1,723 +1,1970 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
-  Archive,
+  ArrowLeft,
+  ArrowRight,
   BookOpen,
+  Calendar,
   CalendarCheck,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileJson,
   Folder,
-  FolderOpen,
+  FolderInput,
   FolderPlus,
+  Info,
   ListChecks,
-  PackagePlus,
+  MoreVertical,
   Pencil,
+  Play,
   Plus,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
-  Upload,
   X,
 } from "lucide-react";
 import { ImportPromptModal } from "@/components/study/ImportPromptModal";
 import { McqViewer } from "@/components/study/McqViewer";
 import { StudyMaterialViewer } from "@/components/study/StudyMaterialViewer";
+import { TodaysStudyView } from "@/components/study/TodaysStudyView";
+import { getDailyFocusPointsSummary } from "@/lib/focus-points";
+import {
+  buildFlattenedFolderOptions,
+  canMoveFolder,
+  computeFolderTreeStats,
+  getFileCompletedCount,
+  getFileProgressPct,
+  getFileStatus,
+  getFileTotalCount,
+  getFolderAncestors,
+  getFolderBreadcrumbPath,
+  getFolderDisplayName,
+  getFolderDescendantIds,
+  getMcqAccuracyPct,
+  isFileCompleted,
+  normalizeParentId,
+} from "@/lib/study-library";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
 import type { NavView } from "@/types/game";
-import type { StudyFileRecord, StudySection } from "@/types/study";
+import type { StudyFileRecord, StudyFolder } from "@/types/study";
 
 interface StudyHubViewProps {
   onNavigate?: (view: NavView) => void;
+  onFocusModeChange?: (focused: boolean) => void;
 }
 
-export function StudyHubView({ onNavigate }: StudyHubViewProps) {
-  void onNavigate;
-  const { todayKey } = useGameStore();
-  const { t } = useLanguage();
+type TypeFilter = "all" | "study" | "mcq";
+type StatusFilter = "all" | "not_started" | "in_progress" | "completed";
+type SortOrder = "recent" | "name" | "progress";
+
+export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
+  const { state: gameState, todayKey, pushToast } = useGameStore();
   const {
     hubState,
-    isHubHydrated,
-    todayProgress,
+    todayFileIds,
+    todayFiles,
+    yesterdayUnfinished,
     createFolder,
     renameFolder,
+    moveFolder,
     deleteFolder,
+    renameFile,
+    moveFile,
     deleteFile,
-    toggleFileTodayTarget,
+    resetFileProgress,
+    exportFileJson,
+    addToTodayStudy,
+    removeFromTodayStudy,
+    restoreYesterdayMaterials,
+    dismissYesterdayRecovery,
     loadSamplePack,
   } = useStudyHub();
+  const { isAr, lang } = useLanguage();
 
-  const [section, setSection] = useState<StudySection>("mcq");
-  const [folderFilter, setFolderFilter] = useState<string>("all");
+  // Navigation & viewer state
+  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
+  const [activeSubView, setActiveSubView] = useState<"library" | "today">("library");
   const [activeFileId, setActiveFileId] = useState<string | null>(null);
+  const [returnToTodayAfterViewer, setReturnToTodayAfterViewer] = useState(false);
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalTab, setModalTab] = useState<"import" | "prompts">("import");
+  // Filters & menus
+  const [searchQuery, setSearchQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("recent");
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
-  const [creatingFolder, setCreatingFolder] = useState(false);
-  const [newFolderName, setNewFolderName] = useState("");
-  const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
-  const [renameDraft, setRenameDraft] = useState("");
-  const [confirmDeleteFolderId, setConfirmDeleteFolderId] = useState<
-    string | null
+  // Modals
+  const [importModalState, setImportModalState] = useState<{
+    open: boolean;
+    step: "guide" | "import";
+    type: "study" | "mcq";
+  }>({ open: false, step: "guide", type: "study" });
+  const [rewardInfoOpen, setRewardInfoOpen] = useState(false);
+  const [recoveryReviewOpen, setRecoveryReviewOpen] = useState(false);
+  const [selectedRecoveryIds, setSelectedRecoveryIds] = useState<string[]>([]);
+
+  const [folderDialog, setFolderDialog] = useState<{
+    mode: "create" | "rename";
+    parentId?: string | null;
+    folder?: StudyFolder;
+    value: string;
+  } | null>(null);
+
+  const [renameFileDialog, setRenameFileDialog] = useState<{
+    file: StudyFileRecord;
+    value: string;
+  } | null>(null);
+
+  const [moveDialog, setMoveDialog] = useState<
+    | { kind: "folder"; folder: StudyFolder; target: string }
+    | { kind: "file"; file: StudyFileRecord; target: string }
+    | null
   >(null);
-  const [confirmDeleteFileId, setConfirmDeleteFileId] = useState<string | null>(
+
+  const [deleteFolderDialog, setDeleteFolderDialog] = useState<StudyFolder | null>(
+    null
+  );
+  const [deleteFileDialog, setDeleteFileDialog] = useState<StudyFileRecord | null>(
+    null
+  );
+  const [resetFileDialog, setResetFileDialog] = useState<StudyFileRecord | null>(
     null
   );
 
-  const sectionFolders = useMemo(
-    () => hubState.folders.filter((f) => f.section === section),
-    [hubState.folders, section]
+  const activeFile = useMemo(
+    () =>
+      activeFileId
+        ? hubState.files.find((f) => f.id === activeFileId) ?? null
+        : null,
+    [activeFileId, hubState.files]
   );
 
-  const sectionFiles = useMemo(
-    () => hubState.files.filter((f) => f.type === section),
-    [hubState.files, section]
+  // Toggle distraction-free full-screen mode in AppShell when Reader or MCQ Runner is open
+  useEffect(() => {
+    onFocusModeChange?.(Boolean(activeFile));
+    return () => {
+      onFocusModeChange?.(false);
+    };
+  }, [activeFile, onFocusModeChange]);
+
+  // If current folder was deleted, return safely to root
+  useEffect(() => {
+    if (
+      currentFolderId &&
+      !hubState.folders.some((f) => f.id === currentFolderId)
+    ) {
+      setCurrentFolderId(null);
+    }
+  }, [currentFolderId, hubState.folders]);
+
+  const rootLabel = isAr ? "مكتبتي" : "My Library";
+  const todayIdSet = useMemo(() => new Set(todayFileIds), [todayFileIds]);
+
+  const dailySummary = useMemo(
+    () => getDailyFocusPointsSummary(gameState, todayKey),
+    [gameState, todayKey]
   );
 
-  const folderFileCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const file of sectionFiles) {
-      counts[file.folderId] = (counts[file.folderId] ?? 0) + 1;
-    }
-    return counts;
-  }, [sectionFiles]);
-
-  const todaySectionCount = useMemo(
-    () => sectionFiles.filter((f) => f.targetDate === todayKey).length,
-    [sectionFiles, todayKey]
+  const treeStats = useMemo(
+    () => computeFolderTreeStats(hubState.folders, hubState.files),
+    [hubState.folders, hubState.files]
   );
 
-  const visibleFiles = useMemo(() => {
-    if (folderFilter === "all") return sectionFiles;
-    if (folderFilter === "today") {
-      return sectionFiles.filter((f) => f.targetDate === todayKey);
-    }
-    return sectionFiles.filter((f) => f.folderId === folderFilter);
-  }, [sectionFiles, folderFilter, todayKey]);
+  const breadcrumbs = useMemo(
+    () => getFolderAncestors(hubState.folders, currentFolderId),
+    [hubState.folders, currentFolderId]
+  );
 
-  const activeFile = useMemo<StudyFileRecord | null>(() => {
-    if (!activeFileId) return null;
-    return hubState.files.find((f) => f.id === activeFileId) ?? null;
-  }, [hubState.files, activeFileId]);
+  const currentFolder =
+    breadcrumbs.length > 0 ? breadcrumbs[breadcrumbs.length - 1] : null;
 
-  const folderNameMap = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const f of hubState.folders) {
-      map[f.id] = f.name;
-    }
-    return map;
-  }, [hubState.folders]);
+  const isSearching = searchQuery.trim().length > 0;
 
-  const handleSwitchSection = (nextSection: StudySection) => {
-    setSection(nextSection);
-    setFolderFilter("all");
-    setCreatingFolder(false);
-    setRenamingFolderId(null);
-    setConfirmDeleteFolderId(null);
-  };
+  // Continue Studying: most recently opened non-completed real material
+  const resumeMaterial = useMemo(() => {
+    const candidates = hubState.files.filter(
+      (f) => Boolean(f.lastOpenedAt) && !isFileCompleted(f)
+    );
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0));
+    return candidates[0];
+  }, [hubState.files]);
 
-  const handleCreateFolderSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!newFolderName.trim()) return;
-    const created = createFolder(section, newFolderName);
-    if (created) {
-      setFolderFilter(created.id);
-    }
-    setNewFolderName("");
-    setCreatingFolder(false);
-  };
+  const todayCompletedCount = useMemo(
+    () => todayFiles.filter((f) => isFileCompleted(f)).length,
+    [todayFiles]
+  );
 
-  const handleRenameSubmit = (folderId: string) => {
-    if (renameDraft.trim()) {
-      renameFolder(folderId, renameDraft);
-    }
-    setRenamingFolderId(null);
-    setRenameDraft("");
-  };
-
-  const openModal = (tab: "import" | "prompts") => {
-    setModalTab(tab);
-    setModalOpen(true);
-  };
-
-  // Active Viewer Mode
-  if (activeFile) {
-    if (activeFile.type === "mcq") {
-      return (
-        <McqViewer
-          file={activeFile}
-          todayKey={todayKey}
-          onBack={() => setActiveFileId(null)}
-        />
+  // Visible folders
+  const visibleFolders = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = isSearching
+      ? hubState.folders.filter((f) =>
+          getFolderDisplayName(f, lang).toLowerCase().includes(q)
+        )
+      : hubState.folders.filter(
+          (f) => normalizeParentId(f.parentId) === currentFolderId
+        );
+    return [...list].sort((a, b) => {
+      if (a.dateKey && b.dateKey) return b.dateKey.localeCompare(a.dateKey);
+      if (a.dateKey) return -1;
+      if (b.dateKey) return 1;
+      return getFolderDisplayName(a, lang).localeCompare(
+        getFolderDisplayName(b, lang)
       );
+    });
+  }, [hubState.folders, currentFolderId, isSearching, searchQuery, lang]);
+
+  // Visible materials (metadata-only filtering & sorting)
+  const visibleFiles = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = hubState.files.filter((f) => {
+      if (isSearching) {
+        if (!f.title.toLowerCase().includes(q)) return false;
+      } else {
+        const parentMatch = normalizeParentId(f.folderId) === currentFolderId;
+        const filteringTypeOrStatus =
+          typeFilter !== "all" || statusFilter !== "all";
+        if (!parentMatch && !(currentFolderId === null && filteringTypeOrStatus)) {
+          return false;
+        }
+      }
+      if (typeFilter !== "all" && f.type !== typeFilter) return false;
+      if (statusFilter !== "all" && getFileStatus(f) !== statusFilter) return false;
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortOrder === "name") return a.title.localeCompare(b.title);
+      if (sortOrder === "progress") {
+        return getFileProgressPct(b) - getFileProgressPct(a);
+      }
+      const aTs = a.lastOpenedAt ?? a.updatedAt ?? a.createdAt;
+      const bTs = b.lastOpenedAt ?? b.updatedAt ?? b.createdAt;
+      return bTs - aTs;
+    });
+  }, [
+    hubState.files,
+    currentFolderId,
+    isSearching,
+    searchQuery,
+    typeFilter,
+    statusFilter,
+    sortOrder,
+  ]);
+
+  const moveTargetOptions = useMemo(() => {
+    if (!moveDialog) return [];
+    if (moveDialog.kind === "folder") {
+      const excluded = getFolderDescendantIds(
+        hubState.folders,
+        moveDialog.folder.id
+      );
+      excluded.add(moveDialog.folder.id);
+      return buildFlattenedFolderOptions(hubState.folders, lang, excluded);
     }
+    return buildFlattenedFolderOptions(hubState.folders, lang);
+  }, [moveDialog, hubState.folders, lang]);
+
+  const openMaterial = (file: StudyFileRecord, fromToday = false) => {
+    setOpenMenuId(null);
+    setReturnToTodayAfterViewer(fromToday);
+    setActiveFileId(file.id);
+  };
+
+  const handleCloseViewer = () => {
+    setActiveFileId(null);
+    if (returnToTodayAfterViewer) {
+      setActiveSubView("today");
+    }
+    setReturnToTodayAfterViewer(false);
+  };
+
+  const handleExport = async (file: StudyFileRecord) => {
+    setOpenMenuId(null);
+    const json = await exportFileJson(file.id);
+    if (!json) {
+      pushToast({
+        tone: "warning",
+        title: isAr ? "تعذر التصدير" : "Export failed",
+      });
+      return;
+    }
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const safeName =
+      file.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") ||
+      file.id;
+    a.href = url;
+    a.download = `${safeName}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    pushToast({
+      tone: "info",
+      title: isAr ? "تم تصدير ملف JSON" : "JSON exported",
+    });
+  };
+
+  const handleImported = (file: StudyFileRecord, planningFp: number) => {
+    pushToast({
+      tone: planningFp > 0 ? "exp" : "info",
+      title:
+        planningFp > 0
+          ? isAr
+            ? `تمت الإضافة (+${planningFp} نقطة تركيز)`
+            : `Material imported (+${planningFp} pts)`
+          : isAr
+            ? "تم استيراد المادة"
+            : "Material imported",
+      description: file.title,
+    });
+  };
+
+  // ── Fullscreen Reader / MCQ Runner Routes ──────────────────────────────────
+  if (activeFile?.type === "study") {
     return (
       <StudyMaterialViewer
         file={activeFile}
-        todayKey={todayKey}
-        onBack={() => setActiveFileId(null)}
+        isInToday={todayIdSet.has(activeFile.id)}
+        onBack={handleCloseViewer}
+        onBackToToday={() => {
+          setActiveFileId(null);
+          setActiveSubView("today");
+          setReturnToTodayAfterViewer(false);
+        }}
       />
     );
   }
 
+  if (activeFile?.type === "mcq") {
+    return (
+      <McqViewer
+        file={activeFile}
+        isInToday={todayIdSet.has(activeFile.id)}
+        onBack={handleCloseViewer}
+        onBackToToday={() => {
+          setActiveFileId(null);
+          setActiveSubView("today");
+          setReturnToTodayAfterViewer(false);
+        }}
+      />
+    );
+  }
+
+  // ── Dedicated Today's Study Sub-View ───────────────────────────────────────
+  if (activeSubView === "today") {
+    return (
+      <TodaysStudyView
+        onBack={() => setActiveSubView("library")}
+        onOpenFile={(file) => openMaterial(file, true)}
+      />
+    );
+  }
+
+  const BackIcon = isAr ? ArrowRight : ArrowLeft;
+  const RowChevron = isAr ? ChevronLeft : ChevronRight;
+  const hasAnyLibraryItems =
+    hubState.folders.length > 0 || hubState.files.length > 0;
+
   return (
-    <div className="space-y-5 animate-float-in">
-      {/* Top Progress Card (Optional Built-In Study Workspace) */}
-      <section className="rpg-panel relative overflow-hidden rounded-2xl p-5 sm:p-6">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-60 w-60 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.16),transparent_68%)]" />
-
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-500/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-300">
-                <Sparkles className="h-3.5 w-3.5" />
-                {t.studyHub.optionalBadge}
-              </span>
-            </div>
-            <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-slate-100 sm:text-3xl">
-              {t.studyHub.title}
-            </h1>
-            <p className="mt-1 max-w-xl text-xs text-slate-400 sm:text-sm">
-              {t.studyHub.subtitleBefore}{" "}
-              <strong className="text-amber-200">
-                {t.studyHub.subtitleHighlight}
-              </strong>{" "}
-              {t.studyHub.subtitleAfter}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => openModal("import")}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 px-4 py-2 text-xs font-bold text-slate-950 shadow-[0_0_20px_-4px_rgba(56,189,248,0.6)] transition hover:from-sky-300 hover:to-cyan-200"
-            >
-              <Upload className="h-4 w-4" />
-              {t.studyHub.importAdjustBtn}
-            </button>
-          </div>
-        </div>
-
-        {/* Today's Optional Study Progress Bar */}
-        <div className="mt-5 rounded-2xl border border-slate-700/60 bg-slate-950/70 p-4 sm:p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                {t.studyHub.todayProgress}
-              </span>
-              <span className="font-mono text-xs text-slate-400">
-                {t.studyHub.itemsCount(
-                  todayProgress.completedItems,
-                  todayProgress.totalItems
-                )}
-                {todayProgress.totalItems > 0 && (
-                  <span className="text-slate-500">
-                    {" "}
-                    {t.studyHub.breakdown(
-                      todayProgress.completedQuestions,
-                      todayProgress.totalQuestions,
-                      todayProgress.completedPages,
-                      todayProgress.totalPages
-                    )}
-                  </span>
-                )}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3 font-mono">
-              <span dir="ltr" className="rounded-lg border border-sky-400/40 bg-sky-500/10 px-2 py-0.5 text-sm font-extrabold text-sky-300">
-                {todayProgress.percent}%
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-800/90">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-sky-500 via-purple-400 to-emerald-400 transition-all duration-500"
-              style={{ width: `${todayProgress.percent}%` }}
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* Main Section Tabs + Folder Manager + Files */}
-      <section className="rpg-panel rounded-2xl p-5 sm:p-6">
-        {/* Two Main Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
-          <div className="inline-flex rounded-xl border border-slate-700/80 bg-slate-950/75 p-1">
-            <button
-              type="button"
-              onClick={() => handleSwitchSection("mcq")}
-              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition sm:text-sm ${
-                section === "mcq"
-                  ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
-                  : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              <ListChecks className="h-4 w-4" />
-              {t.studyHub.mcqsHub}
-              <span className="rounded-full bg-slate-900/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                {hubState.files.filter((f) => f.type === "mcq").length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSwitchSection("study")}
-              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition sm:text-sm ${
-                section === "study"
-                  ? "bg-purple-500/20 text-purple-200 ring-1 ring-purple-400/50"
-                  : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              <BookOpen className="h-4 w-4" />
-              {t.studyHub.notesHub}
-              <span className="rounded-full bg-slate-900/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                {hubState.files.filter((f) => f.type === "study").length}
-              </span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setCreatingFolder((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-sky-400/50 hover:text-sky-200"
-          >
-            <FolderPlus className="h-4 w-4" />
-            {t.studyHub.newFolder}
-          </button>
-        </div>
-
-        {/* Inline New Folder Form */}
-        {creatingFolder && (
-          <form
-            onSubmit={handleCreateFolderSubmit}
-            className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-sky-400/35 bg-sky-500/5 p-3"
-          >
-            <Folder className="h-4 w-4 text-sky-400" />
-            <input
-              autoFocus
-              type="text"
-              value={newFolderName}
-              maxLength={40}
-              onChange={(e) => setNewFolderName(e.target.value)}
-              placeholder={t.studyHub.newFolderPlaceholder(section === "mcq")}
-              className="min-w-48 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-400"
-            />
-            <button
-              type="submit"
-              disabled={!newFolderName.trim()}
-              className="inline-flex items-center gap-1 rounded-lg bg-sky-500/20 px-3 py-1.5 text-xs font-bold text-sky-200 ring-1 ring-sky-400/40 hover:bg-sky-500/30 disabled:opacity-40"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {t.studyHub.create}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setCreatingFolder(false);
-                setNewFolderName("");
-              }}
-              className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs text-slate-400 hover:text-slate-200"
-            >
-              {t.studyHub.cancel}
-            </button>
-          </form>
-        )}
-
-        {/* Folder Filter Bar */}
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setFolderFilter("all")}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-              folderFilter === "all"
-                ? "border-sky-400/55 bg-sky-500/15 text-sky-200"
-                : "border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-600 hover:text-slate-200"
-            }`}
-          >
-            <FolderOpen className="h-3.5 w-3.5" />
-            {t.studyHub.allFilter(sectionFiles.length)}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setFolderFilter("today")}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-              folderFilter === "today"
-                ? "border-amber-400/60 bg-amber-500/15 text-amber-200"
-                : "border-slate-800 bg-slate-950/60 text-slate-400 hover:border-amber-400/40 hover:text-amber-200"
-            }`}
-          >
-            <CalendarCheck className="h-3.5 w-3.5" />
-            {t.studyHub.todayTargets(todaySectionCount)}
-          </button>
-
-          {sectionFolders.map((folder) => {
-            const active = folderFilter === folder.id;
-            const isRenaming = renamingFolderId === folder.id;
-            const isConfirmingDelete = confirmDeleteFolderId === folder.id;
-            const count = folderFileCounts[folder.id] ?? 0;
-
-            if (isRenaming) {
-              return (
-                <div
-                  key={folder.id}
-                  className="inline-flex items-center gap-1 rounded-xl border border-sky-400/60 bg-slate-950 px-2 py-1"
+    <div
+      className="space-y-4"
+      onClick={() => {
+        if (openMenuId) setOpenMenuId(null);
+        if (addMenuOpen) setAddMenuOpen(false);
+        if (filterMenuOpen) setFilterMenuOpen(false);
+      }}
+    >
+      {/* 1. Compact Header Actions Row */}
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="min-w-0 flex-1">
+          {currentFolder ? (
+            <>
+              {/* Mobile compact back + current folder name */}
+              <div className="flex items-center gap-2 sm:hidden">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCurrentFolderId(normalizeParentId(currentFolder.parentId))
+                  }
+                  aria-label={isAr ? "رجوع" : "Back"}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#262A33] bg-[#16181D] text-[#F4F5F7]"
                 >
-                  <input
-                    autoFocus
-                    type="text"
-                    value={renameDraft}
-                    maxLength={40}
-                    onChange={(e) => setRenameDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleRenameSubmit(folder.id);
-                      if (e.key === "Escape") setRenamingFolderId(null);
-                    }}
-                    className="w-28 bg-transparent text-xs text-slate-100 outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleRenameSubmit(folder.id)}
-                    aria-label="Save folder name"
-                    className="rounded p-0.5 text-emerald-300 hover:bg-emerald-500/15"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRenamingFolderId(null)}
-                    aria-label="Cancel rename"
-                    className="rounded p-0.5 text-slate-400 hover:bg-slate-800"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              );
-            }
+                  <BackIcon className="h-4 w-4" />
+                </button>
+                <h1 dir="auto" className="truncate text-sm font-bold text-[#F4F5F7]">
+                  {getFolderDisplayName(currentFolder, lang)}
+                </h1>
+              </div>
 
-            if (isConfirmingDelete) {
-              return (
-                <div
-                  key={folder.id}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/60 bg-rose-950/40 px-2.5 py-1 text-xs"
-                >
-                  <span className="text-rose-200">
-                    {t.studyHub.deleteFolderPrompt(folder.name)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      deleteFolder(folder.id);
-                      if (folderFilter === folder.id) setFolderFilter("all");
-                      setConfirmDeleteFolderId(null);
-                    }}
-                    className="rounded bg-rose-500/30 px-1.5 py-0.5 font-bold text-rose-100 hover:bg-rose-500/50"
-                  >
-                    {t.common.yes}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDeleteFolderId(null)}
-                    className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300 hover:bg-slate-700"
-                  >
-                    {t.common.no}
-                  </button>
-                </div>
-              );
-            }
-
-            return (
-              <div
-                key={folder.id}
-                className={`group inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-semibold transition ${
-                  active
-                    ? "border-purple-400/55 bg-purple-500/15 text-purple-200"
-                    : "border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-600"
-                }`}
+              {/* Desktop clean breadcrumbs */}
+              <nav
+                aria-label="Breadcrumb"
+                className="hidden flex-wrap items-center gap-1 text-xs font-semibold sm:flex"
               >
                 <button
                   type="button"
-                  onClick={() => setFolderFilter(folder.id)}
-                  className="inline-flex items-center gap-1.5 py-0.5"
+                  onClick={() => setCurrentFolderId(null)}
+                  className="text-[#9CA3AF] hover:text-[#F4F5F7]"
                 >
-                  <Folder className="h-3.5 w-3.5 opacity-80" />
-                  <span>{folder.name}</span>
-                  <span className="font-mono text-[10px] opacity-65">
-                    ({count})
-                  </span>
+                  {rootLabel}
+                </button>
+                {breadcrumbs.map((crumb, idx) => {
+                  const isLast = idx === breadcrumbs.length - 1;
+                  return (
+                    <span key={crumb.id} className="inline-flex items-center gap-1">
+                      <span className="text-[#6B7280]">/</span>
+                      <button
+                        type="button"
+                        onClick={() => setCurrentFolderId(crumb.id)}
+                        dir="auto"
+                        className={
+                          isLast
+                            ? "font-bold text-[#F4F5F7]"
+                            : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                        }
+                      >
+                        {getFolderDisplayName(crumb, lang)}
+                      </button>
+                    </span>
+                  );
+                })}
+              </nav>
+            </>
+          ) : (
+            <h1 className="truncate text-base font-extrabold text-[#F4F5F7] lg:hidden">
+              {isAr ? "مركز الدراسة" : "Study Hub"}
+            </h1>
+          )}
+        </div>
+
+        {/* Right Controls: Secondary matte AI Guide + Primary warm amber + Add */}
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              setImportModalState({ open: true, step: "guide", type: "study" })
+            }
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#16181D] px-3 text-xs font-semibold text-[#F4F5F7] transition-colors hover:bg-[#1D2028]"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[#E5A93C]" />
+            <span>{isAr ? "دليل التحويل" : "AI Guide"}</span>
+          </button>
+
+          <div className="relative" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setAddMenuOpen((v) => !v)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#E5A93C] px-3.5 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90"
+            >
+              <Plus className="h-4 w-4" />
+              <span>{isAr ? "إضافة" : "Add"}</span>
+            </button>
+
+            {addMenuOpen && (
+              <div className="absolute end-0 top-11 z-40 w-52 overflow-hidden rounded-xl border border-[#262A33] bg-[#16181D] p-1 shadow-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddMenuOpen(false);
+                    setImportModalState({
+                      open: true,
+                      step: "import",
+                      type: "study",
+                    });
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-[#F4F5F7] hover:bg-[#1D2028]"
+                >
+                  <FileJson className="h-4 w-4 text-[#E5A93C]" />
+                  {isAr ? "استيراد ملف JSON" : "Import JSON"}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setRenamingFolderId(folder.id);
-                    setRenameDraft(folder.name);
+                    setAddMenuOpen(false);
+                    setFolderDialog({
+                      mode: "create",
+                      parentId: currentFolderId,
+                      value: "",
+                    });
                   }}
-                  title={`Rename ${folder.name}`}
-                  aria-label={`Rename folder ${folder.name}`}
-                  className="rounded p-1 text-slate-500 transition hover:bg-slate-800 hover:text-sky-300"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-[#F4F5F7] hover:bg-[#1D2028]"
                 >
-                  <Pencil className="h-3 w-3" />
+                  <FolderPlus className="h-4 w-4 text-[#E5A93C]" />
+                  {isAr ? "مجلد جديد" : "Create Folder"}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setConfirmDeleteFolderId(folder.id)}
-                  title={`Delete ${folder.name}`}
-                  aria-label={`Delete folder ${folder.name}`}
-                  className="rounded p-1 text-slate-500 transition hover:bg-rose-500/15 hover:text-rose-300"
+                  onClick={() => {
+                    setAddMenuOpen(false);
+                    setImportModalState({
+                      open: true,
+                      step: "guide",
+                      type: "study",
+                    });
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-[#F4F5F7] hover:bg-[#1D2028]"
                 >
-                  <Trash2 className="h-3 w-3" />
+                  <Sparkles className="h-4 w-4 text-[#9CA3AF]" />
+                  {isAr ? "إنشاء بدليل التحويل" : "Create with AI Guide"}
                 </button>
               </div>
-            );
-          })}
-        </div>
-
-        {/* File Grid / Empty State */}
-        {!isHubHydrated ? (
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="h-44 animate-pulse rounded-xl border border-slate-800 bg-slate-900/50" />
-            <div className="h-44 animate-pulse rounded-xl border border-slate-800 bg-slate-900/50" />
-          </div>
-        ) : visibleFiles.length === 0 ? (
-          <div className="mt-6 flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-700/80 bg-slate-950/40 px-5 py-12 text-center">
-            {section === "mcq" ? (
-              <ListChecks className="h-10 w-10 text-slate-600" />
-            ) : (
-              <BookOpen className="h-10 w-10 text-slate-600" />
             )}
-            <h3 className="mt-3 text-base font-bold text-slate-200">
-              {sectionFiles.length === 0
-                ? t.studyHub.emptySectionTitle(section === "mcq")
-                : t.studyHub.emptyFilterTitle}
-            </h3>
-            <p className="mt-1 max-w-md text-xs text-slate-400">
-              {sectionFiles.length === 0
-                ? t.studyHub.emptySectionBody
-                : t.studyHub.emptyFilterBody}
-            </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={loadSamplePack}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-4 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/25"
-              >
-                <PackagePlus className="h-4 w-4" />
-                {t.studyHub.loadSampleBtn}
-              </button>
-              <button
-                type="button"
-                onClick={() => openModal("prompts")}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-purple-400/45 bg-purple-500/15 px-4 py-2 text-xs font-bold text-purple-200 transition hover:bg-purple-500/25"
-              >
-                <Sparkles className="h-4 w-4" />
-                {t.studyHub.copyPromptBtn}
-              </button>
-              <button
-                type="button"
-                onClick={() => openModal("import")}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500/20 px-4 py-2 text-xs font-bold text-sky-200 ring-1 ring-sky-400/45 transition hover:bg-sky-500/30"
-              >
-                <Upload className="h-4 w-4" />
-                {t.studyHub.importJsonBtn}
-              </button>
-            </div>
           </div>
-        ) : (
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleFiles.map((file) => {
-              const isToday = file.targetDate === todayKey;
-              const folderLabel = folderNameMap[file.folderId] ?? "General";
-              const isConfirmingDel = confirmDeleteFileId === file.id;
+        </div>
+      </div>
 
-              let completed = 0;
-              let total = 0;
-              let extraStat = "";
-              if (file.type === "mcq") {
-                total = file.questions.length;
-                let correct = 0;
-                for (const q of file.questions) {
-                  const ans = file.attempts[q.id];
-                  if (ans !== undefined) {
-                    completed += 1;
-                    if (ans === q.correctIndex) correct += 1;
-                  }
-                }
-                if (completed > 0) {
-                  extraStat = t.studyHub.accSuffix(
-                    Math.round((correct / completed) * 100)
-                  );
-                }
-              } else {
-                total = file.pages.length;
-                const validIds = new Set(file.pages.map((p) => p.id));
-                completed = file.completedPageIds.filter((id) =>
-                  validIds.has(id)
-                ).length;
-              }
-              const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
-              const fullyDone = total > 0 && completed >= total;
-
-              return (
-                <article
-                  key={file.id}
-                  className={`group flex flex-col justify-between rounded-2xl border p-4 transition hover:-translate-y-0.5 ${
-                    isToday
-                      ? "border-amber-400/45 bg-gradient-to-b from-slate-900/90 to-slate-950/90 shadow-[0_0_24px_-12px_rgba(251,191,36,0.45)]"
-                      : "border-slate-700/70 bg-slate-950/60 hover:border-slate-500"
-                  }`}
+      {/* 2. Compact Study Rewards Card + Prominent Today's Study Row (Root only) */}
+      {!currentFolder && (
+        <section className="overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D]">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#F4F5F7]">
+                  {isAr ? "مكافآت الدراسة" : "Study Rewards"}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setRewardInfoOpen(true)}
+                  aria-label={isAr ? "قواعد المكافآت" : "Reward rules"}
+                  className="flex h-5 w-5 items-center justify-center rounded-full text-[#9CA3AF] transition-colors hover:bg-[#1D2028] hover:text-[#E5A93C]"
                 >
-                  <div>
-                    {/* Meta badges */}
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-400">
-                        <Folder className="h-3 w-3" />
-                        {folderLabel}
-                      </span>
+                  <Info className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <span dir="ltr" className="font-mono text-xs font-bold text-[#F4F5F7]">
+                {dailySummary.studyBase} / {dailySummary.studyBaseCap}
+                <span className="ms-1 text-[10px] font-semibold text-[#9CA3AF]">
+                  FP
+                </span>
+              </span>
+            </div>
 
-                      <button
-                        type="button"
-                        onClick={() => toggleFileTodayTarget(file.id)}
-                        title={t.studyHub.toggleTodayTitle(isToday)}
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold transition ${
-                          isToday
-                            ? "border-amber-400/60 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
-                            : "border-slate-700 bg-slate-900 text-slate-400 hover:border-amber-400/45 hover:text-amber-200"
+            {/* Desktop 3-column breakdown */}
+            <div className="mt-3.5 hidden grid-cols-3 gap-4 sm:grid">
+              {[
+                {
+                  label: isAr ? "التخطيط" : "Planning",
+                  val: dailySummary.studyPlanning,
+                  cap: dailySummary.studyPlanningCap,
+                  prefix: "",
+                },
+                {
+                  label: isAr ? "الإنجاز" : "Completion",
+                  val: dailySummary.studyCompletion,
+                  cap: dailySummary.studyCompletionCap,
+                  prefix: "",
+                },
+                {
+                  label: isAr ? "مكافأة الاجتهاد" : "Extra Effort",
+                  val: dailySummary.studyOver,
+                  cap: dailySummary.studyOverCap,
+                  prefix: "+",
+                },
+              ].map((m) => {
+                const done = m.val >= m.cap;
+                return (
+                  <div key={m.label}>
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-medium text-[#9CA3AF]">{m.label}</span>
+                      <span
+                        dir="ltr"
+                        className={`font-mono font-bold ${
+                          done ? "text-[#4ADE80]" : "text-[#F4F5F7]"
                         }`}
                       >
-                        {isToday ? (
-                          <>
-                            <CalendarCheck className="h-3 w-3" />
-                            {t.studyHub.todayBadge}
-                          </>
-                        ) : (
-                          <>
-                            <Archive className="h-3 w-3" />
-                            {t.studyHub.archivedBadge}
-                          </>
-                        )}
-                      </button>
+                        {m.prefix}
+                        {m.val} / {m.cap}
+                      </span>
                     </div>
-
-                    {/* Title & Subtitle */}
-                    <h3 className="mt-3 text-base font-extrabold leading-snug text-slate-100">
-                      {file.title}
-                    </h3>
-                    {file.subtitle && (
-                      <p className="mt-0.5 line-clamp-2 text-xs text-slate-400">
-                        {file.subtitle}
-                      </p>
-                    )}
-
-                    {/* Progress */}
-                    <div className="mt-4">
-                      <div className="flex items-center justify-between font-mono text-[11px]">
-                        <span
-                          className={
-                            fullyDone
-                              ? "inline-flex items-center gap-1 font-bold text-emerald-300"
-                              : "text-slate-300"
-                          }
-                        >
-                          {fullyDone && <CheckCircle2 className="h-3.5 w-3.5" />}
-                          {file.type === "mcq"
-                            ? t.studyHub.answeredCount(completed, total)
-                            : t.studyHub.pagesCount(completed, total)}
-                        </span>
-                        <span className="text-slate-400">
-                          {extraStat ? `${extraStat} • ` : ""}
-                          {pct}%
-                        </span>
-                      </div>
-                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
-                        <div
-                          className={`h-full rounded-full transition-all duration-300 ${
-                            fullyDone
-                              ? "bg-emerald-400"
-                              : file.type === "mcq"
-                              ? "bg-gradient-to-r from-sky-500 to-cyan-300"
-                              : "bg-gradient-to-r from-purple-500 to-fuchsia-300"
-                          }`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#262A33]">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          done ? "bg-[#4ADE80]" : "bg-[#E5A93C]"
+                        }`}
+                        style={{
+                          width: `${Math.min(100, (m.val / Math.max(1, m.cap)) * 100)}%`,
+                        }}
+                      />
                     </div>
                   </div>
+                );
+              })}
+            </div>
 
-                  {/* Card Actions */}
-                  <div className="mt-4 flex items-center gap-2 border-t border-slate-800/80 pt-3">
+            {/* Mobile compact summary */}
+            <div className="mt-3 sm:hidden">
+              <div className="h-1.5 overflow-hidden rounded-full bg-[#262A33]">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    dailySummary.studyBase >= dailySummary.studyBaseCap
+                      ? "bg-[#4ADE80]"
+                      : "bg-[#E5A93C]"
+                  }`}
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      (dailySummary.studyBase / dailySummary.studyBaseCap) * 100
+                    )}%`,
+                  }}
+                />
+              </div>
+              <p className="mt-2 flex flex-wrap items-center justify-between gap-x-2 text-[11px] text-[#9CA3AF]">
+                <span>
+                  {isAr ? "التخطيط" : "Planning"}{" "}
+                  <span dir="ltr" className="font-mono font-bold text-[#F4F5F7]">
+                    {dailySummary.studyPlanning}/{dailySummary.studyPlanningCap}
+                  </span>
+                </span>
+                <span>
+                  {isAr ? "الإنجاز" : "Completion"}{" "}
+                  <span dir="ltr" className="font-mono font-bold text-[#F4F5F7]">
+                    {dailySummary.studyCompletion}/{dailySummary.studyCompletionCap}
+                  </span>
+                </span>
+                <span>
+                  {isAr ? "إضافي" : "Bonus"}{" "}
+                  <span dir="ltr" className="font-mono font-bold text-[#E5A93C]">
+                    +{dailySummary.studyOver}/{dailySummary.studyOverCap}
+                  </span>
+                </span>
+              </p>
+            </div>
+          </div>
+
+          {/* Prominent Today's Study Row */}
+          <button
+            type="button"
+            onClick={() => setActiveSubView("today")}
+            className="flex w-full items-center justify-between gap-3 border-t border-[#262A33] bg-[#1D2028]/50 px-4 py-3 text-start transition-colors hover:bg-[#1D2028]"
+          >
+            <span className="flex items-center gap-2.5">
+              <CalendarCheck
+                className={`h-4 w-4 shrink-0 ${
+                  todayFiles.length > 0 && todayCompletedCount >= todayFiles.length
+                    ? "text-[#4ADE80]"
+                    : "text-[#E5A93C]"
+                }`}
+              />
+              <span className="text-xs font-bold text-[#F4F5F7]">
+                {todayFiles.length === 0
+                  ? isAr
+                    ? "خطط لمذاكرة اليوم"
+                    : "Plan Today's Study"
+                  : todayCompletedCount >= todayFiles.length
+                    ? isAr
+                      ? "اكتملت مذاكرة اليوم"
+                      : "Today's Study Completed"
+                    : isAr
+                      ? "مذاكرة اليوم"
+                      : "Today's Study"}
+              </span>
+            </span>
+
+            <span className="flex items-center gap-2">
+              {todayFiles.length === 0 ? (
+                <span className="text-[11px] text-[#6B7280]">
+                  {isAr ? "لا توجد مواد بعد" : "No materials yet"}
+                </span>
+              ) : (
+                <span
+                  dir="ltr"
+                  className={`font-mono text-xs font-bold ${
+                    todayCompletedCount >= todayFiles.length
+                      ? "text-[#4ADE80]"
+                      : "text-[#E5A93C]"
+                  }`}
+                >
+                  {todayCompletedCount} / {todayFiles.length}
+                </span>
+              )}
+              <RowChevron className="h-4 w-4 text-[#6B7280]" />
+            </span>
+          </button>
+        </section>
+      )}
+
+      {/* 3. Non-Blocking "Continue from yesterday" Recovery Card */}
+      {!currentFolder && yesterdayUnfinished.length > 0 && (
+        <section className="flex flex-col gap-3 rounded-2xl border border-[#E5A93C]/35 bg-[#16181D] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h3 className="text-xs font-bold text-[#F4F5F7]">
+              {isAr ? "متابعة مذاكرة الأمس" : "Continue from yesterday"}
+            </h3>
+            <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+              {isAr
+                ? `لديك ${yesterdayUnfinished.length} مواد غير مكتملة من الأمس.`
+                : `You have ${yesterdayUnfinished.length} unfinished material${
+                    yesterdayUnfinished.length === 1 ? "" : "s"
+                  }.`}
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                restoreYesterdayMaterials(yesterdayUnfinished.map((f) => f.id))
+              }
+              className="rounded-lg bg-[#E5A93C] px-3 py-1.5 text-[11px] font-bold text-[#0E0F12]"
+            >
+              {isAr ? "إضافة لليوم" : "Add to Today"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedRecoveryIds(yesterdayUnfinished.map((f) => f.id));
+                setRecoveryReviewOpen(true);
+              }}
+              className="rounded-lg border border-[#262A33] bg-[#0E0F12] px-3 py-1.5 text-[11px] font-semibold text-[#F4F5F7] hover:bg-[#1D2028]"
+            >
+              {isAr ? "مراجعة" : "Review"}
+            </button>
+            <button
+              type="button"
+              onClick={dismissYesterdayRecovery}
+              className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-[#6B7280] hover:text-[#F4F5F7]"
+            >
+              {isAr ? "تجاهل" : "Dismiss"}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* 4. Continue Studying Resume Card (real active material only; no exam spoilers) */}
+      {!currentFolder && resumeMaterial && (
+        <button
+          type="button"
+          onClick={() => openMaterial(resumeMaterial, false)}
+          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#262A33] bg-[#16181D] p-4 text-start transition-colors hover:border-[#E5A93C]/50"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E5A93C]/30 bg-[#0E0F12] text-[#E5A93C]">
+              <Play className="h-4 w-4" fill="currentColor" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#E5A93C]">
+                {isAr ? "متابعة المذاكرة" : "Continue Studying"}
+              </p>
+              <p dir="auto" className="truncate text-sm font-bold text-[#F4F5F7]">
+                {resumeMaterial.title}
+              </p>
+              <p className="truncate text-[11px] text-[#9CA3AF]">
+                {resumeMaterial.type === "study"
+                  ? isAr
+                    ? `صفحة ${(resumeMaterial.lastPageIndex ?? 0) + 1} من ${getFileTotalCount(
+                        resumeMaterial
+                      )}`
+                    : `Page ${(resumeMaterial.lastPageIndex ?? 0) + 1} of ${getFileTotalCount(
+                        resumeMaterial
+                      )}`
+                  : isAr
+                    ? `سؤال ${(resumeMaterial.lastQuestionIndex ?? 0) + 1} من ${getFileTotalCount(
+                        resumeMaterial
+                      )}`
+                    : `Question ${(resumeMaterial.lastQuestionIndex ?? 0) + 1} of ${getFileTotalCount(
+                        resumeMaterial
+                      )}`}
+                {" · "}
+                {getFolderBreadcrumbPath(
+                  hubState.folders,
+                  resumeMaterial.folderId,
+                  lang,
+                  rootLabel
+                )}
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-lg border border-[#262A33] bg-[#0E0F12] px-3 py-1.5 text-xs font-bold text-[#F4F5F7]">
+            {resumeMaterial.type === "study"
+              ? isAr
+                ? "استئناف"
+                : "Resume"
+              : isAr
+                ? "متابعة"
+                : "Continue"}
+          </span>
+        </button>
+      )}
+
+      {/* 5. Unified Library */}
+      <section className="space-y-3 pt-1">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-[#F4F5F7]">
+            {currentFolder ? getFolderDisplayName(currentFolder, lang) : rootLabel}
+          </h2>
+          <button
+            type="button"
+            onClick={() =>
+              setFolderDialog({
+                mode: "create",
+                parentId: currentFolderId,
+                value: "",
+              })
+            }
+            className="inline-flex items-center gap-1 rounded-lg border border-[#262A33] bg-[#16181D] px-2.5 py-1.5 text-[11px] font-semibold text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
+          >
+            <FolderPlus className="h-3.5 w-3.5 text-[#E5A93C]" />
+            {isAr ? "مجلد جديد" : "New Folder"}
+          </button>
+        </div>
+
+        {/* Empty Library Welcome State */}
+        {!hasAnyLibraryItems && !currentFolder ? (
+          <div className="rounded-2xl border border-[#262A33] bg-[#16181D] px-5 py-10 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+              <BookOpen className="h-5 w-5" />
+            </div>
+            <h3 className="mt-3 text-base font-bold text-[#F4F5F7]">
+              {isAr
+                ? "مكتبتك الدراسية تبدأ من هنا."
+                : "Your study library starts here."}
+            </h3>
+            <p className="mx-auto mt-1 max-w-sm text-xs text-[#9CA3AF]">
+              {isAr
+                ? "نظّم محاضراتك وبنوك الأسئلة في مجلدات ذكية وتابع تقدمك طوال العام."
+                : "Organize lectures and question banks in smart folders and track progress all year."}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setImportModalState({
+                    open: true,
+                    step: "guide",
+                    type: "study",
+                  })
+                }
+                className="rounded-xl bg-[#E5A93C] px-4 py-2.5 text-xs font-bold text-[#0E0F12]"
+              >
+                {isAr ? "إنشاء من PDF" : "Create from PDF"}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setImportModalState({
+                    open: true,
+                    step: "import",
+                    type: "study",
+                  })
+                }
+                className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 py-2.5 text-xs font-semibold text-[#F4F5F7] hover:bg-[#1D2028]"
+              >
+                {isAr ? "استيراد JSON" : "Import JSON"}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => loadSamplePack("both")}
+              className="mt-3 text-[11px] font-semibold text-[#6B7280] underline hover:text-[#9CA3AF]"
+            >
+              {isAr ? "تجربة مادة نموذجية" : "Try a sample material"}
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* Compact Search + Type Filter + Filter/Sort Menu */}
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <div className="flex flex-1 items-center gap-2 rounded-xl border border-[#262A33] bg-[#16181D] px-3 py-2">
+                <Search className="h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={
+                    isAr ? "ابحث في المجلدات والمواد..." : "Search folders and materials..."
+                  }
+                  className="min-w-0 flex-1 bg-transparent text-xs text-[#F4F5F7] placeholder:text-[#6B7280] focus:outline-none"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label={isAr ? "مسح البحث" : "Clear search"}
+                    className="text-[#6B7280] hover:text-[#F4F5F7]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex rounded-xl border border-[#262A33] bg-[#16181D] p-0.5 text-[11px] font-semibold">
+                  {(
+                    [
+                      { id: "all", label: isAr ? "الكل" : "All" },
+                      { id: "study", label: isAr ? "المحاضرات" : "Study Notes" },
+                      { id: "mcq", label: isAr ? "الأسئلة" : "MCQs" },
+                    ] as const
+                  ).map((tab) => (
                     <button
+                      key={tab.id}
                       type="button"
-                      onClick={() => setActiveFileId(file.id)}
-                      className={`flex-1 rounded-xl px-3 py-2 text-xs font-bold transition ${
-                        file.type === "mcq"
-                          ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/40 hover:bg-sky-500/30"
-                          : "bg-purple-500/20 text-purple-200 ring-1 ring-purple-400/40 hover:bg-purple-500/30"
+                      onClick={() => setTypeFilter(tab.id)}
+                      className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 transition-colors ${
+                        typeFilter === tab.id
+                          ? "bg-[#E5A93C] font-bold text-[#0E0F12]"
+                          : "text-[#9CA3AF] hover:text-[#F4F5F7]"
                       }`}
                     >
-                      {file.type === "mcq"
-                        ? t.studyHub.openMcqPack
-                        : t.studyHub.openNotes}
+                      {tab.label}
                     </button>
+                  ))}
+                </div>
 
-                    {isConfirmingDel ? (
-                      <div className="flex items-center gap-1">
+                <div className="relative" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    onClick={() => setFilterMenuOpen((v) => !v)}
+                    aria-label={isAr ? "تصفية وترتيب" : "Filter and sort"}
+                    className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
+                      statusFilter !== "all" || sortOrder !== "recent"
+                        ? "border-[#E5A93C] bg-[#1D2028] text-[#E5A93C]"
+                        : "border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                    }`}
+                  >
+                    <SlidersHorizontal className="h-4 w-4" />
+                  </button>
+
+                  {filterMenuOpen && (
+                    <div className="absolute end-0 top-11 z-40 w-52 space-y-3 rounded-xl border border-[#262A33] bg-[#16181D] p-3 shadow-xl">
+                      <div className="space-y-1">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+                          {isAr ? "الحالة" : "Status"}
+                        </p>
+                        {(
+                          [
+                            { id: "all", label: isAr ? "الكل" : "All" },
+                            {
+                              id: "not_started",
+                              label: isAr ? "لم تبدأ" : "Not Started",
+                            },
+                            {
+                              id: "in_progress",
+                              label: isAr ? "قيد المذاكرة" : "In Progress",
+                            },
+                            {
+                              id: "completed",
+                              label: isAr ? "مكتملة" : "Completed",
+                            },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setStatusFilter(opt.id)}
+                            className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs ${
+                              statusFilter === opt.id
+                                ? "bg-[#1D2028] font-bold text-[#E5A93C]"
+                                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                            }`}
+                          >
+                            {opt.label}
+                            {statusFilter === opt.id && (
+                              <Check className="h-3 w-3" />
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="space-y-1 border-t border-[#262A33] pt-2">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+                          {isAr ? "الترتيب" : "Sort"}
+                        </p>
+                        {(
+                          [
+                            { id: "recent", label: isAr ? "الأحدث" : "Recent" },
+                            { id: "name", label: isAr ? "الاسم" : "Name" },
+                            {
+                              id: "progress",
+                              label: isAr ? "التقدم" : "Progress",
+                            },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setSortOrder(opt.id)}
+                            className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs ${
+                              sortOrder === opt.id
+                                ? "bg-[#1D2028] font-bold text-[#E5A93C]"
+                                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                            }`}
+                          >
+                            {opt.label}
+                            {sortOrder === opt.id && (
+                              <Check className="h-3 w-3" />
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Folder Grid */}
+            {visibleFolders.length > 0 && typeFilter === "all" && statusFilter === "all" && (
+              <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 lg:grid-cols-4">
+                {visibleFolders.map((folder) => {
+                  const st = treeStats.get(folder.id);
+                  const name = getFolderDisplayName(folder, lang);
+                  const menuKey = `folder:${folder.id}`;
+                  const isMenuOpen = openMenuId === menuKey;
+
+                  return (
+                    <div
+                      key={folder.id}
+                      className="relative flex flex-col justify-between rounded-xl border border-[#262A33] bg-[#16181D] p-3 transition-colors hover:border-[#E5A93C]/40"
+                    >
+                      <div className="flex items-start justify-between gap-1">
                         <button
                           type="button"
                           onClick={() => {
-                            deleteFile(file.id);
-                            setConfirmDeleteFileId(null);
+                            setSearchQuery("");
+                            setCurrentFolderId(folder.id);
                           }}
-                          className="rounded-lg bg-rose-500/25 px-2 py-2 text-[10px] font-bold text-rose-100 ring-1 ring-rose-500/50"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]"
+                          aria-label={name}
                         >
-                          {t.common.delShort}
+                          <Folder className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => setConfirmDeleteFileId(null)}
-                          className="rounded-lg bg-slate-800 px-2 py-2 text-[10px] text-slate-300"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenMenuId(isMenuOpen ? null : menuKey);
+                          }}
+                          aria-label={isAr ? "خيارات المجلد" : "Folder actions"}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg text-[#6B7280] hover:bg-[#1D2028] hover:text-[#F4F5F7]"
                         >
-                          {t.common.no}
+                          <MoreVertical className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                    ) : (
+
                       <button
                         type="button"
-                        onClick={() => setConfirmDeleteFileId(file.id)}
-                        aria-label={`Delete ${file.title}`}
-                        className="rounded-xl border border-slate-800 bg-slate-900/80 p-2 text-slate-500 transition hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setCurrentFolderId(folder.id);
+                        }}
+                        className="mt-2.5 text-start"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <p dir="auto" className="truncate text-xs font-bold text-[#F4F5F7]">
+                          {name}
+                        </p>
+                        <p className="mt-0.5 truncate text-[10px] text-[#9CA3AF]">
+                          {(st?.directSubfolders ?? 0) > 0
+                            ? isAr
+                              ? `${st!.directSubfolders} مجلد • ${st!.totalMaterials} مادة`
+                              : `${st!.directSubfolders} folder${
+                                  st!.directSubfolders === 1 ? "" : "s"
+                                } • ${st!.totalMaterials} material${
+                                  st!.totalMaterials === 1 ? "" : "s"
+                                }`
+                            : (st?.totalMaterials ?? 0) > 0
+                              ? isAr
+                                ? `${st!.totalMaterials} مادة`
+                                : `${st!.totalMaterials} material${
+                                    st!.totalMaterials === 1 ? "" : "s"
+                                  }`
+                              : isAr
+                                ? "فارغ"
+                                : "Empty"}
+                        </p>
+
+                        {st && st.progressPct !== null && (
+                          <div className="mt-2 flex items-center gap-2">
+                            <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#262A33]">
+                              <div
+                                className={`h-full rounded-full ${
+                                  st.progressPct >= 100
+                                    ? "bg-[#4ADE80]"
+                                    : "bg-[#E5A93C]"
+                                }`}
+                                style={{ width: `${st.progressPct}%` }}
+                              />
+                            </div>
+                            <span className="font-mono text-[10px] text-[#9CA3AF]">
+                              {st.progressPct}%
+                            </span>
+                          </div>
+                        )}
                       </button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+
+                      {/* Overflow Menu */}
+                      {isMenuOpen && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute end-2 top-10 z-40 w-44 overflow-hidden rounded-xl border border-[#262A33] bg-[#16181D] p-1 shadow-xl"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setCurrentFolderId(folder.id);
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                          >
+                            <Folder className="h-3.5 w-3.5 text-[#E5A93C]" />
+                            {isAr ? "فتح" : "Open"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setFolderDialog({
+                                mode: "rename",
+                                folder,
+                                value: getFolderDisplayName(folder, lang),
+                              });
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                          >
+                            <Pencil className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                            {isAr ? "إعادة تسمية" : "Rename"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setFolderDialog({
+                                mode: "create",
+                                parentId: folder.id,
+                                value: "",
+                              });
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                          >
+                            <FolderPlus className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                            {isAr ? "مجلد فرعي" : "Create Subfolder"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setMoveDialog({
+                                kind: "folder",
+                                folder,
+                                target: normalizeParentId(folder.parentId) ?? "root",
+                              });
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                          >
+                            <FolderInput className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                            {isAr ? "نقل" : "Move"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setDeleteFolderDialog(folder);
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#EF4444] hover:bg-[#1D2028]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            {isAr ? "حذف" : "Delete"}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Material List Rows */}
+            {visibleFiles.length > 0 && (
+              <div className="space-y-2">
+                {visibleFiles.map((file) => {
+                  const isStudy = file.type === "study";
+                  const done = getFileCompletedCount(file);
+                  const total = getFileTotalCount(file);
+                  const pct = getFileProgressPct(file);
+                  const status = getFileStatus(file);
+                  const acc = getMcqAccuracyPct(file);
+                  const inToday = todayIdSet.has(file.id);
+                  const menuKey = `file:${file.id}`;
+                  const isMenuOpen = openMenuId === menuKey;
+                  const parentPath = getFolderBreadcrumbPath(
+                    hubState.folders,
+                    file.folderId,
+                    lang,
+                    rootLabel
+                  );
+
+                  return (
+                    <div
+                      key={file.id}
+                      className="relative flex items-center gap-2 rounded-xl border border-[#262A33] bg-[#16181D] px-3.5 py-3 transition-colors hover:border-[#E5A93C]/40"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => openMaterial(file, false)}
+                        className="flex min-w-0 flex-1 items-center gap-3 text-start"
+                      >
+                        <div
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] ${
+                            status === "completed"
+                              ? "text-[#4ADE80]"
+                              : "text-[#E5A93C]"
+                          }`}
+                        >
+                          {status === "completed" ? (
+                            <CheckCircle2 className="h-4 w-4" />
+                          ) : isStudy ? (
+                            <BookOpen className="h-4 w-4" />
+                          ) : (
+                            <ListChecks className="h-4 w-4" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p
+                              dir="auto"
+                              className="truncate text-sm font-bold text-[#F4F5F7]"
+                            >
+                              {file.title}
+                            </p>
+                            {inToday && (
+                              <span className="shrink-0 rounded bg-[#E5A93C]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#E5A93C]">
+                                {isAr ? "اليوم" : "Today"}
+                              </span>
+                            )}
+                            {file.sampleKey && (
+                              <span className="shrink-0 rounded border border-[#262A33] px-1.5 py-0.5 text-[9px] font-semibold text-[#6B7280]">
+                                {isAr ? "تجريبي" : "Sample"}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 truncate text-[11px] text-[#9CA3AF]">
+                            {isStudy
+                              ? isAr
+                                ? `المحاضرات • صفحة ${done} / ${total}`
+                                : `Study Notes • Page ${done} / ${total}`
+                              : isAr
+                                ? `بنك الأسئلة • ${done} / ${total} سؤال`
+                                : `MCQ Bank • ${done} / ${total} Questions`}
+                            {acc !== null && status === "completed"
+                              ? isAr
+                                ? ` • دقة ${acc}%`
+                                : ` • Accuracy ${acc}%`
+                              : ""}
+                          </p>
+                          {(isSearching ||
+                            (currentFolderId === null &&
+                              (typeFilter !== "all" || statusFilter !== "all"))) && (
+                            <p
+                              dir="auto"
+                              className="mt-0.5 truncate text-[10px] text-[#6B7280]"
+                            >
+                              {parentPath}
+                            </p>
+                          )}
+                          {total > 0 && status !== "completed" && (
+                            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#262A33]">
+                              <div
+                                className="h-full rounded-full bg-[#E5A93C]"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenMenuId(isMenuOpen ? null : menuKey);
+                        }}
+                        aria-label={isAr ? "خيارات المادة" : "Material actions"}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#6B7280] hover:bg-[#1D2028] hover:text-[#F4F5F7]"
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </button>
+
+                      {isMenuOpen && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute end-2 top-11 z-40 w-52 overflow-hidden rounded-xl border border-[#262A33] bg-[#16181D] p-1 shadow-xl"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => openMaterial(file, false)}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                          >
+                            <Play className="h-3.5 w-3.5 text-[#E5A93C]" />
+                            {isAr ? "فتح / استئناف" : "Open / Resume"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              if (inToday) {
+                                removeFromTodayStudy(file.id);
+                              } else {
+                                const res = addToTodayStudy(file.id);
+                                if (res.planningPointsEarned > 0) {
+                                  pushToast({
+                                    tone: "exp",
+                                    title: isAr
+                                      ? `+${res.planningPointsEarned} نقطة تركيز`
+                                      : `+${res.planningPointsEarned} Focus Points`,
+                                    description: isAr
+                                      ? "تمت الإضافة لمذاكرة اليوم"
+                                      : "Added to Today's Study",
+                                  });
+                                }
+                              }
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                          >
+                            <Calendar className="h-3.5 w-3.5 text-[#E5A93C]" />
+                            {inToday
+                              ? isAr
+                                ? "إزالة من مذاكرة اليوم"
+                                : "Remove from Today's Study"
+                              : isAr
+                                ? "إضافة إلى مذاكرة اليوم"
+                                : "Add to Today's Study"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setRenameFileDialog({ file, value: file.title });
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                          >
+                            <Pencil className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                            {isAr ? "إعادة تسمية" : "Rename"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setMoveDialog({
+                                kind: "file",
+                                file,
+                                target: normalizeParentId(file.folderId) ?? "root",
+                              });
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                          >
+                            <FolderInput className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                            {isAr ? "نقل إلى مجلد" : "Move to Folder"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleExport(file)}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                          >
+                            <Download className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                            {isAr ? "تصدير JSON" : "Export JSON"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setResetFileDialog(file);
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#9CA3AF] hover:bg-[#1D2028] hover:text-[#F4F5F7]"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            {isAr ? "إعادة تعيين التقدم" : "Reset Progress"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setDeleteFileDialog(file);
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#EF4444] hover:bg-[#1D2028]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            {isAr ? "حذف" : "Delete"}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Empty Folder / No Filter Results */}
+            {visibleFolders.length === 0 && visibleFiles.length === 0 && (
+              <div className="rounded-xl border border-[#262A33] bg-[#16181D] px-4 py-8 text-center">
+                <p className="text-xs font-semibold text-[#9CA3AF]">
+                  {isSearching || typeFilter !== "all" || statusFilter !== "all"
+                    ? isAr
+                      ? "لا توجد نتائج مطابقة."
+                      : "No matching folders or materials."
+                    : isAr
+                      ? "هذا المجلد فارغ حالياً."
+                      : "This folder is empty."}
+                </p>
+              </div>
+            )}
+          </>
         )}
       </section>
 
-      {/* Import / Adjust Prompt Modal */}
-      {modalOpen && (
-        <ImportPromptModal
-          isOpen={modalOpen}
-          initialTab={modalTab}
-          defaultSection={section}
-          defaultFolderId={
-            folderFilter !== "all" && folderFilter !== "today"
-              ? folderFilter
-              : sectionFolders[0]?.id ?? null
-          }
-          onClose={() => setModalOpen(false)}
-          onImported={(file) => {
-            setSection(file.type);
-            setFolderFilter(file.folderId);
-          }}
-        />
-      )}
+      {/* AI Guide & Import Modal */}
+      <ImportPromptModal
+        open={importModalState.open}
+        initialStep={importModalState.step}
+        initialType={importModalState.type}
+        contextualFolderId={currentFolderId ?? undefined}
+        onClose={() => setImportModalState((p) => ({ ...p, open: false }))}
+        onImported={handleImported}
+      />
+
+      {/* Reward Rules Info Modal */}
+      {rewardInfoOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setRewardInfoOpen(false);
+            }}
+          >
+            <div className="w-full max-w-md space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[#F4F5F7]">
+                  {isAr ? "قواعد مكافآت الدراسة" : "Study Rewards Guide"}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setRewardInfoOpen(false)}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="space-y-2.5 text-xs leading-relaxed text-[#9CA3AF]">
+                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                  <p className="font-bold text-[#F4F5F7]">
+                    {isAr ? "التخطيط (حتى 20/يوم)" : "Planning (up to 20/day)"}
+                  </p>
+                  <p className="mt-0.5">
+                    {isAr
+                      ? "+10 عند إضافة مادة عادية (1–20 صفحة أو 1–40 سؤال) لمذاكرة اليوم، و+20 للمادة الكبيرة (21+ صفحة أو 41+ سؤال). الحفظ في المكتبة فقط = 0."
+                      : "+10 when adding a normal material (1–20 pages or 1–40 MCQs) to Today's Study, +20 for large (21+ pages or 41+ MCQs). Library storage alone = 0."}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                  <p className="font-bold text-[#F4F5F7]">
+                    {isAr ? "الإنجاز (حتى 30/يوم)" : "Completion (up to 30/day)"}
+                  </p>
+                  <p className="mt-0.5">
+                    {isAr
+                      ? "+15 عند إكمال مادة عادية، و+30 للمادة الكبيرة. لا يشترط الجمع بين المحاضرات والأسئلة."
+                      : "+15 for completing a normal material, +30 for large. Study Notes or MCQs alone qualify."}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                  <p className="font-bold text-[#E5A93C]">
+                    {isAr
+                      ? "مكافأة الاجتهاد (+10 مستقلة)"
+                      : "Extra Effort Bonus (+10 independent)"}
+                  </p>
+                  <p className="mt-0.5">
+                    {isAr
+                      ? "+1 نقطة لكل 10 صفحات مكتملة أو 20 سؤال مكتمل (مستقلة عن الحد الأساسي 200، فيصبح الحد الأقصى 210/يوم)."
+                      : "+1 pt per 10 completed pages or 20 MCQ questions (independent of the 200 base cap → 210 max/day)."}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRewardInfoOpen(false)}
+                className="w-full rounded-xl bg-[#E5A93C] py-2 text-xs font-bold text-[#0E0F12]"
+              >
+                {isAr ? "حسناً" : "Got it"}
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Yesterday Recovery Review Modal */}
+      {recoveryReviewOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-end justify-center bg-[#0E0F12]/92 sm:items-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setRecoveryReviewOpen(false);
+            }}
+          >
+            <div className="flex max-h-[82dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-[#262A33] bg-[#16181D] pb-[env(safe-area-inset-bottom)] sm:rounded-2xl sm:pb-0">
+              <div className="flex items-center justify-between border-b border-[#262A33] px-4 py-3">
+                <h3 className="text-sm font-bold text-[#F4F5F7]">
+                  {isAr ? "مواد الأمس غير المكتملة" : "Yesterday's Unfinished"}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setRecoveryReviewOpen(false)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
+                {yesterdayUnfinished.map((f) => {
+                  const sel = selectedRecoveryIds.includes(f.id);
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() =>
+                        setSelectedRecoveryIds((prev) =>
+                          prev.includes(f.id)
+                            ? prev.filter((x) => x !== f.id)
+                            : [...prev, f.id]
+                        )
+                      }
+                      className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-start ${
+                        sel
+                          ? "border-[#E5A93C] bg-[#E5A93C]/10"
+                          : "border-[#262A33] bg-[#0E0F12]"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p dir="auto" className="truncate text-xs font-bold text-[#F4F5F7]">
+                          {f.title}
+                        </p>
+                        <p className="text-[11px] text-[#9CA3AF]">
+                          {getFileCompletedCount(f)} / {getFileTotalCount(f)}
+                        </p>
+                      </div>
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                          sel
+                            ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
+                            : "border-[#262A33] bg-[#16181D]"
+                        }`}
+                      >
+                        {sel && <Check className="h-3.5 w-3.5" />}
+                      </span>
+                    </button>
+                  );
+                })}
+                <p className="pt-1 text-[10px] text-[#6B7280]">
+                  {isAr
+                    ? "استعادة المواد تحتفظ بتقدمك ولا تعيد صرف نقاط التخطيط السابقة."
+                    : "Restoring preserves saved progress and does not repeat Planning points."}
+                </p>
+              </div>
+              <div className="flex items-center justify-end gap-2 border-t border-[#262A33] px-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismissYesterdayRecovery();
+                    setRecoveryReviewOpen(false);
+                  }}
+                  className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2 text-xs font-semibold text-[#9CA3AF]"
+                >
+                  {isAr ? "تجاهل" : "Dismiss"}
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedRecoveryIds.length === 0}
+                  onClick={() => {
+                    restoreYesterdayMaterials(selectedRecoveryIds);
+                    setRecoveryReviewOpen(false);
+                  }}
+                  className="rounded-xl bg-[#E5A93C] px-4 py-2 text-xs font-bold text-[#0E0F12] disabled:opacity-40"
+                >
+                  {isAr
+                    ? `إضافة (${selectedRecoveryIds.length})`
+                    : `Add Selected (${selectedRecoveryIds.length})`}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Create / Rename Folder Modal */}
+      {folderDialog &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setFolderDialog(null);
+            }}
+          >
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
+              <h3 className="text-sm font-bold text-[#F4F5F7]">
+                {folderDialog.mode === "create"
+                  ? isAr
+                    ? "مجلد جديد"
+                    : "New Folder"
+                  : isAr
+                    ? "إعادة تسمية المجلد"
+                    : "Rename Folder"}
+              </h3>
+              <input
+                type="text"
+                autoFocus
+                value={folderDialog.value}
+                onChange={(e) =>
+                  setFolderDialog({ ...folderDialog, value: e.target.value })
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && folderDialog.value.trim()) {
+                    if (folderDialog.mode === "create") {
+                      createFolder(folderDialog.value, folderDialog.parentId);
+                    } else if (folderDialog.folder) {
+                      renameFolder(folderDialog.folder.id, folderDialog.value);
+                    }
+                    setFolderDialog(null);
+                  }
+                }}
+                placeholder={isAr ? "اسم المجلد..." : "Folder name..."}
+                className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2.5 text-sm text-[#F4F5F7] placeholder:text-[#6B7280] focus:border-[#E5A93C] focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFolderDialog(null)}
+                  className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 py-2 text-xs font-semibold text-[#9CA3AF]"
+                >
+                  {isAr ? "إلغاء" : "Cancel"}
+                </button>
+                <button
+                  type="button"
+                  disabled={!folderDialog.value.trim()}
+                  onClick={() => {
+                    if (folderDialog.mode === "create") {
+                      createFolder(folderDialog.value, folderDialog.parentId);
+                    } else if (folderDialog.folder) {
+                      renameFolder(folderDialog.folder.id, folderDialog.value);
+                    }
+                    setFolderDialog(null);
+                  }}
+                  className="rounded-xl bg-[#E5A93C] px-4 py-2 text-xs font-bold text-[#0E0F12] disabled:opacity-40"
+                >
+                  {folderDialog.mode === "create"
+                    ? isAr
+                      ? "إنشاء"
+                      : "Create"
+                    : isAr
+                      ? "حفظ"
+                      : "Save"}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Rename Material Modal */}
+      {renameFileDialog &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setRenameFileDialog(null);
+            }}
+          >
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
+              <h3 className="text-sm font-bold text-[#F4F5F7]">
+                {isAr ? "إعادة تسمية المادة" : "Rename Material"}
+              </h3>
+              <input
+                type="text"
+                autoFocus
+                dir="auto"
+                value={renameFileDialog.value}
+                onChange={(e) =>
+                  setRenameFileDialog({
+                    ...renameFileDialog,
+                    value: e.target.value,
+                  })
+                }
+                className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2.5 text-sm text-[#F4F5F7] focus:border-[#E5A93C] focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRenameFileDialog(null)}
+                  className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 py-2 text-xs font-semibold text-[#9CA3AF]"
+                >
+                  {isAr ? "إلغاء" : "Cancel"}
+                </button>
+                <button
+                  type="button"
+                  disabled={!renameFileDialog.value.trim()}
+                  onClick={() => {
+                    renameFile(renameFileDialog.file.id, renameFileDialog.value);
+                    setRenameFileDialog(null);
+                  }}
+                  className="rounded-xl bg-[#E5A93C] px-4 py-2 text-xs font-bold text-[#0E0F12] disabled:opacity-40"
+                >
+                  {isAr ? "حفظ" : "Save"}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Move Folder / Material Modal */}
+      {moveDialog &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setMoveDialog(null);
+            }}
+          >
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
+              <h3 className="text-sm font-bold text-[#F4F5F7]">
+                {moveDialog.kind === "folder"
+                  ? isAr
+                    ? "نقل المجلد"
+                    : "Move Folder"
+                  : isAr
+                    ? "نقل المادة"
+                    : "Move Material"}
+              </h3>
+              <select
+                value={moveDialog.target}
+                onChange={(e) =>
+                  setMoveDialog({ ...moveDialog, target: e.target.value })
+                }
+                className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2.5 text-xs text-[#F4F5F7] focus:border-[#E5A93C] focus:outline-none"
+              >
+                <option value="root">{rootLabel}</option>
+                {moveTargetOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {"— ".repeat(opt.depth)}
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMoveDialog(null)}
+                  className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 py-2 text-xs font-semibold text-[#9CA3AF]"
+                >
+                  {isAr ? "إلغاء" : "Cancel"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const dest =
+                      moveDialog.target === "root" ? null : moveDialog.target;
+                    if (moveDialog.kind === "folder") {
+                      if (canMoveFolder(hubState.folders, moveDialog.folder.id, dest)) {
+                        moveFolder(moveDialog.folder.id, dest);
+                      }
+                    } else {
+                      moveFile(moveDialog.file.id, dest);
+                    }
+                    setMoveDialog(null);
+                  }}
+                  className="rounded-xl bg-[#E5A93C] px-4 py-2 text-xs font-bold text-[#0E0F12]"
+                >
+                  {isAr ? "نقل" : "Move"}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Delete Folder Confirmation (Safe Move-to-Parent vs Delete All) */}
+      {deleteFolderDialog &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setDeleteFolderDialog(null);
+            }}
+          >
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
+              <h3 className="text-sm font-bold text-[#F4F5F7]">
+                {isAr
+                  ? `حذف "${getFolderDisplayName(deleteFolderDialog, lang)}"؟`
+                  : `Delete "${getFolderDisplayName(deleteFolderDialog, lang)}"?`}
+              </h3>
+              <p className="text-xs leading-relaxed text-[#9CA3AF]">
+                {(() => {
+                  const st = treeStats.get(deleteFolderDialog.id);
+                  const mat = st?.totalMaterials ?? 0;
+                  const sub = st?.totalSubfolders ?? 0;
+                  if (mat === 0 && sub === 0) {
+                    return isAr
+                      ? "هذا المجلد فارغ."
+                      : "This folder is empty.";
+                  }
+                  return isAr
+                    ? `يحتوي على ${sub} مجلد فرعي و${mat} مادة. يمكنك نقل المحتويات للمجلد الأب بأمان أو حذف الكل نهائياً.`
+                    : `Contains ${sub} subfolder(s) and ${mat} material(s). Safely move contents to parent or delete everything.`;
+                })()}
+              </p>
+              <div className="flex flex-col gap-2">
+                {((treeStats.get(deleteFolderDialog.id)?.totalMaterials ?? 0) > 0 ||
+                  (treeStats.get(deleteFolderDialog.id)?.totalSubfolders ?? 0) >
+                    0) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      deleteFolder(deleteFolderDialog.id, "move_to_parent");
+                      setDeleteFolderDialog(null);
+                    }}
+                    className="w-full rounded-xl bg-[#E5A93C] py-2.5 text-xs font-bold text-[#0E0F12]"
+                  >
+                    {isAr
+                      ? "حذف المجلد ونقل المحتويات للأب"
+                      : "Delete Folder & Move Contents Up"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    deleteFolder(deleteFolderDialog.id, "delete_all");
+                    setDeleteFolderDialog(null);
+                  }}
+                  className="w-full rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 py-2.5 text-xs font-bold text-[#EF4444]"
+                >
+                  {isAr ? "حذف المجلد وكل محتوياته" : "Delete Folder & All Contents"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteFolderDialog(null)}
+                  className="w-full rounded-xl py-2 text-xs font-semibold text-[#9CA3AF]"
+                >
+                  {isAr ? "إلغاء" : "Cancel"}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Delete Material Confirmation */}
+      {deleteFileDialog &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setDeleteFileDialog(null);
+            }}
+          >
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
+              <h3 className="text-sm font-bold text-[#F4F5F7]">
+                {isAr ? "حذف المادة؟" : "Delete Material?"}
+              </h3>
+              <p dir="auto" className="text-xs text-[#9CA3AF]">
+                {deleteFileDialog.title}
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeleteFileDialog(null)}
+                  className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 py-2 text-xs font-semibold text-[#9CA3AF]"
+                >
+                  {isAr ? "إلغاء" : "Cancel"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    deleteFile(deleteFileDialog.id);
+                    setDeleteFileDialog(null);
+                  }}
+                  className="rounded-xl bg-[#EF4444] px-4 py-2 text-xs font-bold text-[#F4F5F7]"
+                >
+                  {isAr ? "حذف" : "Delete"}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Reset Progress Confirmation */}
+      {resetFileDialog &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setResetFileDialog(null);
+            }}
+          >
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
+              <h3 className="text-sm font-bold text-[#F4F5F7]">
+                {isAr ? "إعادة تعيين التقدم؟" : "Reset Progress?"}
+              </h3>
+              <p className="text-xs leading-relaxed text-[#9CA3AF]">
+                {isAr
+                  ? "سيتم مسح الصفحات المكتملة أو الإجابات للبدء من جديد. نقاط التركيز المكتسبة سابقاً تبقى محفوظة ولا تتكرر."
+                  : "Clears completed pages or answers so you can review fresh. Previously earned Focus Points stay safe and will not repeat."}
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setResetFileDialog(null)}
+                  className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 py-2 text-xs font-semibold text-[#9CA3AF]"
+                >
+                  {isAr ? "إلغاء" : "Cancel"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetFileProgress(resetFileDialog.id);
+                    setResetFileDialog(null);
+                  }}
+                  className="rounded-xl bg-[#E5A93C] px-4 py-2 text-xs font-bold text-[#0E0F12]"
+                >
+                  {isAr ? "إعادة تعيين" : "Reset"}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

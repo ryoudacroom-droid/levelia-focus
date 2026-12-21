@@ -1276,12 +1276,11 @@ export const I18N: Record<Language, Translations> = {
       allTimeStatsTag: "All-Time Record",
     },
     studyHub: {
-      optionalBadge: "Optional Study Workspace",
+      optionalBadge: "Unified Study Library",
       title: "Study Hub",
-      subtitleBefore:
-        "Your optional built-in MCQ & Study Material workspace. Daily Stars (0–5★) and Star EXP are now earned from your",
-      subtitleHighlight: "Pomodoro-Linked To-Do List",
-      subtitleAfter: "on the Dashboard.",
+      subtitleBefore: "Organize lectures, question banks, and",
+      subtitleHighlight: "Today's Study",
+      subtitleAfter: "in one workspace.",
       importAdjustBtn: "Upload .json / Prompt",
       todayProgress: "Today's Study Progress",
       itemsCount: (done, total) => `${done} / ${total} items`,
@@ -2309,12 +2308,11 @@ export const I18N: Record<Language, Translations> = {
       allTimeStatsTag: "السجل الشامل",
     },
     studyHub: {
-      optionalBadge: "مساحة دراسة اختيارية",
+      optionalBadge: "مكتبة دراسة موحدة",
       title: "مركز الدراسة",
-      subtitleBefore:
-        "مساحة اختيارية مدمجة للأسئلة والملخصات. نجوم اليوم (0–5★) وخبرة النجوم أصبحت تُكتسب الآن من",
-      subtitleHighlight: "قائمة المهام المرتبطة بالبومودورو",
-      subtitleAfter: "في الصفحة الرئيسية.",
+      subtitleBefore: "نظّم المحاضرات وبنوك الأسئلة و",
+      subtitleHighlight: "مذاكرة اليوم",
+      subtitleAfter: "في مكان واحد.",
       importAdjustBtn: "رفع ملف .json / برومبت",
       todayProgress: "تقدّم مذاكرة اليوم",
       itemsCount: (done, total) => `${done} / ${total} عنصر`,

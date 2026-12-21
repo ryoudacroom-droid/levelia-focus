@@ -1,375 +1,862 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
-  CalendarCheck,
+  ArrowRight,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  List,
+  FileImage,
+  Flag,
+  LayoutGrid,
+  Lightbulb,
   RotateCcw,
-  Sparkles,
-  Square,
+  Shuffle,
+  X,
   XCircle,
 } from "lucide-react";
 import { useLanguage } from "@/store/useLanguageStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
-import type { McqFileRecord, McqQuestion } from "@/types/study";
+import type { McqFileRecord, McqQuestion, McqSessionMode } from "@/types/study";
 
 interface McqViewerProps {
   file: McqFileRecord;
-  todayKey: string;
+  isInToday: boolean;
   onBack: () => void;
+  onBackToToday?: () => void;
 }
 
-const OPTION_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 
-export function McqViewer({ file, todayKey, onBack }: McqViewerProps) {
-  const { answerMcqQuestion, resetMcqAttempts, toggleFileTodayTarget } =
-    useStudyHub();
-  const { t } = useLanguage();
+function shuffleIds(ids: string[]): string[] {
+  const arr = [...ids];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
+export function McqViewer({
+  file,
+  isInToday,
+  onBack,
+  onBackToToday,
+}: McqViewerProps) {
+  const {
+    loadMaterialBody,
+    markMaterialOpened,
+    recordMcqAnswer,
+    submitMcqExam,
+    toggleMcqFlag,
+    setMcqSessionMode,
+    updateMcqLastIndex,
+    setMcqShuffledOrder,
+    resetFileProgress,
+  } = useStudyHub();
+  const { isAr } = useLanguage();
+
+  const [questions, setQuestions] = useState<McqQuestion[]>(
+    () => file.questions ?? []
+  );
+  const [loadingBody, setLoadingBody] = useState(file.questions.length === 0);
   const [viewMode, setViewMode] = useState<"single" | "list">("single");
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(() =>
+    Math.max(0, file.lastQuestionIndex ?? 0)
+  );
+  const [navigatorOpen, setNavigatorOpen] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const isTodayTarget = file.targetDate === todayKey;
-  const totalQuestions = file.questions.length;
+  // Retry wrong answers (local ephemeral session — 0 duplicate rewards!)
+  const [retryIds, setRetryIds] = useState<string[] | null>(null);
+  const [retryAttempts, setRetryAttempts] = useState<Record<string, number>>({});
 
-  let answeredCount = 0;
-  let correctCount = 0;
-  for (const q of file.questions) {
-    const chosen = file.attempts[q.id];
-    if (chosen !== undefined) {
-      answeredCount += 1;
-      if (chosen === q.correctIndex) correctCount += 1;
+  // Track genuinely earned rewards during THIS session for accurate Summary card
+  const [earnedCompletionFp, setEarnedCompletionFp] = useState(0);
+  const [earnedEffortFp, setEarnedEffortFp] = useState(0);
+
+  const sessionMode: McqSessionMode = file.mcqMode ?? "practice";
+  const isExamActive = sessionMode === "exam" && !file.examSubmitted && !retryIds;
+  const canRevealFeedback = !isExamActive;
+
+  useEffect(() => {
+    markMaterialOpened(file.id);
+    if (file.questions.length > 0) {
+      setQuestions(file.questions);
+      setLoadingBody(false);
+      return;
     }
-  }
+    let active = true;
+    setLoadingBody(true);
+    void loadMaterialBody(file.id).then((body) => {
+      if (!active) return;
+      setQuestions(body?.questions ?? []);
+      setLoadingBody(false);
+    });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file.id]);
+
+  const questionMap = useMemo(
+    () => new Map(questions.map((q) => [q.id, q])),
+    [questions]
+  );
+
+  const orderedQuestions = useMemo(() => {
+    if (retryIds) {
+      return retryIds
+        .map((id) => questionMap.get(id))
+        .filter((q): q is McqQuestion => Boolean(q));
+    }
+    if (file.shuffledOrder && file.shuffledOrder.length > 0) {
+      const seen = new Set<string>();
+      const out: McqQuestion[] = [];
+      for (const id of file.shuffledOrder) {
+        const q = questionMap.get(id);
+        if (q && !seen.has(id)) {
+          seen.add(id);
+          out.push(q);
+        }
+      }
+      for (const q of questions) {
+        if (!seen.has(q.id)) out.push(q);
+      }
+      return out;
+    }
+    return questions;
+  }, [retryIds, file.shuffledOrder, questionMap, questions]);
+
+  useEffect(() => {
+    if (orderedQuestions.length === 0) return;
+    setActiveIndex((prev) =>
+      Math.max(0, Math.min(orderedQuestions.length - 1, prev))
+    );
+  }, [orderedQuestions.length]);
+
+  const flaggedSet = useMemo(
+    () => new Set(file.flaggedQuestionIds ?? []),
+    [file.flaggedQuestionIds]
+  );
+
+  const activeAttempts = retryIds ? retryAttempts : file.attempts;
+  const totalCount = orderedQuestions.length;
+  const answeredCount = orderedQuestions.filter(
+    (q) => activeAttempts[q.id] !== undefined
+  ).length;
+  const correctCount = orderedQuestions.filter(
+    (q) => activeAttempts[q.id] === q.correctIndex
+  ).length;
+  const incorrectCount = orderedQuestions.filter(
+    (q) =>
+      activeAttempts[q.id] !== undefined && activeAttempts[q.id] !== q.correctIndex
+  ).length;
+  const unansweredCount = Math.max(0, totalCount - answeredCount);
   const accuracyPct =
     answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
   const progressPct =
-    totalQuestions > 0 ? Math.round((answeredCount / totalQuestions) * 100) : 0;
+    totalCount > 0 ? Math.min(100, Math.round((answeredCount / totalCount) * 100)) : 0;
 
-  const safeIndex = Math.min(currentIndex, Math.max(0, totalQuestions - 1));
-  const activeQuestion = file.questions[safeIndex];
+  const activeQuestion = orderedQuestions[activeIndex] ?? null;
 
-  const renderQuestionCard = (question: McqQuestion, index: number) => {
-    const chosenIndex = file.attempts[question.id];
-    const isAnswered = chosenIndex !== undefined;
-    const isCorrect = isAnswered && chosenIndex === question.correctIndex;
+  const goToIndex = (idx: number) => {
+    const safe = Math.max(0, Math.min(Math.max(0, orderedQuestions.length - 1), idx));
+    setActiveIndex(safe);
+    setNavigatorOpen(false);
+    if (!retryIds) updateMcqLastIndex(file.id, safe);
+  };
+
+  const handleSelectOption = (question: McqQuestion, optionIndex: number) => {
+    if (retryIds) {
+      if (retryAttempts[question.id] !== undefined) return;
+      setRetryAttempts((prev) => ({ ...prev, [question.id]: optionIndex }));
+      return;
+    }
+
+    if (sessionMode === "exam" && file.examSubmitted) return;
+    if (sessionMode === "practice" && file.attempts[question.id] !== undefined) {
+      return;
+    }
+
+    const res = recordMcqAnswer(file.id, question.id, optionIndex, question, {
+      deferReward: sessionMode === "exam",
+    });
+    if (res.newlyEarnedEffortFp > 0) {
+      setEarnedEffortFp((prev) => prev + res.newlyEarnedEffortFp);
+    }
+    if (res.newlyEarnedCompletionFp > 0) {
+      setEarnedCompletionFp((prev) => prev + res.newlyEarnedCompletionFp);
+    }
+  };
+
+  const handleSubmitExam = () => {
+    const res = submitMcqExam(file.id, questions);
+    if (res.newlyEarnedEffortFp > 0) {
+      setEarnedEffortFp((prev) => prev + res.newlyEarnedEffortFp);
+    }
+    if (res.newlyEarnedCompletionFp > 0) {
+      setEarnedCompletionFp((prev) => prev + res.newlyEarnedCompletionFp);
+    }
+    setShowSummary(true);
+  };
+
+  const handleToggleShuffle = () => {
+    if (retryIds) return;
+    if (file.shuffledOrder && file.shuffledOrder.length > 0) {
+      setMcqShuffledOrder(file.id, undefined);
+    } else {
+      setMcqShuffledOrder(
+        file.id,
+        shuffleIds(questions.map((q) => q.id))
+      );
+    }
+    setActiveIndex(0);
+  };
+
+  const handleRetryWrong = () => {
+    const wrong = questions
+      .filter(
+        (q) =>
+          file.attempts[q.id] !== undefined &&
+          file.attempts[q.id] !== q.correctIndex
+      )
+      .map((q) => q.id);
+    if (wrong.length === 0) return;
+    setRetryIds(wrong);
+    setRetryAttempts({});
+    setActiveIndex(0);
+    setShowSummary(false);
+    setViewMode("single");
+  };
+
+  const handleExitRetry = () => {
+    setRetryIds(null);
+    setRetryAttempts({});
+    setActiveIndex(0);
+    setShowSummary(false);
+  };
+
+  const handleReset = () => {
+    if (!confirmReset) {
+      setConfirmReset(true);
+      window.setTimeout(() => setConfirmReset(false), 3000);
+      return;
+    }
+    resetFileProgress(file.id);
+    setRetryIds(null);
+    setRetryAttempts({});
+    setActiveIndex(0);
+    setShowSummary(false);
+    setConfirmReset(false);
+    setEarnedCompletionFp(0);
+    setEarnedEffortFp(0);
+  };
+
+  const BackIcon = isAr ? ArrowRight : ArrowLeft;
+  const PrevIcon = isAr ? ArrowRight : ArrowLeft;
+  const NextIcon = isAr ? ArrowLeft : ArrowRight;
+
+  const renderQuestionCard = (q: McqQuestion, displayIdx: number) => {
+    const chosen = activeAttempts[q.id];
+    const hasAnswered = chosen !== undefined;
+    const isCorrect = hasAnswered && chosen === q.correctIndex;
+    const revealThis = canRevealFeedback && hasAnswered;
+    const hasExplanation = Boolean(q.explanation?.trim());
+    const mnemonicText = q.mnemonic?.trim() || q.highYield?.trim() || "";
+    const isFlagged = flaggedSet.has(q.id);
+    const displayNum =
+      q.questionNumber !== undefined ? q.questionNumber : displayIdx + 1;
 
     return (
-      <article
-        key={question.id}
-        className="rpg-panel animate-float-in rounded-2xl p-5 sm:p-6"
-      >
-        {/* Question Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-500/10 px-3 py-1 font-mono text-[11px] font-bold text-sky-300">
-            {t.studyHub.questionOf(index + 1, totalQuestions)}
-          </span>
-          {isAnswered && (
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                isCorrect
-                  ? "border border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
-                  : "border border-rose-400/50 bg-rose-500/15 text-rose-300"
+      <section key={q.id} className="space-y-4">
+        {/* Question Stem Card */}
+        <div className="rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="font-mono text-xs font-bold text-[#E5A93C]">
+              {isAr ? `سؤال ${displayNum}` : `Question ${displayNum}`}
+            </span>
+            <button
+              type="button"
+              onClick={() => toggleMcqFlag(file.id, q.id)}
+              aria-label={isAr ? "تمييز السؤال" : "Flag question"}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                isFlagged
+                  ? "border-[#E5A93C] bg-[#E5A93C]/15 text-[#E5A93C]"
+                  : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
               }`}
             >
-              {isCorrect ? (
-                <>
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {t.studyHub.correct}
-                </>
-              ) : (
-                <>
-                  <XCircle className="h-3.5 w-3.5" />
-                  {t.studyHub.incorrect}
-                </>
-              )}
-            </span>
-          )}
+              <Flag
+                className="h-3 w-3"
+                fill={isFlagged ? "currentColor" : "none"}
+              />
+              {isFlagged
+                ? isAr
+                  ? "مميز"
+                  : "Flagged"
+                : isAr
+                  ? "تمييز"
+                  : "Flag"}
+            </button>
+          </div>
+          <p
+            dir="auto"
+            className="whitespace-pre-line text-[16px] font-medium leading-[1.68] text-[#F4F5F7]"
+          >
+            {q.stem}
+          </p>
         </div>
 
-        {/* Stem */}
-        <h3 className="mt-4 text-base font-bold leading-relaxed text-slate-100 sm:text-lg">
-          {question.stem}
-        </h3>
+        {/* Spoiler-Free Visual Reference (shown BEFORE options) */}
+        {q.visualReference && (
+          <div className="flex items-start gap-3 rounded-xl border border-[#262A33] bg-[#16181D] px-4 py-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+              <FileImage className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#E5A93C]">
+                {isAr ? "صورة مطلوبة من الملف الأصلي" : "Image Required"}
+              </p>
+              <p dir="auto" className="mt-0.5 text-xs font-semibold text-[#F4F5F7]">
+                {q.visualReference.title}
+              </p>
+              <p className="mt-1 text-[11px] text-[#9CA3AF]">
+                {isAr
+                  ? `راجع الصفحة رقم ${q.visualReference.pdfPage} من الملف الأصلي قبل الإجابة.`
+                  : `Refer to original PDF page ${q.visualReference.pdfPage} before answering this question.`}
+              </p>
+            </div>
+          </div>
+        )}
 
-        {/* Options */}
-        <div className="mt-5 space-y-2.5">
-          {question.options.map((opt, optIdx) => {
-            const letter = OPTION_LETTERS[optIdx] ?? String(optIdx + 1);
-            const isChosen = chosenIndex === optIdx;
-            const isRightOption = optIdx === question.correctIndex;
+        {/* Answer Option Cards */}
+        <div className="space-y-2.5">
+          {q.options.map((opt, optIdx) => {
+            const isSelected = chosen === optIdx;
+            const isCorrectOption = optIdx === q.correctIndex;
+            let stateClasses =
+              "border-[#262A33] bg-[#16181D] text-[#F4F5F7] hover:border-[#E5A93C]/50 hover:bg-[#1D2028]";
+            let badgeClasses = "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]";
+            let statusIcon: React.ReactNode = null;
+            let statusLabel: string | null = null;
 
-            let optionStyle =
-              "border-slate-700/80 bg-slate-950/60 text-slate-200 hover:border-sky-400/60 hover:bg-sky-500/10";
-            let letterStyle = "border-slate-600 bg-slate-900 text-slate-300";
-
-            if (isAnswered) {
-              if (isRightOption) {
-                optionStyle =
-                  "border-emerald-400/75 bg-emerald-500/15 text-emerald-100 shadow-[0_0_20px_-8px_rgba(52,211,153,0.55)]";
-                letterStyle =
-                  "border-emerald-400 bg-emerald-500 text-slate-950";
-              } else if (isChosen && !isRightOption) {
-                optionStyle =
-                  "border-rose-400/75 bg-rose-500/15 text-rose-100 shadow-[0_0_20px_-8px_rgba(244,63,94,0.5)]";
-                letterStyle = "border-rose-400 bg-rose-500 text-slate-950";
-              } else {
-                optionStyle =
-                  "border-slate-800/80 bg-slate-950/35 text-slate-500";
-                letterStyle = "border-slate-800 bg-slate-900/50 text-slate-600";
-              }
+            if (!canRevealFeedback && isSelected) {
+              stateClasses =
+                "border-[#E5A93C] bg-[#E5A93C]/10 text-[#F4F5F7]";
+              badgeClasses = "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]";
+            } else if (revealThis && isCorrectOption) {
+              stateClasses =
+                "border-[#4ADE80] bg-[#4ADE80]/10 text-[#F4F5F7]";
+              badgeClasses = "border-[#4ADE80] bg-[#4ADE80] text-[#0E0F12]";
+              statusIcon = <CheckCircle2 className="h-4 w-4 shrink-0 text-[#4ADE80]" />;
+              statusLabel = isAr ? "إجابة صحيحة" : "Correct";
+            } else if (revealThis && isSelected && !isCorrectOption) {
+              stateClasses =
+                "border-[#EF4444] bg-[#EF4444]/10 text-[#F4F5F7]";
+              badgeClasses = "border-[#EF4444] bg-[#EF4444] text-[#F4F5F7]";
+              statusIcon = <XCircle className="h-4 w-4 shrink-0 text-[#EF4444]" />;
+              statusLabel = isAr ? "إجابة خاطئة" : "Incorrect";
+            } else if (revealThis) {
+              stateClasses =
+                "border-[#262A33] bg-[#16181D] text-[#9CA3AF] opacity-75";
             }
 
             return (
               <button
                 key={optIdx}
                 type="button"
-                disabled={isAnswered}
-                onClick={() => answerMcqQuestion(file.id, question.id, optIdx)}
-                className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-start text-sm transition ${optionStyle} ${
-                  isAnswered ? "cursor-default" : "cursor-pointer"
+                disabled={canRevealFeedback && hasAnswered}
+                onClick={() => handleSelectOption(q, optIdx)}
+                aria-label={`${LETTERS[optIdx] ?? optIdx + 1}: ${opt}${
+                  statusLabel ? ` — ${statusLabel}` : ""
                 }`}
+                className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-start transition-colors ${stateClasses}`}
               >
                 <span
-                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-mono text-xs font-bold ${letterStyle}`}
+                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-mono text-xs font-bold ${badgeClasses}`}
                 >
-                  {letter}
+                  {LETTERS[optIdx] ?? optIdx + 1}
                 </span>
-                <span className="flex-1 leading-relaxed">{opt}</span>
-                {isAnswered && isRightOption && (
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
-                )}
-                {isAnswered && isChosen && !isRightOption && (
-                  <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
-                )}
+                <span
+                  dir="auto"
+                  className="min-w-0 flex-1 text-[15px] leading-relaxed"
+                >
+                  {opt}
+                </span>
+                {statusIcon}
               </button>
             );
           })}
         </div>
 
-        {/* Explanation + High-Yield Reveal */}
-        {isAnswered && (
-          <div className="mt-5 space-y-3 animate-float-in">
-            <div className="rounded-xl border border-slate-700/80 bg-slate-950/75 p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                {t.studyHub.explanation}
-              </p>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
-                {question.explanation}
-              </p>
-            </div>
+        {/* Post-Answer Feedback (ONLY when permitted & answered) */}
+        {revealThis && (
+          <div className="space-y-3 pt-1">
+            <p
+              className={`flex items-center gap-1.5 text-xs font-bold ${
+                isCorrect ? "text-[#4ADE80]" : "text-[#EF4444]"
+              }`}
+            >
+              {isCorrect ? (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  {isAr ? "إجابة صحيحة" : "Correct"}
+                </>
+              ) : (
+                <>
+                  <XCircle className="h-4 w-4" />
+                  {isAr
+                    ? `إجابة خاطئة · الصحيحة: ${LETTERS[q.correctIndex] ?? q.correctIndex + 1}`
+                    : `Incorrect · Correct Answer: ${LETTERS[q.correctIndex] ?? q.correctIndex + 1}`}
+                </>
+              )}
+            </p>
 
-            {question.highYield && (
-              <div className="rounded-xl border border-amber-400/55 bg-amber-500/10 p-4 shadow-[0_0_24px_-8px_rgba(251,191,36,0.5)]">
-                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {t.studyHub.highYield}
+            {/* Original Explanation Card — omitted completely when empty! */}
+            {hasExplanation && (
+              <div className="rounded-xl border border-[#262A33] bg-[#16181D] p-4">
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+                  {isAr ? "الشرح الأصلي" : "Explanation"}
                 </p>
-                <p className="mt-1.5 text-sm leading-relaxed text-amber-100">
-                  {question.highYield}
+                <p
+                  dir="auto"
+                  className="whitespace-pre-line text-sm leading-relaxed text-[#E5E7EB]"
+                >
+                  {q.explanation}
+                </p>
+              </div>
+            )}
+
+            {/* Separate Post-Answer Mnemonic Card */}
+            {mnemonicText && (
+              <div className="rounded-xl border border-[#E5A93C]/40 bg-[#1D2028] p-4">
+                <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#E5A93C]">
+                  <Lightbulb className="h-3.5 w-3.5" />
+                  {isAr ? "وسيلة تذكّر" : "Mnemonic"}
+                </p>
+                <p
+                  dir="auto"
+                  className="whitespace-pre-line text-sm leading-relaxed text-[#F4F5F7]"
+                >
+                  {mnemonicText}
                 </p>
               </div>
             )}
           </div>
         )}
-      </article>
+      </section>
     );
   };
 
   return (
-    <div className="space-y-5 animate-float-in">
-      {/* Top Control Header */}
-      <section className="rpg-panel rounded-2xl p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
+    <div className="flex min-h-[100dvh] flex-col bg-[#0E0F12] text-[#F4F5F7]">
+      {/* Sticky Runner Header */}
+      <header className="sticky top-0 z-30 border-b border-[#262A33] bg-[#0E0F12] pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex h-14 max-w-[760px] items-center justify-between gap-2 px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
-              onClick={onBack}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/70 bg-slate-900/70 px-2.5 py-1 text-xs font-semibold text-slate-300 transition hover:border-sky-400/50 hover:text-sky-200"
+              onClick={retryIds ? handleExitRetry : onBack}
+              aria-label={isAr ? "رجوع" : "Back"}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#262A33] bg-[#16181D] text-[#F4F5F7] hover:bg-[#1D2028]"
             >
-              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
-              {t.studyHub.backToHub}
+              <BackIcon className="h-4 w-4" />
             </button>
-            <h1 className="mt-3 text-xl font-extrabold tracking-tight text-slate-100 sm:text-2xl">
-              {file.title}
-            </h1>
-            {file.subtitle && (
-              <p className="mt-0.5 text-xs text-slate-400 sm:text-sm">
-                {file.subtitle}
+            <div className="min-w-0">
+              <h1 dir="auto" className="truncate text-sm font-bold text-[#F4F5F7]">
+                {retryIds
+                  ? isAr
+                    ? `مراجعة الأخطاء · ${file.title}`
+                    : `Retry Wrong · ${file.title}`
+                  : file.title}
+              </h1>
+              <p className="font-mono text-[11px] text-[#9CA3AF]">
+                {totalCount > 0 ? `${activeIndex + 1} / ${totalCount}` : "—"}
+                {canRevealFeedback && answeredCount > 0 && (
+                  <span className="ms-2 text-[#4ADE80]">
+                    {correctCount}/{answeredCount} ({accuracyPct}%)
+                  </span>
+                )}
               </p>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => toggleFileTodayTarget(file.id)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                isTodayTarget
-                  ? "border-amber-400/60 bg-amber-500/15 text-amber-200 shadow-[0_0_16px_-6px_rgba(251,191,36,0.5)]"
-                  : "border-slate-700 bg-slate-900 text-slate-400 hover:border-amber-400/40 hover:text-amber-200"
-              }`}
-            >
-              <CalendarCheck className="h-3.5 w-3.5" />
-              {isTodayTarget ? t.studyHub.todayTargetActive : t.studyHub.setAsToday}
-            </button>
-
-            <div className="flex rounded-xl border border-slate-700/80 bg-slate-950/70 p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewMode("single")}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                  viewMode === "single"
-                    ? "bg-sky-500/20 text-sky-200"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Square className="h-3 w-3" />
-                {t.studyHub.singleMode}
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("list")}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                  viewMode === "list"
-                    ? "bg-sky-500/20 text-sky-200"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <List className="h-3 w-3" />
-                {t.studyHub.allListMode}
-              </button>
             </div>
           </div>
-        </div>
 
-        {/* Stats & Progress */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-4">
-          <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-            <span className="rounded-lg border border-slate-700 bg-slate-950/70 px-2.5 py-1 text-slate-200">
-              {t.studyHub.answeredStat}{" "}
-              <strong dir="ltr" className="text-sky-300">
-                {answeredCount}/{totalQuestions}
-              </strong>
-            </span>
-            <span className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-emerald-300">
-              {t.studyHub.scoreStat}{" "}
-              <span dir="ltr">
-                {correctCount}/{answeredCount || 0} ({accuracyPct}%)
-              </span>
-            </span>
-          </div>
-
-          {confirmReset ? (
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] text-slate-400">
-                {t.studyHub.starsStayEarned}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  resetMcqAttempts(file.id);
-                  setCurrentIndex(0);
-                  setConfirmReset(false);
-                }}
-                className="rounded-lg bg-rose-500/20 px-2.5 py-1 text-xs font-semibold text-rose-200 ring-1 ring-rose-500/50 hover:bg-rose-500/30"
-              >
-                {t.studyHub.confirmReset}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmReset(false)}
-                className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs text-slate-400 hover:text-slate-200"
-              >
-                {t.studyHub.cancel}
-              </button>
-            </div>
-          ) : (
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              disabled={answeredCount === 0}
-              onClick={() => setConfirmReset(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-1 text-xs font-semibold text-slate-300 transition hover:border-rose-400/40 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={() => setNavigatorOpen(true)}
+              aria-label={isAr ? "خريطة الأسئلة" : "Question navigator"}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:text-[#F4F5F7]"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              {t.studyHub.resetAttempts}
+              <LayoutGrid className="h-4 w-4" />
             </button>
-          )}
+          </div>
         </div>
-
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-800/90">
+        <div className="h-[2px] w-full bg-[#262A33]">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-400 transition-all duration-300"
+            className={`h-full transition-all duration-300 ${
+              progressPct >= 100 ? "bg-[#4ADE80]" : "bg-[#E5A93C]"
+            }`}
             style={{ width: `${progressPct}%` }}
           />
         </div>
-      </section>
+      </header>
 
-      {/* Single Question Navigator + Card */}
-      {viewMode === "single" && activeQuestion ? (
-        <div className="space-y-4">
-          {/* Numbered Jump Strip */}
-          <div className="flex flex-wrap gap-2">
-            {file.questions.map((q, idx) => {
-              const chosen = file.attempts[q.id];
-              const isCurrent = idx === safeIndex;
-              let pillClass =
-                "border-slate-700/80 bg-slate-900/70 text-slate-400 hover:border-slate-500";
-              if (chosen !== undefined) {
-                pillClass =
-                  chosen === q.correctIndex
-                    ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200"
-                    : "border-rose-400/60 bg-rose-500/20 text-rose-200";
-              }
-              return (
+      <main className="mx-auto w-full max-w-[720px] flex-1 px-4 pb-32 pt-4 sm:px-6 sm:pt-6">
+        {/* Compact Mode / Controls Bar */}
+        {!showSummary && !loadingBody && orderedQuestions.length > 0 && !retryIds && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <div className="flex rounded-lg border border-[#262A33] bg-[#16181D] p-0.5 text-[11px] font-bold">
                 <button
-                  key={q.id}
                   type="button"
-                  onClick={() => setCurrentIndex(idx)}
-                  className={`h-9 min-w-9 rounded-lg border px-2 font-mono text-xs font-bold transition ${pillClass} ${
-                    isCurrent ? "ring-2 ring-sky-400" : ""
+                  onClick={() => setMcqSessionMode(file.id, "practice")}
+                  className={`rounded-md px-2.5 py-1 transition-colors ${
+                    sessionMode === "practice"
+                      ? "bg-[#E5A93C] text-[#0E0F12]"
+                      : "text-[#9CA3AF] hover:text-[#F4F5F7]"
                   }`}
                 >
-                  {idx + 1}
+                  {isAr ? "تدريب" : "Practice"}
                 </button>
-              );
-            })}
+                <button
+                  type="button"
+                  onClick={() => setMcqSessionMode(file.id, "exam")}
+                  className={`rounded-md px-2.5 py-1 transition-colors ${
+                    sessionMode === "exam"
+                      ? "bg-[#E5A93C] text-[#0E0F12]"
+                      : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  }`}
+                >
+                  {isAr ? "اختبار" : "Exam"}
+                </button>
+              </div>
+              <div className="flex rounded-lg border border-[#262A33] bg-[#16181D] p-0.5 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("single")}
+                  className={`rounded-md px-2 py-1 ${
+                    viewMode === "single"
+                      ? "bg-[#1D2028] text-[#F4F5F7]"
+                      : "text-[#6B7280] hover:text-[#F4F5F7]"
+                  }`}
+                >
+                  {isAr ? "فردي" : "Single"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("list")}
+                  className={`rounded-md px-2 py-1 ${
+                    viewMode === "list"
+                      ? "bg-[#1D2028] text-[#F4F5F7]"
+                      : "text-[#6B7280] hover:text-[#F4F5F7]"
+                  }`}
+                >
+                  {isAr ? "قائمة" : "List"}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleToggleShuffle}
+                aria-label={isAr ? "خلط الترتيب" : "Shuffle order"}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                  file.shuffledOrder?.length
+                    ? "border-[#E5A93C] bg-[#E5A93C]/15 text-[#E5A93C]"
+                    : "border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                }`}
+              >
+                <Shuffle className="h-3 w-3" />
+                {isAr ? "خلط" : "Shuffle"}
+              </button>
+              <button
+                type="button"
+                onClick={handleReset}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                  confirmReset
+                    ? "border-[#EF4444] bg-[#EF4444]/15 text-[#EF4444]"
+                    : "border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                }`}
+              >
+                <RotateCcw className="h-3 w-3" />
+                {confirmReset
+                  ? isAr
+                    ? "تأكيد"
+                    : "Confirm"
+                  : isAr
+                    ? "إعادة"
+                    : "Reset"}
+              </button>
+            </div>
           </div>
+        )}
 
-          {renderQuestionCard(activeQuestion, safeIndex)}
+        {loadingBody ? (
+          <div className="space-y-4">
+            <div className="h-32 animate-pulse rounded-2xl bg-[#16181D]" />
+            <div className="h-14 animate-pulse rounded-xl bg-[#16181D]" />
+            <div className="h-14 animate-pulse rounded-xl bg-[#16181D]" />
+          </div>
+        ) : showSummary ? (
+          <div className="mx-auto max-w-md space-y-5 rounded-2xl border border-[#262A33] bg-[#16181D] p-6">
+            <div className="text-center">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#E5A93C]">
+                {retryIds
+                  ? isAr
+                    ? "انتهت مراجعة الأخطاء"
+                    : "Retry Complete"
+                  : isAr
+                    ? "ملخص الجلسة"
+                    : "Session Summary"}
+              </p>
+              <h2 dir="auto" className="mt-1 text-lg font-bold text-[#F4F5F7]">
+                {file.title}
+              </h2>
+              <p className="mt-3 font-mono text-4xl font-extrabold text-[#F4F5F7]">
+                {accuracyPct}%
+              </p>
+              <p className="mt-0.5 text-xs text-[#9CA3AF]">
+                {isAr
+                  ? `الدقة • ${answeredCount} / ${totalCount} سؤال مُجاب`
+                  : `Accuracy • ${answeredCount} / ${totalCount} answered`}
+              </p>
+            </div>
 
-          {/* Previous / Next Controls */}
-          <div className="flex items-center justify-between">
+            <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3 text-center">
+              <div>
+                <p className="font-mono text-lg font-bold text-[#4ADE80]">
+                  {correctCount}
+                </p>
+                <p className="text-[10px] text-[#9CA3AF]">
+                  {isAr ? "صحيحة" : "Correct"}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-lg font-bold text-[#EF4444]">
+                  {incorrectCount}
+                </p>
+                <p className="text-[10px] text-[#9CA3AF]">
+                  {isAr ? "خاطئة" : "Incorrect"}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-lg font-bold text-[#9CA3AF]">
+                  {unansweredCount}
+                </p>
+                <p className="text-[10px] text-[#9CA3AF]">
+                  {isAr ? "بدون إجابة" : "Skipped"}
+                </p>
+              </div>
+            </div>
+
+            {!retryIds && (
+              <div className="space-y-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[#9CA3AF]">
+                    {isAr ? "نقاط التركيز المكتسبة" : "Focus Points Earned"}
+                  </span>
+                  <span
+                    dir="ltr"
+                    className={`font-mono font-bold ${
+                      earnedCompletionFp > 0 ? "text-[#E5A93C]" : "text-[#6B7280]"
+                    }`}
+                  >
+                    {earnedCompletionFp > 0 ? `+${earnedCompletionFp}` : "0"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#9CA3AF]">
+                    {isAr ? "مكافأة الاجتهاد المكتسبة" : "Extra Effort Earned"}
+                  </span>
+                  <span
+                    dir="ltr"
+                    className={`font-mono font-bold ${
+                      earnedEffortFp > 0 ? "text-[#4ADE80]" : "text-[#6B7280]"
+                    }`}
+                  >
+                    {earnedEffortFp > 0 ? `+${earnedEffortFp}` : "0"}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2">
+              {!retryIds && incorrectCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleRetryWrong}
+                  className="w-full rounded-xl bg-[#E5A93C] py-2.5 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90"
+                >
+                  {isAr
+                    ? `إعادة الأسئلة الخاطئة (${incorrectCount})`
+                    : `Retry Wrong Answers (${incorrectCount})`}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSummary(false);
+                  setActiveIndex(0);
+                }}
+                className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] py-2.5 text-xs font-semibold text-[#F4F5F7] hover:bg-[#1D2028]"
+              >
+                {isAr ? "مراجعة الأسئلة" : "Review Questions"}
+              </button>
+              <button
+                type="button"
+                onClick={retryIds ? handleExitRetry : onBack}
+                className="w-full rounded-xl py-2 text-xs font-semibold text-[#9CA3AF] hover:text-[#F4F5F7]"
+              >
+                {retryIds
+                  ? isAr
+                    ? "العودة لبنك الأسئلة"
+                    : "Exit Retry Mode"
+                  : isAr
+                    ? "العودة للمكتبة"
+                    : "Back to Folder"}
+              </button>
+              {!retryIds && isInToday && onBackToToday && (
+                <button
+                  type="button"
+                  onClick={onBackToToday}
+                  className="w-full rounded-xl py-1.5 text-xs font-semibold text-[#9CA3AF] hover:text-[#F4F5F7]"
+                >
+                  {isAr ? "العودة لمذاكرة اليوم" : "Back to Today's Study"}
+                </button>
+              )}
+            </div>
+          </div>
+        ) : orderedQuestions.length === 0 ? (
+          <div className="rounded-xl border border-[#262A33] bg-[#16181D] p-6 text-center text-sm text-[#9CA3AF]">
+            {isAr
+              ? "تعذر تحميل أسئلة هذه الحزمة."
+              : "Could not load questions for this bank."}
+          </div>
+        ) : viewMode === "list" ? (
+          <div className="space-y-8">
+            {orderedQuestions.map((q, idx) => renderQuestionCard(q, idx))}
+          </div>
+        ) : (
+          activeQuestion && renderQuestionCard(activeQuestion, activeIndex)
+        )}
+      </main>
+
+      {/* Sticky Bottom Action Bar */}
+      {!showSummary && !loadingBody && orderedQuestions.length > 0 && (
+        <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-[#262A33] bg-[#0E0F12] pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5">
+          <div className="mx-auto flex max-w-[720px] items-center justify-between gap-3 px-4">
             <button
               type="button"
-              disabled={safeIndex === 0}
-              onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/80 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={viewMode === "list" || activeIndex <= 0}
+              onClick={() => goToIndex(activeIndex - 1)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#16181D] px-3.5 py-2.5 text-xs font-semibold text-[#F4F5F7] hover:bg-[#1D2028] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
-              {t.studyHub.prev}
+              <PrevIcon className="h-3.5 w-3.5" />
+              {isAr ? "السابق" : "Previous"}
             </button>
+
             <button
               type="button"
-              disabled={safeIndex >= totalQuestions - 1}
-              onClick={() =>
-                setCurrentIndex((i) => Math.min(totalQuestions - 1, i + 1))
-              }
-              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500/20 px-4 py-2.5 text-sm font-semibold text-sky-200 ring-1 ring-sky-400/45 transition hover:bg-sky-500/30 disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={() => setNavigatorOpen(true)}
+              className="font-mono text-xs font-bold text-[#9CA3AF] hover:text-[#F4F5F7]"
             >
-              {t.studyHub.nextQuestion}
-              <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+              {answeredCount} / {totalCount}
             </button>
+
+            {isExamActive &&
+            (viewMode === "list" || activeIndex >= orderedQuestions.length - 1) ? (
+              <button
+                type="button"
+                onClick={handleSubmitExam}
+                className="rounded-xl bg-[#E5A93C] px-4 py-2.5 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90"
+              >
+                {isAr ? "تسليم الاختبار" : "Submit Exam"}
+              </button>
+            ) : viewMode === "list" || activeIndex >= orderedQuestions.length - 1 ? (
+              <button
+                type="button"
+                onClick={() => setShowSummary(true)}
+                className="rounded-xl bg-[#E5A93C] px-4 py-2.5 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90"
+              >
+                {isAr ? "عرض الملخص" : "Finish Session"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => goToIndex(activeIndex + 1)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#E5A93C] px-4 py-2.5 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90"
+              >
+                {isAr ? "التالي" : "Next Question"}
+                <NextIcon className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {file.questions.map((q, idx) => renderQuestionCard(q, idx))}
+        </footer>
+      )}
+
+      {/* Question Navigator Modal */}
+      {navigatorOpen && (
+        <div
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-[#0E0F12]/92 sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setNavigatorOpen(false);
+          }}
+        >
+          <div className="flex max-h-[82dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-[#262A33] bg-[#16181D] pb-[env(safe-area-inset-bottom)] sm:rounded-2xl sm:pb-0">
+            <div className="flex items-center justify-between border-b border-[#262A33] px-4 py-3">
+              <div>
+                <h3 className="text-sm font-bold text-[#F4F5F7]">
+                  {isAr ? "خريطة الأسئلة" : "Questions"}
+                </h3>
+                <p className="font-mono text-[11px] text-[#9CA3AF]">
+                  {answeredCount} / {totalCount} {isAr ? "مُجاب" : "answered"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNavigatorOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid min-h-0 flex-1 grid-cols-5 gap-2 overflow-y-auto p-4 sm:grid-cols-6">
+              {orderedQuestions.map((q, idx) => {
+                const ans = activeAttempts[q.id];
+                const answered = ans !== undefined;
+                const correct = answered && ans === q.correctIndex;
+                const flagged = flaggedSet.has(q.id);
+                const isCur = idx === activeIndex;
+                let cls = "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]";
+                if (canRevealFeedback && answered) {
+                  cls = correct
+                    ? "border-[#4ADE80]/50 bg-[#4ADE80]/15 text-[#4ADE80]"
+                    : "border-[#EF4444]/50 bg-[#EF4444]/15 text-[#EF4444]";
+                } else if (answered) {
+                  cls = "border-[#E5A93C]/60 bg-[#E5A93C]/15 text-[#E5A93C]";
+                }
+                return (
+                  <button
+                    key={q.id}
+                    type="button"
+                    onClick={() => goToIndex(idx)}
+                    className={`relative flex h-10 items-center justify-center rounded-lg border font-mono text-xs font-bold transition-colors ${cls} ${
+                      isCur ? "ring-2 ring-[#E5A93C]" : ""
+                    }`}
+                  >
+                    {idx + 1}
+                    {flagged && (
+                      <span className="absolute end-1 top-1 h-1.5 w-1.5 rounded-full bg-[#E5A93C]" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
     </div>

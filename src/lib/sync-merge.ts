@@ -891,12 +891,61 @@ export function mergeGameStates(
           mcqUploadDone: Boolean(a.mcqUploadDone || b.mcqUploadDone),
           studyCompleteDone: Boolean(a.studyCompleteDone || b.studyCompleteDone),
           mcqCompleteDone: Boolean(a.mcqCompleteDone || b.mcqCompleteDone),
-          studyHubBasePoints: Math.max(a.studyHubBasePoints, b.studyHubBasePoints),
-          studyHubOverLimitPoints: Math.max(
-            a.studyHubOverLimitPoints,
-            b.studyHubOverLimitPoints
+          studyHubBasePoints: Math.min(
+            50,
+            Math.max(a.studyHubBasePoints, b.studyHubBasePoints)
+          ),
+          studyHubOverLimitPoints: Math.min(
+            10,
+            Math.max(a.studyHubOverLimitPoints, b.studyHubOverLimitPoints)
           ),
           studyHubRewardedFileIds: rewardedIds,
+          ...(a.studyPlanningPoints !== undefined ||
+          b.studyPlanningPoints !== undefined
+            ? {
+                studyPlanningPoints: Math.min(
+                  20,
+                  Math.max(a.studyPlanningPoints ?? 0, b.studyPlanningPoints ?? 0)
+                ),
+              }
+            : {}),
+          ...(a.studyCompletionPoints !== undefined ||
+          b.studyCompletionPoints !== undefined
+            ? {
+                studyCompletionPoints: Math.min(
+                  30,
+                  Math.max(
+                    a.studyCompletionPoints ?? 0,
+                    b.studyCompletionPoints ?? 0
+                  )
+                ),
+              }
+            : {}),
+          ...(a.studyEffortUnits !== undefined || b.studyEffortUnits !== undefined
+            ? {
+                studyEffortUnits: Math.max(
+                  a.studyEffortUnits ?? 0,
+                  b.studyEffortUnits ?? 0
+                ),
+              }
+            : {}),
+          ...(a.studyBonusPages !== undefined || b.studyBonusPages !== undefined
+            ? {
+                studyBonusPages: Math.max(
+                  a.studyBonusPages ?? 0,
+                  b.studyBonusPages ?? 0
+                ),
+              }
+            : {}),
+          ...(a.studyBonusQuestions !== undefined ||
+          b.studyBonusQuestions !== undefined
+            ? {
+                studyBonusQuestions: Math.max(
+                  a.studyBonusQuestions ?? 0,
+                  b.studyBonusQuestions ?? 0
+                ),
+              }
+            : {}),
           daily5StarAwarded: hasRollbackWinner
             ? Boolean(primaryDay.daily5StarAwarded)
             : Boolean(primaryDay.daily5StarAwarded || secondaryDay.daily5StarAwarded),
@@ -967,6 +1016,34 @@ export function mergeGameStates(
     mergedFocusPointsSpent = mergedSpent;
   }
 
+  // Phase 5 durable Study Hub reward idempotency registry: monotonic union
+  const hasStudyRegistry =
+    local.studyRewardRegistry !== undefined ||
+    remote.studyRewardRegistry !== undefined;
+  const mergedStudyRewardRegistry: GameState["studyRewardRegistry"] =
+    hasStudyRegistry
+      ? {
+          plannedHashes: Array.from(
+            new Set<string>([
+              ...(local.studyRewardRegistry?.plannedHashes ?? []),
+              ...(remote.studyRewardRegistry?.plannedHashes ?? []),
+            ])
+          ).sort(),
+          completedHashes: Array.from(
+            new Set<string>([
+              ...(local.studyRewardRegistry?.completedHashes ?? []),
+              ...(remote.studyRewardRegistry?.completedHashes ?? []),
+            ])
+          ).sort(),
+          effortUnitHashes: Array.from(
+            new Set<string>([
+              ...(local.studyRewardRegistry?.effortUnitHashes ?? []),
+              ...(remote.studyRewardRegistry?.effortUnitHashes ?? []),
+            ])
+          ).sort(),
+        }
+      : undefined;
+
   let merged: GameState = {
     ...primary,
     ...(mergedAvatar !== undefined ? { avatar: mergedAvatar } : {}),
@@ -979,6 +1056,9 @@ export function mergeGameStates(
       : {}),
     ...(mergedFocusPointsWeekly !== undefined
       ? { focusPointsWeekly: mergedFocusPointsWeekly }
+      : {}),
+    ...(mergedStudyRewardRegistry !== undefined
+      ? { studyRewardRegistry: mergedStudyRewardRegistry }
       : {}),
     ...(mergedClaimedAchievements !== undefined
       ? { claimedAchievementIds: mergedClaimedAchievements }
@@ -1125,6 +1205,10 @@ function mergeStudyFile(
   const loserTs = loser.updatedAt ?? loser.createdAt ?? 0;
   const resetTakesPrecedence =
     winner.progressResetAt !== undefined && winner.progressResetAt >= loserTs;
+  const lastOpenedAt = maxOptionalNumber(winner.lastOpenedAt, loser.lastOpenedAt);
+  const completedOnce = Boolean(winner.completedOnce || loser.completedOnce);
+  const completedAt = maxOptionalNumber(winner.completedAt, loser.completedAt);
+  const contentHash = winner.contentHash ?? loser.contentHash;
 
   if (winner.type === "mcq" && loser.type === "mcq") {
     const attempts = resetTakesPrecedence
@@ -1134,9 +1218,27 @@ function mergeStudyFile(
       winner.progressResetAt,
       loser.progressResetAt
     );
+    const questions =
+      winner.questions.length > 0 ? winner.questions : loser.questions;
+    const questionCount =
+      winner.questionCount ?? loser.questionCount ?? questions.length;
+    const flaggedQuestionIds = Array.from(
+      new Set([
+        ...(winner.flaggedQuestionIds ?? []),
+        ...(loser.flaggedQuestionIds ?? []),
+      ])
+    );
     return {
       ...winner,
+      questions,
+      ...(questionCount > 0 ? { questionCount } : {}),
+      ...(questions.length > 0 ? { bodyStoredInIdb: winner.bodyStoredInIdb && loser.bodyStoredInIdb } : {}),
       attempts,
+      ...(flaggedQuestionIds.length > 0 ? { flaggedQuestionIds } : {}),
+      ...(contentHash ? { contentHash } : {}),
+      ...(lastOpenedAt !== undefined ? { lastOpenedAt } : {}),
+      ...(completedOnce ? { completedOnce: true } : {}),
+      ...(completedAt !== undefined ? { completedAt } : {}),
       ...(progressResetAt !== undefined ? { progressResetAt } : {}),
     };
   }
@@ -1152,9 +1254,25 @@ function mergeStudyFile(
       winner.progressResetAt,
       loser.progressResetAt
     );
+    const pages = winner.pages.length > 0 ? winner.pages : loser.pages;
+    const pageCount = winner.pageCount ?? loser.pageCount ?? pages.length;
+    const bookmarkedPageIds = Array.from(
+      new Set([
+        ...(winner.bookmarkedPageIds ?? []),
+        ...(loser.bookmarkedPageIds ?? []),
+      ])
+    );
     return {
       ...winner,
+      pages,
+      ...(pageCount > 0 ? { pageCount } : {}),
+      ...(pages.length > 0 ? { bodyStoredInIdb: winner.bodyStoredInIdb && loser.bodyStoredInIdb } : {}),
       completedPageIds,
+      ...(bookmarkedPageIds.length > 0 ? { bookmarkedPageIds } : {}),
+      ...(contentHash ? { contentHash } : {}),
+      ...(lastOpenedAt !== undefined ? { lastOpenedAt } : {}),
+      ...(completedOnce ? { completedOnce: true } : {}),
+      ...(completedAt !== undefined ? { completedAt } : {}),
       ...(progressResetAt !== undefined ? { progressResetAt } : {}),
     };
   }
@@ -1212,7 +1330,13 @@ export function mergeStudyHubStates(
   const fileOrder: string[] = [];
   for (const file of remote.files ?? []) {
     if (deletedFileIds && deletedFileIds[file.id] !== undefined) continue;
-    if (deletedFolderIds && deletedFolderIds[file.folderId] !== undefined) continue;
+    if (
+      file.folderId &&
+      deletedFolderIds &&
+      deletedFolderIds[file.folderId] !== undefined
+    ) {
+      continue;
+    }
     if (!fileMap.has(file.id)) {
       fileMap.set(file.id, file);
       fileOrder.push(file.id);
@@ -1220,7 +1344,13 @@ export function mergeStudyHubStates(
   }
   for (const file of local.files ?? []) {
     if (deletedFileIds && deletedFileIds[file.id] !== undefined) continue;
-    if (deletedFolderIds && deletedFolderIds[file.folderId] !== undefined) continue;
+    if (
+      file.folderId &&
+      deletedFolderIds &&
+      deletedFolderIds[file.folderId] !== undefined
+    ) {
+      continue;
+    }
     const existing = fileMap.get(file.id);
     if (!existing) {
       fileMap.set(file.id, file);
@@ -1234,6 +1364,48 @@ export function mergeStudyHubStates(
     }
   }
   const mergedFiles = fileOrder.map((id) => fileMap.get(id)!);
+  const validMergedFileIds = new Set(mergedFiles.map((f) => f.id));
+
+  // Smart collection: Today's Study plan references per dateKey
+  const hasTodayPlan =
+    local.todayPlanByDate !== undefined || remote.todayPlanByDate !== undefined;
+  let mergedTodayPlanByDate: Record<string, string[]> | undefined;
+  let mergedTodayPlanUpdatedAt: Record<string, number> | undefined;
+  if (hasTodayPlan) {
+    mergedTodayPlanByDate = {};
+    mergedTodayPlanUpdatedAt = {};
+    const lp = local.todayPlanByDate ?? {};
+    const rp = remote.todayPlanByDate ?? {};
+    const lu = local.todayPlanUpdatedAt ?? {};
+    const ru = remote.todayPlanUpdatedAt ?? {};
+    const dateKeys = new Set([...Object.keys(lp), ...Object.keys(rp)]);
+    for (const dk of dateKeys) {
+      const lTs = lu[dk];
+      const rTs = ru[dk];
+      let chosen: string[];
+      if (lTs !== undefined || rTs !== undefined) {
+        chosen = (lTs ?? -1) > (rTs ?? -1) ? lp[dk] ?? [] : rp[dk] ?? [];
+        mergedTodayPlanUpdatedAt[dk] = Math.max(lTs ?? 0, rTs ?? 0);
+      } else {
+        chosen = Array.from(new Set([...(rp[dk] ?? []), ...(lp[dk] ?? [])]));
+      }
+      const cleaned = Array.from(
+        new Set(chosen.filter((id) => validMergedFileIds.has(id)))
+      );
+      if (cleaned.length > 0 || lTs !== undefined || rTs !== undefined) {
+        mergedTodayPlanByDate[dk] = cleaned;
+      }
+    }
+  }
+
+  const dismissedLocal = local.dismissedRecoveryForDate ?? null;
+  const dismissedRemote = remote.dismissedRecoveryForDate ?? null;
+  const dismissedRecoveryForDate =
+    dismissedLocal && dismissedRemote
+      ? dismissedLocal >= dismissedRemote
+        ? dismissedLocal
+        : dismissedRemote
+      : dismissedLocal ?? dismissedRemote;
 
   const hasLastModified =
     local.lastModifiedAt !== undefined || remote.lastModifiedAt !== undefined;
@@ -1245,6 +1417,13 @@ export function mergeStudyHubStates(
     version: 1,
     folders: mergedFolders,
     files: mergedFiles,
+    ...(mergedTodayPlanByDate ? { todayPlanByDate: mergedTodayPlanByDate } : {}),
+    ...(mergedTodayPlanUpdatedAt && Object.keys(mergedTodayPlanUpdatedAt).length > 0
+      ? { todayPlanUpdatedAt: mergedTodayPlanUpdatedAt }
+      : {}),
+    ...(dismissedRecoveryForDate !== null
+      ? { dismissedRecoveryForDate }
+      : {}),
     ...(deletedFolderIds ? { deletedFolderIds } : {}),
     ...(deletedFileIds ? { deletedFileIds } : {}),
     ...(maxLastModified !== undefined ? { lastModifiedAt: maxLastModified } : {}),

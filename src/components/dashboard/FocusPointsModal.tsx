@@ -46,22 +46,22 @@ export function FocusPointsModal({ open, onClose }: FocusPointsModalProps) {
         : `1 pt / 5 min + first 3 sessions (≥25m) +10 bonus (${daily.pomodoroBonusSessions}/3)`,
     },
     {
-      label: isAr ? "مركز المذاكرة (أساسي)" : "Study Hub (Base)",
+      label: isAr ? "مركز الدراسة (أساسي)" : "Study Hub (Base)",
       value: daily.studyBase,
       cap: daily.studyBaseCap,
       color: "bg-[#E5A93C]",
       hint: isAr
-        ? "رفع مذاكرة +10 · رفع أسئلة +10 · إكمال مذاكرة +15 · إكمال أسئلة +15"
-        : "Upload Study +10 · Upload MCQs +10 · Complete Study +15 · Complete MCQs +15",
+        ? `التخطيط: ${daily.studyPlanning}/${daily.studyPlanningCap} (+10/+20) · الإنجاز: ${daily.studyCompletion}/${daily.studyCompletionCap} (+15/+30)`
+        : `Planning: ${daily.studyPlanning}/${daily.studyPlanningCap} (+10/+20) · Completion: ${daily.studyCompletion}/${daily.studyCompletionCap} (+15/+30)`,
     },
     {
-      label: isAr ? "مركز المذاكرة (إضافي فوق الحد)" : "Study Hub (Over-Limit)",
+      label: isAr ? "مكافأة الاجتهاد (مستقلة عن الحد الأساسي)" : "Extra Effort Bonus (Independent)",
       value: daily.studyOver,
       cap: daily.studyOverCap,
       color: "bg-[#9CA3AF]",
       hint: isAr
-        ? "+1 نقطة لكل ملف مكتمل إضافي بعد بلوغ 50 نقطة أساسية"
-        : "+1 pt per extra completed file after hitting the 50-pt base cap",
+        ? "+1 نقطة لكل 10 صفحات أو 20 سؤال مكتمل (بحد أقصى +10/يوم فوق الـ 200)"
+        : "+1 pt per 10 completed pages or 20 MCQ questions (max +10/day above 200)",
     },
     {
       label: isAr ? "مكافأة مهام 5/5★ اليومية" : "Daily Tasks 5/5★ Bonus",
@@ -112,8 +112,8 @@ export function FocusPointsModal({ open, onClose }: FocusPointsModalProps) {
           <div className="space-y-3 rounded-xl border border-[#262A33] bg-[#0E0F12] p-4">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#E5A93C]">
               {isAr
-                ? "تقدم اليوم (الحد الأقصى 205 نقطة/يوم)"
-                : "Today's Progress (True Max: 205 pts/day)"}
+                ? "تقدم اليوم (200 أساسي + 10 اجتهاد = 210 حد أقصى)"
+                : "Today's Progress (200 base + 10 bonus = 210 max/day)"}
             </p>
             {bars.map((b) => {
               const pct = Math.min(100, (b.value / Math.max(1, b.cap)) * 100);

@@ -7,6 +7,7 @@ import type {
   StudyFileRecord,
   StudyMaterialJson,
   StudyPage,
+  StudyVisualReference,
   TodayStudyProgress,
 } from "@/types/study";
 
@@ -16,6 +17,7 @@ const VALID_BLOCK_KINDS = new Set<StudyBlockKind>([
   "callout",
   "table",
   "mnemonic",
+  "visual_reference",
 ]);
 
 const VALID_BLOCK_TONES = new Set<StudyBlockTone>([
@@ -24,12 +26,26 @@ const VALID_BLOCK_TONES = new Set<StudyBlockTone>([
   "high-yield",
 ]);
 
+export type StudyValidationErrorCode =
+  | "empty"
+  | "invalid_json"
+  | "incomplete_json"
+  | "missing_type"
+  | "missing_pages"
+  | "missing_questions"
+  | "invalid_answer_index"
+  | "unsupported_structure";
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
+}
+
+function isPositiveInt(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1;
 }
 
 function stripCodeFences(raw: string): string {
@@ -41,14 +57,124 @@ function stripCodeFences(raw: string): string {
   return trimmed;
 }
 
+function parseVisualReference(
+  raw: unknown,
+  prefix: string,
+  errors: string[]
+): StudyVisualReference | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!isRecord(raw)) {
+    errors.push(`${prefix}: "visualReference" must be an object.`);
+    return undefined;
+  }
+  if (!isPositiveInt(raw.pdfPage)) {
+    errors.push(`${prefix}: "visualReference.pdfPage" must be a positive integer.`);
+    return undefined;
+  }
+  if (!isNonEmptyString(raw.title)) {
+    errors.push(`${prefix}: "visualReference.title" must be a non-empty string.`);
+    return undefined;
+  }
+  if (raw.slideLabel !== undefined && typeof raw.slideLabel !== "string") {
+    errors.push(`${prefix}: "visualReference.slideLabel" must be a string if provided.`);
+  }
+  if (raw.note !== undefined && typeof raw.note !== "string") {
+    errors.push(`${prefix}: "visualReference.note" must be a string if provided.`);
+  }
+  return {
+    pdfPage: raw.pdfPage,
+    title: raw.title.trim(),
+    ...(isNonEmptyString(raw.slideLabel) ? { slideLabel: raw.slideLabel.trim() } : {}),
+    ...(isNonEmptyString(raw.note) ? { note: raw.note.trim() } : {}),
+  };
+}
+
+/**
+ * Extracts a JSON example embedded inside an AI prompt (used by verification tests).
+ */
+export function extractPromptJsonExample(promptText: string): string | null {
+  const marker = "COMPLETE VALID MINIMAL EXAMPLE:";
+  const idx = promptText.indexOf(marker);
+  if (idx === -1) return null;
+  const after = promptText.slice(idx + marker.length);
+  const start = after.indexOf("{");
+  if (start === -1) return null;
+  let depth = 0;
+  let inStr = false;
+  let escaped = false;
+  for (let i = start; i < after.length; i += 1) {
+    const ch = after[i];
+    if (inStr) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === '"') {
+        inStr = false;
+      }
+      continue;
+    }
+    if (ch === '"') inStr = true;
+    else if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return after.slice(start, i + 1);
+      }
+    }
+  }
+  return null;
+}
+
+export function getFriendlyValidationError(
+  code: StudyValidationErrorCode | undefined,
+  isAr: boolean
+): string {
+  switch (code) {
+    case "empty":
+      return isAr
+        ? "محتوى JSON فارغ. الصق النص أو اختر ملفاً."
+        : "JSON input is empty. Paste JSON text or choose a file.";
+    case "incomplete_json":
+      return isAr
+        ? "هذا الملف غير مكتمل. يُرجى إعادة توليد ملف JSON كاملاً."
+        : "This file is incomplete. Please regenerate the complete JSON.";
+    case "invalid_json":
+      return isAr
+        ? "هذا الملف ليس بتنسيق JSON صحيح."
+        : "This file is not valid JSON.";
+    case "missing_type":
+      return isAr
+        ? "لم نتمكن من تحديد نوع المادة (محاضرات أو بنك أسئلة)."
+        : "We could not identify the material type.";
+    case "missing_pages":
+      return isAr
+        ? "هذه المادة الدراسية تفتقد إلى الصفحات."
+        : "This Study material is missing its pages.";
+    case "missing_questions":
+      return isAr
+        ? "بنك الأسئلة هذا لا يحتوي على أي أسئلة صالحة."
+        : "This Question Bank is missing its questions.";
+    case "invalid_answer_index":
+      return isAr
+        ? "بنك الأسئلة هذا يحتوي على رقم إجابة غير صالح."
+        : "This Question Bank contains an invalid answer.";
+    case "unsupported_structure":
+    default:
+      return isAr
+        ? "بنية الملف غير مدعومة أو ينقصها حقول مطلوبة."
+        : "This file structure is unsupported or missing required fields.";
+  }
+}
+
 export function parseAndValidateStudyJson(
   rawText: string
 ):
   | { ok: true; data: McqPackJson | StudyMaterialJson }
-  | { ok: false; errors: string[] } {
+  | { ok: false; errorCode: StudyValidationErrorCode; errors: string[] } {
   const cleaned = stripCodeFences(rawText);
   if (!cleaned) {
-    return { ok: false, errors: ["JSON input is empty."] };
+    return { ok: false, errorCode: "empty", errors: ["JSON input is empty."] };
   }
 
   let parsed: unknown;
@@ -56,21 +182,32 @@ export function parseAndValidateStudyJson(
     parsed = JSON.parse(cleaned);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Invalid JSON syntax.";
-    return { ok: false, errors: [`Invalid JSON syntax: ${message}`] };
+    const looksTruncated =
+      /unexpected end|unterminated/i.test(message) ||
+      (cleaned.startsWith("{") && !cleaned.endsWith("}"));
+    return {
+      ok: false,
+      errorCode: looksTruncated ? "incomplete_json" : "invalid_json",
+      errors: [`Invalid JSON syntax: ${message}`],
+    };
   }
 
   if (!isRecord(parsed)) {
     return {
       ok: false,
+      errorCode: "unsupported_structure",
       errors: ["Top-level JSON value must be an object ({ ... })."],
     };
   }
 
+  // Note: Intentionally ignore any untrusted reward/progress injection fields:
+  // rewardAmount, claimedPageCount, claimedQuestionCount, completionPercentage,
+  // isCompleted, earnedPoints, eligibility.
   const errors: string[] = [];
   const type = parsed.type;
   if (type !== "mcq" && type !== "study") {
     errors.push('Field "type" must be either "mcq" or "study".');
-    return { ok: false, errors };
+    return { ok: false, errorCode: "missing_type", errors };
   }
 
   if (!isNonEmptyString(parsed.title)) {
@@ -86,11 +223,12 @@ export function parseAndValidateStudyJson(
       errors.push(
         'Field "questions" must be a non-empty array for MCQ packs.'
       );
-      return { ok: false, errors };
+      return { ok: false, errorCode: "missing_questions", errors };
     }
 
     const seenIds = new Set<string>();
     const validatedQuestions: McqQuestion[] = [];
+    let hasAnswerIndexError = false;
 
     parsed.questions.forEach((rawQ, idx) => {
       const prefix = `Question #${idx + 1}`;
@@ -124,24 +262,55 @@ export function parseAndValidateStudyJson(
         validOptions = rawQ.options.map((o) => o.trim());
       }
 
-      if (
-        typeof rawQ.correctIndex !== "number" ||
-        !Number.isInteger(rawQ.correctIndex) ||
-        rawQ.correctIndex < 0 ||
-        (validOptions.length > 0 && rawQ.correctIndex >= validOptions.length)
-      ) {
+      const validCorrectIndex =
+        typeof rawQ.correctIndex === "number" &&
+        Number.isInteger(rawQ.correctIndex) &&
+        rawQ.correctIndex >= 0 &&
+        (validOptions.length === 0 || rawQ.correctIndex < validOptions.length);
+
+      if (!validCorrectIndex) {
+        hasAnswerIndexError = true;
         errors.push(
           `${prefix}: "correctIndex" must be a 0-based integer within options bounds.`
         );
       }
 
-      if (!isNonEmptyString(rawQ.explanation)) {
-        errors.push(`${prefix}: "explanation" must be a non-empty string.`);
+      // Explanation is OPTIONAL in Phase 5 (for banks without original explanations)
+      if (
+        rawQ.explanation !== undefined &&
+        rawQ.explanation !== null &&
+        typeof rawQ.explanation !== "string"
+      ) {
+        errors.push(`${prefix}: "explanation" must be a string if provided.`);
       }
 
-      if (rawQ.highYield !== undefined && typeof rawQ.highYield !== "string") {
+      if (
+        rawQ.highYield !== undefined &&
+        rawQ.highYield !== null &&
+        typeof rawQ.highYield !== "string"
+      ) {
         errors.push(`${prefix}: "highYield" must be a string if provided.`);
       }
+
+      if (
+        rawQ.mnemonic !== undefined &&
+        rawQ.mnemonic !== null &&
+        typeof rawQ.mnemonic !== "string"
+      ) {
+        errors.push(`${prefix}: "mnemonic" must be a string if provided.`);
+      }
+
+      const visualReference = parseVisualReference(
+        rawQ.visualReference,
+        prefix,
+        errors
+      );
+
+      const questionNumber =
+        typeof rawQ.questionNumber === "number" ||
+        typeof rawQ.questionNumber === "string"
+          ? rawQ.questionNumber
+          : undefined;
 
       if (
         isNonEmptyString(rawQ.id) &&
@@ -150,24 +319,36 @@ export function parseAndValidateStudyJson(
         typeof rawQ.correctIndex === "number" &&
         Number.isInteger(rawQ.correctIndex) &&
         rawQ.correctIndex >= 0 &&
-        rawQ.correctIndex < validOptions.length &&
-        isNonEmptyString(rawQ.explanation)
+        rawQ.correctIndex < validOptions.length
       ) {
         validatedQuestions.push({
           id: rawQ.id.trim(),
+          ...(questionNumber !== undefined ? { questionNumber } : {}),
           stem: rawQ.stem.trim(),
           options: validOptions,
           correctIndex: rawQ.correctIndex,
-          explanation: rawQ.explanation.trim(),
+          ...(isNonEmptyString(rawQ.explanation)
+            ? { explanation: rawQ.explanation.trim() }
+            : {}),
           ...(isNonEmptyString(rawQ.highYield)
             ? { highYield: rawQ.highYield.trim() }
             : {}),
+          ...(isNonEmptyString(rawQ.mnemonic)
+            ? { mnemonic: rawQ.mnemonic.trim() }
+            : {}),
+          ...(visualReference ? { visualReference } : {}),
         });
       }
     });
 
     if (errors.length > 0) {
-      return { ok: false, errors: errors.slice(0, 12) };
+      return {
+        ok: false,
+        errorCode: hasAnswerIndexError
+          ? "invalid_answer_index"
+          : "unsupported_structure",
+        errors: errors.slice(0, 12),
+      };
     }
 
     return {
@@ -188,7 +369,7 @@ export function parseAndValidateStudyJson(
     errors.push(
       'Field "pages" must be a non-empty array for Study Material packs.'
     );
-    return { ok: false, errors };
+    return { ok: false, errorCode: "missing_pages", errors };
   }
 
   const seenPageIds = new Set<string>();
@@ -209,12 +390,12 @@ export function parseAndValidateStudyJson(
       seenPageIds.add(rawP.id.trim());
     }
 
-    if (
-      typeof rawP.pageNumber !== "number" ||
-      !Number.isInteger(rawP.pageNumber) ||
-      rawP.pageNumber < 1
-    ) {
+    if (!isPositiveInt(rawP.pageNumber)) {
       errors.push(`${pPrefix}: "pageNumber" must be a positive integer.`);
+    }
+
+    if (rawP.pdfPage !== undefined && !isPositiveInt(rawP.pdfPage)) {
+      errors.push(`${pPrefix}: "pdfPage" must be a positive integer if provided.`);
     }
 
     if (!isNonEmptyString(rawP.heading)) {
@@ -238,17 +419,22 @@ export function parseAndValidateStudyJson(
         return;
       }
 
-      if (
-        typeof rawB.kind !== "string" ||
-        !VALID_BLOCK_KINDS.has(rawB.kind as StudyBlockKind)
-      ) {
+      // Support canonical "kind" (and safe alias "type": "visual_reference")
+      const resolvedKind =
+        typeof rawB.kind === "string"
+          ? rawB.kind
+          : rawB.type === "visual_reference"
+            ? "visual_reference"
+            : null;
+
+      if (!resolvedKind || !VALID_BLOCK_KINDS.has(resolvedKind as StudyBlockKind)) {
         errors.push(
-          `${bPrefix}: "kind" must be one of paragraph, bullets, callout, table, mnemonic.`
+          `${bPrefix}: "kind" must be one of paragraph, bullets, callout, table, mnemonic, visual_reference.`
         );
         return;
       }
 
-      const kind = rawB.kind as StudyBlockKind;
+      const kind = resolvedKind as StudyBlockKind;
       if (rawB.title !== undefined && typeof rawB.title !== "string") {
         errors.push(`${bPrefix}: "title" must be a string if provided.`);
       }
@@ -279,6 +465,32 @@ export function parseAndValidateStudyJson(
         } else {
           block.content = rawB.content.trim();
         }
+      } else if (kind === "visual_reference") {
+        if (!isPositiveInt(rawB.pdfPage)) {
+          errors.push(
+            `${bPrefix} (visual_reference): "pdfPage" must be a positive integer.`
+          );
+        } else {
+          block.pdfPage = rawB.pdfPage;
+        }
+        if (!isNonEmptyString(rawB.title)) {
+          errors.push(
+            `${bPrefix} (visual_reference): "title" must be a non-empty string.`
+          );
+        }
+        if (rawB.slideLabel !== undefined && typeof rawB.slideLabel !== "string") {
+          errors.push(
+            `${bPrefix} (visual_reference): "slideLabel" must be a string if provided.`
+          );
+        } else if (isNonEmptyString(rawB.slideLabel)) {
+          block.slideLabel = rawB.slideLabel.trim();
+        }
+        const optNote = isNonEmptyString(rawB.content)
+          ? rawB.content.trim()
+          : isNonEmptyString(rawB.note)
+            ? rawB.note.trim()
+            : undefined;
+        if (optNote) block.content = optNote;
       } else if (kind === "bullets") {
         if (
           !Array.isArray(rawB.items) ||
@@ -323,14 +535,13 @@ export function parseAndValidateStudyJson(
 
     if (
       isNonEmptyString(rawP.id) &&
-      typeof rawP.pageNumber === "number" &&
-      Number.isInteger(rawP.pageNumber) &&
-      rawP.pageNumber >= 1 &&
+      isPositiveInt(rawP.pageNumber) &&
       isNonEmptyString(rawP.heading)
     ) {
       validatedPages.push({
         id: rawP.id.trim(),
         pageNumber: rawP.pageNumber,
+        ...(isPositiveInt(rawP.pdfPage) ? { pdfPage: rawP.pdfPage } : {}),
         heading: rawP.heading.trim(),
         ...(isNonEmptyString(rawP.summary)
           ? { summary: rawP.summary.trim() }
@@ -341,7 +552,11 @@ export function parseAndValidateStudyJson(
   });
 
   if (errors.length > 0) {
-    return { ok: false, errors: errors.slice(0, 12) };
+    return {
+      ok: false,
+      errorCode: "unsupported_structure",
+      errors: errors.slice(0, 12),
+    };
   }
 
   return {
@@ -408,16 +623,27 @@ export function calculateTodayStudyProgress(
     todayFileCount += 1;
 
     if (file.type === "mcq") {
-      const validIds = new Set(file.questions.map((q) => q.id));
-      totalQuestions += file.questions.length;
-      for (const qId of Object.keys(file.attempts)) {
-        if (validIds.has(qId)) completedQuestions += 1;
+      const total =
+        file.questions.length > 0 ? file.questions.length : file.questionCount ?? 0;
+      totalQuestions += total;
+      if (file.questions.length > 0) {
+        const validIds = new Set(file.questions.map((q) => q.id));
+        for (const qId of Object.keys(file.attempts)) {
+          if (validIds.has(qId)) completedQuestions += 1;
+        }
+      } else {
+        completedQuestions += Math.min(total, Object.keys(file.attempts).length);
       }
     } else {
-      const validIds = new Set(file.pages.map((p) => p.id));
-      totalPages += file.pages.length;
-      for (const pId of file.completedPageIds) {
-        if (validIds.has(pId)) completedPages += 1;
+      const total = file.pages.length > 0 ? file.pages.length : file.pageCount ?? 0;
+      totalPages += total;
+      if (file.pages.length > 0) {
+        const validIds = new Set(file.pages.map((p) => p.id));
+        for (const pId of file.completedPageIds) {
+          if (validIds.has(pId)) completedPages += 1;
+        }
+      } else {
+        completedPages += Math.min(total, file.completedPageIds.length);
       }
     }
   }

@@ -120,25 +120,16 @@ export function isValidStudyHubState(value: unknown): value is StudyHubState {
 }
 
 export function createInitialStudyHubState(
-  now: number = Date.now()
+  _now: number = Date.now()
 ): StudyHubState {
+  void _now;
   return {
     version: 1,
-    folders: [
-      {
-        id: "folder-mcq-part-1",
-        section: "mcq",
-        name: "Part 1",
-        createdAt: now,
-      },
-      {
-        id: "folder-study-part-1",
-        section: "study",
-        name: "Part 1",
-        createdAt: now,
-      },
-    ],
+    folders: [],
     files: [],
+    todayPlanByDate: {},
+    todayPlanUpdatedAt: {},
+    dismissedRecoveryForDate: null,
   };
 }
 
@@ -196,6 +187,9 @@ export function hasMeaningfulLocalProgress(
   const hasTasks = Object.values(gameState.tasksByDate).some(
     (list) => list.length > 0
   );
+  const nonLegacyFolders = studyHubState.folders.filter(
+    (f) => f.id !== "folder-mcq-part-1" && f.id !== "folder-study-part-1"
+  );
   return (
     gameState.general.allTimeExp > 0 ||
     gameState.general.boost > 0 ||
@@ -204,7 +198,7 @@ export function hasMeaningfulLocalProgress(
     gameState.unopenedCrates.some((c) => c.sourceLevel !== 1) ||
     hasTasks ||
     studyHubState.files.length > 0 ||
-    studyHubState.folders.length > 2
+    nonLegacyFolders.length > 0
   );
 }
 

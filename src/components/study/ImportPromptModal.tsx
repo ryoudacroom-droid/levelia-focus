@@ -1,557 +1,940 @@
 "use client";
 
-import {
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type DragEvent,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  AlertCircle,
+  AlertTriangle,
   BookOpen,
+  Calendar,
   Check,
   CheckCircle2,
-  ClipboardCheck,
+  ChevronDown,
+  ChevronUp,
+  ClipboardPaste,
   Copy,
   FileJson,
+  Folder,
   FolderPlus,
   ListChecks,
   Upload,
   X,
 } from "lucide-react";
+import { projectStudyPlanningFocusPoints } from "@/lib/focus-points";
+import {
+  buildFlattenedFolderOptions,
+  computeStudyPackFingerprint,
+  formatSmartFolderName,
+  getFileContentHash,
+  getFolderDisplayName,
+  getSmartDateKeys,
+} from "@/lib/study-library";
 import {
   MCQ_ADJUST_PROMPT,
   STUDY_MATERIAL_ADJUST_PROMPT,
 } from "@/lib/study-prompts";
-import { parseAndValidateStudyJson } from "@/lib/study-validation";
+import {
+  getFriendlyValidationError,
+  parseAndValidateStudyJson,
+  type StudyValidationErrorCode,
+} from "@/lib/study-validation";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
-import type { StudyFileRecord, StudySection } from "@/types/study";
+import type { McqPackJson, StudyFileRecord, StudyMaterialJson } from "@/types/study";
 
 interface ImportPromptModalProps {
-  isOpen: boolean;
-  initialTab?: "import" | "prompts";
-  defaultSection: StudySection;
-  defaultFolderId: string | null;
+  open: boolean;
   onClose: () => void;
-  onImported?: (file: StudyFileRecord) => void;
+  initialStep?: "guide" | "import";
+  initialType?: "study" | "mcq";
+  /** Contextual folder ID when opened inside a folder; undefined uses smart Month/Day. */
+  contextualFolderId?: string | null;
+  onImported?: (file: StudyFileRecord, planningPointsEarned: number) => void;
+}
+
+interface BatchFileEntry {
+  id: string;
+  fileName: string;
+  rawText: string;
+  result:
+    | { ok: true; data: McqPackJson | StudyMaterialJson; hash: string }
+    | { ok: false; errorCode: StudyValidationErrorCode; errors: string[] };
+}
+
+function copyTextFallback(text: string): boolean {
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-9999px";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 export function ImportPromptModal({
-  isOpen,
-  initialTab = "import",
-  defaultSection,
-  defaultFolderId,
+  open,
   onClose,
+  initialStep = "guide",
+  initialType = "study",
+  contextualFolderId,
   onImported,
 }: ImportPromptModalProps) {
-  const { pushToast } = useGameStore();
-  const { t } = useLanguage();
-  const { hubState, createFolder, importStudyJson } = useStudyHub();
+  const { state: gameState, todayKey } = useGameStore();
+  const { hubState, createFolder, importPack } = useStudyHub();
+  const { isAr, lang } = useLanguage();
 
-  const [tab, setTab] = useState<"import" | "prompts">(initialTab);
+  const [step, setStep] = useState<"guide" | "import">(initialStep);
+  const [packType, setPackType] = useState<"study" | "mcq">(initialType);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [previewExpanded, setPreviewExpanded] = useState(false);
+
   const [rawJson, setRawJson] = useState("");
-  const [loadedFileMeta, setLoadedFileMeta] = useState<{
-    name: string;
-    sizeKb: string;
-  } | null>(null);
-  const deferredRawJson = useDeferredValue(rawJson);
-  const [selectedFolderId, setSelectedFolderId] = useState<string>(
-    defaultFolderId ?? ""
-  );
-  const [setAsToday, setSetAsToday] = useState(true);
-  const [isDragging, setIsDragging] = useState(false);
-  const [submitErrors, setSubmitErrors] = useState<string[]>([]);
-  const [copiedKey, setCopiedKey] = useState<"mcq" | "study" | null>(null);
+  const [uploadedName, setUploadedName] = useState<string | null>(null);
+  const [batchFiles, setBatchFiles] = useState<BatchFileEntry[]>([]);
+  const [batchStatus, setBatchStatus] = useState<
+    Array<{ fileName: string; ok: boolean; message: string }>
+  >([]);
+
+  const [destination, setDestination] = useState<string>("smart-date");
+  const [addToToday, setAddToToday] = useState(true);
+  const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
-  const [showNewFolder, setShowNewFolder] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const preview = useMemo(() => {
-    if (!deferredRawJson.trim()) return null;
-    return parseAndValidateStudyJson(deferredRawJson);
-  }, [deferredRawJson]);
-
-  const targetSection: StudySection =
-    preview && preview.ok ? preview.data.type : defaultSection;
-
-  const matchingFolders = useMemo(
-    () => hubState.folders.filter((f) => f.section === targetSection),
-    [hubState.folders, targetSection]
-  );
-
-  const effectiveFolderId = matchingFolders.some(
-    (f) => f.id === selectedFolderId
-  )
-    ? selectedFolderId
-    : matchingFolders[0]?.id ?? "";
+  useEffect(() => {
+    if (!open) return;
+    setStep(initialStep);
+    setPackType(initialType);
+    setCopiedPrompt(false);
+    setPreviewExpanded(false);
+    setRawJson("");
+    setUploadedName(null);
+    setBatchFiles([]);
+    setBatchStatus([]);
+    setAddToToday(true);
+    setCreatingFolder(false);
+    setNewFolderName("");
+    if (contextualFolderId && hubState.folders.some((f) => f.id === contextualFolderId)) {
+      setDestination(contextualFolderId);
+    } else if (contextualFolderId === null) {
+      setDestination("root");
+    } else {
+      setDestination("smart-date");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialStep, initialType, contextualFolderId]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!open) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
     };
-  }, [isOpen]);
+  }, [open, onClose]);
 
-  if (!isOpen || typeof document === "undefined") return null;
+  const smartLabel = useMemo(() => {
+    if (!todayKey) return isAr ? "مجلد اليوم التلقائي" : "Today's auto folder";
+    const { monthKey, dayKey } = getSmartDateKeys(todayKey);
+    const monthName = formatSmartFolderName("month", monthKey, lang);
+    const dayName = formatSmartFolderName("day", dayKey, lang);
+    return `${monthName} / ${dayName}`;
+  }, [todayKey, lang, isAr]);
 
-  const loadFile = (file: File) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setRawJson(reader.result);
-        setLoadedFileMeta({
-          name: file.name,
-          sizeKb: (file.size / 1024).toFixed(file.size >= 102400 ? 0 : 1),
-        });
-        setSubmitErrors([]);
+  const folderOptions = useMemo(
+    () => buildFlattenedFolderOptions(hubState.folders, lang),
+    [hubState.folders, lang]
+  );
+
+  const existingHashes = useMemo(
+    () => new Set(hubState.files.map((f) => getFileContentHash(f))),
+    [hubState.files]
+  );
+
+  const singleValidation = useMemo(() => {
+    if (!rawJson.trim()) return null;
+    const res = parseAndValidateStudyJson(rawJson);
+    if (!res.ok) return res;
+    return {
+      ok: true as const,
+      data: res.data,
+      hash: computeStudyPackFingerprint(res.data),
+    };
+  }, [rawJson]);
+
+  const validPreviewPack = useMemo(() => {
+    if (batchFiles.length === 1 && batchFiles[0].result.ok) {
+      return batchFiles[0].result;
+    }
+    if (singleValidation?.ok) return singleValidation;
+    return null;
+  }, [batchFiles, singleValidation]);
+
+  const rewardProjection = useMemo(() => {
+    if (!validPreviewPack || !addToToday || !todayKey) return null;
+    const count =
+      validPreviewPack.data.type === "study"
+        ? validPreviewPack.data.pages.length
+        : validPreviewPack.data.questions.length;
+    return projectStudyPlanningFocusPoints(gameState, todayKey, {
+      type: validPreviewPack.data.type,
+      eligibleCount: count,
+      contentHash: validPreviewPack.hash,
+      isSample: false,
+    });
+  }, [validPreviewPack, addToToday, todayKey, gameState]);
+
+  const activePrompt =
+    packType === "study" ? STUDY_MATERIAL_ADJUST_PROMPT : MCQ_ADJUST_PROMPT;
+
+  const handleCopyPrompt = async () => {
+    let ok = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(activePrompt);
+        ok = true;
       }
-    };
-    reader.readAsText(file);
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      ok = copyTextFallback(activePrompt);
+    }
+    if (ok) {
+      setCopiedPrompt(true);
+      window.setTimeout(() => setCopiedPrompt(false), 2000);
+    }
   };
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) loadFile(file);
-    e.target.value = "";
+  const handlePasteFromClipboard = async () => {
+    try {
+      if (!navigator.clipboard?.readText) return;
+      const text = await navigator.clipboard.readText();
+      if (text) {
+        setBatchFiles([]);
+        setBatchStatus([]);
+        setUploadedName(null);
+        setRawJson(text);
+      }
+    } catch {
+      // Ignore permission denial gracefully
+    }
   };
 
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) loadFile(file);
+  const processFileList = async (files: FileList | File[]) => {
+    const arr = Array.from(files);
+    if (arr.length === 0) return;
+
+    if (arr.length === 1) {
+      const f = arr[0];
+      const text = await f.text();
+      setBatchFiles([]);
+      setBatchStatus([]);
+      setUploadedName(f.name);
+      setRawJson(text);
+      return;
+    }
+
+    const entries: BatchFileEntry[] = [];
+    for (let i = 0; i < arr.length; i += 1) {
+      const f = arr[i];
+      const text = await f.text();
+      const parsed = parseAndValidateStudyJson(text);
+      if (parsed.ok) {
+        entries.push({
+          id: `${f.name}-${i}-${f.size}`,
+          fileName: f.name,
+          rawText: text,
+          result: {
+            ok: true,
+            data: parsed.data,
+            hash: computeStudyPackFingerprint(parsed.data),
+          },
+        });
+      } else {
+        entries.push({
+          id: `${f.name}-${i}-${f.size}`,
+          fileName: f.name,
+          rawText: text,
+          result: parsed,
+        });
+      }
+    }
+    setRawJson("");
+    setUploadedName(null);
+    setBatchStatus([]);
+    setBatchFiles(entries);
   };
 
   const handleCreateInlineFolder = () => {
-    if (!newFolderName.trim()) return;
-    const created = createFolder(targetSection, newFolderName);
+    const trimmed = newFolderName.trim();
+    if (!trimmed) return;
+    const parentId =
+      destination !== "smart-date" && destination !== "root" ? destination : null;
+    const created = createFolder(trimmed, parentId);
     if (created) {
-      setSelectedFolderId(created.id);
+      setDestination(created.id);
       setNewFolderName("");
-      setShowNewFolder(false);
+      setCreatingFolder(false);
     }
+  };
+
+  const resolveDestinationOption = (): string | null | "smart-date" => {
+    if (destination === "smart-date") return "smart-date";
+    if (destination === "root") return null;
+    return destination;
   };
 
   const handleImport = () => {
-    const result = importStudyJson(rawJson, effectiveFolderId, setAsToday);
-    if (!result.ok) {
-      setSubmitErrors(result.errors);
+    const folderTarget = resolveDestinationOption();
+
+    // Multi-file import path
+    if (batchFiles.length > 0) {
+      const statuses: Array<{ fileName: string; ok: boolean; message: string }> = [];
+      let lastImported: StudyFileRecord | null = null;
+      let totalFp = 0;
+      let importedCount = 0;
+
+      for (const entry of batchFiles) {
+        if (!entry.result.ok) {
+          statuses.push({
+            fileName: entry.fileName,
+            ok: false,
+            message: getFriendlyValidationError(entry.result.errorCode, isAr),
+          });
+          continue;
+        }
+        const res = importPack(entry.result.data, {
+          folderId: folderTarget,
+          addToToday,
+        });
+        importedCount += 1;
+        totalFp += res.planningPointsEarned;
+        lastImported = res.file;
+        statuses.push({
+          fileName: entry.fileName,
+          ok: true,
+          message:
+            res.planningPointsEarned > 0
+              ? isAr
+                ? `تم الاستيراد (+${res.planningPointsEarned} نقطة)`
+                : `Imported (+${res.planningPointsEarned} pts)`
+              : isAr
+                ? "تم الاستيراد"
+                : "Imported",
+        });
+      }
+
+      setBatchStatus(statuses);
+      if (importedCount > 0 && lastImported) {
+        onImported?.(lastImported, totalFp);
+        if (statuses.every((s) => s.ok)) {
+          onClose();
+        }
+      }
       return;
     }
-    setRawJson("");
-    setSubmitErrors([]);
-    onImported?.(result.file);
+
+    // Single JSON import path
+    if (!singleValidation?.ok) return;
+    const res = importPack(singleValidation.data, {
+      folderId: folderTarget,
+      addToToday,
+    });
+    onImported?.(res.file, res.planningPointsEarned);
     onClose();
   };
 
-  const handleCopyPrompt = async (kind: "mcq" | "study") => {
-    const text =
-      kind === "mcq" ? MCQ_ADJUST_PROMPT : STUDY_MATERIAL_ADJUST_PROMPT;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey(kind);
-      pushToast({
-        title:
-          kind === "mcq"
-            ? "MCQ Adjust Prompt Copied!"
-            : "Study Material Prompt Copied!",
-        description: "Paste it alongside any PDF in your AI chat.",
-        tone: "info",
-      });
-      setTimeout(() => setCopiedKey(null), 2000);
-    } catch {
-      pushToast({
-        title: "Copy failed",
-        description: "Please select the prompt text manually and press Ctrl+C.",
-        tone: "warning",
-      });
-    }
-  };
+  const destinationDisplayLabel = useMemo(() => {
+    if (destination === "smart-date") return smartLabel;
+    if (destination === "root") return isAr ? "مكتبتي (الجذر)" : "My Library (Root)";
+    const folder = hubState.folders.find((f) => f.id === destination);
+    return folder ? getFolderDisplayName(folder, lang) : smartLabel;
+  }, [destination, smartLabel, hubState.folders, lang, isAr]);
+
+  const canImport =
+    (batchFiles.length > 0 && batchFiles.some((b) => b.result.ok)) ||
+    Boolean(singleValidation?.ok);
+
+  if (!open || typeof document === "undefined") return null;
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-[#0E0F12]/92 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Import or Adjust Prompt"
+      aria-label={isAr ? "إنشاء مادة دراسية" : "Create Study Material"}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="rpg-panel animate-float-in flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-700/90 shadow-2xl">
-        {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-slate-800/90 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/40 bg-sky-500/15 text-sky-300">
-              <FileJson className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-extrabold text-slate-100">
-                {t.studyHub.modalTitle}
-              </h2>
-              <p className="text-xs text-slate-400">
-                {t.studyHub.modalSubtitle}
-              </p>
-            </div>
+      <div className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border border-[#262A33] bg-[#16181D] pb-[env(safe-area-inset-bottom)] sm:rounded-2xl sm:pb-0">
+        {/* Header */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#262A33] px-5 py-3.5">
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-bold text-[#F4F5F7]">
+              {step === "import"
+                ? isAr
+                  ? "استيراد مادة"
+                  : "Import Material"
+                : isAr
+                  ? "إنشاء مادة دراسية"
+                  : "Create Study Material"}
+            </h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t.common.close}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="flex rounded-lg border border-[#262A33] bg-[#0E0F12] p-0.5 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setStep("guide")}
+                className={`rounded-md px-2.5 py-1 transition-colors ${
+                  step === "guide"
+                    ? "bg-[#E5A93C] text-[#0E0F12]"
+                    : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                }`}
+              >
+                {isAr ? "دليل التحويل" : "AI Guide"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep("import")}
+                className={`rounded-md px-2.5 py-1 transition-colors ${
+                  step === "import"
+                    ? "bg-[#E5A93C] text-[#0E0F12]"
+                    : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                }`}
+              >
+                {isAr ? "استيراد JSON" : "Import JSON"}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={isAr ? "إغلاق" : "Close"}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        {/* Modal Tabs */}
-        <div className="flex gap-2 border-b border-slate-800/80 bg-slate-950/50 px-5 py-2.5">
-          <button
-            type="button"
-            onClick={() => setTab("import")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-              tab === "import"
-                ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <Upload className="h-3.5 w-3.5" />
-            {t.studyHub.tabImport}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("prompts")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-              tab === "prompts"
-                ? "bg-purple-500/20 text-purple-200 ring-1 ring-purple-400/50"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <Copy className="h-3.5 w-3.5" />
-            {t.studyHub.tabPrompts}
-          </button>
-        </div>
-
-        {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-5">
-          {tab === "import" ? (
+        {/* Scrollable Body */}
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+          {step === "guide" && (
             <div className="space-y-4">
-              {/* Primary Method: Upload .json File Dropzone */}
+              {/* Pack Type Switcher */}
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#262A33] bg-[#0E0F12] p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPackType("study");
+                    setCopiedPrompt(false);
+                  }}
+                  className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition-colors ${
+                    packType === "study"
+                      ? "bg-[#E5A93C] text-[#0E0F12]"
+                      : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  }`}
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  {isAr ? "المحاضرات" : "Study Notes"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPackType("mcq");
+                    setCopiedPrompt(false);
+                  }}
+                  className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition-colors ${
+                    packType === "mcq"
+                      ? "bg-[#E5A93C] text-[#0E0F12]"
+                      : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  }`}
+                >
+                  <ListChecks className="h-3.5 w-3.5" />
+                  {isAr ? "بنك الأسئلة" : "Question Bank"}
+                </button>
+              </div>
+
+              {/* Step 1 Card */}
+              <div className="space-y-3 rounded-xl border border-[#262A33] bg-[#0E0F12] p-4">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#E5A93C] font-mono text-[11px] font-extrabold text-[#0E0F12]">
+                    1
+                  </span>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#F4F5F7]">
+                    {isAr ? "حوّل ملف PDF" : "Convert Your PDF"}
+                  </h3>
+                </div>
+
+                <p className="text-xs leading-relaxed text-[#F4F5F7]">
+                  {packType === "study"
+                    ? isAr
+                      ? "حافظ على محاضرتك كاملة بتنسيق نظيف ومعلومات أصلية ووسائل تذكّر مساعدة."
+                      : "Preserve your complete lecture with clean formatting, original information, and helpful memory aids."
+                    : isAr
+                      ? "حوّل بنك الأسئلة الحالي مع الحفاظ على الأسئلة والخيارات والإجابات والشروح الأصلية."
+                      : "Convert your existing question bank while preserving its original questions, options, answers, and explanations."}
+                </p>
+
+                <p className="text-[11px] leading-relaxed text-[#9CA3AF]">
+                  {isAr
+                    ? "أرفق ملف PDF في Gemini أو أي مساعد ذكاء اصطناعي متوافق، ثم الصق البرومبت أدناه. (البرومبت والمحتوى الناتج بالإنجليزية للحفاظ على الدقة العلمية)."
+                    : "Attach your PDF to Gemini or another compatible AI assistant, then paste the prompt below."}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleCopyPrompt}
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#E5A93C] px-4 py-2.5 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90"
+                  >
+                    {copiedPrompt ? (
+                      <>
+                        <Check className="h-4 w-4" />
+                        {isAr ? "تم النسخ!" : "Copied!"}
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-4 w-4" />
+                        {isAr ? "نسخ البرومبت" : "Copy Prompt"}
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewExpanded((p) => !p)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#262A33] bg-[#16181D] px-3 py-2.5 text-xs font-semibold text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
+                  >
+                    {isAr ? "معاينة البرومبت" : "Preview Prompt"}
+                    {previewExpanded ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </div>
+
+                {previewExpanded && (
+                  <pre
+                    dir="ltr"
+                    className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[#262A33] bg-[#16181D] p-3 font-mono text-[10px] leading-relaxed text-[#9CA3AF]"
+                  >
+                    {activePrompt}
+                  </pre>
+                )}
+              </div>
+
+              {/* Jump to Step 2 */}
+              <button
+                type="button"
+                onClick={() => setStep("import")}
+                className="flex w-full items-center justify-between rounded-xl border border-[#262A33] bg-[#1D2028] px-4 py-3 text-start transition-colors hover:border-[#E5A93C]/50"
+              >
+                <span className="flex items-center gap-2.5">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] font-mono text-[11px] font-bold text-[#E5A93C]">
+                    2
+                  </span>
+                  <span className="text-xs font-bold text-[#F4F5F7]">
+                    {isAr ? "استورد ملف JSON الناتج" : "Import Your JSON"}
+                  </span>
+                </span>
+                <FileJson className="h-4 w-4 text-[#E5A93C]" />
+              </button>
+            </div>
+          )}
+
+          {step === "import" && (
+            <div className="space-y-4">
+              {/* File Drop / Picker */}
               <div
                 onDragOver={(e) => {
                   e.preventDefault();
                   setIsDragging(true);
                 }}
                 onDragLeave={() => setIsDragging(false)}
-                onDrop={handleDrop}
-                className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-5 py-7 text-center transition ${
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  if (e.dataTransfer.files?.length) {
+                    void processFileList(e.dataTransfer.files);
+                  }
+                }}
+                onClick={() => fileInputRef.current?.click()}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
+                className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-5 text-center transition-colors ${
                   isDragging
-                    ? "border-sky-400 bg-sky-500/15 shadow-[0_0_30px_-10px_rgba(56,189,248,0.5)]"
-                    : "border-sky-400/50 bg-sky-950/20 hover:border-sky-400/80 hover:bg-sky-950/30"
+                    ? "border-[#E5A93C] bg-[#1D2028]"
+                    : "border-[#262A33] bg-[#0E0F12] hover:border-[#E5A93C]/60"
                 }`}
               >
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-400/45 bg-sky-500/15 text-sky-300 shadow-[0_0_20px_-6px_rgba(56,189,248,0.55)]">
-                  <Upload className="h-6 w-6" />
-                </div>
-                <p className="mt-3 text-sm font-bold text-slate-100 sm:text-base">
-                  {t.studyHub.dropHint}
+                <Upload className="h-5 w-5 text-[#E5A93C]" />
+                <p className="text-xs font-semibold text-[#F4F5F7]">
+                  {uploadedName
+                    ? uploadedName
+                    : batchFiles.length > 0
+                      ? isAr
+                        ? `تم اختيار ${batchFiles.length} ملفات JSON`
+                        : `${batchFiles.length} JSON files selected`
+                      : isAr
+                        ? "ارفع ملف JSON أو اسحبه هنا"
+                        : "Upload or drop .json file(s) here"}
                 </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  {t.studyHub.dropSubHint}
+                <p className="text-[11px] text-[#6B7280]">
+                  {isAr
+                    ? "يدعم اختيار ملف واحد أو عدة ملفات معاً"
+                    : "Supports single or multiple .json files"}
                 </p>
                 <input
                   ref={fileInputRef}
                   type="file"
                   accept=".json,application/json"
-                  onChange={handleFileChange}
+                  multiple
                   className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files?.length) {
+                      void processFileList(e.target.files);
+                    }
+                    e.target.value = "";
+                  }}
                 />
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 px-5 py-2.5 text-xs font-extrabold text-slate-950 shadow-[0_0_20px_-4px_rgba(56,189,248,0.65)] transition hover:from-sky-300 hover:to-cyan-200"
-                  >
-                    <Upload className="h-4 w-4" />
-                    {t.studyHub.chooseJson}
-                  </button>
-                  {loadedFileMeta && (
-                    <span
-                      dir="ltr"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-3 py-2 font-mono text-[11px] font-bold text-emerald-200"
-                    >
-                      <FileJson className="h-3.5 w-3.5" />
-                      {loadedFileMeta.name} ({loadedFileMeta.sizeKb} KB)
-                    </span>
-                  )}
-                </div>
               </div>
 
-              {/* Secondary Method: Unlimited Paste JSON Textarea */}
-              <div>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label
-                    htmlFor="study-json-input"
-                    className="text-xs font-semibold text-slate-300"
-                  >
-                    {t.studyHub.orPaste}
-                  </label>
-                  {rawJson && (
+              {/* Paste Raw JSON */}
+              {batchFiles.length === 0 && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-[#9CA3AF]">
+                      {isAr ? "أو الصق كود JSON مباشرة" : "Or paste raw JSON"}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {typeof navigator !== "undefined" &&
+                        Boolean(navigator.clipboard?.readText) && (
+                          <button
+                            type="button"
+                            onClick={handlePasteFromClipboard}
+                            className="inline-flex items-center gap-1 font-semibold text-[#E5A93C] hover:underline"
+                          >
+                            <ClipboardPaste className="h-3 w-3" />
+                            {isAr ? "لصق" : "Paste"}
+                          </button>
+                        )}
+                      {rawJson && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRawJson("");
+                            setUploadedName(null);
+                          }}
+                          className="font-semibold text-[#6B7280] hover:text-[#F4F5F7]"
+                        >
+                          {isAr ? "مسح" : "Clear"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <textarea
+                    dir="ltr"
+                    value={rawJson}
+                    onChange={(e) => {
+                      setUploadedName(null);
+                      setRawJson(e.target.value);
+                    }}
+                    rows={4}
+                    placeholder='{"type": "study", "title": "...", "pages": [...]}'
+                    className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2 font-mono text-xs text-[#F4F5F7] placeholder:text-[#6B7280] focus:border-[#E5A93C] focus:outline-none"
+                  />
+                </div>
+              )}
+
+              {/* Multi-file preview list */}
+              {batchFiles.length > 0 && (
+                <div className="space-y-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[11px] font-bold text-[#F4F5F7]">
+                      {isAr ? "نتيجة فحص الملفات" : "File Validation Summary"}
+                    </p>
                     <button
                       type="button"
                       onClick={() => {
-                        setRawJson("");
-                        setLoadedFileMeta(null);
-                        setSubmitErrors([]);
+                        setBatchFiles([]);
+                        setBatchStatus([]);
                       }}
-                      className="text-[11px] text-slate-500 hover:text-slate-300"
+                      className="text-[11px] text-[#9CA3AF] hover:text-[#F4F5F7]"
                     >
-                      {t.studyHub.clear}
+                      {isAr ? "مسح الكل" : "Clear all"}
                     </button>
-                  )}
-                </div>
-                <textarea
-                  id="study-json-input"
-                  dir="ltr"
-                  spellCheck={false}
-                  value={rawJson}
-                  onChange={(e) => {
-                    setRawJson(e.target.value);
-                    setLoadedFileMeta(null);
-                    setSubmitErrors([]);
-                  }}
-                  rows={6}
-                  placeholder='{ "type": "mcq", "title": "...", "questions": [ ... ] }'
-                  className="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 p-3 text-left font-mono text-xs text-slate-200 placeholder:text-slate-600 outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-500/20"
-                />
-              </div>
-
-              {/* Live Validation Status */}
-              {preview && preview.ok && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-emerald-400/50 bg-emerald-500/10 p-3 text-xs text-emerald-200">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                  <div>
-                    <p className="font-bold">
-                      {t.studyHub.validDetected(
-                        preview.data.type === "mcq",
-                        preview.data.title
-                      )}
-                    </p>
-                    <p className="mt-0.5 text-emerald-300/80">
-                      {t.studyHub.validCount(
-                        preview.data.type === "mcq",
-                        preview.data.type === "mcq"
-                          ? preview.data.questions.length
-                          : preview.data.pages.length
-                      )}
-                    </p>
+                  </div>
+                  <div className="max-h-40 space-y-1.5 overflow-y-auto">
+                    {batchFiles.map((entry) => {
+                      const status = batchStatus.find(
+                        (s) => s.fileName === entry.fileName
+                      );
+                      return (
+                        <div
+                          key={entry.id}
+                          className="flex items-start justify-between gap-2 rounded-lg border border-[#262A33] bg-[#16181D] px-2.5 py-2 text-[11px]"
+                        >
+                          <div className="min-w-0">
+                            <p dir="auto" className="truncate font-semibold text-[#F4F5F7]">
+                              {entry.result.ok ? entry.result.data.title : entry.fileName}
+                            </p>
+                            <p
+                              className={
+                                entry.result.ok ? "text-[#4ADE80]" : "text-[#EF4444]"
+                              }
+                            >
+                              {status
+                                ? status.message
+                                : entry.result.ok
+                                  ? entry.result.data.type === "study"
+                                    ? isAr
+                                      ? `${entry.result.data.pages.length} صفحة`
+                                      : `${entry.result.data.pages.length} pages`
+                                    : isAr
+                                      ? `${entry.result.data.questions.length} سؤال`
+                                      : `${entry.result.data.questions.length} questions`
+                                  : getFriendlyValidationError(
+                                      entry.result.errorCode,
+                                      isAr
+                                    )}
+                            </p>
+                          </div>
+                          {entry.result.ok ? (
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#4ADE80]" />
+                          ) : (
+                            <AlertTriangle className="h-4 w-4 shrink-0 text-[#EF4444]" />
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
 
-              {(submitErrors.length > 0 || (preview && !preview.ok)) && (
-                <div className="rounded-xl border border-rose-400/55 bg-rose-500/10 p-3 text-xs text-rose-200">
-                  <p className="flex items-center gap-1.5 font-bold text-rose-300">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    {t.studyHub.validationErrors}
+              {/* Single-file Validation Preview / Error */}
+              {singleValidation && !singleValidation.ok && (
+                <div className="rounded-xl border border-[#EF4444]/40 bg-[#0E0F12] p-3 text-xs">
+                  <p className="flex items-center gap-2 font-bold text-[#EF4444]">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    {getFriendlyValidationError(singleValidation.errorCode, isAr)}
                   </p>
-                  <ul className="mt-1.5 list-disc space-y-1 ps-5 text-rose-200/90" dir="ltr">
-                    {(submitErrors.length > 0
-                      ? submitErrors
-                      : preview && !preview.ok
-                      ? preview.errors
-                      : []
-                    ).map((err, idx) => (
-                      <li key={idx}>{err}</li>
-                    ))}
-                  </ul>
+                  {singleValidation.errors[0] && (
+                    <p dir="ltr" className="mt-1.5 font-mono text-[10px] text-[#9CA3AF]">
+                      {singleValidation.errors[0]}
+                    </p>
+                  )}
                 </div>
               )}
 
-              {/* Folder Selector + Today's Target Checkbox */}
-              <div className="grid gap-3 rounded-xl border border-slate-700/70 bg-slate-950/55 p-4 sm:grid-cols-2">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <label
-                      htmlFor="target-folder-select"
-                      className="text-xs font-semibold text-slate-300"
-                    >
-                      {t.studyHub.targetFolder(targetSection === "mcq")}
-                    </label>
+              {validPreviewPack && batchFiles.length === 0 && (
+                <div className="rounded-xl border border-[#4ADE80]/40 bg-[#0E0F12] p-3.5 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p dir="auto" className="truncate font-bold text-[#F4F5F7]">
+                        {validPreviewPack.data.title}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+                        {validPreviewPack.data.type === "study"
+                          ? isAr
+                            ? `محاضرات • ${validPreviewPack.data.pages.length} صفحة`
+                            : `Study Notes • ${validPreviewPack.data.pages.length} pages`
+                          : isAr
+                            ? `بنك أسئلة • ${validPreviewPack.data.questions.length} سؤال`
+                            : `Question Bank • ${validPreviewPack.data.questions.length} questions`}
+                      </p>
+                    </div>
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#4ADE80]" />
+                  </div>
+                  {existingHashes.has(validPreviewPack.hash) && (
+                    <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[#E5A93C]">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      {isAr
+                        ? "هذه المادة موجودة بالفعل في مكتبتك (لن تتكرر المكافآت)."
+                        : "This material is already in your library (rewards won't repeat)."}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Destination Folder Selector */}
+              <div className="space-y-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="study-import-folder"
+                    className="flex items-center gap-1.5 text-xs font-semibold text-[#F4F5F7]"
+                  >
+                    <Folder className="h-3.5 w-3.5 text-[#E5A93C]" />
+                    {isAr ? "مجلد الحفظ" : "Destination"}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setCreatingFolder((v) => !v)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E5A93C] hover:underline"
+                  >
+                    <FolderPlus className="h-3.5 w-3.5" />
+                    {isAr ? "مجلد جديد" : "New Folder"}
+                  </button>
+                </div>
+
+                <select
+                  id="study-import-folder"
+                  value={destination}
+                  onChange={(e) => setDestination(e.target.value)}
+                  className="w-full rounded-lg border border-[#262A33] bg-[#16181D] px-3 py-2 text-xs text-[#F4F5F7] focus:border-[#E5A93C] focus:outline-none"
+                >
+                  <option value="smart-date">
+                    {smartLabel} ({isAr ? "تلقائي" : "Auto"})
+                  </option>
+                  <option value="root">
+                    {isAr ? "مكتبتي (الجذر)" : "My Library (Root)"}
+                  </option>
+                  {folderOptions.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {"— ".repeat(opt.depth)}
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+
+                {creatingFolder && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <input
+                      type="text"
+                      value={newFolderName}
+                      onChange={(e) => setNewFolderName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleCreateInlineFolder();
+                      }}
+                      placeholder={isAr ? "اسم المجلد..." : "Folder name..."}
+                      className="min-w-0 flex-1 rounded-lg border border-[#262A33] bg-[#16181D] px-3 py-1.5 text-xs text-[#F4F5F7] placeholder:text-[#6B7280] focus:border-[#E5A93C] focus:outline-none"
+                    />
                     <button
                       type="button"
-                      onClick={() => setShowNewFolder((v) => !v)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-300 hover:text-sky-200"
+                      onClick={handleCreateInlineFolder}
+                      className="rounded-lg bg-[#E5A93C] px-3 py-1.5 text-xs font-bold text-[#0E0F12]"
                     >
-                      <FolderPlus className="h-3 w-3" />
-                      {t.studyHub.newBtn}
+                      {isAr ? "إنشاء" : "Create"}
                     </button>
                   </div>
+                )}
 
-                  {showNewFolder ? (
-                    <div className="mt-1.5 flex gap-1.5">
-                      <input
-                        type="text"
-                        value={newFolderName}
-                        onChange={(e) => setNewFolderName(e.target.value)}
-                        placeholder={t.studyHub.folderPlaceholder}
-                        className="min-w-0 flex-1 rounded-lg border border-sky-400/50 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100 outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleCreateInlineFolder}
-                        className="rounded-lg bg-sky-500/20 px-2.5 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/30"
-                      >
-                        {t.studyHub.addBtn}
-                      </button>
-                    </div>
-                  ) : (
-                    <select
-                      id="target-folder-select"
-                      value={effectiveFolderId}
-                      onChange={(e) => setSelectedFolderId(e.target.value)}
-                      className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 outline-none focus:border-sky-400"
-                    >
-                      {matchingFolders.map((folder) => (
-                        <option key={folder.id} value={folder.id}>
-                          {folder.name}
-                        </option>
-                      ))}
-                      {matchingFolders.length === 0 && (
-                        <option value="">{t.studyHub.autoCreatedFolder}</option>
-                      )}
-                    </select>
-                  )}
-                </div>
+                <p className="text-[10px] text-[#6B7280]">
+                  {destination === "smart-date"
+                    ? isAr
+                      ? `سيتم إنشاء "${destinationDisplayLabel}" فقط عند نجاح الاستيراد.`
+                      : `Creates "${destinationDisplayLabel}" only when import succeeds.`
+                    : isAr
+                      ? `سيتم الحفظ داخل: ${destinationDisplayLabel}`
+                      : `Will save inside: ${destinationDisplayLabel}`}
+                </p>
+              </div>
 
-                <label className="flex cursor-pointer items-center gap-3 self-end rounded-lg border border-slate-700/70 bg-slate-900/70 px-3 py-2.5">
+              {/* Add to Today's Study Checkbox + Live Projected Planning FP */}
+              <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5">
+                <span className="flex items-start gap-2.5">
                   <input
                     type="checkbox"
-                    checked={setAsToday}
-                    onChange={(e) => setSetAsToday(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-600 accent-amber-400"
+                    checked={addToToday}
+                    onChange={(e) => setAddToToday(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[#E5A93C]"
                   />
-                  <div>
-                    <p className="text-xs font-bold text-slate-200">
-                      {t.studyHub.setTodayTitle}
-                    </p>
-                    <p className="text-[10px] text-slate-400">
-                      {t.studyHub.setTodaySubtitle}
-                    </p>
-                  </div>
-                </label>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {/* MCQ Master Prompt */}
-              <div className="rounded-xl border border-sky-500/40 bg-slate-950/65 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <ListChecks className="h-4 w-4 text-sky-400" />
-                    <h3 className="text-sm font-bold text-sky-200">
-                      {t.studyHub.mcqPromptTitle}
-                    </h3>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyPrompt("mcq")}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                      copiedKey === "mcq"
-                        ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/50"
-                        : "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/45 hover:bg-sky-500/30"
-                    }`}
+                  <span>
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-[#F4F5F7]">
+                      <Calendar className="h-3.5 w-3.5 text-[#E5A93C]" />
+                      {isAr ? "إضافة إلى مذاكرة اليوم" : "Add to Today's Study"}
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-[#9CA3AF]">
+                      {!addToToday
+                        ? isAr
+                          ? "تُحفظ في المكتبة فقط (0 نقاط تخطيط اليوم)"
+                          : "Stored in library only (0 planning points today)"
+                        : !rewardProjection
+                          ? isAr
+                            ? "تُضاف لمجموعة اليوم الذكية دون تكرار الملف"
+                            : "Referenced in Today's Study without duplicating storage"
+                          : rewardProjection.reason === "already_rewarded"
+                            ? isAr
+                              ? "تم احتساب مكافأة التخطيط لهذه المادة مسبقاً"
+                              : "Already rewarded for this material."
+                            : rewardProjection.reason === "planning_cap_reached"
+                              ? isAr
+                                ? "اكتملت مكافأة التخطيط اليومية (20/20)"
+                                : "Daily planning reward completed."
+                              : rewardProjection.reason === "global_base_cap_reached"
+                                ? isAr
+                                  ? "تم الوصول للحد اليومي الأساسي (200/200)"
+                                  : "Daily base cap reached (200/200)."
+                                : rewardProjection.reason === "partial_cap"
+                                  ? isAr
+                                    ? `+${rewardProjection.projectedPoints} نقطة متبقية اليوم`
+                                    : `+${rewardProjection.projectedPoints} Focus Points remaining today`
+                                  : isAr
+                                    ? `+${rewardProjection.projectedPoints} نقطة تركيز للتخطيط`
+                                    : `+${rewardProjection.projectedPoints} Focus Points`}
+                    </span>
+                  </span>
+                </span>
+                {addToToday && rewardProjection && rewardProjection.projectedPoints > 0 && (
+                  <span
+                    dir="ltr"
+                    className="shrink-0 rounded-full bg-[#E5A93C]/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#E5A93C]"
                   >
-                    {copiedKey === "mcq" ? (
-                      <>
-                        <ClipboardCheck className="h-3.5 w-3.5" />
-                        {t.studyHub.copied}
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        {t.studyHub.copyPrompt}
-                      </>
-                    )}
-                  </button>
-                </div>
-                <pre
-                  dir="ltr"
-                  className="mt-3 max-h-48 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-left font-mono text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap"
-                >
-                  {MCQ_ADJUST_PROMPT}
-                </pre>
-              </div>
-
-              {/* Study Material Master Prompt */}
-              <div className="rounded-xl border border-purple-500/40 bg-slate-950/65 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <BookOpen className="h-4 w-4 text-purple-400" />
-                    <h3 className="text-sm font-bold text-purple-200">
-                      {t.studyHub.studyPromptTitle}
-                    </h3>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyPrompt("study")}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                      copiedKey === "study"
-                        ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/50"
-                        : "bg-purple-500/20 text-purple-200 ring-1 ring-purple-400/45 hover:bg-purple-500/30"
-                    }`}
-                  >
-                    {copiedKey === "study" ? (
-                      <>
-                        <ClipboardCheck className="h-3.5 w-3.5" />
-                        {t.studyHub.copied}
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        {t.studyHub.copyPrompt}
-                      </>
-                    )}
-                  </button>
-                </div>
-                <pre
-                  dir="ltr"
-                  className="mt-3 max-h-48 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-left font-mono text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap"
-                >
-                  {STUDY_MATERIAL_ADJUST_PROMPT}
-                </pre>
-              </div>
+                    +{rewardProjection.projectedPoints} FP
+                  </span>
+                )}
+              </label>
             </div>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-2 border-t border-slate-800/90 bg-slate-950/60 px-5 py-3.5">
+        {/* Sticky Footer */}
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#262A33] bg-[#16181D] px-5 py-3.5">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-300 transition hover:text-slate-100"
+            className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 py-2 text-xs font-semibold text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
           >
-            {t.common.close}
+            {isAr ? "إلغاء" : "Cancel"}
           </button>
-          {tab === "import" && (
+          {step === "import" ? (
             <button
               type="button"
-              disabled={!rawJson.trim()}
+              disabled={!canImport}
               onClick={handleImport}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 px-5 py-2 text-xs font-bold text-slate-950 shadow-[0_0_20px_-4px_rgba(56,189,248,0.6)] transition hover:from-sky-300 hover:to-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-xl bg-[#E5A93C] px-5 py-2 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <Check className="h-4 w-4" />
-              {t.studyHub.importPack}
+              {isAr ? "استيراد المادة" : "Import Material"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setStep("import")}
+              className="rounded-xl bg-[#E5A93C] px-5 py-2 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90"
+            >
+              {isAr ? "التالي: استيراد JSON" : "Next: Import JSON"}
             </button>
           )}
         </div>

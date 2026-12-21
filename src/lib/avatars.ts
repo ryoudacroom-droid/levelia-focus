@@ -125,7 +125,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   },
   {
     id: "hooded_mage",
-    gender: "male",
+    gender: "female",
     archetype: "scholar",
     nameEn: "Hooded Mage",
     nameAr: "الساحر المقنّع",

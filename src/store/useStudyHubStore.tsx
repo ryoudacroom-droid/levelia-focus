@@ -17,58 +17,162 @@ import {
   studyHubStorageAdapter,
 } from "@/lib/storage";
 import {
+  deleteStudyBody,
+  getCachedStudyBodySync,
+  getStudyBody,
+  hasIndexedDbSupport,
+  putStudyBody,
+} from "@/lib/study-content-db";
+import {
+  canMoveFolder,
+  computeMcqQuestionUnitHash,
+  computeStudyPageUnitHash,
+  computeStudyPackFingerprint,
+  getFileContentHash,
+  getFileTotalCount,
+  getFolderDescendantIds,
+  getTodayPlanFileIds,
+  getYesterdayUnfinishedMaterials,
+  isFileCompleted,
+  normalizeParentId,
+  resolveOrCreateSmartDateDestination,
+} from "@/lib/study-library";
+import {
   SAMPLE_MCQ_KEY,
   SAMPLE_MCQ_PACK,
   SAMPLE_STUDY_KEY,
   SAMPLE_STUDY_MATERIAL_PACK,
 } from "@/lib/study-samples";
-import {
-  calculateTodayStudyProgress,
-  parseAndValidateStudyJson,
-} from "@/lib/study-validation";
 import { mergeStudyHubStates, stampHubChange } from "@/lib/sync-merge";
 import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
 import type {
   McqFileRecord,
+  McqPackJson,
+  McqQuestion,
+  McqSessionMode,
+  StudyBodyPayload,
   StudyFileRecord,
   StudyFolder,
   StudyHubState,
   StudyMaterialFileRecord,
-  StudySection,
-  TodayStudyProgress,
+  StudyMaterialJson,
+  StudyPage,
 } from "@/types/study";
+
+export interface StudyImportOptions {
+  /** Folder ID, null for My Library root, or "smart-date" for Month/Day auto-folders. */
+  folderId: string | null | "smart-date";
+  addToToday: boolean;
+  sampleKey?: string;
+}
+
+export interface StudyImportResult {
+  file: StudyFileRecord;
+  planningPointsEarned: number;
+  streakWeeklyPoints: number;
+  alreadyExistedHash: boolean;
+}
+
+export interface StudyPageCompletionResult {
+  newlyEarnedCompletionFp: number;
+  newlyEarnedEffortFp: number;
+  streakWeeklyPoints: number;
+  justCompletedMaterial: boolean;
+}
+
+export interface McqAnswerResult {
+  newlyEarnedCompletionFp: number;
+  newlyEarnedEffortFp: number;
+  streakWeeklyPoints: number;
+  justCompletedMaterial: boolean;
+}
 
 interface StudyHubContextValue {
   hubState: StudyHubState;
   isHubHydrated: boolean;
-  todayProgress: TodayStudyProgress;
-  earnedTodayStars: number;
+  todayFileIds: string[];
+  todayFiles: StudyFileRecord[];
+  yesterdayUnfinished: StudyFileRecord[];
   hydrateHubFromCloud: (cloudHub: StudyHubState) => void;
   applyMergedHub: (remote: StudyHubState) => StudyHubState;
-  createFolder: (section: StudySection, name: string) => StudyFolder | null;
-  renameFolder: (folderId: string, name: string) => void;
-  deleteFolder: (folderId: string) => void;
-  importStudyJson: (
-    rawText: string,
+
+  // Folder CRUD (unified, nested, cycle-safe)
+  createFolder: (name: string, parentId?: string | null) => StudyFolder | null;
+  renameFolder: (folderId: string, newName: string) => boolean;
+  moveFolder: (folderId: string, targetParentId: string | null) => boolean;
+  deleteFolder: (
     folderId: string,
-    setAsTodayTarget: boolean
-  ) => { ok: true; file: StudyFileRecord } | { ok: false; errors: string[] };
+    mode?: "move_to_parent" | "delete_all"
+  ) => void;
+
+  // Material CRUD & Body Loader
+  importPack: (
+    pack: McqPackJson | StudyMaterialJson,
+    options: StudyImportOptions
+  ) => StudyImportResult;
+  loadSamplePack: (kind?: "both" | "study" | "mcq") => {
+    mcqFile: StudyFileRecord | null;
+    studyFile: StudyFileRecord | null;
+  };
+  renameFile: (fileId: string, newTitle: string) => boolean;
+  moveFile: (fileId: string, targetFolderId: string | null) => boolean;
   deleteFile: (fileId: string) => void;
-  toggleFileTodayTarget: (fileId: string) => void;
-  answerMcqQuestion: (
+  resetFileProgress: (fileId: string) => void;
+  exportFileJson: (fileId: string) => Promise<string | null>;
+  loadMaterialBody: (fileId: string) => Promise<StudyBodyPayload | null>;
+  markMaterialOpened: (fileId: string) => void;
+
+  // Today's Study smart collection & daily recovery
+  addToTodayStudy: (
+    fileId: string,
+    opts?: { isRecoveryRestore?: boolean }
+  ) => { added: boolean; planningPointsEarned: number; streakWeeklyPoints: number };
+  removeFromTodayStudy: (fileId: string) => void;
+  restoreYesterdayMaterials: (fileIds: string[]) => void;
+  dismissYesterdayRecovery: () => void;
+
+  // Reader progress
+  updateStudyReaderPosition: (fileId: string, pageIndex: number) => void;
+  toggleStudyPageBookmark: (fileId: string, pageId: string) => void;
+  markStudyPageCompleted: (
+    fileId: string,
+    pageId: string,
+    page?: StudyPage
+  ) => StudyPageCompletionResult;
+
+  // MCQ progress
+  recordMcqAnswer: (
     fileId: string,
     questionId: string,
-    optionIndex: number
-  ) => void;
-  resetMcqAttempts: (fileId: string) => void;
-  toggleStudyPageFinished: (fileId: string, pageId: string) => void;
-  loadSamplePack: () => void;
+    selectedIndex: number,
+    question?: McqQuestion,
+    opts?: { deferReward?: boolean }
+  ) => McqAnswerResult;
+  submitMcqExam: (
+    fileId: string,
+    questions?: McqQuestion[]
+  ) => McqAnswerResult;
+  toggleMcqFlag: (fileId: string, questionId: string) => void;
+  setMcqSessionMode: (fileId: string, mode: McqSessionMode) => void;
+  updateMcqLastIndex: (fileId: string, index: number) => void;
+  setMcqShuffledOrder: (fileId: string, order: string[] | undefined) => void;
+
+  // Legacy helper kept for backward compat
+  toggleFileTodayTarget: (fileId: string) => void;
 }
 
 const StudyHubContext = createContext<StudyHubContextValue | null>(null);
 
 export function StudyHubProvider({ children }: { children: ReactNode }) {
-  const { todayKey, todayLog, effectiveNow, pushToast, recordStudyHubPointsEvent } = useGameStore();
+  const {
+    todayKey,
+    pushToast,
+    recordStudyPlanningReward,
+    recordStudyCompletionReward,
+    recordStudyEffortProgress,
+  } = useGameStore();
+  const { isAr, lang } = useLanguage();
 
   const [hubState, setHubState] = useState<StudyHubState>(() =>
     createInitialStudyHubState(0)
@@ -76,41 +180,132 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
   const [isHubHydrated, setIsHubHydrated] = useState(false);
 
   const hubRef = useRef<StudyHubState>(hubState);
-  const todayKeyRef = useRef<string>(todayKey);
-  const effectiveNowRef = useRef<number>(effectiveNow);
+  const todayKeyRef = useRef(todayKey);
+  const langRef = useRef(lang);
+  const isArRef = useRef(isAr);
+  const inFlightRewardKeysRef = useRef<Set<string>>(new Set());
+  const migrationStartedRef = useRef(false);
 
   useEffect(() => {
     hubRef.current = hubState;
   }, [hubState]);
-
   useEffect(() => {
     todayKeyRef.current = todayKey;
   }, [todayKey]);
-
   useEffect(() => {
-    effectiveNowRef.current = effectiveNow;
-  }, [effectiveNow]);
+    langRef.current = lang;
+    isArRef.current = isAr;
+  }, [lang, isAr]);
 
-  // Hydrate from localStorage on client mount
+  // Hydrate from localStorage on mount
   useEffect(() => {
-    queueMicrotask(() => {
+    const id = window.setTimeout(() => {
       const loaded = loadOrCreateStudyHubState(Date.now());
       hubRef.current = loaded;
       setHubState(loaded);
       setIsHubHydrated(true);
-    });
+    }, 0);
+    return () => window.clearTimeout(id);
   }, []);
 
-  // Persist changes to localStorage after hydration
+  // Persist lightweight metadata to localStorage whenever hydrated state changes
   useEffect(() => {
     if (!isHubHydrated) return;
     studyHubStorageAdapter.save(hubState);
   }, [hubState, isHubHydrated]);
 
+  // Non-destructive background migration of inline bodies -> IndexedDB (never blocks Home paint!)
+  useEffect(() => {
+    if (!isHubHydrated || migrationStartedRef.current) return;
+    if (!hasIndexedDbSupport()) return;
+    migrationStartedRef.current = true;
+
+    const timer = window.setTimeout(async () => {
+      const current = hubRef.current;
+      const toMigrate = current.files.filter(
+        (f) =>
+          !f.bodyStoredInIdb &&
+          ((f.type === "study" && f.pages.length > 0) ||
+            (f.type === "mcq" && f.questions.length > 0))
+      );
+      if (toMigrate.length === 0) return;
+
+      const migratedIds = new Set<string>();
+      const metaById = new Map<
+        string,
+        { contentHash: string; count: number; completedOnce: boolean }
+      >();
+
+      for (const file of toMigrate) {
+        const payload: StudyBodyPayload =
+          file.type === "study"
+            ? {
+                fileId: file.id,
+                type: "study",
+                pages: file.pages,
+                updatedAt: file.updatedAt ?? file.createdAt,
+              }
+            : {
+                fileId: file.id,
+                type: "mcq",
+                questions: file.questions,
+                updatedAt: file.updatedAt ?? file.createdAt,
+              };
+        const ok = await putStudyBody(file.id, payload);
+        if (ok) {
+          migratedIds.add(file.id);
+          const count =
+            file.type === "study" ? file.pages.length : file.questions.length;
+          metaById.set(file.id, {
+            contentHash: getFileContentHash(file),
+            count,
+            completedOnce: Boolean(file.completedOnce || isFileCompleted(file)),
+          });
+        }
+      }
+
+      if (migratedIds.size === 0) return;
+
+      // Update state WITHOUT altering updatedAt timestamps so cloud sync stays calm
+      // and NEVER triggering retroactive rewards!
+      setHubState((prev) => {
+        const nextFiles = prev.files.map((f): StudyFileRecord => {
+          const meta = metaById.get(f.id);
+          if (!meta) return f;
+          if (f.type === "study") {
+            return {
+              ...f,
+              pages: [],
+              pageCount: meta.count,
+              contentHash: meta.contentHash,
+              bodyStoredInIdb: true,
+              ...(meta.completedOnce ? { completedOnce: true } : {}),
+            };
+          }
+          return {
+            ...f,
+            questions: [],
+            questionCount: meta.count,
+            contentHash: meta.contentHash,
+            bodyStoredInIdb: true,
+            ...(meta.completedOnce ? { completedOnce: true } : {}),
+          };
+        });
+        const next: StudyHubState = { ...prev, files: nextFiles };
+        hubRef.current = next;
+        studyHubStorageAdapter.save(next);
+        return next;
+      });
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [isHubHydrated]);
+
   const commitHubState = useCallback((next: StudyHubState) => {
     const stamped = stampHubChange(hubRef.current, next, Date.now());
     hubRef.current = stamped;
     setHubState(stamped);
+    studyHubStorageAdapter.save(stamped);
   }, []);
 
   const hydrateHubFromCloud = useCallback((cloudHub: StudyHubState) => {
@@ -131,492 +326,1137 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
     return merged;
   }, []);
 
+  const loadMaterialBody = useCallback(
+    async (fileId: string): Promise<StudyBodyPayload | null> => {
+      const file = hubRef.current.files.find((f) => f.id === fileId);
+      if (!file) return null;
+
+      // 1. Inline legacy or fallback body
+      if (file.type === "study" && file.pages.length > 0) {
+        return {
+          fileId: file.id,
+          type: "study",
+          pages: file.pages,
+          updatedAt: file.updatedAt ?? file.createdAt,
+        };
+      }
+      if (file.type === "mcq" && file.questions.length > 0) {
+        return {
+          fileId: file.id,
+          type: "mcq",
+          questions: file.questions,
+          updatedAt: file.updatedAt ?? file.createdAt,
+        };
+      }
+
+      // 2. IndexedDB cached/stored body
+      const fromDb = await getStudyBody(fileId);
+      if (fromDb) return fromDb;
+
+      // 3. Built-in sample fallback if DB was cleared
+      if (file.sampleKey === SAMPLE_STUDY_KEY) {
+        const body: StudyBodyPayload = {
+          fileId: file.id,
+          type: "study",
+          pages: SAMPLE_STUDY_MATERIAL_PACK.pages,
+          updatedAt: file.updatedAt ?? file.createdAt,
+        };
+        void putStudyBody(file.id, body);
+        return body;
+      }
+      if (file.sampleKey === SAMPLE_MCQ_KEY) {
+        const body: StudyBodyPayload = {
+          fileId: file.id,
+          type: "mcq",
+          questions: SAMPLE_MCQ_PACK.questions,
+          updatedAt: file.updatedAt ?? file.createdAt,
+        };
+        void putStudyBody(file.id, body);
+        return body;
+      }
+
+      return null;
+    },
+    []
+  );
+
+  // ── Folder CRUD ────────────────────────────────────────────────────────────
+
   const createFolder = useCallback(
-    (section: StudySection, name: string): StudyFolder | null => {
-      const trimmed = name.trim().slice(0, 40);
+    (name: string, parentId?: string | null): StudyFolder | null => {
+      const trimmed = name.trim();
       if (!trimmed) return null;
+      const now = Date.now();
       const folder: StudyFolder = {
         id: createId("folder"),
-        section,
-        name: trimmed,
-        createdAt: effectiveNowRef.current || Date.now(),
+        section: "unified",
+        parentId: normalizeParentId(parentId),
+        name: trimmed.slice(0, 80),
+        createdAt: now,
+        updatedAt: now,
       };
-      const next: StudyHubState = {
-        ...hubRef.current,
-        folders: [...hubRef.current.folders, folder],
-      };
-      commitHubState(next);
-      pushToast({
-        title: `Folder "${trimmed}" created`,
-        description:
-          section === "mcq"
-            ? "Added to MCQs Hub."
-            : "Added to Study Material Hub.",
-        tone: "info",
+      const cur = hubRef.current;
+      commitHubState({
+        ...cur,
+        folders: [...cur.folders, folder],
       });
       return folder;
     },
-    [commitHubState, pushToast]
+    [commitHubState]
   );
 
   const renameFolder = useCallback(
-    (folderId: string, name: string) => {
-      const trimmed = name.trim().slice(0, 40);
-      if (!trimmed) return;
-      const next: StudyHubState = {
-        ...hubRef.current,
-        folders: hubRef.current.folders.map((folder) =>
-          folder.id === folderId ? { ...folder, name: trimmed } : folder
+    (folderId: string, newName: string): boolean => {
+      const trimmed = newName.trim();
+      if (!trimmed) return false;
+      const cur = hubRef.current;
+      if (!cur.folders.some((f) => f.id === folderId)) return false;
+      const now = Date.now();
+      commitHubState({
+        ...cur,
+        folders: cur.folders.map((f) =>
+          f.id === folderId
+            ? {
+                ...f,
+                name: trimmed.slice(0, 80),
+                isAutoNamed: false, // Manual edit preserves exact name across language changes
+                updatedAt: now,
+              }
+            : f
         ),
-      };
-      commitHubState(next);
+      });
+      return true;
+    },
+    [commitHubState]
+  );
+
+  const moveFolder = useCallback(
+    (folderId: string, targetParentId: string | null): boolean => {
+      const cur = hubRef.current;
+      if (!cur.folders.some((f) => f.id === folderId)) return false;
+      if (!canMoveFolder(cur.folders, folderId, targetParentId)) return false;
+      const now = Date.now();
+      commitHubState({
+        ...cur,
+        folders: cur.folders.map((f) =>
+          f.id === folderId
+            ? { ...f, parentId: normalizeParentId(targetParentId), updatedAt: now }
+            : f
+        ),
+      });
+      return true;
     },
     [commitHubState]
   );
 
   const deleteFolder = useCallback(
-    (folderId: string) => {
-      const target = hubRef.current.folders.find((f) => f.id === folderId);
-      const next: StudyHubState = {
-        ...hubRef.current,
-        folders: hubRef.current.folders.filter((f) => f.id !== folderId),
-        files: hubRef.current.files.filter((file) => file.folderId !== folderId),
-      };
-      commitHubState(next);
-      if (target) {
-        pushToast({
-          title: `Deleted folder "${target.name}"`,
-          description: "Already-earned daily stars remain intact.",
-          tone: "info",
+    (
+      folderId: string,
+      mode: "move_to_parent" | "delete_all" = "move_to_parent"
+    ) => {
+      const cur = hubRef.current;
+      const target = cur.folders.find((f) => f.id === folderId);
+      if (!target) return;
+      const now = Date.now();
+
+      if (mode === "move_to_parent") {
+        const parentId = normalizeParentId(target.parentId);
+        commitHubState({
+          ...cur,
+          folders: cur.folders
+            .filter((f) => f.id !== folderId)
+            .map((f) =>
+              normalizeParentId(f.parentId) === folderId
+                ? { ...f, parentId, updatedAt: now }
+                : f
+            ),
+          files: cur.files.map((file) =>
+            file.folderId === folderId
+              ? { ...file, folderId: parentId, updatedAt: now }
+              : file
+          ),
         });
+        return;
       }
+
+      // delete_all: delete folder, all descendants, and files inside them
+      const descendants = getFolderDescendantIds(cur.folders, folderId);
+      const removedFolderIds = new Set<string>([folderId, ...descendants]);
+      const removedFileIds = new Set(
+        cur.files
+          .filter((file) => file.folderId && removedFolderIds.has(file.folderId))
+          .map((f) => f.id)
+      );
+
+      for (const fid of removedFileIds) {
+        void deleteStudyBody(fid);
+      }
+
+      const nextPlanByDate: Record<string, string[]> = {};
+      for (const [dk, ids] of Object.entries(cur.todayPlanByDate ?? {})) {
+        nextPlanByDate[dk] = ids.filter((id) => !removedFileIds.has(id));
+      }
+
+      commitHubState({
+        ...cur,
+        folders: cur.folders.filter((f) => !removedFolderIds.has(f.id)),
+        files: cur.files.filter((file) => !removedFileIds.has(file.id)),
+        todayPlanByDate: nextPlanByDate,
+      });
     },
-    [commitHubState, pushToast]
+    [commitHubState]
   );
 
-  const importStudyJson = useCallback(
+  // ── Material CRUD ──────────────────────────────────────────────────────────
+
+  const importPack = useCallback(
     (
-      rawText: string,
-      folderId: string,
-      setAsTodayTarget: boolean
-    ): { ok: true; file: StudyFileRecord } | { ok: false; errors: string[] } => {
-      const parsed = parseAndValidateStudyJson(rawText);
-      if (!parsed.ok) {
-        return { ok: false, errors: parsed.errors };
+      pack: McqPackJson | StudyMaterialJson,
+      options: StudyImportOptions
+    ): StudyImportResult => {
+      const cur = hubRef.current;
+      const now = Date.now();
+      const dk = todayKeyRef.current;
+      const contentHash = computeStudyPackFingerprint(pack);
+      const alreadyExistedHash = cur.files.some(
+        (f) => getFileContentHash(f) === contentHash
+      );
+
+      let nextFolders = cur.folders;
+      let resolvedFolderId: string | null = null;
+
+      if (options.folderId === "smart-date" && dk) {
+        const smart = resolveOrCreateSmartDateDestination(
+          cur.folders,
+          dk,
+          now,
+          langRef.current
+        );
+        nextFolders = smart.folders;
+        resolvedFolderId = smart.targetFolderId;
+      } else if (options.folderId && options.folderId !== "smart-date") {
+        resolvedFolderId = cur.folders.some((f) => f.id === options.folderId)
+          ? options.folderId
+          : null;
       }
 
-      const targetSection: StudySection = parsed.data.type;
-      const current = hubRef.current;
-      let resolvedFolderId = folderId;
-      let nextFolders = current.folders;
+      const shouldAddToToday = Boolean(options.addToToday && dk);
+      const useIdb = hasIndexedDbSupport();
+      const fileId = createId(pack.type === "mcq" ? "mcq" : "study");
 
-      const folderMatch = current.folders.find(
-        (f) => f.id === folderId && f.section === targetSection
-      );
-      if (!folderMatch) {
-        const fallback = current.folders.find(
-          (f) => f.section === targetSection
-        );
-        if (fallback) {
-          resolvedFolderId = fallback.id;
-        } else {
-          const autoFolder: StudyFolder = {
-            id: createId("folder"),
-            section: targetSection,
-            name: "Part 1",
-            createdAt: effectiveNowRef.current || Date.now(),
-          };
-          nextFolders = [...current.folders, autoFolder];
-          resolvedFolderId = autoFolder.id;
+      let newFile: StudyFileRecord;
+      if (pack.type === "mcq") {
+        newFile = {
+          id: fileId,
+          type: "mcq",
+          folderId: resolvedFolderId,
+          title: pack.title,
+          ...(pack.subtitle ? { subtitle: pack.subtitle } : {}),
+          questions: useIdb ? [] : pack.questions,
+          questionCount: pack.questions.length,
+          attempts: {},
+          flaggedQuestionIds: [],
+          lastQuestionIndex: 0,
+          mcqMode: "practice",
+          examSubmitted: false,
+          contentHash,
+          bodyStoredInIdb: useIdb,
+          targetDate: shouldAddToToday ? dk : null,
+          createdAt: now,
+          updatedAt: now,
+          ...(options.sampleKey ? { sampleKey: options.sampleKey } : {}),
+        };
+        if (useIdb) {
+          void putStudyBody(fileId, {
+            fileId,
+            type: "mcq",
+            questions: pack.questions,
+            updatedAt: now,
+          }).then((ok) => {
+            if (!ok) {
+              // Graceful fallback to inline body if IndexedDB write fails
+              setHubState((prev) => ({
+                ...prev,
+                files: prev.files.map((f) =>
+                  f.id === fileId && f.type === "mcq"
+                    ? { ...f, questions: pack.questions, bodyStoredInIdb: false }
+                    : f
+                ),
+              }));
+            }
+          });
+        }
+      } else {
+        newFile = {
+          id: fileId,
+          type: "study",
+          folderId: resolvedFolderId,
+          title: pack.title,
+          ...(pack.subtitle ? { subtitle: pack.subtitle } : {}),
+          pages: useIdb ? [] : pack.pages,
+          pageCount: pack.pages.length,
+          completedPageIds: [],
+          bookmarkedPageIds: [],
+          lastPageIndex: 0,
+          contentHash,
+          bodyStoredInIdb: useIdb,
+          targetDate: shouldAddToToday ? dk : null,
+          createdAt: now,
+          updatedAt: now,
+          ...(options.sampleKey ? { sampleKey: options.sampleKey } : {}),
+        };
+        if (useIdb) {
+          void putStudyBody(fileId, {
+            fileId,
+            type: "study",
+            pages: pack.pages,
+            updatedAt: now,
+          }).then((ok) => {
+            if (!ok) {
+              setHubState((prev) => ({
+                ...prev,
+                files: prev.files.map((f) =>
+                  f.id === fileId && f.type === "study"
+                    ? { ...f, pages: pack.pages, bodyStoredInIdb: false }
+                    : f
+                ),
+              }));
+            }
+          });
         }
       }
 
-      const nowTs = effectiveNowRef.current || Date.now();
-      const targetDate = setAsTodayTarget ? todayKeyRef.current || null : null;
-
-      let createdFile: StudyFileRecord;
-      if (parsed.data.type === "mcq") {
-        const mcqRecord: McqFileRecord = {
-          id: createId("mcq"),
-          type: "mcq",
-          folderId: resolvedFolderId,
-          title: parsed.data.title,
-          ...(parsed.data.subtitle ? { subtitle: parsed.data.subtitle } : {}),
-          questions: parsed.data.questions,
-          attempts: {},
-          targetDate,
-          createdAt: nowTs,
-        };
-        createdFile = mcqRecord;
-      } else {
-        const studyRecord: StudyMaterialFileRecord = {
-          id: createId("study"),
-          type: "study",
-          folderId: resolvedFolderId,
-          title: parsed.data.title,
-          ...(parsed.data.subtitle ? { subtitle: parsed.data.subtitle } : {}),
-          pages: parsed.data.pages,
-          completedPageIds: [],
-          targetDate,
-          createdAt: nowTs,
-        };
-        createdFile = studyRecord;
+      const nextPlanByDate = { ...(cur.todayPlanByDate ?? {}) };
+      const nextPlanUpdatedAt = { ...(cur.todayPlanUpdatedAt ?? {}) };
+      if (shouldAddToToday && dk) {
+        const existingToday = nextPlanByDate[dk] ?? getTodayPlanFileIds(cur, dk);
+        nextPlanByDate[dk] = Array.from(new Set([...existingToday, fileId]));
+        nextPlanUpdatedAt[dk] = now;
       }
 
-      const next: StudyHubState = {
-        ...current,
+      commitHubState({
+        ...cur,
         folders: nextFolders,
-        files: [createdFile, ...current.files],
-      };
-      commitHubState(next);
-      recordStudyHubPointsEvent(
-        createdFile.type === "mcq" ? "upload_mcq" : "upload_study",
-        createdFile.id
-      );
-
-      pushToast({
-        title: `Imported "${createdFile.title}"`,
-        description:
-          createdFile.type === "mcq"
-            ? `${createdFile.questions.length} MCQs • ${
-                targetDate ? "Added to Today's Target" : "Archived in folder"
-              }`
-            : `${createdFile.pages.length} Pages • ${
-                targetDate ? "Added to Today's Target" : "Archived in folder"
-              }`,
-        tone: "info",
+        files: [newFile, ...cur.files],
+        todayPlanByDate: nextPlanByDate,
+        todayPlanUpdatedAt: nextPlanUpdatedAt,
       });
 
-      return { ok: true, file: createdFile };
+      // Planning reward: ONLY when added to Today's Study, NEVER on raw library storage or samples!
+      let planningPointsEarned = 0;
+      let streakWeeklyPoints = 0;
+      if (shouldAddToToday && !options.sampleKey) {
+        const rewardRes = recordStudyPlanningReward({
+          type: pack.type,
+          eligibleCount:
+            pack.type === "study" ? pack.pages.length : pack.questions.length,
+          contentHash,
+          isSample: false,
+        });
+        planningPointsEarned = rewardRes.pointsEarned;
+        streakWeeklyPoints = rewardRes.streakWeeklyPoints;
+      }
+
+      return {
+        file: newFile,
+        planningPointsEarned,
+        streakWeeklyPoints,
+        alreadyExistedHash,
+      };
     },
-    [commitHubState, pushToast, recordStudyHubPointsEvent]
+    [commitHubState, recordStudyPlanningReward]
+  );
+
+  const loadSamplePack = useCallback(
+    (kind: "both" | "study" | "mcq" = "both") => {
+      const cur = hubRef.current;
+      let studyFile: StudyFileRecord | null =
+        cur.files.find((f) => f.sampleKey === SAMPLE_STUDY_KEY) ?? null;
+      let mcqFile: StudyFileRecord | null =
+        cur.files.find((f) => f.sampleKey === SAMPLE_MCQ_KEY) ?? null;
+
+      if ((kind === "both" || kind === "study") && !studyFile) {
+        studyFile = importPack(SAMPLE_STUDY_MATERIAL_PACK, {
+          folderId: "smart-date",
+          addToToday: false,
+          sampleKey: SAMPLE_STUDY_KEY,
+        }).file;
+      }
+      if ((kind === "both" || kind === "mcq") && !mcqFile) {
+        mcqFile = importPack(SAMPLE_MCQ_PACK, {
+          folderId: "smart-date",
+          addToToday: false,
+          sampleKey: SAMPLE_MCQ_KEY,
+        }).file;
+      }
+
+      pushToast({
+        tone: "info",
+        title: isArRef.current
+          ? "تمت إضافة حزمة التجربة"
+          : "Sample pack added",
+        description: isArRef.current
+          ? "مواد تجريبية للاستعراض فقط (بدون نقاط تركيز)."
+          : "Preview materials added to your library (0 Focus Points).",
+      });
+
+      return { mcqFile, studyFile };
+    },
+    [importPack, pushToast]
+  );
+
+  const renameFile = useCallback(
+    (fileId: string, newTitle: string): boolean => {
+      const trimmed = newTitle.trim();
+      if (!trimmed) return false;
+      const cur = hubRef.current;
+      if (!cur.files.some((f) => f.id === fileId)) return false;
+      const now = Date.now();
+      commitHubState({
+        ...cur,
+        files: cur.files.map((f) =>
+          f.id === fileId ? { ...f, title: trimmed.slice(0, 120), updatedAt: now } : f
+        ),
+      });
+      return true;
+    },
+    [commitHubState]
+  );
+
+  const moveFile = useCallback(
+    (fileId: string, targetFolderId: string | null): boolean => {
+      const cur = hubRef.current;
+      if (!cur.files.some((f) => f.id === fileId)) return false;
+      const cleanTarget = normalizeParentId(targetFolderId);
+      if (cleanTarget && !cur.folders.some((f) => f.id === cleanTarget)) {
+        return false;
+      }
+      const now = Date.now();
+      commitHubState({
+        ...cur,
+        files: cur.files.map((f) =>
+          f.id === fileId ? { ...f, folderId: cleanTarget, updatedAt: now } : f
+        ),
+      });
+      return true;
+    },
+    [commitHubState]
   );
 
   const deleteFile = useCallback(
     (fileId: string) => {
-      const target = hubRef.current.files.find((f) => f.id === fileId);
-      const nextFiles = hubRef.current.files.filter((f) => f.id !== fileId);
-      commitHubState({
-        ...hubRef.current,
-        files: nextFiles,
-      });
-      if (target) {
-        pushToast({
-          title: `Removed "${target.title}"`,
-          description: "Already-earned daily stars are preserved.",
-          tone: "info",
-        });
+      const cur = hubRef.current;
+      void deleteStudyBody(fileId);
+      const nextPlanByDate: Record<string, string[]> = {};
+      for (const [dk, ids] of Object.entries(cur.todayPlanByDate ?? {})) {
+        nextPlanByDate[dk] = ids.filter((id) => id !== fileId);
       }
+      commitHubState({
+        ...cur,
+        files: cur.files.filter((f) => f.id !== fileId),
+        todayPlanByDate: nextPlanByDate,
+      });
     },
-    [commitHubState, pushToast]
+    [commitHubState]
   );
+
+  const resetFileProgress = useCallback(
+    (fileId: string) => {
+      const cur = hubRef.current;
+      const now = Date.now();
+      commitHubState({
+        ...cur,
+        files: cur.files.map((file): StudyFileRecord => {
+          if (file.id !== fileId) return file;
+          if (file.type === "mcq") {
+            return {
+              ...file,
+              attempts: {},
+              lastQuestionIndex: 0,
+              examSubmitted: false,
+              progressResetAt: now,
+              updatedAt: now,
+              // completedOnce stays intact so reward idempotency is preserved!
+            };
+          }
+          return {
+            ...file,
+            completedPageIds: [],
+            lastPageIndex: 0,
+            progressResetAt: now,
+            updatedAt: now,
+          };
+        }),
+      });
+    },
+    [commitHubState]
+  );
+
+  const exportFileJson = useCallback(
+    async (fileId: string): Promise<string | null> => {
+      const file = hubRef.current.files.find((f) => f.id === fileId);
+      if (!file) return null;
+      const body = await loadMaterialBody(fileId);
+      if (!body) return null;
+      if (file.type === "study") {
+        const out: StudyMaterialJson = {
+          type: "study",
+          title: file.title,
+          ...(file.subtitle ? { subtitle: file.subtitle } : {}),
+          pages: body.pages ?? [],
+        };
+        return JSON.stringify(out, null, 2);
+      }
+      const out: McqPackJson = {
+        type: "mcq",
+        title: file.title,
+        ...(file.subtitle ? { subtitle: file.subtitle } : {}),
+        questions: body.questions ?? [],
+      };
+      return JSON.stringify(out, null, 2);
+    },
+    [loadMaterialBody]
+  );
+
+  const markMaterialOpened = useCallback(
+    (fileId: string) => {
+      const cur = hubRef.current;
+      const now = Date.now();
+      const target = cur.files.find((f) => f.id === fileId);
+      if (!target) return;
+      commitHubState({
+        ...cur,
+        files: cur.files.map((f) =>
+          f.id === fileId ? { ...f, lastOpenedAt: now, updatedAt: now } : f
+        ),
+      });
+    },
+    [commitHubState]
+  );
+
+  // ── Today's Study Smart Collection & Rollover ──────────────────────────────
+
+  const addToTodayStudy = useCallback(
+    (fileId: string, opts?: { isRecoveryRestore?: boolean }) => {
+      const cur = hubRef.current;
+      const dk = todayKeyRef.current;
+      const file = cur.files.find((f) => f.id === fileId);
+      if (!dk || !file) {
+        return { added: false, planningPointsEarned: 0, streakWeeklyPoints: 0 };
+      }
+      const currentPlan = getTodayPlanFileIds(cur, dk);
+      if (currentPlan.includes(fileId)) {
+        return { added: false, planningPointsEarned: 0, streakWeeklyPoints: 0 };
+      }
+
+      const now = Date.now();
+      commitHubState({
+        ...cur,
+        files: cur.files.map((f) =>
+          f.id === fileId ? { ...f, targetDate: dk, updatedAt: now } : f
+        ),
+        todayPlanByDate: {
+          ...(cur.todayPlanByDate ?? {}),
+          [dk]: [...currentPlan, fileId],
+        },
+        todayPlanUpdatedAt: {
+          ...(cur.todayPlanUpdatedAt ?? {}),
+          [dk]: now,
+        },
+      });
+
+      const contentHash = getFileContentHash(file);
+      const rewardRes = recordStudyPlanningReward({
+        type: file.type,
+        eligibleCount: getFileTotalCount(file),
+        contentHash,
+        isSample: Boolean(file.sampleKey),
+        isRecoveryRestore: Boolean(opts?.isRecoveryRestore),
+      });
+
+      return {
+        added: true,
+        planningPointsEarned: rewardRes.pointsEarned,
+        streakWeeklyPoints: rewardRes.streakWeeklyPoints,
+      };
+    },
+    [commitHubState, recordStudyPlanningReward]
+  );
+
+  const removeFromTodayStudy = useCallback(
+    (fileId: string) => {
+      const cur = hubRef.current;
+      const dk = todayKeyRef.current;
+      if (!dk) return;
+      const currentPlan = getTodayPlanFileIds(cur, dk);
+      const nextPlan = currentPlan.filter((id) => id !== fileId);
+      const now = Date.now();
+      commitHubState({
+        ...cur,
+        files: cur.files.map((f) =>
+          f.id === fileId && f.targetDate === dk
+            ? { ...f, targetDate: null, updatedAt: now }
+            : f
+        ),
+        todayPlanByDate: {
+          ...(cur.todayPlanByDate ?? {}),
+          [dk]: nextPlan,
+        },
+        todayPlanUpdatedAt: {
+          ...(cur.todayPlanUpdatedAt ?? {}),
+          [dk]: now,
+        },
+      });
+    },
+    [commitHubState]
+  );
+
+  const restoreYesterdayMaterials = useCallback(
+    (fileIds: string[]) => {
+      const cur = hubRef.current;
+      const dk = todayKeyRef.current;
+      if (!dk || fileIds.length === 0) return;
+      const validSet = new Set(cur.files.map((f) => f.id));
+      const existing = getTodayPlanFileIds(cur, dk);
+      const merged = Array.from(
+        new Set([...existing, ...fileIds.filter((id) => validSet.has(id))])
+      );
+      const now = Date.now();
+      commitHubState({
+        ...cur,
+        files: cur.files.map((f) =>
+          fileIds.includes(f.id) ? { ...f, targetDate: dk, updatedAt: now } : f
+        ),
+        todayPlanByDate: {
+          ...(cur.todayPlanByDate ?? {}),
+          [dk]: merged,
+        },
+        todayPlanUpdatedAt: {
+          ...(cur.todayPlanUpdatedAt ?? {}),
+          [dk]: now,
+        },
+        dismissedRecoveryForDate: dk,
+      });
+      // Recovery restores reference the same original material and grant ZERO duplicate Planning FP!
+    },
+    [commitHubState]
+  );
+
+  const dismissYesterdayRecovery = useCallback(() => {
+    const dk = todayKeyRef.current;
+    if (!dk) return;
+    commitHubState({
+      ...hubRef.current,
+      dismissedRecoveryForDate: dk,
+    });
+  }, [commitHubState]);
 
   const toggleFileTodayTarget = useCallback(
     (fileId: string) => {
-      const key = todayKeyRef.current;
-      if (!key) return;
-      let becameToday = false;
-      let title = "";
-      const nextFiles = hubRef.current.files.map((file) => {
-        if (file.id !== fileId) return file;
-        title = file.title;
-        becameToday = file.targetDate !== key;
-        return {
-          ...file,
-          targetDate: becameToday ? key : null,
-        };
-      });
-      commitHubState({
-        ...hubRef.current,
-        files: nextFiles,
-      });
-      if (title) {
-        pushToast({
-          title: becameToday
-            ? "Added to Today's Target"
-            : "Moved out of Today's Target",
-          description: title,
-          tone: "info",
-        });
+      const dk = todayKeyRef.current;
+      if (!dk) return;
+      const plan = getTodayPlanFileIds(hubRef.current, dk);
+      if (plan.includes(fileId)) {
+        removeFromTodayStudy(fileId);
+      } else {
+        addToTodayStudy(fileId);
       }
     },
-    [commitHubState, pushToast]
+    [addToTodayStudy, removeFromTodayStudy]
   );
 
-  const answerMcqQuestion = useCallback(
-    (fileId: string, questionId: string, optionIndex: number) => {
-      let changed = false;
-      let completedFileId: string | null = null;
-      const nextFiles = hubRef.current.files.map((file) => {
-        if (file.id !== fileId || file.type !== "mcq") return file;
-        if (file.attempts[questionId] !== undefined) return file;
-        const question = file.questions.find((q) => q.id === questionId);
-        if (
-          !question ||
-          optionIndex < 0 ||
-          optionIndex >= question.options.length
-        ) {
-          return file;
-        }
-        changed = true;
-        const nextAttempts = {
-          ...file.attempts,
-          [questionId]: optionIndex,
-        };
-        if (
-          file.questions.length > 0 &&
-          Object.keys(file.attempts).length < file.questions.length &&
-          Object.keys(nextAttempts).length >= file.questions.length
-        ) {
-          completedFileId = file.id;
-        }
-        return {
-          ...file,
-          attempts: nextAttempts,
-        };
-      });
+  // ── Study Reader Progress ──────────────────────────────────────────────────
 
-      if (!changed) return;
-      commitHubState({
-        ...hubRef.current,
-        files: nextFiles,
-      });
-      if (completedFileId) {
-        recordStudyHubPointsEvent("complete_mcq", completedFileId);
-      }
-    },
-    [commitHubState, recordStudyHubPointsEvent]
-  );
-
-  const resetMcqAttempts = useCallback(
-    (fileId: string) => {
+  const updateStudyReaderPosition = useCallback(
+    (fileId: string, pageIndex: number) => {
+      const cur = hubRef.current;
+      const target = cur.files.find((f) => f.id === fileId && f.type === "study");
+      if (!target || target.type !== "study") return;
+      const total = getFileTotalCount(target);
+      const safeIdx = Math.max(0, Math.min(Math.max(0, total - 1), pageIndex));
+      if (target.lastPageIndex === safeIdx) return;
       const now = Date.now();
-      let title = "";
-      const nextFiles = hubRef.current.files.map((file) => {
-        if (file.id !== fileId || file.type !== "mcq") return file;
-        title = file.title;
-        return {
-          ...file,
-          attempts: {},
-          progressResetAt: now,
-        };
-      });
       commitHubState({
-        ...hubRef.current,
-        files: nextFiles,
+        ...cur,
+        files: cur.files.map((f) =>
+          f.id === fileId && f.type === "study"
+            ? { ...f, lastPageIndex: safeIdx, lastOpenedAt: now, updatedAt: now }
+            : f
+        ),
       });
-      if (title) {
-        pushToast({
-          title: "MCQ Attempts Reset",
-          description: `"${title}" is ready to retry. Daily stars remain intact.`,
-          tone: "info",
-        });
-      }
     },
-    [commitHubState, pushToast]
+    [commitHubState]
   );
 
-  const toggleStudyPageFinished = useCallback(
+  const toggleStudyPageBookmark = useCallback(
     (fileId: string, pageId: string) => {
+      const cur = hubRef.current;
       const now = Date.now();
-      let markedFinished = false;
-      let completedFileId: string | null = null;
-      let pageLabel = "";
-      const nextFiles = hubRef.current.files.map((file) => {
-        if (file.id !== fileId || file.type !== "study") return file;
-        const page = file.pages.find((p) => p.id === pageId);
-        if (!page) return file;
-        pageLabel = `Page ${page.pageNumber}: ${page.heading}`;
-        const exists = file.completedPageIds.includes(pageId);
-        markedFinished = !exists;
-        const nextIds = exists
-          ? file.completedPageIds.filter((id) => id !== pageId)
-          : [...file.completedPageIds, pageId];
-        if (
-          !exists &&
-          file.pages.length > 0 &&
-          file.completedPageIds.length < file.pages.length &&
-          nextIds.length >= file.pages.length
-        ) {
-          completedFileId = file.id;
-        }
-        return {
-          ...file,
-          completedPageIds: nextIds,
-          ...(exists ? { progressResetAt: now } : {}),
-        };
-      });
-
-      if (!pageLabel) return;
       commitHubState({
-        ...hubRef.current,
-        files: nextFiles,
+        ...cur,
+        files: cur.files.map((f) => {
+          if (f.id !== fileId || f.type !== "study") return f;
+          const prev = new Set(f.bookmarkedPageIds ?? []);
+          if (prev.has(pageId)) prev.delete(pageId);
+          else prev.add(pageId);
+          return { ...f, bookmarkedPageIds: Array.from(prev), updatedAt: now };
+        }),
       });
-
-      if (completedFileId) {
-        recordStudyHubPointsEvent("complete_study", completedFileId);
-      }
-
-      if (markedFinished) {
-        pushToast(
-          {
-            title: "Page Marked Finished",
-            description: pageLabel,
-            tone: "info",
-          },
-          2800
-        );
-      }
     },
-    [commitHubState, pushToast, recordStudyHubPointsEvent]
+    [commitHubState]
   );
 
-  const loadSamplePack = useCallback(() => {
-    const current = hubRef.current;
-    const nowTs = effectiveNowRef.current || Date.now();
-    const targetKey = todayKeyRef.current || null;
-
-    let nextFolders = [...current.folders];
-
-    let mcqPart1 = nextFolders.find(
-      (f) => f.section === "mcq" && f.name.toLowerCase() === "part 1"
-    );
-    if (!mcqPart1) {
-      mcqPart1 = {
-        id: "folder-mcq-part-1",
-        section: "mcq",
-        name: "Part 1",
-        createdAt: nowTs,
-      };
-      nextFolders = [...nextFolders, mcqPart1];
-    }
-
-    let studyPart1 = nextFolders.find(
-      (f) => f.section === "study" && f.name.toLowerCase() === "part 1"
-    );
-    if (!studyPart1) {
-      studyPart1 = {
-        id: "folder-study-part-1",
-        section: "study",
-        name: "Part 1",
-        createdAt: nowTs,
-      };
-      nextFolders = [...nextFolders, studyPart1];
-    }
-
-    let nextFiles = [...current.files];
-    let addedCount = 0;
-
-    const existingSampleMcq = nextFiles.find(
-      (f) => f.sampleKey === SAMPLE_MCQ_KEY
-    );
-    if (existingSampleMcq) {
-      nextFiles = nextFiles.map((f) =>
-        f.id === existingSampleMcq.id
-          ? { ...f, folderId: mcqPart1.id, targetDate: targetKey }
-          : f
+  const markStudyPageCompleted = useCallback(
+    (
+      fileId: string,
+      pageId: string,
+      page?: StudyPage
+    ): StudyPageCompletionResult => {
+      const cur = hubRef.current;
+      const target = cur.files.find(
+        (f): f is StudyMaterialFileRecord => f.id === fileId && f.type === "study"
       );
-    } else {
-      const sampleMcq: McqFileRecord = {
-        id: createId("mcq"),
-        type: "mcq",
-        folderId: mcqPart1.id,
-        title: SAMPLE_MCQ_PACK.title,
-        subtitle: SAMPLE_MCQ_PACK.subtitle,
-        questions: SAMPLE_MCQ_PACK.questions,
-        attempts: {},
-        targetDate: targetKey,
-        createdAt: nowTs,
-        sampleKey: SAMPLE_MCQ_KEY,
-      };
-      nextFiles = [sampleMcq, ...nextFiles];
-      addedCount += 1;
-    }
+      if (!target) {
+        return {
+          newlyEarnedCompletionFp: 0,
+          newlyEarnedEffortFp: 0,
+          streakWeeklyPoints: 0,
+          justCompletedMaterial: false,
+        };
+      }
 
-    const existingSampleStudy = nextFiles.find(
-      (f) => f.sampleKey === SAMPLE_STUDY_KEY
-    );
-    if (existingSampleStudy) {
-      nextFiles = nextFiles.map((f) =>
-        f.id === existingSampleStudy.id
-          ? { ...f, folderId: studyPart1.id, targetDate: targetKey }
-          : f
-      );
-    } else {
-      const sampleStudy: StudyMaterialFileRecord = {
-        id: createId("study"),
-        type: "study",
-        folderId: studyPart1.id,
-        title: SAMPLE_STUDY_MATERIAL_PACK.title,
-        subtitle: SAMPLE_STUDY_MATERIAL_PACK.subtitle,
-        pages: SAMPLE_STUDY_MATERIAL_PACK.pages,
-        completedPageIds: [],
-        targetDate: targetKey,
-        createdAt: nowTs,
-        sampleKey: SAMPLE_STUDY_KEY,
-      };
-      nextFiles = [sampleStudy, ...nextFiles];
-      addedCount += 1;
-    }
+      if (target.completedPageIds.includes(pageId)) {
+        return {
+          newlyEarnedCompletionFp: 0,
+          newlyEarnedEffortFp: 0,
+          streakWeeklyPoints: 0,
+          justCompletedMaterial: false,
+        };
+      }
 
-    commitHubState({
-      ...current,
-      folders: nextFolders,
-      files: nextFiles,
-    });
+      const guardKey = `sp:${fileId}:${pageId}`;
+      if (inFlightRewardKeysRef.current.has(guardKey)) {
+        return {
+          newlyEarnedCompletionFp: 0,
+          newlyEarnedEffortFp: 0,
+          streakWeeklyPoints: 0,
+          justCompletedMaterial: false,
+        };
+      }
+      inFlightRewardKeysRef.current.add(guardKey);
 
-      pushToast({
-        title:
-          addedCount > 0
-            ? "Sample Today's Pack Loaded!"
-            : "Sample Pack Re-Targeted to Today",
-        description:
-          "Part 1 now has 4 MCQs + 3 Study Pages (optional study workspace).",
-        tone: "info",
+      const now = Date.now();
+      const totalPages = getFileTotalCount(target);
+      const nextCompleted = [...target.completedPageIds, pageId];
+      const justCompletedMaterial = totalPages > 0 && nextCompleted.length >= totalPages;
+
+      commitHubState({
+        ...cur,
+        files: cur.files.map((f) =>
+          f.id === fileId && f.type === "study"
+            ? {
+                ...f,
+                completedPageIds: nextCompleted,
+                lastOpenedAt: now,
+                updatedAt: now,
+                ...(justCompletedMaterial
+                  ? { completedOnce: true, completedAt: f.completedAt ?? now }
+                  : {}),
+              }
+            : f
+        ),
       });
-  }, [commitHubState, pushToast]);
 
-  const todayProgress = useMemo<TodayStudyProgress>(
-    () => calculateTodayStudyProgress(hubState.files, todayKey),
-    [hubState.files, todayKey]
+      const isSample = Boolean(target.sampleKey);
+      const cachedBody = getCachedStudyBodySync(fileId);
+      const resolvedPage =
+        page ??
+        target.pages.find((p) => p.id === pageId) ??
+        cachedBody?.pages?.find((p) => p.id === pageId);
+
+      const unitHash = resolvedPage
+        ? computeStudyPageUnitHash(resolvedPage)
+        : `sp_id_${getFileContentHash(target)}_${pageId}`;
+
+      const effortRes = recordStudyEffortProgress({
+        type: "study",
+        unitHashes: [unitHash],
+        isSample,
+      });
+
+      let completionPoints = 0;
+      let streakPoints = effortRes.streakWeeklyPoints;
+      if (justCompletedMaterial) {
+        const compRes = recordStudyCompletionReward({
+          type: "study",
+          eligibleCount: totalPages,
+          contentHash: getFileContentHash(target),
+          isSample,
+        });
+        completionPoints = compRes.pointsEarned;
+        streakPoints += compRes.streakWeeklyPoints;
+      }
+
+      window.setTimeout(() => inFlightRewardKeysRef.current.delete(guardKey), 250);
+
+      return {
+        newlyEarnedCompletionFp: completionPoints,
+        newlyEarnedEffortFp: effortRes.pointsEarned,
+        streakWeeklyPoints: streakPoints,
+        justCompletedMaterial,
+      };
+    },
+    [commitHubState, recordStudyCompletionReward, recordStudyEffortProgress]
+  );
+
+  // ── MCQ Runner Progress ────────────────────────────────────────────────────
+
+  const recordMcqAnswer = useCallback(
+    (
+      fileId: string,
+      questionId: string,
+      selectedIndex: number,
+      question?: McqQuestion,
+      opts?: { deferReward?: boolean }
+    ): McqAnswerResult => {
+      const cur = hubRef.current;
+      const target = cur.files.find(
+        (f): f is McqFileRecord => f.id === fileId && f.type === "mcq"
+      );
+      if (!target) {
+        return {
+          newlyEarnedCompletionFp: 0,
+          newlyEarnedEffortFp: 0,
+          streakWeeklyPoints: 0,
+          justCompletedMaterial: false,
+        };
+      }
+
+      const wasAlreadyAnswered =
+        Object.prototype.hasOwnProperty.call(target.attempts, questionId);
+      const nextAttempts = { ...target.attempts, [questionId]: selectedIndex };
+      const totalQ = getFileTotalCount(target);
+      const justCompletedMaterial =
+        !opts?.deferReward &&
+        totalQ > 0 &&
+        Object.keys(nextAttempts).length >= totalQ &&
+        Object.keys(target.attempts).length < totalQ;
+
+      const now = Date.now();
+      commitHubState({
+        ...cur,
+        files: cur.files.map((f) =>
+          f.id === fileId && f.type === "mcq"
+            ? {
+                ...f,
+                attempts: nextAttempts,
+                lastOpenedAt: now,
+                updatedAt: now,
+                ...(justCompletedMaterial
+                  ? { completedOnce: true, completedAt: f.completedAt ?? now }
+                  : {}),
+              }
+            : f
+        ),
+      });
+
+      if (opts?.deferReward) {
+        return {
+          newlyEarnedCompletionFp: 0,
+          newlyEarnedEffortFp: 0,
+          streakWeeklyPoints: 0,
+          justCompletedMaterial: false,
+        };
+      }
+
+      const isSample = Boolean(target.sampleKey);
+      let effortPoints = 0;
+      let streakPoints = 0;
+
+      if (!wasAlreadyAnswered) {
+        const cachedBody = getCachedStudyBodySync(fileId);
+        const resolvedQ =
+          question ??
+          target.questions.find((q) => q.id === questionId) ??
+          cachedBody?.questions?.find((q) => q.id === questionId);
+        const unitHash = resolvedQ
+          ? computeMcqQuestionUnitHash(resolvedQ)
+          : `mq_id_${getFileContentHash(target)}_${questionId}`;
+        const effortRes = recordStudyEffortProgress({
+          type: "mcq",
+          unitHashes: [unitHash],
+          isSample,
+        });
+        effortPoints = effortRes.pointsEarned;
+        streakPoints += effortRes.streakWeeklyPoints;
+      }
+
+      let completionPoints = 0;
+      if (justCompletedMaterial) {
+        const compRes = recordStudyCompletionReward({
+          type: "mcq",
+          eligibleCount: totalQ,
+          contentHash: getFileContentHash(target),
+          isSample,
+        });
+        completionPoints = compRes.pointsEarned;
+        streakPoints += compRes.streakWeeklyPoints;
+      }
+
+      return {
+        newlyEarnedCompletionFp: completionPoints,
+        newlyEarnedEffortFp: effortPoints,
+        streakWeeklyPoints: streakPoints,
+        justCompletedMaterial,
+      };
+    },
+    [commitHubState, recordStudyCompletionReward, recordStudyEffortProgress]
+  );
+
+  const submitMcqExam = useCallback(
+    (fileId: string, questions?: McqQuestion[]): McqAnswerResult => {
+      const cur = hubRef.current;
+      const target = cur.files.find(
+        (f): f is McqFileRecord => f.id === fileId && f.type === "mcq"
+      );
+      if (!target) {
+        return {
+          newlyEarnedCompletionFp: 0,
+          newlyEarnedEffortFp: 0,
+          streakWeeklyPoints: 0,
+          justCompletedMaterial: false,
+        };
+      }
+
+      const now = Date.now();
+      const totalQ = getFileTotalCount(target);
+      const answeredIds = Object.keys(target.attempts ?? {});
+      const allAnswered = totalQ > 0 && answeredIds.length >= totalQ;
+      const justCompletedMaterial = allAnswered && !target.examSubmitted;
+
+      commitHubState({
+        ...cur,
+        files: cur.files.map((f) =>
+          f.id === fileId && f.type === "mcq"
+            ? {
+                ...f,
+                examSubmitted: true,
+                lastOpenedAt: now,
+                updatedAt: now,
+                ...(allAnswered
+                  ? { completedOnce: true, completedAt: f.completedAt ?? now }
+                  : {}),
+              }
+            : f
+        ),
+      });
+
+      const isSample = Boolean(target.sampleKey);
+      const cachedBody = getCachedStudyBodySync(fileId);
+      const qList = questions ?? (target.questions.length > 0 ? target.questions : cachedBody?.questions ?? []);
+      const qMap = new Map(qList.map((q) => [q.id, q]));
+
+      const unitHashes = answeredIds.map((qId) => {
+        const q = qMap.get(qId);
+        return q
+          ? computeMcqQuestionUnitHash(q)
+          : `mq_id_${getFileContentHash(target)}_${qId}`;
+      });
+
+      const effortRes = recordStudyEffortProgress({
+        type: "mcq",
+        unitHashes,
+        isSample,
+      });
+
+      let completionPoints = 0;
+      let streakPoints = effortRes.streakWeeklyPoints;
+      if (allAnswered) {
+        const compRes = recordStudyCompletionReward({
+          type: "mcq",
+          eligibleCount: totalQ,
+          contentHash: getFileContentHash(target),
+          isSample,
+        });
+        completionPoints = compRes.pointsEarned;
+        streakPoints += compRes.streakWeeklyPoints;
+      }
+
+      return {
+        newlyEarnedCompletionFp: completionPoints,
+        newlyEarnedEffortFp: effortRes.pointsEarned,
+        streakWeeklyPoints: streakPoints,
+        justCompletedMaterial,
+      };
+    },
+    [commitHubState, recordStudyCompletionReward, recordStudyEffortProgress]
+  );
+
+  const toggleMcqFlag = useCallback(
+    (fileId: string, questionId: string) => {
+      const cur = hubRef.current;
+      const now = Date.now();
+      commitHubState({
+        ...cur,
+        files: cur.files.map((f) => {
+          if (f.id !== fileId || f.type !== "mcq") return f;
+          const prev = new Set(f.flaggedQuestionIds ?? []);
+          if (prev.has(questionId)) prev.delete(questionId);
+          else prev.add(questionId);
+          return { ...f, flaggedQuestionIds: Array.from(prev), updatedAt: now };
+        }),
+      });
+    },
+    [commitHubState]
+  );
+
+  const setMcqSessionMode = useCallback(
+    (fileId: string, mode: McqSessionMode) => {
+      const cur = hubRef.current;
+      const now = Date.now();
+      commitHubState({
+        ...cur,
+        files: cur.files.map((f) =>
+          f.id === fileId && f.type === "mcq"
+            ? {
+                ...f,
+                mcqMode: mode,
+                examSubmitted: mode === "practice" ? false : f.examSubmitted,
+                updatedAt: now,
+              }
+            : f
+        ),
+      });
+    },
+    [commitHubState]
+  );
+
+  const updateMcqLastIndex = useCallback(
+    (fileId: string, index: number) => {
+      const cur = hubRef.current;
+      const target = cur.files.find((f) => f.id === fileId && f.type === "mcq");
+      if (!target || target.type !== "mcq") return;
+      const safeIdx = Math.max(0, Math.min(Math.max(0, getFileTotalCount(target) - 1), index));
+      if (target.lastQuestionIndex === safeIdx) return;
+      const now = Date.now();
+      commitHubState({
+        ...cur,
+        files: cur.files.map((f) =>
+          f.id === fileId && f.type === "mcq"
+            ? { ...f, lastQuestionIndex: safeIdx, lastOpenedAt: now, updatedAt: now }
+            : f
+        ),
+      });
+    },
+    [commitHubState]
+  );
+
+  const setMcqShuffledOrder = useCallback(
+    (fileId: string, order: string[] | undefined) => {
+      const cur = hubRef.current;
+      const now = Date.now();
+      commitHubState({
+        ...cur,
+        files: cur.files.map((f) =>
+          f.id === fileId && f.type === "mcq"
+            ? { ...f, shuffledOrder: order, updatedAt: now }
+            : f
+        ),
+      });
+    },
+    [commitHubState]
+  );
+
+  const todayFileIds = useMemo(
+    () => getTodayPlanFileIds(hubState, todayKey),
+    [hubState, todayKey]
+  );
+
+  const todayFiles = useMemo(() => {
+    if (todayFileIds.length === 0) return [];
+    const map = new Map(hubState.files.map((f) => [f.id, f]));
+    return todayFileIds
+      .map((id) => map.get(id))
+      .filter((f): f is StudyFileRecord => Boolean(f));
+  }, [hubState.files, todayFileIds]);
+
+  const yesterdayUnfinished = useMemo(
+    () => getYesterdayUnfinishedMaterials(hubState, todayKey),
+    [hubState, todayKey]
   );
 
   const value = useMemo<StudyHubContextValue>(
     () => ({
       hubState,
       isHubHydrated,
-      todayProgress,
-      earnedTodayStars: todayLog.studyStars,
+      todayFileIds,
+      todayFiles,
+      yesterdayUnfinished,
       hydrateHubFromCloud,
       applyMergedHub,
       createFolder,
       renameFolder,
+      moveFolder,
       deleteFolder,
-      importStudyJson,
-      deleteFile,
-      toggleFileTodayTarget,
-      answerMcqQuestion,
-      resetMcqAttempts,
-      toggleStudyPageFinished,
+      importPack,
       loadSamplePack,
+      renameFile,
+      moveFile,
+      deleteFile,
+      resetFileProgress,
+      exportFileJson,
+      loadMaterialBody,
+      markMaterialOpened,
+      addToTodayStudy,
+      removeFromTodayStudy,
+      restoreYesterdayMaterials,
+      dismissYesterdayRecovery,
+      updateStudyReaderPosition,
+      toggleStudyPageBookmark,
+      markStudyPageCompleted,
+      recordMcqAnswer,
+      submitMcqExam,
+      toggleMcqFlag,
+      setMcqSessionMode,
+      updateMcqLastIndex,
+      setMcqShuffledOrder,
+      toggleFileTodayTarget,
     }),
     [
       hubState,
       isHubHydrated,
-      todayProgress,
-      todayLog.studyStars,
+      todayFileIds,
+      todayFiles,
+      yesterdayUnfinished,
       hydrateHubFromCloud,
       applyMergedHub,
       createFolder,
       renameFolder,
+      moveFolder,
       deleteFolder,
-      importStudyJson,
-      deleteFile,
-      toggleFileTodayTarget,
-      answerMcqQuestion,
-      resetMcqAttempts,
-      toggleStudyPageFinished,
+      importPack,
       loadSamplePack,
+      renameFile,
+      moveFile,
+      deleteFile,
+      resetFileProgress,
+      exportFileJson,
+      loadMaterialBody,
+      markMaterialOpened,
+      addToTodayStudy,
+      removeFromTodayStudy,
+      restoreYesterdayMaterials,
+      dismissYesterdayRecovery,
+      updateStudyReaderPosition,
+      toggleStudyPageBookmark,
+      markStudyPageCompleted,
+      recordMcqAnswer,
+      submitMcqExam,
+      toggleMcqFlag,
+      setMcqSessionMode,
+      updateMcqLastIndex,
+      setMcqShuffledOrder,
+      toggleFileTodayTarget,
     ]
   );
 

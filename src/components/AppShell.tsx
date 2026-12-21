@@ -62,6 +62,8 @@ export function AppShell() {
   const [storeTarget, setStoreTarget] = useState<StoreDeepLinkTarget | null>(
     null
   );
+  const [studyFocusMode, setStudyFocusMode] = useState(false);
+  const isInStudyFocus = activeView === "study-hub" && studyFocusMode;
   const hasCheckedOnboardingRef = useRef(false);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -480,6 +482,7 @@ export function AppShell() {
   return (
     <div className="min-h-screen bg-[#0E0F12] text-[#F4F5F7] lg:flex">
       {/* Desktop Sidebar (Matte Carbon & Warm Amber) */}
+      {!isInStudyFocus && (
       <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-e lg:border-[#262A33] lg:bg-[#0E0F12]">
         <div className="flex h-16 items-center border-b border-[#262A33] px-5">
           {renderBrand(true)}
@@ -559,10 +562,12 @@ export function AppShell() {
           </div>
         </div>
       </aside>
+      )}
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Minimal Top Header Bar (Mobile & Desktop) */}
+        {!isInStudyFocus && (
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#262A33] bg-[#0E0F12] px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] lg:h-16 lg:px-8 lg:py-0">
           <div className="flex items-center gap-3">
             <div className="lg:hidden">{renderBrand(true)}</div>
@@ -574,10 +579,17 @@ export function AppShell() {
           </div>
           {renderHeaderControls()}
         </header>
+        )}
 
         {/* Main Content Area */}
-        <main className="min-w-0 flex-1 px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6">
-          <div className="mx-auto max-w-5xl">
+        <main
+          className={
+            isInStudyFocus
+              ? "min-w-0 flex-1"
+              : "min-w-0 flex-1 px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6"
+          }
+        >
+          <div className={isInStudyFocus ? "w-full" : "mx-auto max-w-5xl"}>
             {!isHydrated ? (
               <div className="space-y-4">
                 <div className="rpg-panel h-72 animate-pulse rounded-2xl" />
@@ -596,7 +608,10 @@ export function AppShell() {
                   />
                 )}
                 {activeView === "study-hub" && (
-                  <StudyHubView onNavigate={setActiveView} />
+                  <StudyHubView
+                    onNavigate={setActiveView}
+                    onFocusModeChange={setStudyFocusMode}
+                  />
                 )}
                 {activeView === "season-crates" && (
                   <SeasonCratesView
@@ -621,6 +636,7 @@ export function AppShell() {
       </div>
 
       {/* Mobile 5-Tab Bottom Navigation Bar (Exact Order: Store, Study, Home, Seasons, Ranks) */}
+      {!isInStudyFocus && (
       <nav
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[#262A33] bg-[#0E0F12] px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
@@ -654,6 +670,7 @@ export function AppShell() {
           );
         })}
       </nav>
+      )}
 
       {/* Global Modals & Toasts */}
       <AuthModal />

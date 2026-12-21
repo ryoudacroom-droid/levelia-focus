@@ -166,7 +166,20 @@ export interface FocusPointsDailyLedger {
   studyHubBasePoints: number;
   studyHubOverLimitPoints: number;
   studyHubRewardedFileIds?: string[];
+  /** Phase 5 Economy 2.0 additive fields */
+  studyPlanningPoints?: number;
+  studyCompletionPoints?: number;
+  studyEffortUnits?: number;
+  studyBonusPages?: number;
+  studyBonusQuestions?: number;
   daily5StarAwarded: boolean;
+}
+
+/** Durable account-level reward idempotency registry (never wiped by progress resets). */
+export interface StudyRewardRegistry {
+  plannedHashes: string[];
+  completedHashes: string[];
+  effortUnitHashes: string[];
 }
 
 export interface FocusPointsWeeklyLedger {
@@ -232,6 +245,8 @@ export interface GameState {
   focusPointsSpent?: number;
   focusPointsDaily?: Record<string, FocusPointsDailyLedger>;
   focusPointsWeekly?: Record<string, FocusPointsWeeklyLedger>;
+  /** Phase 5 durable Study Hub reward idempotency registry. */
+  studyRewardRegistry?: StudyRewardRegistry;
   claimedAchievementIds?: string[];
   dev: {
     simulatedDayOffset: number;

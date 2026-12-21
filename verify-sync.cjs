@@ -783,9 +783,9 @@ const {
   const shopAvatars = AVATAR_CATALOG.filter((a) => a.tier === "shop");
   const adminAvatars = AVATAR_CATALOG.filter((a) => a.tier === "admin");
   assert.equal(AVATAR_CATALOG.length, 27, "Total roster must be 27 avatars");
-  assert.equal(starters.length, 6, "Must have 6 starter avatars (3 upgraded male + 3 female)");
-  assert.equal(starters.filter((a) => a.gender === "male").length, 3);
-  assert.equal(starters.filter((a) => a.gender === "female").length, 3);
+  assert.equal(starters.length, 6, "Must have 6 starter avatars (2 male + 4 female after Hooded Mage reclassification)");
+  assert.equal(starters.filter((a) => a.gender === "male").length, 2);
+  assert.equal(starters.filter((a) => a.gender === "female").length, 4);
   assert.ok(starters.some((a) => a.id === "arcane_mage"));
   assert.ok(starters.some((a) => a.id === "azure_sentinel"));
   assert.ok(starters.some((a) => a.id === "hooded_mage"));
@@ -869,7 +869,10 @@ const {
 
 const {
   awardPomodoroFocusPoints,
+  awardStudyCompletionFocusPoints,
+  awardStudyEffortUnitsFocusPoints,
   awardStudyHubFocusPoints,
+  awardStudyPlanningFocusPoints,
   checkSeasonCompletionFocusPoints,
   claimAchievementState,
   CRATE_FOCUS_POINTS,
@@ -894,7 +897,7 @@ const { WEEKLY_SEASON_REWARD_BRACKETS } = require(path.join(outDir, "lib", "rpg-
   console.log("Scenario 13 passed: Pomodoro Focus Points (3x25m=45, 350m=100 cap) verified");
 }
 
-// Scenario 14: Study Hub base 50 + over-limit +5 stacking cleanly to 205 pts/day
+// Scenario 14: Phase 5 Economy 2.0 — Study base 50 + independent Extra Effort +10 = 210 pts/day max
 {
   let g = createInitialGameState(t0);
   const dk = formatDateKey(t0);
@@ -903,24 +906,21 @@ const { WEEKLY_SEASON_REWARD_BRACKETS } = require(path.join(outDir, "lib", "rpg-
   g = awardPomodoroFocusPoints(g, 25, dk, wk).state;
   g = awardPomodoroFocusPoints(g, 25, dk, wk).state;
   g = awardPomodoroFocusPoints(g, 275, dk, wk).state; // 100 exact cap
-  g = awardStudyHubFocusPoints(g, "upload_study", dk, wk, "f1").state; // +10
-  g = awardStudyHubFocusPoints(g, "upload_study", dk, wk, "f2").state; // duplicate slot ignored
-  g = awardStudyHubFocusPoints(g, "upload_mcq", dk, wk, "f3").state; // +10
-  g = awardStudyHubFocusPoints(g, "complete_study", dk, wk, "f1").state; // +15
-  g = awardStudyHubFocusPoints(g, "complete_mcq", dk, wk, "f3").state; // +15 -> 50 base
+  g = awardStudyPlanningFocusPoints(g, dk, wk, { type: "study", eligibleCount: 25, contentHash: "h_plan_1" }).state; // +20
+  g = awardStudyPlanningFocusPoints(g, dk, wk, { type: "mcq", eligibleCount: 50, contentHash: "h_plan_2" }).state; // cap hit -> 0
+  g = awardStudyCompletionFocusPoints(g, dk, wk, { type: "study", eligibleCount: 25, contentHash: "h_comp_1" }).state; // +30 -> 50 base
   assert.equal(g.focusPoints, 150);
-  // Over-limit: 6 unique extra completions -> capped at +5
-  for (let i = 1; i <= 6; i += 1) {
-    g = awardStudyHubFocusPoints(g, "complete_study", dk, wk, `extra_${i}`).state;
-  }
-  // Duplicate fileId must not double-count
-  g = awardStudyHubFocusPoints(g, "complete_study", dk, wk, "extra_1").state;
-  assert.equal(g.focusPoints, 155);
+  // Extra effort: 120 unique pages -> 240 units -> capped strictly at +10
+  const pageHashes = Array.from({ length: 120 }, (_, i) => `sp_extra_${i}`);
+  g = awardStudyEffortUnitsFocusPoints(g, dk, wk, { type: "study", unitHashes: pageHashes }).state;
+  // Duplicate page hashes must not double-count
+  g = awardStudyEffortUnitsFocusPoints(g, dk, wk, { type: "study", unitHashes: ["sp_extra_1"] }).state;
+  assert.equal(g.focusPoints, 160);
   g = syncDaily5StarFocusPoints(g, 5, dk, wk, { allowAward: true }).state; // +50
   const sum = getDailyFocusPointsSummary(g, dk);
-  assert.equal(sum.totalEarned, 205, "True daily max must equal 205 pts");
-  assert.equal(g.focusPoints, 205);
-  console.log("Scenario 14 passed: Study Hub 50 base + 5 over-limit stacked to 205 pts/day max");
+  assert.equal(sum.totalEarned, 210, "True daily max must equal 210 pts");
+  assert.equal(g.focusPoints, 210);
+  console.log("Scenario 14 passed: Economy 2.0 (50 base + 10 Extra Effort) stacked to 210 pts/day max");
 }
 
 // Scenario 15: Daily 5/5* +50 pts grant & full rollback with rollbackNonce + sync protection

@@ -1,0 +1,159 @@
+import type { StudyBodyPayload } from "@/types/study";
+
+const DB_NAME = "levelia_study_content_v1";
+const DB_VERSION = 1;
+const STORE_NAME = "materials";
+const MAX_LRU_ENTRIES = 5;
+
+const memoryCache = new Map<string, StudyBodyPayload>();
+let dbPromise: Promise<IDBDatabase | null> | null = null;
+
+function touchCache(fileId: string, payload: StudyBodyPayload) {
+  if (memoryCache.has(fileId)) {
+    memoryCache.delete(fileId);
+  }
+  memoryCache.set(fileId, payload);
+  while (memoryCache.size > MAX_LRU_ENTRIES) {
+    const oldestKey = memoryCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    memoryCache.delete(oldestKey);
+  }
+}
+
+export function hasIndexedDbSupport(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.indexedDB !== "undefined" &&
+    window.indexedDB !== null
+  );
+}
+
+function openStudyDb(): Promise<IDBDatabase | null> {
+  if (!hasIndexedDbSupport()) return Promise.resolve(null);
+  if (dbPromise) return dbPromise;
+
+  dbPromise = new Promise((resolve) => {
+    try {
+      const request = window.indexedDB.open(DB_NAME, DB_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME, { keyPath: "fileId" });
+        }
+      };
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onclose = () => {
+          dbPromise = null;
+        };
+        resolve(db);
+      };
+      request.onerror = () => {
+        dbPromise = null;
+        resolve(null);
+      };
+    } catch {
+      dbPromise = null;
+      resolve(null);
+    }
+  });
+
+  return dbPromise;
+}
+
+export function getCachedStudyBodySync(fileId: string): StudyBodyPayload | null {
+  const hit = memoryCache.get(fileId);
+  if (!hit) return null;
+  touchCache(fileId, hit);
+  return hit;
+}
+
+export async function putStudyBody(
+  fileId: string,
+  payload: StudyBodyPayload
+): Promise<boolean> {
+  const record: StudyBodyPayload = { ...payload, fileId };
+  touchCache(fileId, record);
+
+  const db = await openStudyDb();
+  if (!db) return false;
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      const store = tx.objectStore(STORE_NAME);
+      store.put(record);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+export async function getStudyBody(
+  fileId: string
+): Promise<StudyBodyPayload | null> {
+  const cached = getCachedStudyBodySync(fileId);
+  if (cached) return cached;
+
+  const db = await openStudyDb();
+  if (!db) return null;
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.get(fileId);
+      req.onsuccess = () => {
+        const value = req.result as StudyBodyPayload | undefined;
+        if (value && value.fileId === fileId) {
+          touchCache(fileId, value);
+          resolve(value);
+        } else {
+          resolve(null);
+        }
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export async function deleteStudyBody(fileId: string): Promise<void> {
+  memoryCache.delete(fileId);
+  const db = await openStudyDb();
+  if (!db) return;
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).delete(fileId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+export async function clearAllStudyBodies(): Promise<void> {
+  memoryCache.clear();
+  const db = await openStudyDb();
+  if (!db) return;
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}

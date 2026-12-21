@@ -16,7 +16,10 @@ import {
   toggleAvatarLowPowerState,
 } from "@/lib/avatars";
 import {
+  awardStudyCompletionFocusPoints,
+  awardStudyEffortUnitsFocusPoints,
   awardStudyHubFocusPoints,
+  awardStudyPlanningFocusPoints,
   claimAchievementState,
   type StudyHubPointsEvent,
 } from "@/lib/focus-points";
@@ -115,6 +118,24 @@ interface GameContextValue {
   };
   toggleAvatarLowPower: () => void;
   recordStudyHubPointsEvent: (event: StudyHubPointsEvent, fileId?: string) => number;
+  recordStudyPlanningReward: (params: {
+    type: "study" | "mcq";
+    eligibleCount: number;
+    contentHash: string;
+    isSample?: boolean;
+    isRecoveryRestore?: boolean;
+  }) => { pointsEarned: number; streakWeeklyPoints: number };
+  recordStudyCompletionReward: (params: {
+    type: "study" | "mcq";
+    eligibleCount: number;
+    contentHash: string;
+    isSample?: boolean;
+  }) => { pointsEarned: number; streakWeeklyPoints: number; alreadyRewarded: boolean };
+  recordStudyEffortProgress: (params: {
+    type: "study" | "mcq";
+    unitHashes: string[];
+    isSample?: boolean;
+  }) => { pointsEarned: number; newUnitsAdded: number; streakWeeklyPoints: number };
   claimAchievement: (achievementId: string) => { ok: boolean; pointsAwarded: number; reason?: string };
   applyInboxReward: (payload: InboxRewardPayload) => {
     state: GameState;
@@ -734,16 +755,104 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const recordStudyHubPointsEvent = useCallback(
     (event: StudyHubPointsEvent, fileId?: string) => {
       const now = Date.now();
-      const effNow = getEffectiveNow(stateRef.current, now);
+      const base = stateRef.current;
+      const effNow = getEffectiveNow(base, now);
       const dateKey = formatDateKey(effNow);
       const weekKey = getCurrentSeason(effNow).seasonId;
-      let earned = 0;
-      commit((prev) => {
-        const res = awardStudyHubFocusPoints(prev, event, dateKey, weekKey, fileId);
-        earned = res.pointsEarned + res.streakWeeklyPoints;
-        return earned > 0 || res.state !== prev ? res.state : prev;
-      });
+      const preview = awardStudyHubFocusPoints(base, event, dateKey, weekKey, fileId);
+      const earned = preview.pointsEarned + preview.streakWeeklyPoints;
+      if (earned > 0 || preview.state !== base) {
+        commit((prev) => {
+          const res = awardStudyHubFocusPoints(prev, event, dateKey, weekKey, fileId);
+          return res.pointsEarned > 0 || res.streakWeeklyPoints > 0 || res.state !== prev
+            ? res.state
+            : prev;
+        });
+      }
       return earned;
+    },
+    [commit]
+  );
+
+  const recordStudyPlanningReward = useCallback(
+    (params: {
+      type: "study" | "mcq";
+      eligibleCount: number;
+      contentHash: string;
+      isSample?: boolean;
+      isRecoveryRestore?: boolean;
+    }) => {
+      const now = Date.now();
+      const base = stateRef.current;
+      const effNow = getEffectiveNow(base, now);
+      const dateKey = formatDateKey(effNow);
+      const weekKey = getCurrentSeason(effNow).seasonId;
+      const preview = awardStudyPlanningFocusPoints(base, dateKey, weekKey, params);
+      if (preview.state !== base) {
+        commit((prev) => {
+          const res = awardStudyPlanningFocusPoints(prev, dateKey, weekKey, params);
+          return res.state !== prev ? res.state : prev;
+        });
+      }
+      return {
+        pointsEarned: preview.pointsEarned,
+        streakWeeklyPoints: preview.streakWeeklyPoints,
+      };
+    },
+    [commit]
+  );
+
+  const recordStudyCompletionReward = useCallback(
+    (params: {
+      type: "study" | "mcq";
+      eligibleCount: number;
+      contentHash: string;
+      isSample?: boolean;
+    }) => {
+      const now = Date.now();
+      const base = stateRef.current;
+      const effNow = getEffectiveNow(base, now);
+      const dateKey = formatDateKey(effNow);
+      const weekKey = getCurrentSeason(effNow).seasonId;
+      const preview = awardStudyCompletionFocusPoints(base, dateKey, weekKey, params);
+      if (preview.state !== base) {
+        commit((prev) => {
+          const res = awardStudyCompletionFocusPoints(prev, dateKey, weekKey, params);
+          return res.state !== prev ? res.state : prev;
+        });
+      }
+      return {
+        pointsEarned: preview.pointsEarned,
+        streakWeeklyPoints: preview.streakWeeklyPoints,
+        alreadyRewarded: preview.alreadyRewarded,
+      };
+    },
+    [commit]
+  );
+
+  const recordStudyEffortProgress = useCallback(
+    (params: {
+      type: "study" | "mcq";
+      unitHashes: string[];
+      isSample?: boolean;
+    }) => {
+      const now = Date.now();
+      const base = stateRef.current;
+      const effNow = getEffectiveNow(base, now);
+      const dateKey = formatDateKey(effNow);
+      const weekKey = getCurrentSeason(effNow).seasonId;
+      const preview = awardStudyEffortUnitsFocusPoints(base, dateKey, weekKey, params);
+      if (preview.state !== base) {
+        commit((prev) => {
+          const res = awardStudyEffortUnitsFocusPoints(prev, dateKey, weekKey, params);
+          return res.state !== prev ? res.state : prev;
+        });
+      }
+      return {
+        pointsEarned: preview.pointsEarned,
+        newUnitsAdded: preview.newUnitsAdded,
+        streakWeeklyPoints: preview.streakWeeklyPoints,
+      };
     },
     [commit]
   );
@@ -814,6 +923,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
       purchaseAvatarWithPoints,
       toggleAvatarLowPower,
       recordStudyHubPointsEvent,
+      recordStudyPlanningReward,
+      recordStudyCompletionReward,
+      recordStudyEffortProgress,
       claimAchievement,
       applyInboxReward,
     }),
@@ -845,6 +957,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
       purchaseAvatarWithPoints,
       toggleAvatarLowPower,
       recordStudyHubPointsEvent,
+      recordStudyPlanningReward,
+      recordStudyCompletionReward,
+      recordStudyEffortProgress,
       claimAchievement,
       applyInboxReward,
     ]
