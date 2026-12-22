@@ -51,26 +51,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Validate required public Supabase env secrets
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-        run: |
-          MISSING=""
-          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ]; then
-            MISSING="$MISSING NEXT_PUBLIC_SUPABASE_URL"
-          fi
-          if [ -z "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ]; then
-            MISSING="$MISSING NEXT_PUBLIC_SUPABASE_ANON_KEY"
-          fi
-          if [ -n "$MISSING" ]; then
-            echo "::error::Missing required GitHub Actions secret(s) for bundled offline-first APK:$MISSING"
-            exit 1
-          fi
-
       - name: Build Next.js web app (static export into out/)
         # capacitor.config.ts uses webDir: "out" (Offline-First Bundled Mode),
         # so out/ is copied directly into android/app/src/main/assets/public/.
+        # GitHub Secrets override the safe public anon fallbacks in src/lib/supabase.ts when set.
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}

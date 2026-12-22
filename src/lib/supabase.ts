@@ -1,8 +1,13 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { getCurrentSeason, getCurrentWeek } from "./season";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? "";
+const DEFAULT_PUBLIC_SUPABASE_URL = "https://vhyhoqfuxmtoybivwetg.supabase.co";
+const DEFAULT_PUBLIC_SUPABASE_ANON_KEY = "sb_publishable_kHtSkKszZjBqW_SYoMfX-w_43XnX9UF";
+
+const supabaseUrl =
+  process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || DEFAULT_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey =
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() || DEFAULT_PUBLIC_SUPABASE_ANON_KEY;
 
 export const isSupabaseConfigured: boolean = Boolean(
   supabaseUrl && supabaseAnonKey
