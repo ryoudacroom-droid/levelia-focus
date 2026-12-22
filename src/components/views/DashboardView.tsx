@@ -12,6 +12,7 @@ import {
   type TimerStatusSnapshot,
 } from "@/components/dashboard/PomodoroTimer";
 import { StudyGroupView } from "@/components/views/StudyGroupView";
+import { normalizeRoomCode, PENDING_JOIN_GROUP_KEY } from "@/lib/study-group";
 import { useLanguage } from "@/store/useLanguageStore";
 
 const TODO_VIEW_STORAGE_KEY = "levelia_focus_todo_view";
@@ -35,9 +36,57 @@ export function DashboardView({
   const [activeTab, setActiveTab] = useState<HomeSectionTab>("focus");
   const [focusSubTab, setFocusSubTab] = useState<FocusSubTab>("solo");
   const [isGroupRunning, setIsGroupRunning] = useState(false);
+  const [pendingJoinCode, setPendingJoinCode] = useState<string | null>(null);
   const [timerStatus, setTimerStatus] = useState<TimerStatusSnapshot | null>(
     null
   );
+
+  // Detect ?joinGroup=<CODE> invite link (or saved pending code after sign-in)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    queueMicrotask(() => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const fromUrl = params.get("joinGroup");
+        if (fromUrl) {
+          const clean = normalizeRoomCode(fromUrl);
+          params.delete("joinGroup");
+          const qs = params.toString();
+          const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+          window.history.replaceState({}, "", cleanUrl);
+          if (clean.length === 6) {
+            window.sessionStorage.setItem(PENDING_JOIN_GROUP_KEY, clean);
+            setPendingJoinCode(clean);
+            setActiveTab("focus");
+            setFocusSubTab("group");
+            return;
+          }
+        }
+        const savedPending = window.sessionStorage.getItem(PENDING_JOIN_GROUP_KEY);
+        if (savedPending) {
+          const clean = normalizeRoomCode(savedPending);
+          if (clean.length === 6) {
+            setPendingJoinCode(clean);
+            setActiveTab("focus");
+            setFocusSubTab("group");
+          } else {
+            window.sessionStorage.removeItem(PENDING_JOIN_GROUP_KEY);
+          }
+        }
+      } catch {
+        // Ignore storage/history errors
+      }
+    });
+  }, []);
+
+  const handlePendingJoinConsumed = useCallback(() => {
+    setPendingJoinCode(null);
+    try {
+      window.sessionStorage.removeItem(PENDING_JOIN_GROUP_KEY);
+    } catch {
+      // Ignore
+    }
+  }, []);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -197,10 +246,12 @@ export function DashboardView({
             <PomodoroTimer onTimerStatusChange={setTimerStatus} />
           </div>
 
-          {(focusSubTab === "group" || isGroupRunning) && (
+          {(focusSubTab === "group" || isGroupRunning || Boolean(pendingJoinCode)) && (
             <div className={focusSubTab === "group" ? "block" : "hidden"}>
               <StudyGroupView
                 embedded
+                pendingJoinCode={pendingJoinCode}
+                onPendingJoinConsumed={handlePendingJoinConsumed}
                 onSessionRunningChange={setIsGroupRunning}
               />
             </div>

@@ -288,7 +288,7 @@ export function LeaderboardView({
           isUser: isCurrentUser,
           rank: p.rank,
           score: p.score,
-          username: p.username,
+          username: p.display_name?.trim() || p.username,
           boost: p.boost_count,
           generalLevel: p.general_level,
           generalExp: p.general_exp,

@@ -7,13 +7,17 @@ import {
   CloudOff,
   Copy,
   Crown,
+  Link2,
   Loader2,
   LogIn,
   LogOut,
+  Minus,
   Play,
   Plus,
   RefreshCw,
+  Share2,
   Shield,
+  SlidersHorizontal,
   Users,
   X,
 } from "lucide-react";
@@ -24,10 +28,11 @@ import {
   isAvatarUnlocked,
   type AvatarCatalogItem,
 } from "@/lib/avatars";
+import { clampFocusMinutes } from "@/lib/rpg-engine";
 import { playCompletionChime, unlockAudioContext } from "@/lib/sound-engine";
 import {
+  buildStudyGroupInviteUrl,
   cancelStudyGroupSession,
-  completeStudyGroupSession,
   computeGroupRemainingMs,
   createStudyGroup,
   fetchMyActiveStudyGroup,
@@ -37,9 +42,11 @@ import {
   normalizeRoomCode,
   resetStudyGroupToLobby,
   startStudyGroupSession,
-  STUDY_GROUP_DURATIONS,
+  STUDY_GROUP_DURATION_PRESETS,
   STUDY_GROUP_MAX_MEMBERS,
+  STUDY_GROUP_MAX_MINUTES,
   STUDY_GROUP_MIN_MEMBERS,
+  STUDY_GROUP_MIN_MINUTES,
   updateStudyGroupAvatar,
   updateStudyGroupSettings,
   type StudyGroupMode,
@@ -51,6 +58,19 @@ import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
 
+interface StudyGroupViewProps {
+  embedded?: boolean;
+  pendingJoinCode?: string | null;
+  onPendingJoinConsumed?: () => void;
+  onSessionRunningChange?: (running: boolean) => void;
+}
+
+interface CompletedRoundSummary {
+  minutes: number;
+  partnerCount: number;
+  linkedTaskTitle: string | null;
+}
+
 function formatClock(ms: number): string {
   const totalSec = Math.max(0, Math.ceil(ms / 1000));
   const mins = Math.floor(totalSec / 60);
@@ -58,19 +78,16 @@ function formatClock(ms: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-interface StudyGroupViewProps {
-  embedded?: boolean;
-  onSessionRunningChange?: (running: boolean) => void;
-}
-
 export function StudyGroupView({
   embedded = false,
+  pendingJoinCode = null,
+  onPendingJoinConsumed,
   onSessionRunningChange,
 }: StudyGroupViewProps = {}) {
   const isOnline = useOnlineStatus();
   const { user, mode: authMode, authUsername, accountBadges, openAuthModal } = useAuth();
-  const { state, completePomodoro, selectAvatar, pushToast } = useGameStore();
-  const { isAr, dir } = useLanguage();
+  const { state, todayTasks, completePomodoro, selectAvatar, pushToast } = useGameStore();
+  const { isAr, dir, t } = useLanguage();
 
   const isAuthenticated = authMode === "authenticated" && Boolean(user);
   const isAdminOrOwner =
@@ -80,19 +97,52 @@ export function StudyGroupView({
     state.profile.username?.trim() || authUsername || "Wanderer";
   const currentEquippedAvatarId = getAvatarById(state.avatar?.selectedId).id;
 
+  const incompleteTasks = useMemo(
+    () => todayTasks.filter((tk) => !tk.completed),
+    [todayTasks]
+  );
+
   const [snapshot, setSnapshot] = useState<StudyGroupSnapshot | null>(null);
   const [loading, setLoading] = useState<boolean>(isAuthenticated && isOnline);
   const [busy, setBusy] = useState(false);
   const [joinCode, setJoinCode] = useState("");
   const [entryError, setEntryError] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [canNativeShare, setCanNativeShare] = useState(false);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [updatingAvatarId, setUpdatingAvatarId] = useState<string | null>(null);
+  const [showCustomDuration, setShowCustomDuration] = useState(false);
+  const [durationDraft, setDurationDraft] = useState<string | null>(null);
+  const [linkedTaskId, setLinkedTaskId] = useState<string | null>(null);
   const [remainingMs, setRemainingMs] = useState(0);
-  const [completedMemberCount, setCompletedMemberCount] = useState<number | null>(
-    null
-  );
+  const [lastCompletedSummary, setLastCompletedSummary] =
+    useState<CompletedRoundSummary | null>(null);
+  const [cancelledNotice, setCancelledNotice] = useState(false);
+
   const completedGroupIdsRef = useRef<Set<string>>(new Set());
+  const autoJoinedCodeRef = useRef<string | null>(null);
+  const linkedTaskIdRef = useRef<string | null>(null);
+  const incompleteTasksRef = useRef(incompleteTasks);
+
+  useEffect(() => {
+    linkedTaskIdRef.current = linkedTaskId;
+  }, [linkedTaskId]);
+
+  useEffect(() => {
+    incompleteTasksRef.current = incompleteTasks;
+  }, [incompleteTasks]);
+
+  useEffect(() => {
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      queueMicrotask(() => setCanNativeShare(true));
+    }
+  }, []);
+
+  const activeLinkedTask = useMemo(
+    () => (linkedTaskId ? incompleteTasks.find((tk) => tk.id === linkedTaskId) ?? null : null),
+    [linkedTaskId, incompleteTasks]
+  );
 
   const ownedAvatars = useMemo<AvatarCatalogItem[]>(() => {
     return AVATAR_CATALOG.filter((item) =>
@@ -115,6 +165,13 @@ export function StudyGroupView({
       onSessionRunningChange?.(false);
     };
   }, [onSessionRunningChange]);
+
+  // Clear linked task selection if that task was completed or deleted
+  useEffect(() => {
+    if (linkedTaskId && !incompleteTasks.some((tk) => tk.id === linkedTaskId)) {
+      queueMicrotask(() => setLinkedTaskId(null));
+    }
+  }, [linkedTaskId, incompleteTasks]);
 
   const refreshSnapshot = useCallback(async (targetGroupId: string) => {
     const res = await fetchStudyGroupSnapshot(targetGroupId);
@@ -144,6 +201,91 @@ export function StudyGroupView({
       active = false;
     };
   }, [isAuthenticated, isOnline, currentUserId]);
+
+  const joinByCodeInternal = useCallback(
+    async (rawCode: string) => {
+      if (!isAuthenticated || !currentUserId || !isOnline) return;
+      const clean = normalizeRoomCode(rawCode);
+      if (clean.length !== 6) {
+        setEntryError(
+          isAr
+            ? "أدخل كود غرفة مكون من 6 أحرف أو أرقام."
+            : "Enter a valid 6-character room code."
+        );
+        return;
+      }
+      unlockAudioContext();
+      setBusy(true);
+      setEntryError(null);
+      const res = await joinStudyGroupByCode({
+        code: clean,
+        userId: currentUserId,
+        username: currentUsername,
+        avatarId: currentEquippedAvatarId,
+      });
+      setBusy(false);
+      if (res.error || !res.snapshot) {
+        const msg =
+          res.error === "ROOM_NOT_FOUND"
+            ? isAr
+              ? "لم يتم العثور على غرفة بهذا الكود."
+              : "No room found with that code."
+            : res.error === "ROOM_FULL"
+              ? isAr
+                ? "هذه الغرفة ممتلئة (20/20)."
+                : "This room is full (20/20)."
+              : res.error === "NOT_LOBBY"
+                ? isAr
+                  ? "بدأت هذه الجلسة بالفعل ولا يمكن الانضمام الآن."
+                  : "This session has already started."
+                : res.error ?? (isAr ? "تعذّر الانضمام." : "Could not join room.");
+        setEntryError(msg);
+        return;
+      }
+      setJoinCode("");
+      setLastCompletedSummary(null);
+      setCancelledNotice(false);
+      setSnapshot(res.snapshot);
+    },
+    [
+      isAuthenticated,
+      currentUserId,
+      isOnline,
+      currentUsername,
+      currentEquippedAvatarId,
+      isAr,
+    ]
+  );
+
+  // Pre-fill & auto-join from ?joinGroup=<CODE> invite link once authenticated and loaded
+  useEffect(() => {
+    if (!pendingJoinCode) return;
+    const clean = normalizeRoomCode(pendingJoinCode);
+    if (clean.length !== 6) {
+      onPendingJoinConsumed?.();
+      return;
+    }
+    queueMicrotask(() => setJoinCode(clean));
+    if (loading || !isAuthenticated || !isOnline || !currentUserId) return;
+    if (group) {
+      onPendingJoinConsumed?.();
+      return;
+    }
+    if (autoJoinedCodeRef.current === clean) return;
+    autoJoinedCodeRef.current = clean;
+    void joinByCodeInternal(clean).finally(() => {
+      onPendingJoinConsumed?.();
+    });
+  }, [
+    pendingJoinCode,
+    loading,
+    isAuthenticated,
+    isOnline,
+    currentUserId,
+    group,
+    joinByCodeInternal,
+    onPendingJoinConsumed,
+  ]);
 
   // Realtime subscription + 5s polling fallback for live lobby/timer updates
   useEffect(() => {
@@ -210,40 +352,68 @@ export function StudyGroupView({
     }
   }, [group, avatarPickerOpen]);
 
-  // Synced wall-clock countdown for running sessions
+  // Synced wall-clock countdown for running sessions; keeps ALL members in the same room after completion!
   useEffect(() => {
     if (!group || group.status !== "running" || !group.ends_at) {
       queueMicrotask(() => setRemainingMs(0));
       return;
     }
 
-    const sessionRewardKey = `sg_${group.id}_${group.started_at ?? group.ends_at}`;
+    const roundKey = `sg_${group.id}_${group.started_at ?? group.ends_at}`;
 
     const tick = () => {
       const rem = computeGroupRemainingMs(group.ends_at, Date.now());
       setRemainingMs(rem);
       if (
         rem <= 0 &&
-        !completedGroupIdsRef.current.has(sessionRewardKey) &&
-        !hasSessionCompleted(sessionRewardKey)
+        !completedGroupIdsRef.current.has(roundKey) &&
+        !hasSessionCompleted(roundKey)
       ) {
-        completedGroupIdsRef.current.add(sessionRewardKey);
-        markSessionCompleted(sessionRewardKey);
-        setCompletedMemberCount(members.length);
-        playCompletionChime("focus");
+        completedGroupIdsRef.current.add(roundKey);
+        markSessionCompleted(roundKey);
+        const taskId = linkedTaskIdRef.current;
+        const taskTitle = taskId
+          ? (incompleteTasksRef.current.find((tk) => tk.id === taskId)?.title ?? null)
+          : null;
         const startedMs = group.started_at ? Date.parse(group.started_at) : Date.now();
-        completePomodoro(group.duration_minutes, null, startedMs);
-        if (isHost) {
-          void completeStudyGroupSession(group.id).then(() =>
-            refreshSnapshot(group.id)
-          );
-        }
+        playCompletionChime("focus");
+        completePomodoro(group.duration_minutes, taskId, startedMs);
+
+        setLastCompletedSummary({
+          minutes: group.duration_minutes,
+          partnerCount: members.length,
+          linkedTaskTitle: taskTitle,
+        });
+        setCancelledNotice(false);
+
         pushToast({
           title: isAr
             ? `اكتملت جلسة المجموعة مع ${members.length} شركاء!`
             : `Group session complete with ${members.length} partners!`,
           tone: "level",
         });
+
+        // Stay in the SAME room — host smoothly returns the room status to lobby for everyone
+        if (isHost) {
+          void resetStudyGroupToLobby(group.id).then(() =>
+            refreshSnapshot(group.id)
+          );
+        } else {
+          // Optimistically transition local view to lobby while host's update propagates
+          setSnapshot((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  group: {
+                    ...prev.group,
+                    status: "lobby",
+                    started_at: null,
+                    ends_at: null,
+                  },
+                }
+              : prev
+          );
+        }
       }
     };
 
@@ -259,6 +429,15 @@ export function StudyGroupView({
     refreshSnapshot,
     pushToast,
   ]);
+
+  // If host cancelled the session, show calm notice and stay in the same lobby
+  useEffect(() => {
+    if (!group || group.status !== "cancelled") return;
+    queueMicrotask(() => setCancelledNotice(true));
+    if (isHost) {
+      void resetStudyGroupToLobby(group.id).then(() => refreshSnapshot(group.id));
+    }
+  }, [group, isHost, refreshSnapshot]);
 
   const handleCreate = async () => {
     if (!isAuthenticated || !currentUserId || !isOnline || busy) return;
@@ -277,53 +456,15 @@ export function StudyGroupView({
       setEntryError(res.error ?? "Could not create room.");
       return;
     }
-    setCompletedMemberCount(null);
+    setLastCompletedSummary(null);
+    setCancelledNotice(false);
     setSnapshot(res.snapshot);
   };
 
   const handleJoin = async (e: FormEvent) => {
     e.preventDefault();
-    if (!isAuthenticated || !currentUserId || !isOnline || busy) return;
-    const clean = normalizeRoomCode(joinCode);
-    if (clean.length !== 6) {
-      setEntryError(
-        isAr
-          ? "أدخل كود غرفة مكون من 6 أحرف أو أرقام."
-          : "Enter a valid 6-character room code."
-      );
-      return;
-    }
-    unlockAudioContext();
-    setBusy(true);
-    setEntryError(null);
-    const res = await joinStudyGroupByCode({
-      code: clean,
-      userId: currentUserId,
-      username: currentUsername,
-      avatarId: currentEquippedAvatarId,
-    });
-    setBusy(false);
-    if (res.error || !res.snapshot) {
-      const msg =
-        res.error === "ROOM_NOT_FOUND"
-          ? isAr
-            ? "لم يتم العثور على غرفة بهذا الكود."
-            : "No room found with that code."
-          : res.error === "ROOM_FULL"
-            ? isAr
-              ? "هذه الغرفة ممتلئة (20/20)."
-              : "This room is full (20/20)."
-            : res.error === "NOT_LOBBY"
-              ? isAr
-                ? "بدأت هذه الجلسة بالفعل ولا يمكن الانضمام الآن."
-                : "This session has already started."
-              : res.error ?? (isAr ? "تعذّر الانضمام." : "Could not join room.");
-      setEntryError(msg);
-      return;
-    }
-    setJoinCode("");
-    setCompletedMemberCount(null);
-    setSnapshot(res.snapshot);
+    if (busy) return;
+    await joinByCodeInternal(joinCode);
   };
 
   const handleCopyCode = async () => {
@@ -337,10 +478,41 @@ export function StudyGroupView({
     }
   };
 
+  const handleCopyInviteLink = async () => {
+    if (!group) return;
+    const url = buildStudyGroupInviteUrl(group.code);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      pushToast({
+        title: isAr ? "تم نسخ رابط الدعوة" : "Invite link copied",
+        tone: "info",
+      });
+      window.setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      pushToast({ title: url, tone: "info" });
+    }
+  };
+
+  const handleShareInvite = async () => {
+    if (!group || typeof navigator === "undefined" || !navigator.share) return;
+    const url = buildStudyGroupInviteUrl(group.code);
+    try {
+      await navigator.share({
+        title: "Levelia Focus — Study Group",
+        text: isAr
+          ? `انضم معي إلى مجموعة المذاكرة على Levelia Focus (كود: ${group.code})`
+          : `Join my Levelia Focus Study Group (code: ${group.code})`,
+        url,
+      });
+    } catch {
+      // User cancelled share sheet
+    }
+  };
+
   const handleSwapAvatar = async (avatarId: string) => {
     if (!group || group.status !== "lobby" || !currentUserId) return;
     setUpdatingAvatarId(avatarId);
-    // Keep local equipped avatar in sync when allowed by existing rules
     selectAvatar(avatarId);
     const res = await updateStudyGroupAvatar({
       groupId: group.id,
@@ -374,7 +546,9 @@ export function StudyGroupView({
     mode?: StudyGroupMode;
   }) => {
     if (!group || !isHost || group.status !== "lobby") return;
-    const durationMinutes = next.durationMinutes ?? group.duration_minutes;
+    const durationMinutes = clampFocusMinutes(
+      next.durationMinutes ?? group.duration_minutes
+    );
     const mode = next.mode ?? group.mode;
     setSnapshot((prev) =>
       prev
@@ -393,6 +567,8 @@ export function StudyGroupView({
     }
     unlockAudioContext();
     setBusy(true);
+    setLastCompletedSummary(null);
+    setCancelledNotice(false);
     const res = await startStudyGroupSession({
       groupId: group.id,
       durationMinutes: group.duration_minutes,
@@ -407,7 +583,6 @@ export function StudyGroupView({
       });
       return;
     }
-    setCompletedMemberCount(null);
     setSnapshot((prev) => (prev ? { ...prev, group: res.group! } : prev));
   };
 
@@ -415,15 +590,8 @@ export function StudyGroupView({
     if (!group || !isHost || busy) return;
     setBusy(true);
     await cancelStudyGroupSession(group.id);
-    setBusy(false);
-    await refreshSnapshot(group.id);
-  };
-
-  const handleBackToLobby = async () => {
-    if (!group || !isHost || busy) return;
-    setBusy(true);
+    setCancelledNotice(true);
     await resetStudyGroupToLobby(group.id);
-    setCompletedMemberCount(null);
     setBusy(false);
     await refreshSnapshot(group.id);
   };
@@ -433,7 +601,8 @@ export function StudyGroupView({
     setBusy(true);
     await leaveStudyGroup({ groupId: group.id, userId: currentUserId, isHost });
     setBusy(false);
-    setCompletedMemberCount(null);
+    setLastCompletedSummary(null);
+    setCancelledNotice(false);
     setSnapshot(null);
   };
 
@@ -491,9 +660,13 @@ export function StudyGroupView({
             {isAr ? "سجّل الدخول للمذاكرة مع فريقك" : "Sign in to study together"}
           </h2>
           <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#9CA3AF]">
-            {isAr
-              ? "أنشئ غرفة أو انضم بكود حتى 20 عضواً في وقت واحد."
-              : "Create a room or join by code with up to 20 study partners."}
+            {pendingJoinCode
+              ? isAr
+                ? `سجّل الدخول للانضمام تلقائياً إلى الغرفة ${pendingJoinCode}.`
+                : `Sign in to auto-join room ${pendingJoinCode}.`
+              : isAr
+                ? "أنشئ غرفة أو انضم بكود حتى 20 عضواً في وقت واحد."
+                : "Create a room or join by code with up to 20 study partners."}
           </p>
           <button
             type="button"
@@ -633,68 +806,6 @@ export function StudyGroupView({
     );
   }
 
-  // Completed / Cancelled Summary Screen
-  if (group.status === "completed" || group.status === "cancelled") {
-    const isCompleted = group.status === "completed";
-    const partnerCount = completedMemberCount ?? members.length;
-    return (
-      <div className="mx-auto max-w-xl space-y-4">
-        <section className="rounded-2xl border border-[#262A33] bg-[#15171C] p-6 text-center">
-          <span
-            className={`mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border ${
-              isCompleted
-                ? "border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]"
-                : "border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444]"
-            }`}
-          >
-            {isCompleted ? <Check className="h-6 w-6" /> : <X className="h-6 w-6" />}
-          </span>
-          <h2 className="mt-4 text-lg font-extrabold text-[#F4F5F7]">
-            {isCompleted
-              ? isAr
-                ? `اكتملت الجلسة مع ${partnerCount} شركاء مذاكرة!`
-                : `Completed with ${partnerCount} study partners!`
-              : isAr
-                ? "تم إلغاء جلسة المجموعة"
-                : "Group session cancelled"}
-          </h2>
-          <p className="mt-1 text-xs text-[#9CA3AF]">
-            {isCompleted
-              ? isAr
-                ? `تمت إضافة ${group.duration_minutes} دقيقة إلى تقدمك بنجاح.`
-                : `Your ${group.duration_minutes}m Focus session reward has been recorded.`
-              : isAr
-                ? "قام قائد السيشن بإيقاف هذه الجلسة."
-                : "The Session Leader cancelled this session."}
-          </p>
-
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-            {isHost && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleBackToLobby()}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#E5A93C] px-5 text-xs font-extrabold text-[#0E0F12] hover:bg-[#D4952A] disabled:opacity-50"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>{isAr ? "العودة للّوبي" : "Back to Lobby"}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleLeaveRoom()}
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] px-5 text-xs font-bold text-[#9CA3AF] hover:text-[#F4F5F7]"
-            >
-              <LogOut className="h-3.5 w-3.5 rtl:rotate-180" />
-              <span>{isAr ? "مغادرة" : "Leave"}</span>
-            </button>
-          </div>
-        </section>
-      </div>
-    );
-  }
-
   // Running Session Screen
   if (group.status === "running") {
     const progressPct =
@@ -711,7 +822,7 @@ export function StudyGroupView({
         : 0;
 
     return (
-      <div className="mx-auto max-w-3xl space-y-4">
+      <div className={embedded ? "space-y-4" : "mx-auto max-w-3xl space-y-4"}>
         <header className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#262A33] bg-[#16181D] px-4 py-3">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2.5 py-1 text-[11px] font-bold text-[#E5A93C]">
@@ -761,6 +872,14 @@ export function StudyGroupView({
           >
             {formatClock(remainingMs)}
           </p>
+          {activeLinkedTask && (
+            <div className="mt-3 flex justify-center">
+              <span className="inline-flex max-w-xs items-center gap-1.5 rounded-full border border-[#E5A93C]/35 bg-[#0E0F12] px-3 py-1 text-[11px] font-semibold text-[#F4F5F7]">
+                <Link2 className="h-3 w-3 shrink-0 text-[#E5A93C]" />
+                <span className="truncate">{activeLinkedTask.title}</span>
+              </span>
+            </div>
+          )}
           <div className="mx-auto mt-6 h-2 max-w-md overflow-hidden rounded-full bg-[#262A33]">
             <div
               className="h-full rounded-full bg-[#E5A93C] transition-all duration-300"
@@ -802,64 +921,195 @@ export function StudyGroupView({
     );
   }
 
-  // Lobby Screen (`status === 'lobby'`)
+  // Lobby Screen (`status === 'lobby'`) — members stay here after every completed round!
   const canStart = isHost && members.length >= STUDY_GROUP_MIN_MEMBERS;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      {/* Room Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#262A33] bg-[#16181D] px-4 py-3.5">
-        <div className="flex flex-wrap items-center gap-2.5">
+    <div className={embedded ? "space-y-3.5" : "mx-auto max-w-4xl space-y-4"}>
+      {/* Dismissible Round Completion Banner (stays inside room — never kicks anyone!) */}
+      {lastCompletedSummary && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#4ADE80]/45 bg-[#15171C] px-4 py-3"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#4ADE80]/15 text-[#4ADE80]">
+              <Check className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-[#F4F5F7]">
+                {isAr
+                  ? `اكتملت الجولة (${lastCompletedSummary.minutes}د) مع ${lastCompletedSummary.partnerCount} شركاء!`
+                  : `Completed ${lastCompletedSummary.minutes}m round with ${lastCompletedSummary.partnerCount} study partners!`}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+                {lastCompletedSummary.linkedTaskTitle
+                  ? isAr
+                    ? `تم تسجيل التقدّم للمهمة: ${lastCompletedSummary.linkedTaskTitle}`
+                    : `Progress logged for task: ${lastCompletedSummary.linkedTaskTitle}`
+                  : isAr
+                    ? "تم احتساب المكافأة — أنتم جميعاً ما زلتم في نفس الغرفة."
+                    : "Rewards recorded — everyone is still in this room for the next round."}
+              </p>
+            </div>
+          </div>
           <button
             type="button"
-            onClick={() => void handleCopyCode()}
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#E5A93C]/45 bg-[#0E0F12] px-3 font-mono text-sm font-extrabold tracking-[0.18em] text-[#E5A93C] hover:bg-[#1D2028]"
+            onClick={() => setLastCompletedSummary(null)}
+            aria-label={isAr ? "إغلاق" : "Dismiss"}
+            className="text-[#9CA3AF] hover:text-[#F4F5F7]"
           >
-            <span dir="ltr">{group.code}</span>
-            {copiedCode ? (
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {cancelledNotice && !lastCompletedSummary && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 rounded-xl border border-[#EF4444]/40 bg-[#15171C] px-4 py-2.5 text-xs font-semibold text-[#EF4444]"
+        >
+          <span>
+            {isAr
+              ? "تم إلغاء الجولة السابقة — ما زلتم في نفس اللوبي."
+              : "Previous round cancelled — everyone stayed in the lobby."}
+          </span>
+          <button
+            type="button"
+            onClick={() => setCancelledNotice(false)}
+            aria-label={isAr ? "إغلاق" : "Dismiss"}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Room Header with Code, Copy Invite Link, Share, Member Count & Avatar/Leave */}
+      <header className="space-y-2.5 rounded-2xl border border-[#262A33] bg-[#16181D] px-4 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleCopyCode()}
+              className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#E5A93C]/45 bg-[#0E0F12] px-3 font-mono text-sm font-extrabold tracking-[0.18em] text-[#E5A93C] hover:bg-[#1D2028]"
+            >
+              <span dir="ltr">{group.code}</span>
+              {copiedCode ? (
+                <Check className="h-3.5 w-3.5 text-[#4ADE80]" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+            </button>
+
+            <span
+              dir="ltr"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#262A33] bg-[#0E0F12] px-3 py-1 font-mono text-xs font-bold text-[#F4F5F7]"
+            >
+              <Users className="h-3.5 w-3.5 text-[#E5A93C]" />
+              {members.length} / {group.max_members}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAvatarPickerOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 text-xs font-bold text-[#F4F5F7] hover:border-[#E5A93C]/60 hover:text-[#E5A93C]"
+            >
+              <span>{isAr ? "تغيير الأفاتار" : "Change Avatar"}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleLeaveRoom()}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 text-xs font-bold text-[#EF4444] hover:bg-[#EF4444]/20 disabled:opacity-50"
+            >
+              <LogOut className="h-3.5 w-3.5 rtl:rotate-180" />
+              <span>
+                {isHost
+                  ? isAr
+                    ? "إغلاق الغرفة"
+                    : "Close"
+                  : isAr
+                    ? "مغادرة"
+                    : "Leave Room"}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Shareable Invite Link Row */}
+        <div className="flex flex-wrap items-center gap-2 border-t border-[#262A33] pt-2.5">
+          <button
+            type="button"
+            onClick={() => void handleCopyInviteLink()}
+            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#262A33] bg-[#0E0F12] px-3 text-[11px] font-bold text-[#F4F5F7] transition-colors hover:border-[#E5A93C]/60 hover:text-[#E5A93C]"
+          >
+            {copiedLink ? (
               <Check className="h-3.5 w-3.5 text-[#4ADE80]" />
             ) : (
-              <Copy className="h-3.5 w-3.5" />
+              <Link2 className="h-3.5 w-3.5 text-[#E5A93C]" />
             )}
-          </button>
-
-          <span
-            dir="ltr"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#262A33] bg-[#0E0F12] px-3 py-1 font-mono text-xs font-bold text-[#F4F5F7]"
-          >
-            <Users className="h-3.5 w-3.5 text-[#E5A93C]" />
-            {members.length} / {group.max_members}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setAvatarPickerOpen(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 text-xs font-bold text-[#F4F5F7] hover:border-[#E5A93C]/60 hover:text-[#E5A93C]"
-          >
-            <span>{isAr ? "تغيير الأفاتار" : "Change Avatar"}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void handleLeaveRoom()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 text-xs font-bold text-[#EF4444] hover:bg-[#EF4444]/20 disabled:opacity-50"
-          >
-            <LogOut className="h-3.5 w-3.5 rtl:rotate-180" />
             <span>
-              {isHost
+              {copiedLink
                 ? isAr
-                  ? "إغلاق الغرفة"
-                  : "Close"
+                  ? "تم النسخ!"
+                  : "Link Copied!"
                 : isAr
-                  ? "مغادرة"
-                  : "Leave"}
+                  ? "نسخ رابط الدعوة"
+                  : "Copy Invite Link"}
             </span>
           </button>
+
+          {canNativeShare && (
+            <button
+              type="button"
+              onClick={() => void handleShareInvite()}
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[#262A33] bg-[#0E0F12] px-3 text-[11px] font-bold text-[#9CA3AF] hover:border-[#E5A93C]/60 hover:text-[#E5A93C]"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>{isAr ? "مشاركة" : "Share"}</span>
+            </button>
+          )}
         </div>
       </header>
+
+      {/* Independent Per-Participant Link to Task Selector (mirrors Solo Focus) */}
+      <div className="flex items-center gap-2 rounded-xl border border-[#262A33] bg-[#16181D] px-3 py-2">
+        <Link2 className="h-3.5 w-3.5 shrink-0 text-[#E5A93C]" />
+        <select
+          id="study-group-active-task"
+          aria-label={t.pomodoro.linkedTaskLabel}
+          value={activeLinkedTask?.id ?? ""}
+          onChange={(e) => setLinkedTaskId(e.target.value || null)}
+          className="min-w-0 flex-1 bg-transparent text-xs font-medium text-[#F4F5F7] outline-none"
+        >
+          <option value="" className="bg-[#16181D]">
+            {t.pomodoro.freeFocusOption}
+          </option>
+          {incompleteTasks.map((task) => {
+            const done = task.completedSessions ?? 0;
+            const est = task.estimatedSessions ?? 1;
+            const remaining = Math.max(0, est - done);
+            return (
+              <option key={task.id} value={task.id} className="bg-[#16181D]">
+                {task.title} •{" "}
+                {t.pomodoro.optionSessionsLeft(done, est, remaining, done > est)}
+              </option>
+            );
+          })}
+        </select>
+        {activeLinkedTask && (
+          <span
+            dir="ltr"
+            className="shrink-0 rounded-full bg-[#E5A93C]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#E5A93C]"
+          >
+            {activeLinkedTask.completedSessions ?? 0}/
+            {activeLinkedTask.estimatedSessions ?? 1}
+          </span>
+        )}
+      </div>
 
       {/* Responsive Avatar Grid (Up to 20 Members — lightweight WebP thumbnails ONLY) */}
       <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
@@ -894,7 +1144,7 @@ export function StudyGroupView({
                 className="mt-5 h-20 w-20 rounded-xl bg-[#0E0F12] object-contain p-1.5"
               />
               <p className="mt-2 w-full truncate text-xs font-extrabold text-[#F4F5F7]">
-                {m.username}
+                {isSelf ? currentUsername : m.username}
               </p>
               <p className="text-[10px] text-[#9CA3AF]">
                 {isAr ? meta.nameAr : meta.nameEn}
@@ -912,28 +1162,41 @@ export function StudyGroupView({
         </div>
       )}
 
-      {/* Leader Controls OR Member Waiting Bar */}
+      {/* Leader Controls (EXACT Solo Focus duration presets + custom slider 10..120m) OR Member Waiting Bar */}
       {isHost ? (
         <section className="space-y-3 rounded-2xl border border-[#262A33] bg-[#16181D] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              {STUDY_GROUP_DURATIONS.map((mins) => {
+              {STUDY_GROUP_DURATION_PRESETS.map((mins) => {
                 const active = group.duration_minutes === mins;
                 return (
                   <button
                     key={mins}
                     type="button"
                     onClick={() => void handleSettingsChange({ durationMinutes: mins })}
-                    className={`h-9 rounded-lg border px-3 font-mono text-xs font-bold transition-colors ${
+                    className={`h-8 rounded-lg border px-3 font-mono text-xs font-bold transition-colors ${
                       active
                         ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
-                        : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                        : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:border-[#6B7280] hover:text-[#F4F5F7]"
                     }`}
                   >
                     {mins}m
                   </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => setShowCustomDuration((v) => !v)}
+                aria-expanded={showCustomDuration}
+                className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors ${
+                  showCustomDuration
+                    ? "border-[#E5A93C] bg-[#1D2028] text-[#E5A93C]"
+                    : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                }`}
+              >
+                <SlidersHorizontal className="h-3 w-3" />
+                <span>{isAr ? "مخصص" : "Custom"}</span>
+              </button>
             </div>
 
             <div className="inline-flex rounded-xl border border-[#262A33] bg-[#0E0F12] p-1">
@@ -963,6 +1226,92 @@ export function StudyGroupView({
             </div>
           </div>
 
+          {showCustomDuration && (
+            <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+              <div className="mb-2 flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-[#9CA3AF]">
+                  {t.pomodoro.focusDuration}{" "}
+                  <span dir="ltr" className="font-mono text-[#6B7280]">
+                    ({STUDY_GROUP_MIN_MINUTES}–{STUDY_GROUP_MAX_MINUTES}m)
+                  </span>
+                </span>
+                <span dir="ltr" className="font-mono font-bold text-[#E5A93C]">
+                  {group.duration_minutes}m
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  min={STUDY_GROUP_MIN_MINUTES}
+                  max={STUDY_GROUP_MAX_MINUTES}
+                  step={1}
+                  value={group.duration_minutes}
+                  onChange={(e) =>
+                    void handleSettingsChange({
+                      durationMinutes: Number(e.target.value),
+                    })
+                  }
+                  aria-label="Adjust group focus duration in minutes"
+                  className="h-2 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-[#262A33] accent-[#E5A93C]"
+                />
+                <div className="flex shrink-0 items-center rounded-lg border border-[#262A33] bg-[#16181D] p-0.5">
+                  <button
+                    type="button"
+                    disabled={group.duration_minutes <= STUDY_GROUP_MIN_MINUTES}
+                    onClick={() =>
+                      void handleSettingsChange({
+                        durationMinutes: group.duration_minutes - 5,
+                      })
+                    }
+                    aria-label="Decrease duration by 5 minutes"
+                    className="rounded-md p-1.5 text-[#9CA3AF] hover:bg-[#1D2028] hover:text-[#F4F5F7] disabled:opacity-35"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <input
+                    type="number"
+                    min={STUDY_GROUP_MIN_MINUTES}
+                    max={STUDY_GROUP_MAX_MINUTES}
+                    value={durationDraft ?? String(group.duration_minutes)}
+                    onFocus={() => setDurationDraft(String(group.duration_minutes))}
+                    onChange={(e) => setDurationDraft(e.target.value)}
+                    onBlur={() => {
+                      if (durationDraft !== null) {
+                        const parsed = Number(durationDraft);
+                        if (Number.isFinite(parsed) && durationDraft.trim() !== "") {
+                          void handleSettingsChange({ durationMinutes: parsed });
+                        }
+                      }
+                      setDurationDraft(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                      else if (e.key === "Escape") {
+                        setDurationDraft(null);
+                        (e.target as HTMLInputElement).blur();
+                      }
+                    }}
+                    aria-label="Custom group duration in minutes"
+                    className="w-12 bg-transparent text-center font-mono text-xs font-bold text-[#F4F5F7] outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={group.duration_minutes >= STUDY_GROUP_MAX_MINUTES}
+                    onClick={() =>
+                      void handleSettingsChange({
+                        durationMinutes: group.duration_minutes + 5,
+                      })
+                    }
+                    aria-label="Increase duration by 5 minutes"
+                    className="rounded-md p-1.5 text-[#9CA3AF] hover:bg-[#1D2028] hover:text-[#F4F5F7] disabled:opacity-35"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           <button
             type="button"
             disabled={!canStart || busy}
@@ -974,7 +1323,11 @@ export function StudyGroupView({
             ) : (
               <Play className="h-4 w-4 fill-current" />
             )}
-            <span>{isAr ? "ابدأ السيشن" : "Start Session"}</span>
+            <span>
+              {isAr
+                ? `ابدأ السيشن (${group.duration_minutes}د)`
+                : `Start Session (${group.duration_minutes}m)`}
+            </span>
           </button>
 
           {members.length < STUDY_GROUP_MIN_MEMBERS && (
@@ -988,13 +1341,20 @@ export function StudyGroupView({
       ) : (
         <div
           role="status"
-          className="flex items-center justify-center gap-2 rounded-2xl border border-[#262A33] bg-[#15171C] px-4 py-4 text-xs font-semibold text-[#9CA3AF]"
+          className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#262A33] bg-[#15171C] px-4 py-4 text-xs font-semibold text-[#9CA3AF]"
         >
           <Loader2 className="h-3.5 w-3.5 animate-spin text-[#E5A93C]" />
           <span>
             {isAr
               ? "في انتظار قائد السيشن لبدء الجلسة…"
               : "Waiting for Session Leader to start…"}
+          </span>
+          <span
+            dir="ltr"
+            className="rounded-full border border-[#262A33] bg-[#0E0F12] px-2 py-0.5 font-mono text-[10px] font-bold text-[#E5A93C]"
+          >
+            {group.duration_minutes}m ·{" "}
+            {group.mode === "deep_focus" ? "Deep Focus" : "Focus"}
           </span>
         </div>
       )}

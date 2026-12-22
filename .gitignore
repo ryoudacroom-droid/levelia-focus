@@ -44,5 +44,11 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# local Android signing secrets (NEVER commit!)
+.local-signing/
+*.jks
+*.keystore
+android-signing-secrets.txt
+
 .vercel
 .env*

@@ -1641,6 +1641,7 @@ export function progressFingerprint(
     }
   }
   return stableStringify({
+    displayName: game.profile.username ?? "",
     rollbackNonce: game.rollbackNonce ?? 0,
     allTimeExp: game.general.allTimeExp ?? 0,
     boost: game.general.boost ?? 0,

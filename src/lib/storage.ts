@@ -163,6 +163,7 @@ export interface StudyHubStorageAdapter {
 export interface CloudProfileRow {
   id: string;
   username: string;
+  display_name?: string | null;
   general_level: number;
   general_exp: number;
   boost_count: number;
@@ -803,6 +804,61 @@ export async function saveCloudSnapshot(
     updatedAt: savedUpdatedAt,
     profile: (upsertedProfile as CloudProfileRow | null) ?? null,
   };
+}
+
+/**
+ * Immediately persists a player's display name rename to `public.profiles`.
+ * Updates `display_name` (when migration 20261233 is applied) and `username`
+ * (falling back gracefully if `display_name` doesn't exist yet or collides with
+ * another user's unique `username`), WITHOUT affecting auth login credentials.
+ */
+export async function updateProfileDisplayName(
+  userId: string,
+  displayName: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase || !userId) return { ok: false, error: "not_configured" };
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return { ok: false, error: "offline" };
+  }
+  const clean = displayName.trim().slice(0, 24);
+  if (!clean) return { ok: false, error: "empty" };
+
+  try {
+    // 1. Try updating both display_name and username (preferred once 20261233 is applied)
+    const first = await supabase
+      .from("profiles")
+      .update({ display_name: clean, username: clean })
+      .eq("id", userId);
+    if (!first.error) return { ok: true };
+
+    // 2. If display_name exists but username collided (23505), update display_name only
+    if (first.error.code === "23505") {
+      const onlyDisplay = await supabase
+        .from("profiles")
+        .update({ display_name: clean })
+        .eq("id", userId);
+      if (!onlyDisplay.error) return { ok: true };
+      return { ok: false, error: onlyDisplay.error.message };
+    }
+
+    // 3. If display_name column is not yet migrated, update username directly
+    const msg = first.error.message.toLowerCase();
+    if (msg.includes("display_name") || first.error.code === "42703" || first.error.code === "PGRST204") {
+      const onlyUsername = await supabase
+        .from("profiles")
+        .update({ username: clean })
+        .eq("id", userId);
+      if (!onlyUsername.error) return { ok: true };
+      return { ok: false, error: onlyUsername.error.message };
+    }
+
+    return { ok: false, error: first.error.message };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Update failed",
+    };
+  }
 }
 
 export interface RankedCloudProfileRow extends CloudProfileRow {

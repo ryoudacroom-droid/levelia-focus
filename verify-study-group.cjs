@@ -42,9 +42,13 @@ try {
     stdio: "inherit",
   });
 
-  const {
+    const {
     STUDY_GROUP_MIN_MEMBERS,
     STUDY_GROUP_MAX_MEMBERS,
+    STUDY_GROUP_DURATION_PRESETS,
+    STUDY_GROUP_MIN_MINUTES,
+    STUDY_GROUP_MAX_MINUTES,
+    buildStudyGroupInviteUrl,
     normalizeRoomCode,
     generateRoomCode,
     canJoinStudyGroup,
@@ -60,9 +64,16 @@ try {
     console.log(`PASS ${name}`);
   }
 
-  test("Constants enforce 2 to 20 member capacity", () => {
+  test("Constants enforce 2 to 20 member capacity and exact Solo Focus duration bounds", () => {
     assert.equal(STUDY_GROUP_MIN_MEMBERS, 2);
     assert.equal(STUDY_GROUP_MAX_MEMBERS, 20);
+    assert.deepEqual(STUDY_GROUP_DURATION_PRESETS, [15, 25, 50, 90]);
+    assert.equal(STUDY_GROUP_MIN_MINUTES, 10);
+    assert.equal(STUDY_GROUP_MAX_MINUTES, 120);
+    assert.equal(
+      buildStudyGroupInviteUrl("ab-3k 9m"),
+      "https://levelia-focus.pages.dev/?joinGroup=AB3K9M"
+    );
   });
 
   test("Room codes generate 6 uppercase alphanumeric chars and normalize safely", () => {

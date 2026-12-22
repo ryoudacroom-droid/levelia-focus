@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "com.levelia.focus"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 3
-        versionName "1.2.0"
+        versionCode 4
+        versionName "1.2.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,9 +22,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            def ksFile = System.getenv("LEVELIA_KEYSTORE_FILE")
+            if (ksFile) {
+                storeFile file(ksFile)
+                storeType "PKCS12"
+                storePassword System.getenv("LEVELIA_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("LEVELIA_KEY_ALIAS")
+                keyPassword System.getenv("LEVELIA_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
-            minifyEnabled true
+            minifyEnabled false
+            if (System.getenv("LEVELIA_KEYSTORE_FILE")) {
+                signingConfig signingConfigs.release
+            }
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

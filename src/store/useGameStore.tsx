@@ -51,6 +51,7 @@ import {
   getActiveStorageOwner,
   loadOrCreateInitialState,
   localStorageAdapter,
+  updateProfileDisplayName,
 } from "@/lib/storage";
 import {
   appendFocusSession,
@@ -413,8 +414,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
         ...prev,
         profile: { ...prev.profile, username: trimmed },
       }));
+      if (
+        mode === "authenticated" &&
+        currentUidRef.current &&
+        (typeof navigator === "undefined" || navigator.onLine !== false)
+      ) {
+        void updateProfileDisplayName(currentUidRef.current, trimmed);
+      }
     },
-    [commit]
+    [commit, mode]
   );
 
   const completePomodoro = useCallback(

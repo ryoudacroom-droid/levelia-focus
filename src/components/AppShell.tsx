@@ -342,11 +342,13 @@ export function AppShell() {
             {/* Account Header */}
             <div className="border-b border-[#262A33] px-2.5 pb-2.5 pt-1">
               <p className="truncate text-xs font-bold text-[#F4F5F7]">
-                {mode === "authenticated" ? authUsername : t.common.guest}
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#6B7280]">
                 {mode === "authenticated"
-                  ? state.profile.username
+                  ? state.profile.username?.trim() || authUsername
+                  : t.common.guest}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#6B7280]" dir="ltr">
+                {mode === "authenticated"
+                  ? `@${authUsername}`
                   : t.nav.localMode}
               </p>
             </div>

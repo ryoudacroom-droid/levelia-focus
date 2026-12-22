@@ -1,3 +1,4 @@
+import { clampFocusMinutes, MAX_FOCUS_MINUTES, MIN_FOCUS_MINUTES } from "./rpg-engine";
 import { supabase } from "./supabase";
 
 export type StudyGroupStatus = "lobby" | "running" | "completed" | "cancelled";
@@ -33,7 +34,17 @@ export interface StudyGroupSnapshot {
 
 export const STUDY_GROUP_MIN_MEMBERS = 2;
 export const STUDY_GROUP_MAX_MEMBERS = 20;
-export const STUDY_GROUP_DURATIONS = [25, 45, 60, 90] as const;
+export const STUDY_GROUP_DURATION_PRESETS = [15, 25, 50, 90] as const;
+export const STUDY_GROUP_DURATIONS = STUDY_GROUP_DURATION_PRESETS;
+export const STUDY_GROUP_MIN_MINUTES = MIN_FOCUS_MINUTES;
+export const STUDY_GROUP_MAX_MINUTES = MAX_FOCUS_MINUTES;
+export const STUDY_GROUP_INVITE_BASE_URL = "https://levelia-focus.pages.dev";
+export const PENDING_JOIN_GROUP_KEY = "levelia_pending_join_group_v1";
+
+export function buildStudyGroupInviteUrl(code: string): string {
+  const clean = normalizeRoomCode(code);
+  return `${STUDY_GROUP_INVITE_BASE_URL}/?joinGroup=${encodeURIComponent(clean)}`;
+}
 
 const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -176,10 +187,7 @@ export async function createStudyGroup(params: {
   mode?: StudyGroupMode;
 }): Promise<{ snapshot: StudyGroupSnapshot | null; error?: string }> {
   if (!supabase) return { snapshot: null, error: "Supabase not configured" };
-  const duration = Math.max(
-    5,
-    Math.min(180, Math.round(params.durationMinutes ?? 25))
-  );
+  const duration = clampFocusMinutes(params.durationMinutes ?? 25);
   const mode: StudyGroupMode = params.mode === "deep_focus" ? "deep_focus" : "focus";
 
   for (let attempt = 0; attempt < 4; attempt += 1) {
@@ -311,7 +319,7 @@ export async function updateStudyGroupSettings(params: {
   mode: StudyGroupMode;
 }): Promise<{ ok: boolean; error?: string }> {
   if (!supabase) return { ok: false, error: "Supabase not configured" };
-  const duration = Math.max(5, Math.min(180, Math.round(params.durationMinutes)));
+  const duration = clampFocusMinutes(params.durationMinutes);
   const { error } = await supabase
     .from("study_groups")
     .update({ duration_minutes: duration, mode: params.mode })
@@ -326,7 +334,7 @@ export async function startStudyGroupSession(params: {
   mode: StudyGroupMode;
 }): Promise<{ group: StudyGroupRow | null; error?: string }> {
   if (!supabase) return { group: null, error: "Supabase not configured" };
-  const duration = Math.max(5, Math.min(180, Math.round(params.durationMinutes)));
+  const duration = clampFocusMinutes(params.durationMinutes);
   const startedAt = new Date();
   const endsAt = new Date(startedAt.getTime() + duration * 60_000);
   const { data, error } = await supabase

@@ -1,16 +1,16 @@
 {
-  "latestVersion": "1.2.0",
+  "latestVersion": "1.2.1",
   "minSupportedVersion": "1.1.0",
   "forceUpdate": false,
   "downloadUrl": "https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk",
   "releaseNotesEn": [
-    "Fixed cross-device Study Hub & MCQ sync between laptop, mobile web, and Android APK.",
-    "Added Study Group (up to 20 members): study live together, display & swap avatars in the lobby, and let the Session Leader start the timer.",
-    "Fixed offline status pill spacing on Android."
+    "Display name renames now sync immediately to the Leaderboard, Profile Menu, and Study Group.",
+    "Study Group: added shareable invite links (?joinGroup=CODE), exact Solo Focus duration presets & custom slider (10–120m), per-member task linking, and stay-in-room after completion.",
+    "Persistent Android release signing so future APK updates install smoothly without signature conflicts."
   ],
   "releaseNotesAr": [
-    "إصلاح مزامنة Study Hub وبنوك الـ MCQ بين اللابتوب والموبايل وتطبيق الأندرويد.",
-    "إضافة Study Group (حتى 20 شخص): ذاكروا سوا لايف بأفاتاراتكم، غيّروا الأفاتار قبل البدء، وقائد السيشن يبدأ التايمر.",
-    "تحسين موضع شريط وضع الأوفلاين على الأندرويد."
+    "مزامنة فورية للاسم المعروض في الترتيب وقائمة الحساب ومجموعة المذاكرة.",
+    "مجموعة المذاكرة: رابط دعوة قابل للمشاركة، نفس مدة التركيز الفردي المخصصة (10–120 دقيقة)، ربط كل عضو بمهمة يومية، والبقاء في نفس الغرفة بعد انتهاء الجلسة.",
+    "توقيع دائم لتطبيق الأندرويد حتى تتثبت التحديثات القادمة مباشرة بدون تعارض."
   ]
 }

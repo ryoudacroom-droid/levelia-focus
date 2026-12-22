@@ -66,18 +66,44 @@ jobs:
       - name: Prepare Gradle wrapper (strip CRLF & chmod)
         run: sed -i 's/\r$//' android/gradlew && chmod +x android/gradlew
 
-      - name: Assemble debug APK
-        working-directory: android
+      - name: Validate persistent Android signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../Levelia-Focus.apk
+          MISSING=""
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then MISSING="$MISSING ANDROID_KEYSTORE_BASE64"; fi
+          if [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then MISSING="$MISSING ANDROID_KEYSTORE_PASSWORD"; fi
+          if [ -z "$ANDROID_KEY_ALIAS" ]; then MISSING="$MISSING ANDROID_KEY_ALIAS"; fi
+          if [ -z "$ANDROID_KEY_PASSWORD" ]; then MISSING="$MISSING ANDROID_KEY_PASSWORD"; fi
+          if [ -n "$MISSING" ]; then
+            echo "::error::Missing persistent Android signing secret(s):$MISSING"
+            echo "::error::Add all 4 secrets from .local-signing/android-signing-secrets.txt in GitHub -> Settings -> Secrets and variables -> Actions so APK updates install cleanly without signature conflicts."
+            exit 1
+          fi
+
+      - name: Decode keystore & assemble signed release APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          LEVELIA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          LEVELIA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          LEVELIA_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > app/upload-keystore.jks
+          export LEVELIA_KEYSTORE_FILE="$(pwd)/app/upload-keystore.jks"
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../Levelia-Focus.apk
+          rm -f app/upload-keystore.jks
           ls -lh ../Levelia-Focus.apk
 
-      - name: Upload debug APK artifact
+      - name: Upload signed release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: levelia-focus-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: levelia-focus-release-apk
+          path: Levelia-Focus.apk
           retention-days: 14
           if-no-files-found: error
 
