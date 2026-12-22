@@ -227,10 +227,7 @@ export function OwnerTopUpOrdersSection({
                       </span>
                     </p>
 
-                    {(o.is_upgrade ||
-                      (o.original_price != null &&
-                        o.credited_amount != null &&
-                        o.credited_amount > 0)) && (
+                    {Boolean(o.is_upgrade) && (o.credited_amount ?? 0) > 0 && (
                       <p className="text-[10px] font-semibold text-[#9CA3AF]">
                         <span className="me-1 rounded bg-[#E5A93C]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#E5A93C]">
                           {isAr ? "ترقية" : "Upgrade"}

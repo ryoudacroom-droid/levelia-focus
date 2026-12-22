@@ -1068,7 +1068,15 @@ export const PomodoroTimer = memo(function PomodoroTimer({
                   : "bg-[#4ADE80]/15 text-[#4ADE80]"
               }`}
             >
-              {mode === "focus" ? t.pomodoro.deepFocus : t.pomodoro.restMode}
+              {mode === "focus"
+                ? deepFocusConfig.enabled
+                  ? isAr
+                    ? "تركيز عميق"
+                    : "Deep Focus"
+                  : isAr
+                    ? "تركيز"
+                    : "Focus"
+                : t.pomodoro.restMode}
             </span>
             <span
               dir="ltr"

@@ -24,7 +24,10 @@ import {
 } from "lucide-react";
 import { StoreAvatarsSection } from "@/components/views/StoreAvatarsSection";
 import { StoreTreasurySection } from "@/components/views/StoreTreasurySection";
-import { evaluatePrestigePackage } from "@/lib/prestige-upgrade";
+import {
+  evaluatePrestigePackage,
+  resolveActiveSubscription,
+} from "@/lib/prestige-upgrade";
 import {
   getActiveSubscriptionTier,
   getSubscriptionDaysRemaining,
@@ -182,8 +185,13 @@ export function TopUpView({
     };
   }, [selectedPkg, showPassInfo, showPaymentInfo, showRedeemModal]);
 
-  const activeTier = nowMs > 0 ? getActiveSubscriptionTier(state, nowMs) : "none";
-  const daysLeft = nowMs > 0 ? getSubscriptionDaysRemaining(state, nowMs) : 0;
+  const resolvedSub =
+    nowMs > 0 ? resolveActiveSubscription(state.subscription, nowMs) : undefined;
+  const activeTier =
+    nowMs > 0 ? getActiveSubscriptionTier({ subscription: resolvedSub }, nowMs) : "none";
+  const daysLeft =
+    nowMs > 0 ? getSubscriptionDaysRemaining({ subscription: resolvedSub }, nowMs) : 0;
+  const pausedPasses = resolvedSub?.pausedPasses ?? [];
 
   const formatPrice = (pkgId: TopUpPackageMeta["id"]) => {
     const p = getPackagePrice(settings.pricing_config, pkgId);
@@ -389,6 +397,20 @@ export function TopUpView({
               {tp.activeSubLabel(activeTier, daysLeft)}
             </span>
           )}
+          {pausedPasses.length > 0 && (
+            <span className="hidden rounded-full border border-[#262A33] bg-[#16181D] px-2 py-0.5 text-[10px] font-semibold text-[#9CA3AF] sm:inline-flex">
+              {isAr ? "متوقفة مؤقتاً: " : "Paused: "}
+              {pausedPasses
+                .map((p) => {
+                  const pDays = Math.max(
+                    1,
+                    Math.ceil(p.remainingMs / (24 * 60 * 60 * 1000))
+                  );
+                  return tp.activeSubLabel(p.tier, pDays);
+                })
+                .join(" · ")}
+            </span>
+          )}
         </div>
 
         {/* Currency switcher shown where cash prices exist (The Treasury) */}
@@ -474,7 +496,7 @@ export function TopUpView({
           onBillingChange={setBilling}
           activeTier={activeTier}
           daysLeft={daysLeft}
-          subscription={state.subscription}
+          subscription={resolvedSub ?? state.subscription}
           nowMs={nowMs}
           livePricingLoaded={livePricingLoaded}
           onBuy={openCheckout}
@@ -625,8 +647,8 @@ export function TopUpView({
                   </p>
                   <p className="mt-1">
                     {isAr
-                      ? "أثناء سريان باقتك، يمكنك الترقية فقط لباقة أعلى أو مدة أطول. يُخصم المبلغ المدفوع فعلياً من باقتك الحالية من سعر الترقية دون تقليص المدة المتبقية. الهدايا وأكواد الترويج تقفل الباقة بدون رصيد نقدي للخصم."
-                      : "While a pass is active, you can only upgrade to a higher tier and/or longer duration. Amounts previously paid for your active plan are credited toward the upgrade without shortening remaining time. Promo or gift passes lock the tier with zero cash credit."}
+                      ? "أثناء سريان باقتك، يمكنك الترقية فقط لباقة أعلى أو مدة أطول. يُخصم المبلغ المدفوع فعلياً من باقتك الحالية من سعر الترقية دون تقليص المدة المتبقية. الهدايا وأكواد الترويج تقفل الباقة بدون رصيد نقدي للخصم. تتوقف الباقات الأقل مؤقتاً مع حفظ مدتها المتبقية حتى انتهاء الباقة الأعلى."
+                      : "While a pass is active, you can only upgrade to a higher tier and/or longer duration. Amounts previously paid for your active plan are credited toward the upgrade without shortening remaining time. Promo or gift passes lock the tier with zero cash credit. Lower-tier passes pause automatically with their remaining time until your higher-tier pass ends."}
                   </p>
                 </div>
               </div>

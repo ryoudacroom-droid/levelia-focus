@@ -25,7 +25,10 @@ import {
   isWeeklySeasonId,
   type PeriodScheduleInfo,
 } from "./season";
+import { resolveActiveSubscription } from "./prestige-upgrade";
 import { SUBSCRIPTION_TIER_RANK } from "./topup-catalog";
+
+export { resolveActiveSubscription };
 
 export {
   getCurrentMonth,
@@ -385,7 +388,7 @@ export function getActiveSubscriptionTier(
   state: Pick<GameState, "subscription">,
   nowMs: number = Date.now()
 ): SubscriptionTier {
-  const sub = state.subscription;
+  const sub = resolveActiveSubscription(state.subscription, nowMs);
   if (!sub || !sub.tier || sub.tier === "none" || !sub.expiresAt) return "none";
   const expMs = Date.parse(sub.expiresAt);
   if (!Number.isFinite(expMs) || expMs <= nowMs) return "none";
@@ -396,18 +399,24 @@ export function getSubscriptionDaysRemaining(
   state: Pick<GameState, "subscription">,
   nowMs: number = Date.now()
 ): number {
-  const tier = getActiveSubscriptionTier(state, nowMs);
-  if (tier === "none" || !state.subscription?.expiresAt) return 0;
-  const diffMs = Date.parse(state.subscription.expiresAt) - nowMs;
+  const sub = resolveActiveSubscription(state.subscription, nowMs);
+  if (!sub || sub.tier === "none" || !sub.expiresAt) return 0;
+  const diffMs = Date.parse(sub.expiresAt) - nowMs;
   if (diffMs <= 0) return 0;
   return Math.max(1, Math.ceil(diffMs / DAY_MS));
 }
 
 /**
- * Applies a subscription grant with STRICT anti-downgrade & stacking:
- * - No active subscription / expired -> activates `grant.tier` for `grant.days` from `nowMs`.
- * - Active subscription of EQUAL or HIGHER tier -> keeps higher tier & extends `expiresAt` by `+grant.days`.
- * - Active subscription of LOWER tier -> upgrades tier immediately & extends `expiresAt` by `+grant.days`.
+ * Applies a subscription grant with strict separate-tier pass queuing:
+ * - Different tiers NEVER merge days (fixes the 365d + 7d = 372d bug).
+ * - Only the SAME tier stacks/extends.
+ * - Higher tier (non-upgrade) pauses the active lower pass with its exact remainingMs
+ *   and activates the higher pass with ONLY its own duration.
+ * - Lower tier received while a higher pass is active is stored directly as paused
+ *   with its full duration (never discarded, never merged into the higher pass).
+ * - Paid price-difference upgrade (`grant.isUpgrade === true`) replaces the credited
+ *   paid chain (`newEnd = max(currentEnd, originalStart + targetDays)`) without pausing
+ *   the credited chain; any separate pre-existing paused passes are preserved.
  */
 export function applySubscriptionGrant(
   current: SubscriptionState | undefined,
@@ -416,11 +425,16 @@ export function applySubscriptionGrant(
 ): SubscriptionState {
   const days = Math.max(0, Math.floor(grant.days));
   if (days <= 0) {
-    return current ?? { tier: "none", expiresAt: null };
+    return resolveActiveSubscription(current, nowMs);
   }
-  const curExpMs = current?.expiresAt ? Date.parse(current.expiresAt) : 0;
+
+  const cur = resolveActiveSubscription(current, nowMs);
+  const existingPaused = Array.isArray(cur.pausedPasses)
+    ? cur.pausedPasses.map((p) => ({ ...p }))
+    : [];
+  const curExpMs = cur.expiresAt ? Date.parse(cur.expiresAt) : 0;
   const isActive =
-    Boolean(current?.tier && current.tier !== "none") &&
+    Boolean(cur.tier && cur.tier !== "none") &&
     Number.isFinite(curExpMs) &&
     curExpMs > nowMs;
 
@@ -432,8 +446,9 @@ export function applySubscriptionGrant(
     typeof grant.paidUsdDelta === "number" && Number.isFinite(grant.paidUsdDelta)
       ? Math.max(0, grant.paidUsdDelta)
       : 0;
+  const grantSource = grant.source ?? "gift";
 
-  // Fresh activation (no active subscription or expired)
+  // 1. No active pass -> activate grant directly with its own duration
   if (!isActive) {
     return {
       tier: grant.tier,
@@ -442,61 +457,105 @@ export function applySubscriptionGrant(
       durationDays: days,
       paidEgp: paidEgpDelta,
       paidUsd: paidUsdDelta,
-      source: grant.source ?? "gift",
+      source: grantSource,
+      ...(existingPaused.length > 0 ? { pausedPasses: existingPaused } : {}),
     };
   }
 
-  const curTier: SubscriptionTier = current!.tier;
-  const nextTier: SubscriptionTier =
-    SUBSCRIPTION_TIER_RANK[grant.tier] >= SUBSCRIPTION_TIER_RANK[curTier]
-      ? grant.tier
-      : curTier;
+  const curRank = SUBSCRIPTION_TIER_RANK[cur.tier];
+  const grantRank = SUBSCRIPTION_TIER_RANK[grant.tier];
 
-  // Price-difference upgrade: preserve original startedAt & never shorten remaining time
-  if (grant.isUpgrade) {
-    const inferredPriorDays = current?.durationDays && current.durationDays > 0 ? current.durationDays : 30;
-    const origStartMs = current?.startedAt && Number.isFinite(Date.parse(current.startedAt))
-      ? Date.parse(current.startedAt)
-      : Math.max(0, curExpMs - inferredPriorDays * DAY_MS);
-    const nextEndMs = Math.max(curExpMs, origStartMs + days * DAY_MS);
+  // 2. Same tier -> stack / extend duration
+  if (grantRank === curRank) {
+    const nextExpiresAt = new Date(curExpMs + days * DAY_MS).toISOString();
+    const nextSource =
+      grant.source === "purchase" ? "purchase" : cur.source ?? grantSource;
     const nextPaidEgp =
-      current?.source === "purchase" ? (current.paidEgp ?? 0) + paidEgpDelta : paidEgpDelta;
+      grant.source === "purchase"
+        ? Math.round(((cur.paidEgp ?? 0) + paidEgpDelta) * 100) / 100
+        : cur.paidEgp;
     const nextPaidUsd =
-      current?.source === "purchase" ? (current.paidUsd ?? 0) + paidUsdDelta : paidUsdDelta;
+      grant.source === "purchase"
+        ? Math.round(((cur.paidUsd ?? 0) + paidUsdDelta) * 100) / 100
+        : cur.paidUsd;
+
     return {
-      tier: nextTier,
-      expiresAt: new Date(nextEndMs).toISOString(),
-      startedAt: new Date(origStartMs).toISOString(),
-      durationDays: Math.max(current?.durationDays ?? 0, days),
-      paidEgp: Math.round(nextPaidEgp * 100) / 100,
-      paidUsd: Math.round(nextPaidUsd * 100) / 100,
-      source: "purchase",
+      tier: cur.tier,
+      expiresAt: nextExpiresAt,
+      ...(cur.startedAt ? { startedAt: cur.startedAt } : {}),
+      durationDays: Math.max(cur.durationDays ?? 0, days),
+      ...(nextPaidEgp !== undefined ? { paidEgp: nextPaidEgp } : {}),
+      ...(nextPaidUsd !== undefined ? { paidUsd: nextPaidUsd } : {}),
+      source: nextSource,
+      ...(existingPaused.length > 0 ? { pausedPasses: existingPaused } : {}),
     };
   }
 
-  // Non-upgrade grant (promo / gift / admin stacking): never adds cash credit
-  const nextExpiresAt = new Date(curExpMs + days * DAY_MS).toISOString();
-  const nextSource =
-    grant.source === "purchase"
-      ? "purchase"
-      : current?.source ?? grant.source ?? "gift";
-  const nextPaidEgp =
-    grant.source === "purchase"
-      ? Math.round(((current?.paidEgp ?? 0) + paidEgpDelta) * 100) / 100
-      : current?.paidEgp;
-  const nextPaidUsd =
-    grant.source === "purchase"
-      ? Math.round(((current?.paidUsd ?? 0) + paidUsdDelta) * 100) / 100
-      : current?.paidUsd;
+  // 3. Higher tier than active pass
+  if (grantRank > curRank) {
+    // 3a. Real paid price-difference upgrade replaces the credited paid chain
+    if (grant.isUpgrade) {
+      const inferredPriorDays =
+        cur.durationDays && cur.durationDays > 0 ? cur.durationDays : 30;
+      const origStartMs =
+        cur.startedAt && Number.isFinite(Date.parse(cur.startedAt))
+          ? Date.parse(cur.startedAt)
+          : Math.max(0, curExpMs - inferredPriorDays * DAY_MS);
+      const nextEndMs = Math.max(curExpMs, origStartMs + days * DAY_MS);
+      const nextPaidEgp =
+        cur.source === "purchase" ? (cur.paidEgp ?? 0) + paidEgpDelta : paidEgpDelta;
+      const nextPaidUsd =
+        cur.source === "purchase" ? (cur.paidUsd ?? 0) + paidUsdDelta : paidUsdDelta;
+      return {
+        tier: grant.tier,
+        expiresAt: new Date(nextEndMs).toISOString(),
+        startedAt: new Date(origStartMs).toISOString(),
+        durationDays: Math.max(cur.durationDays ?? 0, days),
+        paidEgp: Math.round(nextPaidEgp * 100) / 100,
+        paidUsd: Math.round(nextPaidUsd * 100) / 100,
+        source: "purchase",
+        ...(existingPaused.length > 0 ? { pausedPasses: existingPaused } : {}),
+      };
+    }
 
+    // 3b. Non-upgrade higher tier -> pause lower pass with exact remainingMs; higher gets ONLY its own days
+    const pausedEntry = {
+      tier: cur.tier as Exclude<SubscriptionTier, "none">,
+      remainingMs: Math.max(0, curExpMs - nowMs),
+      source: cur.source ?? "gift",
+      pausedAt: new Date(nowMs).toISOString(),
+      ...(typeof cur.durationDays === "number" && cur.durationDays > 0
+        ? { durationDays: cur.durationDays }
+        : {}),
+    };
+    const nextPaused =
+      pausedEntry.remainingMs > 0
+        ? [...existingPaused, pausedEntry]
+        : existingPaused;
+
+    return {
+      tier: grant.tier,
+      expiresAt: new Date(nowMs + days * DAY_MS).toISOString(),
+      startedAt: new Date(nowMs).toISOString(),
+      durationDays: days,
+      paidEgp: paidEgpDelta,
+      paidUsd: paidUsdDelta,
+      source: grantSource,
+      ...(nextPaused.length > 0 ? { pausedPasses: nextPaused } : {}),
+    };
+  }
+
+  // 4. Lower tier than active pass -> store directly as paused with full duration (never merge!)
+  const pausedLower = {
+    tier: grant.tier,
+    remainingMs: days * DAY_MS,
+    source: grantSource,
+    pausedAt: new Date(nowMs).toISOString(),
+    durationDays: days,
+  };
   return {
-    tier: nextTier,
-    expiresAt: nextExpiresAt,
-    ...(current?.startedAt ? { startedAt: current.startedAt } : {}),
-    durationDays: Math.max(current?.durationDays ?? 0, days),
-    ...(nextPaidEgp !== undefined ? { paidEgp: nextPaidEgp } : {}),
-    ...(nextPaidUsd !== undefined ? { paidUsd: nextPaidUsd } : {}),
-    source: nextSource,
+    ...cur,
+    pausedPasses: [...existingPaused, pausedLower],
   };
 }
 
@@ -1457,6 +1516,19 @@ export function syncSeasonAndStreaks(
     periodFieldsChanged = true;
   }
 
+  // Lazy auto-resume for paused lower-tier passes when the active pass expires
+  const resolvedSub = state.subscription
+    ? resolveActiveSubscription(state.subscription, realNow)
+    : undefined;
+  const subChanged = Boolean(
+    state.subscription &&
+      resolvedSub &&
+      (resolvedSub.tier !== state.subscription.tier ||
+        resolvedSub.expiresAt !== state.subscription.expiresAt ||
+        (resolvedSub.pausedPasses?.length ?? 0) !==
+          (state.subscription.pausedPasses?.length ?? 0))
+  );
+
   if (
     !seasonReset &&
     !streaksChanged &&
@@ -1465,7 +1537,8 @@ export function syncSeasonAndStreaks(
     !tasksNormalized &&
     !itemCountsChanged &&
     !cratesChanged &&
-    !periodFieldsChanged
+    !periodFieldsChanged &&
+    !subChanged
   ) {
     return { state, seasonReset: false };
   }
@@ -1474,6 +1547,7 @@ export function syncSeasonAndStreaks(
     seasonReset,
     state: {
       ...state,
+      ...(subChanged && resolvedSub ? { subscription: resolvedSub } : {}),
       season: nextSeason,
       bankedHalfStar: nextBankedHalfStar,
       halfStarRolloverDate: nextRolloverDate,

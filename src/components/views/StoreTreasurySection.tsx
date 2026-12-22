@@ -11,7 +11,10 @@ import {
   Zap,
 } from "lucide-react";
 import { SeasonCrateArt } from "@/components/views/SeasonCrateArt";
-import { evaluatePrestigePackage } from "@/lib/prestige-upgrade";
+import {
+  evaluatePrestigePackage,
+  resolveActiveSubscription,
+} from "@/lib/prestige-upgrade";
 import {
   getPackagePrice,
   getYearlySavingsPercent,
@@ -112,6 +115,12 @@ export function StoreTreasurySection({
   const { isAr, t } = useLanguage();
   const tp = t.topUp;
 
+  const resolvedSub = resolveActiveSubscription(
+    subscription,
+    nowMs && nowMs > 0 ? nowMs : Date.now()
+  );
+  const pausedPasses = resolvedSub.pausedPasses ?? [];
+
   const subPackages = TOPUP_PACKAGES.filter(
     (p) => p.kind === "subscription" && p.billing === billing
   );
@@ -205,6 +214,20 @@ export function StoreTreasurySection({
             {activeTier !== "none" && (
               <span className="rounded-full border border-[#4ADE80]/35 bg-[#4ADE80]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#4ADE80]">
                 {tp.activeSubLabel(activeTier, daysLeft)}
+              </span>
+            )}
+            {pausedPasses.length > 0 && (
+              <span className="rounded-full border border-[#262A33] bg-[#16181D] px-2 py-0.5 text-[10px] font-semibold text-[#9CA3AF]">
+                {isAr ? "متوقفة مؤقتاً: " : "Paused: "}
+                {pausedPasses
+                  .map((p) => {
+                    const pDays = Math.max(
+                      1,
+                      Math.ceil(p.remainingMs / (24 * 60 * 60 * 1000))
+                    );
+                    return tp.activeSubLabel(p.tier, pDays);
+                  })
+                  .join(" · ")}
               </span>
             )}
           </div>

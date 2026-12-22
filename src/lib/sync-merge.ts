@@ -378,6 +378,43 @@ function mergeStreak(a: StreakState, b: StreakState): StreakState {
   };
 }
 
+function mergePausedPasses(
+  a: SubscriptionState["pausedPasses"],
+  b: SubscriptionState["pausedPasses"]
+): SubscriptionState["pausedPasses"] {
+  const combined = [
+    ...(Array.isArray(a) ? a : []),
+    ...(Array.isArray(b) ? b : []),
+  ];
+  if (combined.length === 0) return undefined;
+
+  const tierRank: Record<SubscriptionState["tier"], number> = {
+    none: 0,
+    standard: 1,
+    premium: 2,
+    legendary: 3,
+  };
+  const deduped = new Map<string, NonNullable<SubscriptionState["pausedPasses"]>[number]>();
+  for (const p of combined) {
+    if (
+      !p ||
+      (p.tier !== "standard" && p.tier !== "premium" && p.tier !== "legendary") ||
+      !(p.remainingMs > 0)
+    ) continue;
+    const key = `${p.tier}|${p.source ?? "gift"}|${p.pausedAt ?? ""}`;
+    const existing = deduped.get(key);
+    if (!existing || p.remainingMs < existing.remainingMs) {
+      deduped.set(key, { ...p });
+    }
+  }
+  const result = Array.from(deduped.values()).sort((x, y) => {
+    const rDiff = tierRank[y.tier] - tierRank[x.tier];
+    if (rDiff !== 0) return rDiff;
+    return (x.pausedAt ?? "").localeCompare(y.pausedAt ?? "");
+  });
+  return result.length > 0 ? result : undefined;
+}
+
 function mergeSubscription(
   a: SubscriptionState | undefined,
   b: SubscriptionState | undefined
@@ -385,37 +422,47 @@ function mergeSubscription(
   if (!a && !b) return undefined;
   if (!a) return b;
   if (!b) return a;
+  const pausedPasses = mergePausedPasses(a.pausedPasses, b.pausedPasses);
   const aExp = a.expiresAt ?? "";
   const bExp = b.expiresAt ?? "";
-  if (aExp !== bExp) {
-    return aExp > bExp ? a : b;
-  }
   const tierRank: Record<SubscriptionState["tier"], number> = {
     none: 0,
     standard: 1,
     premium: 2,
     legendary: 3,
   };
-  if (tierRank[a.tier] !== tierRank[b.tier]) {
-    return tierRank[a.tier] > tierRank[b.tier] ? a : b;
+
+  let base: SubscriptionState;
+  if (aExp !== bExp) {
+    base = aExp > bExp ? a : b;
+  } else if (tierRank[a.tier] !== tierRank[b.tier]) {
+    base = tierRank[a.tier] > tierRank[b.tier] ? a : b;
+  } else {
+    const winner = (b.paidEgp ?? 0) >= (a.paidEgp ?? 0) ? b : a;
+    const other = winner === b ? a : b;
+    base = {
+      ...other,
+      ...winner,
+      ...(winner.startedAt || other.startedAt
+        ? { startedAt: winner.startedAt ?? other.startedAt }
+        : {}),
+      ...(winner.durationDays || other.durationDays
+        ? {
+            durationDays: Math.max(
+              winner.durationDays ?? 0,
+              other.durationDays ?? 0
+            ),
+          }
+        : {}),
+    };
   }
-  const winner = (b.paidEgp ?? 0) >= (a.paidEgp ?? 0) ? b : a;
-  const other = winner === b ? a : b;
-  return {
-    ...other,
-    ...winner,
-    ...(winner.startedAt || other.startedAt
-      ? { startedAt: winner.startedAt ?? other.startedAt }
-      : {}),
-    ...(winner.durationDays || other.durationDays
-      ? {
-          durationDays: Math.max(
-            winner.durationDays ?? 0,
-            other.durationDays ?? 0
-          ),
-        }
-      : {}),
-  };
+
+  if (pausedPasses) {
+    return { ...base, pausedPasses };
+  }
+  const clean = { ...base };
+  delete clean.pausedPasses;
+  return clean;
 }
 
 function maxOptionalNumber(

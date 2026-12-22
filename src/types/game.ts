@@ -361,6 +361,14 @@ export type PromoValidationStatus = "OK" | Exclude<PromoRedeemErrorCode, "UNAUTH
 
 export type SubscriptionTier = "none" | "standard" | "premium" | "legendary";
 
+export interface PausedPass {
+  tier: Exclude<SubscriptionTier, "none">;
+  remainingMs: number;
+  source: "purchase" | "promo" | "gift" | "admin" | "legacy";
+  pausedAt: string;
+  durationDays?: number;
+}
+
 export interface SubscriptionState {
   tier: SubscriptionTier;
   expiresAt: string | null;
@@ -369,6 +377,7 @@ export interface SubscriptionState {
   paidEgp?: number;
   paidUsd?: number;
   source?: "purchase" | "promo" | "gift" | "admin" | "legacy";
+  pausedPasses?: PausedPass[];
 }
 
 export interface SubscriptionGrant {
@@ -443,6 +452,9 @@ export interface TopUpOrderRecord {
   credited_amount?: number | null;
   net_amount_charged?: number | null;
   is_upgrade?: boolean;
+  paid_egp_delta?: number | null;
+  paid_usd_delta?: number | null;
+  chain_started_at?: string | null;
   target_tier?: string | null;
   target_days?: number | null;
   instapay_ref: string;
