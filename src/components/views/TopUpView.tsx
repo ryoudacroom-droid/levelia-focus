@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { StoreAvatarsSection } from "@/components/views/StoreAvatarsSection";
 import { StoreTreasurySection } from "@/components/views/StoreTreasurySection";
+import { evaluatePrestigePackage } from "@/lib/prestige-upgrade";
 import {
   getActiveSubscriptionTier,
   getSubscriptionDaysRemaining,
@@ -200,8 +201,32 @@ export function TopUpView({
     });
   };
 
+  const formatAmount = (amt: number) =>
+    currency === "EGP" ? `${amt} ج.م` : `$${amt}`;
+
+  const getSelectedEval = (pkg: TopUpPackageMeta | null) => {
+    if (!pkg || pkg.kind !== "subscription" || !pkg.tier || !pkg.billing) {
+      return null;
+    }
+    return evaluatePrestigePackage({
+      subscription: state.subscription,
+      targetTier: pkg.tier,
+      targetBilling: pkg.billing,
+      packageId: pkg.id,
+      pricingConfig: settings.pricing_config,
+      currency,
+      nowMs: nowMs > 0 ? nowMs : Date.now(),
+    });
+  };
+
   const openCheckout = (pkg: TopUpPackageMeta) => {
     if (pkg.kind === "avatar") return; // Cash avatar purchases discontinued
+    if (pkg.kind === "subscription") {
+      const ev = getSelectedEval(pkg);
+      if (ev && ev.status !== "buy" && ev.status !== "upgrade") {
+        return;
+      }
+    }
     if (mode !== "authenticated" || !user) {
       pushToast({ title: tp.signInToBuy, tone: "info" });
       openAuthModal("signin");
@@ -280,7 +305,19 @@ export function TopUpView({
     if (orderRes.error || !orderRes.order) {
       const msg = orderRes.error ?? "";
       setCheckoutError(
-        msg.includes("INVALID_PACKAGE") || msg.includes("POINTS_AMOUNT_NOT_CONFIGURED")
+        msg.includes("PENDING_PRESTIGE_ORDER_EXISTS")
+          ? isAr
+            ? "لديك بالفعل طلب باقة برستيج قيد المراجعة."
+            : "You already have a pending Prestige Pass order awaiting review."
+          : msg.includes("PRESTIGE_TIER_LOCKED")
+          ? isAr
+            ? "هذه الباقة غير متاحة أثناء سريان باقة البرستيج الحالية."
+            : "This plan is locked while your current Prestige Pass is active."
+          : msg.includes("UPGRADE_PRICE_INVALID")
+          ? isAr
+            ? "تعذّر احتساب سعر الترقية حالياً."
+            : "This upgrade cannot be processed with the current pricing."
+          : msg.includes("INVALID_PACKAGE") || msg.includes("POINTS_AMOUNT_NOT_CONFIGURED")
           ? isAr
             ? "هذه الباقة بانتظار تفعيلها من الإدارة حالياً."
             : "This pack is awaiting activation on the server."
@@ -437,6 +474,8 @@ export function TopUpView({
           onBillingChange={setBilling}
           activeTier={activeTier}
           daysLeft={daysLeft}
+          subscription={state.subscription}
+          nowMs={nowMs}
           livePricingLoaded={livePricingLoaded}
           onBuy={openCheckout}
           onOpenPassInfo={() => setShowPassInfo(true)}
@@ -578,6 +617,16 @@ export function TopUpView({
                     {isAr
                       ? "يتطلب Loop 2 إكمال Loop 1 (Lv. 100) أولاً. الباقة العادية لا تفتح Loop 2؛ المميزة تفتح حتى Lv. 50؛ الأسطورية تفتح بالكامل حتى Lv. 100."
                       : "Loop 2 unlocks only after completing Loop 1 (Lv. 100). Standard has no Loop 2 access; Premium unlocks Lv. 1–50; Legendary unlocks full Lv. 1–100."}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                  <p className="font-bold text-[#E5A93C]">
+                    {isAr ? "الترقية وقفل الباقات" : "Tier Locking & Upgrades"}
+                  </p>
+                  <p className="mt-1">
+                    {isAr
+                      ? "أثناء سريان باقتك، يمكنك الترقية فقط لباقة أعلى أو مدة أطول. يُخصم المبلغ المدفوع فعلياً من باقتك الحالية من سعر الترقية دون تقليص المدة المتبقية. الهدايا وأكواد الترويج تقفل الباقة بدون رصيد نقدي للخصم."
+                      : "While a pass is active, you can only upgrade to a higher tier and/or longer duration. Amounts previously paid for your active plan are credited toward the upgrade without shortening remaining time. Promo or gift passes lock the tier with zero cash credit."}
                   </p>
                 </div>
               </div>
@@ -723,9 +772,26 @@ export function TopUpView({
                         ).toLocaleString()} ${isAr ? "نقطة" : "pts"})`
                       : ""}{" "}
                     ·{" "}
-                    <span dir="ltr" className="font-mono font-bold">
-                      {formatPrice(selectedPkg.id)}
-                    </span>
+                    {(() => {
+                      const ev = getSelectedEval(selectedPkg);
+                      if (ev && ev.isUpgrade) {
+                        return (
+                          <span dir="ltr" className="font-mono font-bold">
+                            {formatAmount(ev.finalPrice)}
+                            {ev.creditedAmount > 0 && (
+                              <span className="ml-1.5 text-[10px] font-normal text-[#9CA3AF] line-through">
+                                {formatAmount(ev.originalPrice)}
+                              </span>
+                            )}
+                          </span>
+                        );
+                      }
+                      return (
+                        <span dir="ltr" className="font-mono font-bold">
+                          {formatPrice(selectedPkg.id)}
+                        </span>
+                      );
+                    })()}
                   </p>
                 </div>
                 <button

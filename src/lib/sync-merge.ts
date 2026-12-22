@@ -390,7 +390,32 @@ function mergeSubscription(
   if (aExp !== bExp) {
     return aExp > bExp ? a : b;
   }
-  return b;
+  const tierRank: Record<SubscriptionState["tier"], number> = {
+    none: 0,
+    standard: 1,
+    premium: 2,
+    legendary: 3,
+  };
+  if (tierRank[a.tier] !== tierRank[b.tier]) {
+    return tierRank[a.tier] > tierRank[b.tier] ? a : b;
+  }
+  const winner = (b.paidEgp ?? 0) >= (a.paidEgp ?? 0) ? b : a;
+  const other = winner === b ? a : b;
+  return {
+    ...other,
+    ...winner,
+    ...(winner.startedAt || other.startedAt
+      ? { startedAt: winner.startedAt ?? other.startedAt }
+      : {}),
+    ...(winner.durationDays || other.durationDays
+      ? {
+          durationDays: Math.max(
+            winner.durationDays ?? 0,
+            other.durationDays ?? 0
+          ),
+        }
+      : {}),
+  };
 }
 
 function maxOptionalNumber(
@@ -1078,9 +1103,22 @@ export function mergeGameStates(
         }
       : undefined;
 
-  // Merge Deep Focus blocklist configuration (newer updatedAt wins)
-  const ldcfg = local.deepFocusConfig;
-  const rdcfg = remote.deepFocusConfig;
+  // Merge Deep Focus configuration (newer updatedAt wins; strip legacy blocklist fields)
+  const sanitizeDeepFocusCfg = (
+    raw: GameState["deepFocusConfig"]
+  ): GameState["deepFocusConfig"] => {
+    if (!raw || typeof raw !== "object") return undefined;
+    const obj = raw as { enabled?: unknown; updatedAt?: unknown };
+    return {
+      enabled: Boolean(obj.enabled),
+      updatedAt:
+        typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt)
+          ? obj.updatedAt
+          : 0,
+    };
+  };
+  const ldcfg = sanitizeDeepFocusCfg(local.deepFocusConfig);
+  const rdcfg = sanitizeDeepFocusCfg(remote.deepFocusConfig);
   const mergedDeepFocusConfig: GameState["deepFocusConfig"] =
     ldcfg && rdcfg
       ? (ldcfg.updatedAt ?? 0) >= (rdcfg.updatedAt ?? 0)

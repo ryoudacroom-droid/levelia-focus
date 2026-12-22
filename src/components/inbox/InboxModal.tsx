@@ -224,7 +224,7 @@ export function InboxModal() {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#262A33] px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#262A33] px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
               <Mail className="h-4 w-4" />
@@ -281,14 +281,14 @@ export function InboxModal() {
 
         {/* Optional compact info bar */}
         {showInfo && (
-          <div className="border-b border-[#262A33] bg-[#0E0F12] px-5 py-2.5 text-[11px] text-[#9CA3AF]">
+          <div className="shrink-0 border-b border-[#262A33] bg-[#0E0F12] px-5 py-2.5 text-[11px] text-[#9CA3AF]">
             {ti.generalOnlyNote}
           </div>
         )}
 
         {/* Filter Tabs */}
         {mode === "authenticated" && (
-          <div className="flex gap-1.5 overflow-x-auto border-b border-[#262A33] bg-[#0E0F12] px-5 py-2">
+          <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[#262A33] bg-[#0E0F12] px-5 py-2.5">
             {tabs.map((tab) => {
               const active = filter === tab.id;
               return (
@@ -296,7 +296,7 @@ export function InboxModal() {
                   key={tab.id}
                   type="button"
                   onClick={() => setFilter(tab.id)}
-                  className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                  className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold leading-normal transition-colors ${
                     active
                       ? "bg-[#E5A93C] text-[#0E0F12]"
                       : "text-[#9CA3AF] hover:bg-[#1D2028] hover:text-[#F4F5F7]"
@@ -310,7 +310,7 @@ export function InboxModal() {
         )}
 
         {/* Body */}
-        <div className="flex-1 space-y-2.5 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-5 py-4">
           {mode !== "authenticated" ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] px-5 py-8 text-center">
               <Mail className="h-8 w-8 text-[#6B7280]" />

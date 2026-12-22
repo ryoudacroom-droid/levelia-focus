@@ -4,12 +4,22 @@ import {
   DEFAULT_BREAK_MINUTES,
   DEFAULT_FOCUS_MINUTES,
 } from "./rpg-engine";
-import { PERSISTED_TIMER_SESSION_KEY } from "./storage";
+import { ACTIVE_TIMER_SESSION_KEY, PERSISTED_TIMER_SESSION_KEY } from "./storage";
 import type { DeepFocusConfig } from "@/types/game";
 
 export type TimerMode = "focus" | "rest";
 export type TimerStatus = "running" | "paused" | "completed";
+export type DeepFocusReturnDecision = "resume" | "cancel" | "complete";
 
+/**
+ * Local-only timer session record.
+ * - Normal Focus (`deepFocusEnabled === false`) and Rest (`mode === "rest"`)
+ *   stay strictly in memory and are NEVER persisted to localStorage.
+ * - Only Deep Focus sessions (`mode === "focus" && deepFocusEnabled === true`)
+ *   are persisted locally to survive brief refreshes (< 30s).
+ * - `deepFocusLeftAtMs` and `deepFocusHeartbeatAtMs` are local-only and must
+ *   NEVER be synced to Supabase.
+ */
 export type PersistedTimerSession = {
   sessionId: string;
   mode: TimerMode;
@@ -21,8 +31,8 @@ export type PersistedTimerSession = {
   totalPausedMs: number;
   deepFocusEnabled: boolean;
   linkedTaskId?: string | null;
-  deepFocusViolations?: number;
-  graceStartedAtMs?: number | null;
+  deepFocusLeftAtMs: number | null;
+  deepFocusHeartbeatAtMs: number;
 };
 
 export interface TimerPrefs {
@@ -37,42 +47,12 @@ export const COMPLETED_TIMER_IDS_KEY = "levelia_completed_timer_ids_v2";
 export const POMODORO_PREFS_V1_KEY = "levelia_focus_pomodoro_prefs_v1";
 export const POMODORO_PREFS_V2_KEY = "levelia_focus_pomodoro_prefs_v2";
 export const DEEP_FOCUS_CONFIG_KEY = "levelia_deep_focus_config_v1";
+export const DEEP_FOCUS_CANCELLED_FLAG_KEY = "levelia_deep_focus_cancelled_v1";
 export const DEEP_FOCUS_GRACE_MS = 30_000;
-
-export const COMMON_BLOCKED_DOMAIN_PRESETS = [
-  "youtube.com",
-  "instagram.com",
-  "tiktok.com",
-  "x.com",
-  "facebook.com",
-  "reddit.com",
-] as const;
-
-export interface AndroidAppPreset {
-  packageName: string;
-  labelEn: string;
-  labelAr: string;
-}
-
-export const COMMON_ANDROID_APP_PRESETS: readonly AndroidAppPreset[] = [
-  { packageName: "com.instagram.android", labelEn: "Instagram", labelAr: "إنستغرام" },
-  { packageName: "com.zhiliaoapp.musically", labelEn: "TikTok", labelAr: "تيك توك" },
-  { packageName: "com.google.android.youtube", labelEn: "YouTube", labelAr: "يوتيوب" },
-  { packageName: "com.twitter.android", labelEn: "X (Twitter)", labelAr: "إكس (تويتر)" },
-  { packageName: "com.facebook.katana", labelEn: "Facebook", labelAr: "فيسبوك" },
-  { packageName: "com.snapchat.android", labelEn: "Snapchat", labelAr: "سناب شات" },
-  { packageName: "com.reddit.frontpage", labelEn: "Reddit", labelAr: "ريديت" },
-  { packageName: "tv.twitch.android.app", labelEn: "Twitch", labelAr: "تويتش" },
-];
+export const DEEP_FOCUS_HEARTBEAT_INTERVAL_MS = 5_000;
 
 export const DEFAULT_DEEP_FOCUS_CONFIG: DeepFocusConfig = {
   enabled: false,
-  blockedDomains: ["youtube.com", "instagram.com", "tiktok.com"],
-  blockedPackages: [
-    "com.instagram.android",
-    "com.zhiliaoapp.musically",
-    "com.google.android.youtube",
-  ],
   updatedAt: 0,
 };
 
@@ -81,6 +61,12 @@ export const DEFAULT_DEEP_FOCUS_CONFIG: DeepFocusConfig = {
 export function generateTimerSessionId(now: number = Date.now()): string {
   const rand = Math.random().toString(36).slice(2, 8);
   return `tm_${now}_${rand}`;
+}
+
+export function isDeepFocusPersistedSession(
+  session: Pick<PersistedTimerSession, "mode" | "deepFocusEnabled">
+): boolean {
+  return session.mode === "focus" && session.deepFocusEnabled === true;
 }
 
 export function createRunningSession(params: {
@@ -92,6 +78,7 @@ export function createRunningSession(params: {
 }): PersistedTimerSession {
   const now = params.now ?? Date.now();
   const safeDuration = Math.max(1000, Math.round(params.durationMs));
+  const deepOn = params.mode === "focus" && Boolean(params.deepFocusEnabled);
   return {
     sessionId: generateTimerSessionId(now),
     mode: params.mode,
@@ -101,10 +88,10 @@ export function createRunningSession(params: {
     expectedEndAtMs: now + safeDuration,
     pausedAtMs: null,
     totalPausedMs: 0,
-    deepFocusEnabled: params.deepFocusEnabled,
-    linkedTaskId: params.linkedTaskId ?? null,
-    deepFocusViolations: 0,
-    graceStartedAtMs: null,
+    deepFocusEnabled: deepOn,
+    linkedTaskId: params.mode === "focus" ? (params.linkedTaskId ?? null) : null,
+    deepFocusLeftAtMs: null,
+    deepFocusHeartbeatAtMs: now,
   };
 }
 
@@ -129,7 +116,7 @@ export function pausePersistedSession(
     ...session,
     status: "paused",
     pausedAtMs: now,
-    graceStartedAtMs: null,
+    deepFocusLeftAtMs: null,
   };
 }
 
@@ -147,18 +134,73 @@ export function resumePersistedSession(
     pausedAtMs: null,
     totalPausedMs: nextTotalPaused,
     expectedEndAtMs: session.startedAtMs + session.durationMs + nextTotalPaused,
-    graceStartedAtMs: null,
+    // Always clear leave stamp & refresh heartbeat BEFORE the session resumes
+    deepFocusLeftAtMs: null,
+    deepFocusHeartbeatAtMs: now,
   };
 }
 
-// ── localStorage Persistence (Refresh-Proof Across Full Reloads) ─────────────
+/**
+ * Authoritative wall-clock return decision for Deep Focus sessions.
+ *
+ * Rules:
+ * - Only evaluates active running Deep Focus Focus sessions (`mode === 'focus'`,
+ *   `deepFocusEnabled === true`, `status === 'running'`).
+ * - Paused sessions are NEVER cancelled by leave/heartbeat logic.
+ * - `awayMs = max(0, nowMs - (deepFocusLeftAtMs ?? deepFocusHeartbeatAtMs))`.
+ * - Strict boundary: `awayMs >= 30_000` -> `'cancel'` (regardless of end time!).
+ * - `awayMs < 30_000`: `'complete'` if `nowMs >= expectedEndAtMs`, else `'resume'`.
+ */
+export function resolveDeepFocusReturn(
+  nowMs: number,
+  session: Pick<
+    PersistedTimerSession,
+    | "mode"
+    | "status"
+    | "deepFocusEnabled"
+    | "expectedEndAtMs"
+    | "deepFocusLeftAtMs"
+    | "deepFocusHeartbeatAtMs"
+  >
+): DeepFocusReturnDecision {
+  if (
+    session.mode !== "focus" ||
+    !session.deepFocusEnabled ||
+    session.status !== "running"
+  ) {
+    return "resume";
+  }
+  const referenceMs =
+    typeof session.deepFocusLeftAtMs === "number" &&
+    Number.isFinite(session.deepFocusLeftAtMs)
+      ? session.deepFocusLeftAtMs
+      : session.deepFocusHeartbeatAtMs;
+  const awayMs = Math.max(0, nowMs - referenceMs);
+  if (awayMs >= DEEP_FOCUS_GRACE_MS) {
+    return "cancel";
+  }
+  if (nowMs >= session.expectedEndAtMs) {
+    return "complete";
+  }
+  return "resume";
+}
+
+// ── localStorage Persistence (Deep Focus ONLY) ───────────────────────────────
 
 export function loadPersistedTimerSession(): PersistedTimerSession | null {
   if (typeof window === "undefined") return null;
+  // Always clean up ONLY the legacy sessionStorage timer entry — NEVER wipe localStorage here!
+  try {
+    window.sessionStorage.removeItem(ACTIVE_TIMER_SESSION_KEY);
+  } catch {
+    // Ignore storage errors gracefully
+  }
   try {
     const raw = window.localStorage.getItem(PERSISTED_TIMER_SESSION_KEY);
     if (!raw) return null;
-    const p = JSON.parse(raw) as Partial<PersistedTimerSession>;
+    const p = JSON.parse(raw) as Partial<PersistedTimerSession> & {
+      graceStartedAtMs?: number | null;
+    };
     if (
       typeof p.sessionId !== "string" ||
       (p.mode !== "focus" && p.mode !== "rest") ||
@@ -170,11 +212,35 @@ export function loadPersistedTimerSession(): PersistedTimerSession | null {
       typeof p.expectedEndAtMs !== "number" ||
       !Number.isFinite(p.expectedEndAtMs)
     ) {
+      clearPersistedTimerSession();
       return null;
     }
+
+    // Strict guard: delete stale/legacy non-Deep-Focus or completed sessions
+    if (p.mode !== "focus" || p.deepFocusEnabled !== true || p.status === "completed") {
+      clearPersistedTimerSession();
+      return null;
+    }
+
+    const legacyLeft =
+      typeof p.graceStartedAtMs === "number" && Number.isFinite(p.graceStartedAtMs)
+        ? p.graceStartedAtMs
+        : null;
+    const leftAt =
+      typeof p.deepFocusLeftAtMs === "number" && Number.isFinite(p.deepFocusLeftAtMs)
+        ? p.deepFocusLeftAtMs
+        : p.deepFocusLeftAtMs === null
+          ? null
+          : legacyLeft;
+    const heartbeatAt =
+      typeof p.deepFocusHeartbeatAtMs === "number" &&
+      Number.isFinite(p.deepFocusHeartbeatAtMs)
+        ? p.deepFocusHeartbeatAtMs
+        : p.startedAtMs;
+
     return {
       sessionId: p.sessionId,
-      mode: p.mode,
+      mode: "focus",
       status: p.status,
       durationMs: p.durationMs,
       startedAtMs: p.startedAtMs,
@@ -187,30 +253,42 @@ export function loadPersistedTimerSession(): PersistedTimerSession | null {
         typeof p.totalPausedMs === "number" && Number.isFinite(p.totalPausedMs)
           ? Math.max(0, p.totalPausedMs)
           : 0,
-      deepFocusEnabled: Boolean(p.deepFocusEnabled),
+      deepFocusEnabled: true,
       linkedTaskId: typeof p.linkedTaskId === "string" ? p.linkedTaskId : null,
-      deepFocusViolations:
-        typeof p.deepFocusViolations === "number" &&
-        Number.isFinite(p.deepFocusViolations)
-          ? Math.max(0, Math.floor(p.deepFocusViolations))
-          : 0,
-      graceStartedAtMs:
-        typeof p.graceStartedAtMs === "number" &&
-        Number.isFinite(p.graceStartedAtMs)
-          ? p.graceStartedAtMs
-          : null,
+      deepFocusLeftAtMs: leftAt,
+      deepFocusHeartbeatAtMs: heartbeatAt,
     };
   } catch {
+    clearPersistedTimerSession();
     return null;
   }
 }
 
 export function savePersistedTimerSession(session: PersistedTimerSession): void {
   if (typeof window === "undefined") return;
+  // Normal Focus & Rest are strictly in-memory — never persist them.
+  if (!isDeepFocusPersistedSession(session) || session.status === "completed") {
+    clearPersistedTimerSession();
+    return;
+  }
   try {
+    const clean: PersistedTimerSession = {
+      sessionId: session.sessionId,
+      mode: "focus",
+      status: session.status,
+      durationMs: session.durationMs,
+      startedAtMs: session.startedAtMs,
+      expectedEndAtMs: session.expectedEndAtMs,
+      pausedAtMs: session.pausedAtMs,
+      totalPausedMs: session.totalPausedMs,
+      deepFocusEnabled: true,
+      linkedTaskId: session.linkedTaskId ?? null,
+      deepFocusLeftAtMs: session.deepFocusLeftAtMs,
+      deepFocusHeartbeatAtMs: session.deepFocusHeartbeatAtMs,
+    };
     window.localStorage.setItem(
       PERSISTED_TIMER_SESSION_KEY,
-      JSON.stringify(session)
+      JSON.stringify(clean)
     );
   } catch {
     // Ignore storage errors gracefully
@@ -225,6 +303,37 @@ export function clearPersistedTimerSession(): void {
     // Ignore
   }
 }
+
+// ── Deep Focus Cancelled Flag (shows modal once on return/reload) ────────────
+
+export function setDeepFocusCancelledFlag(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(DEEP_FOCUS_CANCELLED_FLAG_KEY, "1");
+  } catch {
+    // Ignore
+  }
+}
+
+export function hasDeepFocusCancelledFlag(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(DEEP_FOCUS_CANCELLED_FLAG_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function clearDeepFocusCancelledFlag(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(DEEP_FOCUS_CANCELLED_FLAG_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+// ── Completed Session Idempotency Guard ──────────────────────────────────────
 
 export function hasSessionCompleted(sessionId: string): boolean {
   if (typeof window === "undefined" || !sessionId) return false;
@@ -301,41 +410,20 @@ export function saveTimerPrefs(prefs: TimerPrefs): void {
   }
 }
 
-// ── Deep Focus Config & Domain Matching Helpers ──────────────────────────────
+// ── Deep Focus Config (Legacy blocklist fields ignored & dropped on write) ───
 
-export function normalizeDomain(input: string): string | null {
-  const raw = input.trim().toLowerCase();
-  if (!raw) return null;
-  let host = raw;
-  try {
-    const candidate = /^https?:\/\//.test(raw) ? raw : `https://${raw}`;
-    host = new URL(candidate).hostname.toLowerCase();
-  } catch {
-    host = raw.replace(/^https?:\/\//, "").split(/[/?#]/)[0] ?? "";
+export function sanitizeDeepFocusConfig(raw: unknown): DeepFocusConfig {
+  if (!raw || typeof raw !== "object") {
+    return { ...DEFAULT_DEEP_FOCUS_CONFIG };
   }
-  host = host.replace(/^www\./, "").replace(/\.$/, "");
-  if (!host || !host.includes(".") || /\s/.test(host)) return null;
-  return host;
-}
-
-export function isDomainBlocked(
-  urlOrHost: string,
-  blockedDomains: string[]
-): boolean {
-  if (!urlOrHost || blockedDomains.length === 0) return false;
-  const normalizedTarget = normalizeDomain(urlOrHost);
-  if (!normalizedTarget) return false;
-  for (const entry of blockedDomains) {
-    const normalizedRule = normalizeDomain(entry);
-    if (!normalizedRule) continue;
-    if (
-      normalizedTarget === normalizedRule ||
-      normalizedTarget.endsWith(`.${normalizedRule}`)
-    ) {
-      return true;
-    }
-  }
-  return false;
+  const p = raw as { enabled?: unknown; updatedAt?: unknown };
+  return {
+    enabled: Boolean(p.enabled),
+    updatedAt:
+      typeof p.updatedAt === "number" && Number.isFinite(p.updatedAt)
+        ? p.updatedAt
+        : 0,
+  };
 }
 
 export function loadDeepFocusConfig(): DeepFocusConfig {
@@ -343,34 +431,8 @@ export function loadDeepFocusConfig(): DeepFocusConfig {
   try {
     const raw = window.localStorage.getItem(DEEP_FOCUS_CONFIG_KEY);
     if (!raw) return { ...DEFAULT_DEEP_FOCUS_CONFIG };
-    const p = JSON.parse(raw) as Partial<DeepFocusConfig>;
-    return {
-      enabled: Boolean(p.enabled),
-      blockedDomains: Array.isArray(p.blockedDomains)
-        ? Array.from(
-            new Set(
-              p.blockedDomains
-                .filter((d): d is string => typeof d === "string")
-                .map((d) => normalizeDomain(d))
-                .filter((d): d is string => Boolean(d))
-            )
-          )
-        : [...DEFAULT_DEEP_FOCUS_CONFIG.blockedDomains],
-      blockedPackages: Array.isArray(p.blockedPackages)
-        ? Array.from(
-            new Set(
-              p.blockedPackages
-                .filter((d): d is string => typeof d === "string")
-                .map((d) => d.trim())
-                .filter(Boolean)
-            )
-          )
-        : [...DEFAULT_DEEP_FOCUS_CONFIG.blockedPackages],
-      updatedAt:
-        typeof p.updatedAt === "number" && Number.isFinite(p.updatedAt)
-          ? p.updatedAt
-          : 0,
-    };
+    const parsed = JSON.parse(raw) as unknown;
+    return sanitizeDeepFocusConfig(parsed);
   } catch {
     return { ...DEFAULT_DEEP_FOCUS_CONFIG };
   }
@@ -379,7 +441,8 @@ export function loadDeepFocusConfig(): DeepFocusConfig {
 export function saveDeepFocusConfig(config: DeepFocusConfig): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(DEEP_FOCUS_CONFIG_KEY, JSON.stringify(config));
+    const clean = sanitizeDeepFocusConfig(config);
+    window.localStorage.setItem(DEEP_FOCUS_CONFIG_KEY, JSON.stringify(clean));
   } catch {
     // Ignore
   }

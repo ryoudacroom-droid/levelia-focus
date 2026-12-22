@@ -424,16 +424,79 @@ export function applySubscriptionGrant(
     Number.isFinite(curExpMs) &&
     curExpMs > nowMs;
 
-  const curTier: SubscriptionTier = isActive ? current!.tier : "none";
+  const paidEgpDelta =
+    typeof grant.paidEgpDelta === "number" && Number.isFinite(grant.paidEgpDelta)
+      ? Math.max(0, grant.paidEgpDelta)
+      : 0;
+  const paidUsdDelta =
+    typeof grant.paidUsdDelta === "number" && Number.isFinite(grant.paidUsdDelta)
+      ? Math.max(0, grant.paidUsdDelta)
+      : 0;
+
+  // Fresh activation (no active subscription or expired)
+  if (!isActive) {
+    return {
+      tier: grant.tier,
+      expiresAt: new Date(nowMs + days * DAY_MS).toISOString(),
+      startedAt: new Date(nowMs).toISOString(),
+      durationDays: days,
+      paidEgp: paidEgpDelta,
+      paidUsd: paidUsdDelta,
+      source: grant.source ?? "gift",
+    };
+  }
+
+  const curTier: SubscriptionTier = current!.tier;
   const nextTier: SubscriptionTier =
     SUBSCRIPTION_TIER_RANK[grant.tier] >= SUBSCRIPTION_TIER_RANK[curTier]
       ? grant.tier
       : curTier;
-  const baseMs = isActive ? curExpMs : nowMs;
-  const nextExpiresAt = new Date(baseMs + days * DAY_MS).toISOString();
+
+  // Price-difference upgrade: preserve original startedAt & never shorten remaining time
+  if (grant.isUpgrade) {
+    const inferredPriorDays = current?.durationDays && current.durationDays > 0 ? current.durationDays : 30;
+    const origStartMs = current?.startedAt && Number.isFinite(Date.parse(current.startedAt))
+      ? Date.parse(current.startedAt)
+      : Math.max(0, curExpMs - inferredPriorDays * DAY_MS);
+    const nextEndMs = Math.max(curExpMs, origStartMs + days * DAY_MS);
+    const nextPaidEgp =
+      current?.source === "purchase" ? (current.paidEgp ?? 0) + paidEgpDelta : paidEgpDelta;
+    const nextPaidUsd =
+      current?.source === "purchase" ? (current.paidUsd ?? 0) + paidUsdDelta : paidUsdDelta;
+    return {
+      tier: nextTier,
+      expiresAt: new Date(nextEndMs).toISOString(),
+      startedAt: new Date(origStartMs).toISOString(),
+      durationDays: Math.max(current?.durationDays ?? 0, days),
+      paidEgp: Math.round(nextPaidEgp * 100) / 100,
+      paidUsd: Math.round(nextPaidUsd * 100) / 100,
+      source: "purchase",
+    };
+  }
+
+  // Non-upgrade grant (promo / gift / admin stacking): never adds cash credit
+  const nextExpiresAt = new Date(curExpMs + days * DAY_MS).toISOString();
+  const nextSource =
+    grant.source === "purchase"
+      ? "purchase"
+      : current?.source ?? grant.source ?? "gift";
+  const nextPaidEgp =
+    grant.source === "purchase"
+      ? Math.round(((current?.paidEgp ?? 0) + paidEgpDelta) * 100) / 100
+      : current?.paidEgp;
+  const nextPaidUsd =
+    grant.source === "purchase"
+      ? Math.round(((current?.paidUsd ?? 0) + paidUsdDelta) * 100) / 100
+      : current?.paidUsd;
+
   return {
     tier: nextTier,
     expiresAt: nextExpiresAt,
+    ...(current?.startedAt ? { startedAt: current.startedAt } : {}),
+    durationDays: Math.max(current?.durationDays ?? 0, days),
+    ...(nextPaidEgp !== undefined ? { paidEgp: nextPaidEgp } : {}),
+    ...(nextPaidUsd !== undefined ? { paidUsd: nextPaidUsd } : {}),
+    source: nextSource,
   };
 }
 

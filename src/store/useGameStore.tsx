@@ -764,9 +764,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const updateDeepFocusConfig = useCallback(
     (config: DeepFocusConfig) => {
+      const sanitized: DeepFocusConfig = {
+        enabled: Boolean(config.enabled),
+        updatedAt:
+          typeof config.updatedAt === "number" && Number.isFinite(config.updatedAt)
+            ? config.updatedAt
+            : Date.now(),
+      };
       commit((prev) => ({
         ...prev,
-        deepFocusConfig: config,
+        deepFocusConfig: sanitized,
       }));
     },
     [commit]

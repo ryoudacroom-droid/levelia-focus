@@ -227,6 +227,25 @@ export function OwnerTopUpOrdersSection({
                       </span>
                     </p>
 
+                    {(o.is_upgrade ||
+                      (o.original_price != null &&
+                        o.credited_amount != null &&
+                        o.credited_amount > 0)) && (
+                      <p className="text-[10px] font-semibold text-[#9CA3AF]">
+                        <span className="me-1 rounded bg-[#E5A93C]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#E5A93C]">
+                          {isAr ? "ترقية" : "Upgrade"}
+                        </span>
+                        <span dir="ltr" className="font-mono">
+                          {isAr ? "الأصلي" : "Original"}:{" "}
+                          {o.original_price ?? o.amount} ·{" "}
+                          {isAr ? "المخصوم" : "Credited"}:{" "}
+                          {o.credited_amount ?? 0} ·{" "}
+                          {isAr ? "الصافي" : "Net"}:{" "}
+                          {o.net_amount_charged ?? o.amount} {o.currency}
+                        </span>
+                      </p>
+                    )}
+
                     <p
                       dir="ltr"
                       className="text-start font-mono text-[10px] text-[#9CA3AF]"

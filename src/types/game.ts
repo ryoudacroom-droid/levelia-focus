@@ -364,11 +364,20 @@ export type SubscriptionTier = "none" | "standard" | "premium" | "legendary";
 export interface SubscriptionState {
   tier: SubscriptionTier;
   expiresAt: string | null;
+  startedAt?: string | null;
+  durationDays?: number;
+  paidEgp?: number;
+  paidUsd?: number;
+  source?: "purchase" | "promo" | "gift" | "admin" | "legacy";
 }
 
 export interface SubscriptionGrant {
   tier: Exclude<SubscriptionTier, "none">;
   days: number;
+  isUpgrade?: boolean;
+  paidEgpDelta?: number;
+  paidUsdDelta?: number;
+  source?: "purchase" | "promo" | "gift" | "admin";
 }
 
 export type StoreCurrency = "EGP" | "USD";
@@ -430,6 +439,12 @@ export interface TopUpOrderRecord {
   currency: StoreCurrency;
   amount: number;
   points_amount?: number;
+  original_price?: number | null;
+  credited_amount?: number | null;
+  net_amount_charged?: number | null;
+  is_upgrade?: boolean;
+  target_tier?: string | null;
+  target_days?: number | null;
   instapay_ref: string;
   receipt_path: string;
   status: TopUpOrderStatus;
@@ -492,8 +507,6 @@ export interface LiveLeaderboardCaller {
 
 export interface DeepFocusConfig {
   enabled: boolean;
-  blockedDomains: string[];
-  blockedPackages: string[];
   updatedAt: number;
 }
 

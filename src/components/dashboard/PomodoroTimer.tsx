@@ -21,17 +21,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import {
-  DeepFocusModal,
-  DeepFocusReturnModal,
-} from "@/components/dashboard/DeepFocusModal";
-import {
-  DeepFocusNative,
-  isNativeAndroid,
-  startNativeDeepFocusSession,
-  stopNativeDeepFocusSession,
-  updateNativeDeepFocusBlocklist,
-} from "@/lib/deep-focus-plugin";
+import { DeepFocusModal } from "@/components/dashboard/DeepFocusModal";
 import {
   clampBreakMinutes,
   clampFocusMinutes,
@@ -50,21 +40,27 @@ import {
 } from "@/lib/sound-engine";
 import { clearActiveTimerSession } from "@/lib/storage";
 import {
+  clearDeepFocusCancelledFlag,
   clearPersistedTimerSession,
   computeSessionRemainingMs,
   createRunningSession,
   DEEP_FOCUS_GRACE_MS,
+  DEEP_FOCUS_HEARTBEAT_INTERVAL_MS,
   DEFAULT_DEEP_FOCUS_CONFIG,
+  hasDeepFocusCancelledFlag,
   hasSessionCompleted,
   loadDeepFocusConfig,
   loadPersistedTimerSession,
   loadTimerPrefs,
   markSessionCompleted,
   pausePersistedSession,
+  resolveDeepFocusReturn,
   resumePersistedSession,
+  sanitizeDeepFocusConfig,
   saveDeepFocusConfig,
   savePersistedTimerSession,
   saveTimerPrefs,
+  setDeepFocusCancelledFlag,
   type PersistedTimerSession,
   type TimerMode,
 } from "@/lib/timer-persistence";
@@ -106,7 +102,6 @@ export const PomodoroTimer = memo(function PomodoroTimer({
     setActiveTaskId,
     completePomodoro,
     updateDeepFocusConfig,
-    pushToast,
   } = useGameStore();
   const { isAr, t } = useLanguage();
 
@@ -131,22 +126,20 @@ export const PomodoroTimer = memo(function PomodoroTimer({
   const [showCustomDuration, setShowCustomDuration] = useState(false);
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [showDeepFocusModal, setShowDeepFocusModal] = useState(false);
+  const [showCancelledModal, setShowCancelledModal] = useState(false);
+  const [hasActiveFocusSession, setHasActiveFocusSession] = useState(false);
+  const [notifPerm, setNotifPerm] = useState<
+    NotificationPermission | "unsupported"
+  >("unsupported");
 
   // Completion transition prompt ("Start Rest" after Focus, "Start Focus" after Rest)
   const [completedBannerMode, setCompletedBannerMode] =
     useState<TimerMode | null>(null);
 
-  // Deep Focus config & Web 30-second grace alert state
+  // Deep Focus config (enabled flag only; no blocklist)
   const [deepFocusConfig, setDeepFocusConfig] = useState<DeepFocusConfig>(
     DEFAULT_DEEP_FOCUS_CONFIG
   );
-  const [graceCountdownSec, setGraceCountdownSec] = useState<number | null>(null);
-  const [returnModalState, setReturnModalState] = useState<{
-    open: boolean;
-    awaySeconds: number;
-    violations: number;
-  }>({ open: false, awaySeconds: 0, violations: 0 });
 
   const sessionRef = useRef<PersistedTimerSession | null>(null);
   const completedGuardRef = useRef<Set<string>>(new Set());
@@ -161,6 +154,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
   const deepFocusConfigRef = useRef(deepFocusConfig);
   const activeTaskIdRef = useRef(activeTaskId);
   const graceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isArRef = useRef(isAr);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -170,6 +164,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
     breakMinutesRef.current = breakMinutes;
     deepFocusConfigRef.current = deepFocusConfig;
     activeTaskIdRef.current = activeTaskId;
+    isArRef.current = isAr;
   }, [
     soundEnabled,
     autoStartRest,
@@ -178,6 +173,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
     breakMinutes,
     deepFocusConfig,
     activeTaskId,
+    isAr,
   ]);
 
   useEffect(() => {
@@ -189,10 +185,41 @@ export const PomodoroTimer = memo(function PomodoroTimer({
     });
   }, [isRunning, remainingSeconds, mode, onTimerStatusChange]);
 
+  // Clear active grace fallback timeout helper
+  const clearGraceTimeout = useCallback(() => {
+    if (graceTimerRef.current) {
+      clearTimeout(graceTimerRef.current);
+      graceTimerRef.current = null;
+    }
+  }, []);
+
+  // Cancel active Deep Focus session (0 EXP / 0 Focus Points, wipe storage, reset to idle, show modal once)
+  const cancelDeepFocusSession = useCallback(
+    (opts?: { showModal?: boolean }) => {
+      clearGraceTimeout();
+      clearPersistedTimerSession();
+      sessionRef.current = null;
+      setHasActiveFocusSession(false);
+      setActiveTaskId(null);
+      setCompletedBannerMode(null);
+      setIsRunning(false);
+      setMode("focus");
+      const fullSec = focusMinutesRef.current * 60;
+      setTotalSeconds(fullSec);
+      setRemainingSeconds(fullSec);
+      setDeepFocusCancelledFlag();
+      if (opts?.showModal !== false) {
+        setShowCancelledModal(true);
+      }
+    },
+    [clearGraceTimeout, setActiveTaskId]
+  );
+
   // Helper to start a fresh wall-clock session for either Focus or Rest
   const launchFreshSession = useCallback(
     (targetMode: TimerMode, durationMins?: number) => {
       unlockAudioContext();
+      clearGraceTimeout();
       const mins =
         targetMode === "focus"
           ? clampFocusMinutes(durationMins ?? focusMinutesRef.current)
@@ -209,27 +236,17 @@ export const PomodoroTimer = memo(function PomodoroTimer({
       });
 
       sessionRef.current = nextSession;
+      // Normal Focus & Rest stay in-memory only; Deep Focus persists locally.
       savePersistedTimerSession(nextSession);
 
+      setHasActiveFocusSession(targetMode === "focus");
       setCompletedBannerMode(null);
-      setGraceCountdownSec(null);
       setMode(targetMode);
       setTotalSeconds(mins * 60);
       setRemainingSeconds(mins * 60);
       setIsRunning(true);
-
-      if (deepOn && isNativeAndroid()) {
-        void startNativeDeepFocusSession({
-          sessionId: nextSession.sessionId,
-          expectedEndAtMs: nextSession.expectedEndAtMs,
-          blockedPackages: deepFocusConfigRef.current.blockedPackages,
-          blockedDomains: deepFocusConfigRef.current.blockedDomains,
-        });
-      } else if (isNativeAndroid()) {
-        void stopNativeDeepFocusSession();
-      }
     },
-    []
+    [clearGraceTimeout]
   );
 
   // Unified session completion handler (idempotent via sessionId)
@@ -241,22 +258,16 @@ export const PomodoroTimer = memo(function PomodoroTimer({
       ) {
         clearPersistedTimerSession();
         sessionRef.current = null;
+        setHasActiveFocusSession(false);
         return;
       }
       completedGuardRef.current.add(finished.sessionId);
       markSessionCompleted(finished.sessionId);
       clearPersistedTimerSession();
       sessionRef.current = null;
-      if (graceTimerRef.current) {
-        clearTimeout(graceTimerRef.current);
-        graceTimerRef.current = null;
-      }
-      setGraceCountdownSec(null);
+      setHasActiveFocusSession(false);
+      clearGraceTimeout();
       setIsRunning(false);
-
-      if (isNativeAndroid()) {
-        void stopNativeDeepFocusSession();
-      }
 
       if (soundEnabledRef.current) {
         playCompletionChime(finished.mode);
@@ -294,27 +305,37 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         setRemainingSeconds(nextFocusSec);
       }
     },
-    [completePomodoro, launchFreshSession]
+    [completePomodoro, launchFreshSession, clearGraceTimeout]
   );
 
-  // Hydrate prefs, Deep Focus config (merged with cloud state), and wall-clock session on mount
+  // Hydrate prefs, Deep Focus config, cancelled flag, and persisted Deep Focus session ONLY
   useEffect(() => {
     if (!isHydrated || hasInitializedRef.current) return;
     hasInitializedRef.current = true;
 
     const prefs = loadTimerPrefs();
-    const localDeep = loadDeepFocusConfig();
-    const cloudDeep = state.deepFocusConfig;
+    const localDeep = sanitizeDeepFocusConfig(loadDeepFocusConfig());
+    const cloudDeep = state.deepFocusConfig
+      ? sanitizeDeepFocusConfig(state.deepFocusConfig)
+      : null;
     const mergedDeep =
       cloudDeep && (cloudDeep.updatedAt ?? 0) > (localDeep.updatedAt ?? 0)
         ? cloudDeep
         : localDeep;
     saveDeepFocusConfig(mergedDeep);
 
+    // Deletes any stale/legacy non-Deep-Focus session automatically
     const saved = loadPersistedTimerSession();
+    const wasCancelled = hasDeepFocusCancelledFlag();
     const now = Date.now();
 
     queueMicrotask(() => {
+      if (typeof window !== "undefined" && "Notification" in window) {
+        setNotifPerm(Notification.permission);
+      } else {
+        setNotifPerm("unsupported");
+      }
+
       setFocusMinutes(prefs.focusMinutes);
       setBreakMinutes(prefs.breakMinutes);
       setSoundEnabled(prefs.soundEnabled);
@@ -329,18 +350,25 @@ export const PomodoroTimer = memo(function PomodoroTimer({
       deepFocusConfigRef.current = mergedDeep;
       setPrefsHydrated(true);
 
-      if (!saved || saved.status === "completed") {
+      if (wasCancelled) {
+        setShowCancelledModal(true);
+      }
+
+      if (!saved) {
+        setHasActiveFocusSession(false);
         setMode("focus");
         setTotalSeconds(prefs.focusMinutes * 60);
         setRemainingSeconds(prefs.focusMinutes * 60);
         return;
       }
 
+      // Paused Deep Focus sessions must NEVER be cancelled by leave/heartbeat rules
       if (saved.status === "paused") {
         const remMs = computeSessionRemainingMs(saved, now);
         const totalSec = Math.max(1, Math.round(saved.durationMs / 1000));
         sessionRef.current = saved;
-        setMode(saved.mode);
+        setHasActiveFocusSession(true);
+        setMode("focus");
         setTotalSeconds(totalSec);
         setRemainingSeconds(remMs / 1000);
         setIsRunning(false);
@@ -348,31 +376,41 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         return;
       }
 
-      // saved.status === "running"
-      const remMs = computeSessionRemainingMs(saved, now);
-      if (remMs <= 0) {
+      // Running Deep Focus session: authoritative wall-clock return check
+      const decision = resolveDeepFocusReturn(now, saved);
+      if (decision === "cancel") {
+        cancelDeepFocusSession({ showModal: true });
+        return;
+      }
+      if (decision === "complete") {
         completeActiveSession(saved, { fromHydration: true });
         return;
       }
 
-      const totalSec = Math.max(1, Math.round(saved.durationMs / 1000));
-      sessionRef.current = saved;
-      setMode(saved.mode);
+      // decision === "resume"
+      const refreshed: PersistedTimerSession = {
+        ...saved,
+        deepFocusLeftAtMs: null,
+        deepFocusHeartbeatAtMs: now,
+      };
+      savePersistedTimerSession(refreshed);
+      const remMs = computeSessionRemainingMs(refreshed, now);
+      const totalSec = Math.max(1, Math.round(refreshed.durationMs / 1000));
+      sessionRef.current = refreshed;
+      setHasActiveFocusSession(true);
+      setMode("focus");
       setTotalSeconds(totalSec);
       setRemainingSeconds(remMs / 1000);
       setIsRunning(true);
-      if (saved.linkedTaskId) setActiveTaskId(saved.linkedTaskId);
-
-      if (saved.mode === "focus" && saved.deepFocusEnabled && isNativeAndroid()) {
-        void startNativeDeepFocusSession({
-          sessionId: saved.sessionId,
-          expectedEndAtMs: saved.expectedEndAtMs,
-          blockedPackages: mergedDeep.blockedPackages,
-          blockedDomains: mergedDeep.blockedDomains,
-        });
-      }
+      if (refreshed.linkedTaskId) setActiveTaskId(refreshed.linkedTaskId);
     });
-  }, [isHydrated, state.deepFocusConfig, completeActiveSession, setActiveTaskId]);
+  }, [
+    isHydrated,
+    state.deepFocusConfig,
+    completeActiveSession,
+    cancelDeepFocusSession,
+    setActiveTaskId,
+  ]);
 
   // Persist user preferences whenever updated
   useEffect(() => {
@@ -386,44 +424,34 @@ export const PomodoroTimer = memo(function PomodoroTimer({
     });
   }, [prefsHydrated, focusMinutes, breakMinutes, soundEnabled, autoStartRest, autoStartFocus]);
 
-  // Persist & sync Deep Focus config changes (Web -> Supabase -> Android)
-  const handleDeepFocusConfigChange = useCallback(
-    (next: DeepFocusConfig) => {
+  // Toggle Deep Focus (locked while a Focus session is running or paused)
+  const handleToggleDeepFocus = useCallback(
+    (enabled: boolean) => {
+      if (hasActiveFocusSession) return;
+      const next: DeepFocusConfig = {
+        enabled: Boolean(enabled),
+        updatedAt: Date.now(),
+      };
       setDeepFocusConfig(next);
       deepFocusConfigRef.current = next;
       saveDeepFocusConfig(next);
       updateDeepFocusConfig(next);
-
-      if (isNativeAndroid()) {
-        void updateNativeDeepFocusBlocklist({
-          blockedPackages: next.blockedPackages,
-          blockedDomains: next.blockedDomains,
-        });
-        const cur = sessionRef.current;
-        if (cur && cur.status === "running" && cur.mode === "focus") {
-          const updated: PersistedTimerSession = {
-            ...cur,
-            deepFocusEnabled: next.enabled,
-          };
-          sessionRef.current = updated;
-          savePersistedTimerSession(updated);
-          if (next.enabled) {
-            void startNativeDeepFocusSession({
-              sessionId: updated.sessionId,
-              expectedEndAtMs: updated.expectedEndAtMs,
-              blockedPackages: next.blockedPackages,
-              blockedDomains: next.blockedDomains,
-            });
-          } else {
-            void stopNativeDeepFocusSession();
-          }
-        }
-      }
     },
-    [updateDeepFocusConfig]
+    [hasActiveFocusSession, updateDeepFocusConfig]
   );
 
-  // Sync linkedTaskId into active persisted session
+  // Optional non-blocking browser notification permission request
+  const handleRequestNotifications = useCallback(async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    try {
+      const res = await Notification.requestPermission();
+      setNotifPerm(res);
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  // Sync linkedTaskId into active Deep Focus persisted session only
   useEffect(() => {
     const cur = sessionRef.current;
     if (!cur || cur.mode !== "focus") return;
@@ -452,21 +480,23 @@ export const PomodoroTimer = memo(function PomodoroTimer({
 
     if (!signedOut && !resetIncreased) return;
 
+    clearGraceTimeout();
     clearActiveTimerSession();
     clearPersistedTimerSession();
-    if (isNativeAndroid()) void stopNativeDeepFocusSession();
+    clearDeepFocusCancelledFlag();
     sessionRef.current = null;
     queueMicrotask(() => {
+      setHasActiveFocusSession(false);
       setIsRunning(false);
       setCompletedBannerMode(null);
-      setGraceCountdownSec(null);
+      setShowCancelledModal(false);
       setMode("focus");
       setTotalSeconds(focusMinutes * 60);
       setRemainingSeconds(focusMinutes * 60);
     });
-  }, [user?.id, accountBadges.resetNonce, focusMinutes]);
+  }, [user?.id, accountBadges.resetNonce, focusMinutes, clearGraceTimeout]);
 
-  // Anti-drift wall-clock countdown + Web visibilitychange / focus reconciliation
+  // Anti-drift wall-clock countdown (Normal Focus, Rest & Deep Focus)
   useEffect(() => {
     if (!isRunning) return;
 
@@ -490,41 +520,58 @@ export const PomodoroTimer = memo(function PomodoroTimer({
     };
   }, [isRunning, completeActiveSession]);
 
-  // Web Deep Focus 30-second tab-leave grace alert + anti-drift visibility reconcile
+  // Deep Focus 5s heartbeat (ONLY while visible & running in Deep Focus; stopped while paused)
   useEffect(() => {
     if (!isRunning) return;
+    const cur = sessionRef.current;
+    if (!cur || cur.mode !== "focus" || !cur.deepFocusEnabled) return;
 
-    const handleVisibilityChange = () => {
-      const cur = sessionRef.current;
-      if (!cur || cur.status !== "running") return;
-
-      // Always reconcile wall-clock time on visibility change
-      const remMs = computeSessionRemainingMs(cur, Date.now());
-      setRemainingSeconds(remMs / 1000);
-      if (remMs <= 0) {
-        completeActiveSession(cur);
-        return;
-      }
-
-      // Only enforce Web tab-leave guard when Deep Focus is ON for a Focus session
+    const heartbeat = setInterval(() => {
+      const active = sessionRef.current;
       if (
-        isNativeAndroid() ||
-        cur.mode !== "focus" ||
-        !deepFocusConfigRef.current.enabled
+        !active ||
+        active.status !== "running" ||
+        active.mode !== "focus" ||
+        !active.deepFocusEnabled
       ) {
         return;
       }
+      if (typeof document !== "undefined" && document.hidden) return;
+      const updated: PersistedTimerSession = {
+        ...active,
+        deepFocusHeartbeatAtMs: Date.now(),
+      };
+      sessionRef.current = updated;
+      savePersistedTimerSession(updated);
+    }, DEEP_FOCUS_HEARTBEAT_INTERVAL_MS);
 
-      if (document.hidden) {
-        const started = Date.now();
-        const updated: PersistedTimerSession = {
-          ...cur,
-          graceStartedAtMs: started,
-        };
-        sessionRef.current = updated;
-        savePersistedTimerSession(updated);
-        setGraceCountdownSec(30);
+    return () => clearInterval(heartbeat);
+  }, [isRunning]);
 
+  // Deep Focus leave/return lifecycle (visibilitychange + pagehide + beforeunload + Capacitor App.appStateChange)
+  useEffect(() => {
+    if (!isRunning) return;
+
+    const handleLeave = () => {
+      const cur = sessionRef.current;
+      if (
+        !cur ||
+        cur.status !== "running" ||
+        cur.mode !== "focus" ||
+        !cur.deepFocusEnabled
+      ) {
+        return;
+      }
+      const now = Date.now();
+      const alreadyLeft = cur.deepFocusLeftAtMs !== null;
+      const updated: PersistedTimerSession = {
+        ...cur,
+        deepFocusLeftAtMs: alreadyLeft ? cur.deepFocusLeftAtMs : now,
+      };
+      sessionRef.current = updated;
+      savePersistedTimerSession(updated);
+
+      if (!alreadyLeft) {
         if (soundEnabledRef.current) {
           playDeepFocusWarningTone();
         }
@@ -535,129 +582,119 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         ) {
           try {
             new Notification(
-              isAr ? "تنبيه التركيز العميق" : "Deep Focus Alert",
+              isArRef.current ? "تنبيه التركيز العميق" : "Deep Focus Active",
               {
-                body: isAr
-                  ? "عُد إلى Levelia Focus خلال 30 ثانية للحفاظ على جلستك."
-                  : "Return to Levelia Focus within 30 seconds to keep your session intact.",
+                body: isArRef.current
+                  ? "التركيز العميق مفعل — عُد خلال 30 ثانية وإلا سيتم إلغاء الجلسة."
+                  : "Deep Focus active — return within 30 seconds or your session will be cancelled.",
               }
             );
           } catch {
-            // Ignore notification errors
+            // Best-effort only
           }
         }
-        if (graceTimerRef.current) clearTimeout(graceTimerRef.current);
-        graceTimerRef.current = setTimeout(() => {
-          setGraceCountdownSec(0);
-        }, DEEP_FOCUS_GRACE_MS);
-      } else {
-        // User returned to the tab
-        if (graceTimerRef.current) {
-          clearTimeout(graceTimerRef.current);
-          graceTimerRef.current = null;
-        }
-        const graceStart = cur.graceStartedAtMs;
-        if (!graceStart) {
-          setGraceCountdownSec(null);
+      }
+
+      clearGraceTimeout();
+      const remainingGrace = Math.max(
+        0,
+        DEEP_FOCUS_GRACE_MS - (Date.now() - (updated.deepFocusLeftAtMs ?? now))
+      );
+      graceTimerRef.current = setTimeout(() => {
+        const latest = sessionRef.current;
+        if (!latest || latest.status !== "running" || latest.mode !== "focus" || !latest.deepFocusEnabled) {
           return;
         }
-        const awayMs = Math.max(0, Date.now() - graceStart);
-        if (awayMs < DEEP_FOCUS_GRACE_MS) {
-          const cleared: PersistedTimerSession = {
-            ...cur,
-            graceStartedAtMs: null,
-          };
-          sessionRef.current = cleared;
-          savePersistedTimerSession(cleared);
-          setGraceCountdownSec(null);
-          pushToast({
-            tone: "info",
-            title: isAr
-              ? "عدت خلال المهلة — مستمرون"
-              : "Returned in time — Focus uninterrupted",
-          });
-        } else {
-          const nextViolations = (cur.deepFocusViolations ?? 0) + 1;
-          const flagged: PersistedTimerSession = {
-            ...cur,
-            graceStartedAtMs: null,
-            deepFocusViolations: nextViolations,
-          };
-          sessionRef.current = flagged;
-          savePersistedTimerSession(flagged);
-          setGraceCountdownSec(null);
-          setReturnModalState({
-            open: true,
-            awaySeconds: Math.round(awayMs / 1000),
-            violations: nextViolations,
-          });
+        if (resolveDeepFocusReturn(Date.now(), latest) === "cancel") {
+          cancelDeepFocusSession({ showModal: true });
         }
-      }
+      }, remainingGrace);
     };
 
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      if (graceTimerRef.current) {
-        clearTimeout(graceTimerRef.current);
-        graceTimerRef.current = null;
-      }
-    };
-  }, [isRunning, completeActiveSession, pushToast, isAr]);
+    const handleReturn = () => {
+      clearGraceTimeout();
+      const cur = sessionRef.current;
+      if (!cur || cur.status !== "running") return;
 
-  // Android native DeepFocusPlugin events
-  useEffect(() => {
-    if (!isNativeAndroid()) return;
+      // Normal Focus & Rest just reconcile wall-clock time
+      if (cur.mode !== "focus" || !cur.deepFocusEnabled) {
+        const remMs = computeSessionRemainingMs(cur, Date.now());
+        setRemainingSeconds(remMs / 1000);
+        if (remMs <= 0) completeActiveSession(cur);
+        return;
+      }
+
+      if (cur.deepFocusLeftAtMs === null) {
+        const remMs = computeSessionRemainingMs(cur, Date.now());
+        setRemainingSeconds(remMs / 1000);
+        if (remMs <= 0) completeActiveSession(cur);
+        return;
+      }
+
+      const now = Date.now();
+      const decision = resolveDeepFocusReturn(now, cur);
+      if (decision === "cancel") {
+        cancelDeepFocusSession({ showModal: true });
+        return;
+      }
+      if (decision === "complete") {
+        completeActiveSession(cur);
+        return;
+      }
+
+      // decision === "resume" — zero penalty, clear leave stamp & refresh heartbeat
+      const resumed: PersistedTimerSession = {
+        ...cur,
+        deepFocusLeftAtMs: null,
+        deepFocusHeartbeatAtMs: now,
+      };
+      sessionRef.current = resumed;
+      savePersistedTimerSession(resumed);
+      setRemainingSeconds(computeSessionRemainingMs(resumed, now) / 1000);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) handleLeave();
+      else handleReturn();
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", handleLeave);
+    window.addEventListener("beforeunload", handleLeave);
+
     let disposed = false;
-    const handles: Array<{ remove: () => Promise<void> }> = [];
-
+    let appListenerHandle: { remove: () => Promise<void> } | null = null;
     void (async () => {
       try {
-        const h1 = await DeepFocusNative.addListener("graceAlert", (ev) => {
+        const { Capacitor } = await import("@capacitor/core");
+        if (!Capacitor.isNativePlatform()) return;
+        const { App } = await import("@capacitor/app");
+        const handle = await App.addListener("appStateChange", ({ isActive }) => {
           if (disposed) return;
-          setGraceCountdownSec(ev.remainingSeconds);
+          if (!isActive) handleLeave();
+          else handleReturn();
         });
-        const h2 = await DeepFocusNative.addListener("graceCancelled", () => {
-          if (disposed) return;
-          setGraceCountdownSec(null);
-        });
-        const h3 = await DeepFocusNative.addListener("violation", (ev) => {
-          if (disposed) return;
-          setGraceCountdownSec(null);
-          const cur = sessionRef.current;
-          const nextViolations = (cur?.deepFocusViolations ?? 0) + 1;
-          if (cur) {
-            const updated: PersistedTimerSession = {
-              ...cur,
-              deepFocusViolations: nextViolations,
-            };
-            sessionRef.current = updated;
-            savePersistedTimerSession(updated);
-          }
-          setReturnModalState({
-            open: true,
-            awaySeconds: 30,
-            violations: nextViolations,
-          });
-          pushToast({
-            tone: "warning",
-            title: isAr ? "مخالفة تركيز عميق" : "Deep Focus Break",
-            description: ev.target,
-          });
-        });
-        handles.push(h1, h2, h3);
+        if (disposed) {
+          void handle.remove().catch(() => {});
+        } else {
+          appListenerHandle = handle;
+        }
       } catch {
-        // Ignore listener registration errors
+        // Not running in native Capacitor environment
       }
     })();
 
     return () => {
       disposed = true;
-      for (const h of handles) {
-        void h.remove().catch(() => {});
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", handleLeave);
+      window.removeEventListener("beforeunload", handleLeave);
+      clearGraceTimeout();
+      if (appListenerHandle) {
+        void appListenerHandle.remove().catch(() => {});
       }
     };
-  }, [isAr, pushToast]);
+  }, [isRunning, completeActiveSession, cancelDeepFocusSession, clearGraceTimeout]);
 
   // Close info/settings modals on Escape
   useEffect(() => {
@@ -681,11 +718,11 @@ export const PomodoroTimer = memo(function PomodoroTimer({
 
   const switchMode = (nextMode: TimerMode) => {
     const mins = nextMode === "focus" ? focusMinutes : breakMinutes;
+    clearGraceTimeout();
     clearPersistedTimerSession();
-    if (isNativeAndroid()) void stopNativeDeepFocusSession();
     sessionRef.current = null;
+    setHasActiveFocusSession(false);
     setCompletedBannerMode(null);
-    setGraceCountdownSec(null);
     setIsRunning(false);
     setMode(nextMode);
     setTotalSeconds(mins * 60);
@@ -713,6 +750,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
 
   const handleStartPause = () => {
     if (isRunning) {
+      clearGraceTimeout();
       const cur = sessionRef.current;
       if (cur) {
         const paused = pausePersistedSession(cur, Date.now());
@@ -720,9 +758,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         savePersistedTimerSession(paused);
         setRemainingSeconds(computeSessionRemainingMs(paused, Date.now()) / 1000);
       }
-      setGraceCountdownSec(null);
       setIsRunning(false);
-      if (isNativeAndroid()) void stopNativeDeepFocusSession();
       return;
     }
 
@@ -732,19 +768,13 @@ export const PomodoroTimer = memo(function PomodoroTimer({
 
     const cur = sessionRef.current;
     if (cur && cur.status === "paused" && cur.mode === mode) {
-      const resumed = resumePersistedSession(cur, Date.now());
+      const now = Date.now();
+      const resumed = resumePersistedSession(cur, now);
       sessionRef.current = resumed;
+      // Persist cleared deepFocusLeftAtMs + fresh deepFocusHeartbeatAtMs BEFORE running
       savePersistedTimerSession(resumed);
-      setRemainingSeconds(computeSessionRemainingMs(resumed, Date.now()) / 1000);
+      setRemainingSeconds(computeSessionRemainingMs(resumed, now) / 1000);
       setIsRunning(true);
-      if (resumed.mode === "focus" && resumed.deepFocusEnabled && isNativeAndroid()) {
-        void startNativeDeepFocusSession({
-          sessionId: resumed.sessionId,
-          expectedEndAtMs: resumed.expectedEndAtMs,
-          blockedPackages: deepFocusConfigRef.current.blockedPackages,
-          blockedDomains: deepFocusConfigRef.current.blockedDomains,
-        });
-      }
       return;
     }
 
@@ -753,11 +783,11 @@ export const PomodoroTimer = memo(function PomodoroTimer({
 
   const handleReset = () => {
     const duration = (mode === "focus" ? focusMinutes : breakMinutes) * 60;
+    clearGraceTimeout();
     clearPersistedTimerSession();
-    if (isNativeAndroid()) void stopNativeDeepFocusSession();
     sessionRef.current = null;
+    setHasActiveFocusSession(false);
     setCompletedBannerMode(null);
-    setGraceCountdownSec(null);
     setIsRunning(false);
     setTotalSeconds(duration);
     setRemainingSeconds(duration);
@@ -810,24 +840,6 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         </div>
 
         <div className="flex items-center gap-1.5">
-          {/* Deep Focus Toggle / Manager Button */}
-          <button
-            type="button"
-            onClick={() => setShowDeepFocusModal(true)}
-            title={isAr ? "وضع التركيز العميق" : "Deep Focus & Blocklist"}
-            aria-label={isAr ? "وضع التركيز العميق" : "Deep Focus"}
-            className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition-colors ${
-              deepFocusConfig.enabled
-                ? "border-[#E5A93C]/60 bg-[#E5A93C]/15 text-[#E5A93C]"
-                : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
-            }`}
-          >
-            <Shield className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">
-              {isAr ? "عميق" : "Deep"}
-            </span>
-          </button>
-
           {/* Quick Mute/Unmute */}
           <button
             type="button"
@@ -913,17 +925,73 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         </div>
       )}
 
-      {/* Active Deep Focus Grace Alert Strip */}
-      {graceCountdownSec !== null && (
-        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#EF4444]/50 bg-[#EF4444]/10 px-3.5 py-2 text-xs font-bold text-[#EF4444]">
-          <span className="flex items-center gap-1.5">
-            <Bell className="h-3.5 w-3.5" />
-            {isAr
-              ? `عُد إلى Levelia Focus خلال ${graceCountdownSec} ثانية`
-              : `Return to Levelia Focus within ${graceCountdownSec}s`}
-          </span>
-        </div>
-      )}
+      {/* Clean Deep Focus Toggle (locked while a Focus session is running or paused) */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2.5">
+        <label
+          className={`flex min-w-0 flex-1 items-start gap-2.5 ${
+            hasActiveFocusSession ? "cursor-not-allowed opacity-75" : "cursor-pointer"
+          }`}
+        >
+          <Shield
+            className={`mt-0.5 h-4 w-4 shrink-0 ${
+              deepFocusConfig.enabled ? "text-[#E5A93C]" : "text-[#6B7280]"
+            }`}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold text-[#F4F5F7]">
+                {isAr ? "التركيز العميق" : "Deep Focus"}
+              </span>
+              {hasActiveFocusSession && (
+                <Lock
+                  className="h-3 w-3 shrink-0 text-[#6B7280]"
+                  aria-label={isAr ? "مقفول أثناء الجلسة" : "Locked during session"}
+                />
+              )}
+            </div>
+            <p className="mt-0.5 text-[11px] leading-snug text-[#9CA3AF]">
+              {isAr
+                ? "يحفظ الوقت عند الريفريش، لكن الخروج لأكثر من 30 ثانية يلغي الجلسة بالكامل."
+                : "Refresh-safe, but leaving for more than 30s cancels the entire session."}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={deepFocusConfig.enabled}
+            aria-label={isAr ? "تفعيل التركيز العميق" : "Toggle Deep Focus"}
+            disabled={hasActiveFocusSession}
+            onClick={() => handleToggleDeepFocus(!deepFocusConfig.enabled)}
+            className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+              deepFocusConfig.enabled
+                ? "border-[#E5A93C] bg-[#E5A93C]"
+                : "border-[#262A33] bg-[#16181D]"
+            }`}
+          >
+            <span
+              className={`inline-block h-3.5 w-3.5 rounded-full transition-transform ${
+                deepFocusConfig.enabled
+                  ? isAr
+                    ? "-translate-x-4 bg-[#0E0F12]"
+                    : "translate-x-4 bg-[#0E0F12]"
+                  : isAr
+                    ? "-translate-x-0.5 bg-[#9CA3AF]"
+                    : "translate-x-0.5 bg-[#9CA3AF]"
+              }`}
+            />
+          </button>
+        </label>
+        {notifPerm === "default" && (
+          <button
+            type="button"
+            onClick={() => void handleRequestNotifications()}
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-[#262A33] bg-[#16181D] px-2.5 text-[10px] font-bold text-[#9CA3AF] transition-colors hover:border-[#E5A93C]/50 hover:text-[#E5A93C]"
+          >
+            <Bell className="h-3 w-3" />
+            <span>{isAr ? "تفعيل الإشعارات" : "Enable Notifications"}</span>
+          </button>
+        )}
+      </div>
 
       {/* Compact Single-Line Linked Task Selector */}
       <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-1.5">
@@ -1422,25 +1490,12 @@ export const PomodoroTimer = memo(function PomodoroTimer({
           document.body
         )}
 
-      {/* Deep Focus Blocklist & Permissions Modal */}
+      {/* Deep Focus Session Cancelled Modal */}
       <DeepFocusModal
-        open={showDeepFocusModal}
-        onClose={() => setShowDeepFocusModal(false)}
-        config={deepFocusConfig}
-        onChangeConfig={handleDeepFocusConfigChange}
-      />
-
-      {/* Web / Android Deep Focus Return Modal */}
-      <DeepFocusReturnModal
-        open={returnModalState.open}
-        awaySeconds={returnModalState.awaySeconds}
-        violations={returnModalState.violations}
-        onContinue={() =>
-          setReturnModalState((prev) => ({ ...prev, open: false }))
-        }
-        onReset={() => {
-          setReturnModalState((prev) => ({ ...prev, open: false }));
-          handleReset();
+        open={showCancelledModal}
+        onDismiss={() => {
+          clearDeepFocusCancelledFlag();
+          setShowCancelledModal(false);
         }}
       />
     </section>

@@ -5,11 +5,13 @@ import {
   Coins,
   Crown,
   Info,
+  Lock,
   Sparkles,
   Ticket,
   Zap,
 } from "lucide-react";
 import { SeasonCrateArt } from "@/components/views/SeasonCrateArt";
+import { evaluatePrestigePackage } from "@/lib/prestige-upgrade";
 import {
   getPackagePrice,
   getYearlySavingsPercent,
@@ -20,6 +22,7 @@ import { useLanguage } from "@/store/useLanguageStore";
 import type {
   StoreCurrency,
   StoreSettings,
+  SubscriptionState,
   SubscriptionTier,
 } from "@/types/game";
 
@@ -30,6 +33,8 @@ interface StoreTreasurySectionProps {
   onBillingChange: (next: "monthly" | "yearly") => void;
   activeTier: SubscriptionTier;
   daysLeft: number;
+  subscription?: SubscriptionState;
+  nowMs?: number;
   livePricingLoaded: boolean;
   onBuy: (pkg: TopUpPackageMeta) => void;
   onOpenPassInfo: () => void;
@@ -96,6 +101,8 @@ export function StoreTreasurySection({
   onBillingChange,
   activeTier,
   daysLeft,
+  subscription,
+  nowMs,
   livePricingLoaded,
   onBuy,
   onOpenPassInfo,
@@ -110,6 +117,9 @@ export function StoreTreasurySection({
   );
   const pointsPackages = TOPUP_PACKAGES.filter((p) => p.kind === "points");
   const cratePackages = TOPUP_PACKAGES.filter((p) => p.kind === "crates");
+
+  const formatAmount = (amount: number) =>
+    currency === "EGP" ? `${amount} ج.م` : `$${amount}`;
 
   const formatMoney = (egp: number, usd: number) =>
     currency === "EGP" ? `${egp} ج.م` : `$${usd}`;
@@ -241,8 +251,17 @@ export function StoreTreasurySection({
               settings.pricing_config,
               MONTHLY_PAIR[tier]
             );
+            const evalRes = evaluatePrestigePackage({
+              subscription,
+              targetTier: tier,
+              targetBilling: billing,
+              packageId: pkg.id,
+              pricingConfig: settings.pricing_config,
+              currency,
+              nowMs: nowMs && nowMs > 0 ? nowMs : Date.now(),
+            });
             const yearlySavingsPct =
-              billing === "yearly"
+              billing === "yearly" && evalRes.status === "buy"
                 ? getYearlySavingsPercent(
                     currency === "EGP" ? monthlyRow.egp : monthlyRow.usd,
                     currency === "EGP" ? row.egp : row.usd
@@ -250,6 +269,11 @@ export function StoreTreasurySection({
                 : 0;
             const benefits = getConciseBenefits(tier);
             const isLegendary = tier === "legendary";
+            const isCurrent = evalRes.status === "current";
+            const isIncluded = evalRes.status === "included";
+            const isUnavailable = evalRes.status === "unavailable";
+            const isUpgrade = evalRes.status === "upgrade";
+            const isLockedCard = isCurrent || isIncluded || isUnavailable;
             const TierIcon =
               tier === "legendary"
                 ? Crown
@@ -261,15 +285,21 @@ export function StoreTreasurySection({
               <div
                 key={pkg.id}
                 className={`flex flex-col justify-between rounded-2xl border bg-[#16181D] p-4 ${
-                  isLegendary ? "border-[#E5A93C]/70" : "border-[#262A33]"
-                }`}
+                  isCurrent
+                    ? "border-[#4ADE80]/60"
+                    : isLegendary && !isLockedCard
+                    ? "border-[#E5A93C]/70"
+                    : "border-[#262A33]"
+                } ${isIncluded || isUnavailable ? "opacity-80" : ""}`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span
                         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
-                          isLegendary
+                          isCurrent
+                            ? "border-[#4ADE80]/45 bg-[#4ADE80]/10 text-[#4ADE80]"
+                            : isLegendary && !isLockedCard
                             ? "border-[#E5A93C]/45 bg-[#E5A93C]/10 text-[#E5A93C]"
                             : "border-[#262A33] bg-[#0E0F12] text-[#F4F5F7]"
                         }`}
@@ -286,23 +316,41 @@ export function StoreTreasurySection({
                       </div>
                     </div>
 
-                    {yearlySavingsPct > 0 && (
+                    {isCurrent ? (
+                      <span className="shrink-0 rounded-full border border-[#4ADE80]/40 bg-[#4ADE80]/10 px-2 py-0.5 text-[10px] font-bold text-[#4ADE80]">
+                        {isAr ? "الحالية" : "Current"}
+                      </span>
+                    ) : yearlySavingsPct > 0 ? (
                       <span
                         dir="ltr"
                         className="shrink-0 rounded-full border border-[#4ADE80]/35 bg-[#4ADE80]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#4ADE80]"
                       >
                         {isAr ? `وفر ${yearlySavingsPct}%` : `Save ${yearlySavingsPct}%`}
                       </span>
-                    )}
+                    ) : null}
                   </div>
 
-                  <div className="mt-4 flex items-baseline gap-1.5" dir="ltr">
-                    <span className="font-mono text-2xl font-extrabold text-[#F4F5F7]">
-                      {formatMoney(row.egp, row.usd)}
-                    </span>
-                    <span className="text-[11px] text-[#6B7280]">
-                      {billing === "monthly" ? tp.perMonth : tp.perYear}
-                    </span>
+                  <div className="mt-4 space-y-1">
+                    <div className="flex flex-wrap items-baseline gap-1.5" dir="ltr">
+                      <span className="font-mono text-2xl font-extrabold text-[#F4F5F7]">
+                        {isUpgrade
+                          ? formatAmount(evalRes.finalPrice)
+                          : formatMoney(row.egp, row.usd)}
+                      </span>
+                      {isUpgrade && evalRes.creditedAmount > 0 && (
+                        <span className="font-mono text-xs text-[#6B7280] line-through">
+                          {formatAmount(evalRes.originalPrice)}
+                        </span>
+                      )}
+                      <span className="text-[11px] text-[#6B7280]">
+                        {billing === "monthly" ? tp.perMonth : tp.perYear}
+                      </span>
+                    </div>
+                    {isUpgrade && evalRes.creditedAmount > 0 && (
+                      <p className="text-[10px] font-semibold text-[#4ADE80]">
+                        {isAr ? "تم خصم قيمة باقتك الحالية" : "Current plan credited"}
+                      </p>
+                    )}
                   </div>
 
                   <ul className="mt-3.5 space-y-1.5 text-xs text-[#9CA3AF]">
@@ -319,18 +367,61 @@ export function StoreTreasurySection({
                   </ul>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={!settings.is_store_open}
-                  onClick={() => onBuy(pkg)}
-                  className={`mt-4 h-10 w-full rounded-xl text-xs font-extrabold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 ${
-                    isLegendary
-                      ? "bg-[#E5A93C] text-[#0E0F12]"
-                      : "border border-[#262A33] bg-[#1D2028] text-[#F4F5F7] hover:border-[#E5A93C]/60"
-                  }`}
-                >
-                  {tp.buyBtn}
-                </button>
+                {isCurrent ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="mt-4 h-10 w-full cursor-default rounded-xl border border-[#4ADE80]/35 bg-[#4ADE80]/10 text-xs font-extrabold text-[#4ADE80]"
+                  >
+                    {isAr ? "باقتك الحالية" : "Current"}
+                  </button>
+                ) : isIncluded ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="mt-4 h-10 w-full cursor-default rounded-xl border border-[#262A33] bg-[#0E0F12] text-xs font-bold text-[#6B7280]"
+                  >
+                    {isAr ? "مشمولة" : "Included"}
+                  </button>
+                ) : isUnavailable ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="mt-4 inline-flex min-h-10 w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl border border-[#262A33] bg-[#0E0F12] px-2 py-2 text-[11px] font-bold leading-tight text-[#6B7280]"
+                  >
+                    <Lock className="h-3 w-3 shrink-0" />
+                    <span>
+                      {isAr
+                        ? "غير متاحة حتى انتهاء باقتك الحالية"
+                        : "Unavailable until current plan ends"}
+                    </span>
+                  </button>
+                ) : isUpgrade ? (
+                  <button
+                    type="button"
+                    disabled={!settings.is_store_open}
+                    onClick={() => onBuy(pkg)}
+                    className="mt-4 h-10 w-full rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {isAr ? "ترقية · " : "Upgrade · "}
+                    <span dir="ltr" className="font-mono">
+                      {formatAmount(evalRes.finalPrice)}
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!settings.is_store_open}
+                    onClick={() => onBuy(pkg)}
+                    className={`mt-4 h-10 w-full rounded-xl text-xs font-extrabold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 ${
+                      isLegendary
+                        ? "bg-[#E5A93C] text-[#0E0F12]"
+                        : "border border-[#262A33] bg-[#1D2028] text-[#F4F5F7] hover:border-[#E5A93C]/60"
+                    }`}
+                  >
+                    {tp.buyBtn}
+                  </button>
+                )}
               </div>
             );
           })}
