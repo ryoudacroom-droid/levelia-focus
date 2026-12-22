@@ -7,7 +7,7 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build-apk:
-    name: Build Debug APK
+    name: Build & Publish Levelia-Focus.apk
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -38,6 +38,9 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Accept Android SDK licenses
+        run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+
       - name: Install dependencies
         run: npm ci
 
@@ -54,12 +57,15 @@ jobs:
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
-      - name: Make gradlew executable
-        run: chmod +x android/gradlew
+      - name: Prepare Gradle wrapper (strip CRLF & chmod)
+        run: sed -i 's/\r$//' android/gradlew && chmod +x android/gradlew
 
       - name: Assemble debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../Levelia-Focus.apk
+          ls -lh ../Levelia-Focus.apk
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
@@ -68,3 +74,18 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
           if-no-files-found: error
+
+      - name: Publish Latest GitHub Release (android-latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: "Levelia Focus — Android App (Latest)"
+          make_latest: "true"
+          prerelease: false
+          body: |
+            Direct Android APK download for **Levelia Focus** (Live URL mode — auto-updates whenever Cloudflare Pages deploys).
+
+            - **Direct download:** `https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk`
+            - **Package ID:** `com.levelia.focus`
+            - **Live URL:** `https://levelia-focus.pages.dev`
+          files: Levelia-Focus.apk

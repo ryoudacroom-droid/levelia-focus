@@ -323,20 +323,19 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
       glow: "#7e22ce",
     },
   },
-  // Owner-toggleable Admin Exclusive 3D Avatar (custom GLB)
+  // Shop 3D Avatar — Owen (publicly purchasable for 4,500 Focus Points)
   {
     id: "character_01",
     gender: "male",
     archetype: "guardian",
     nameEn: "Owen",
     nameAr: "أوين",
-    roleEn: "Exclusive custom 3D model · Admin only (Owner toggleable)",
-    roleAr: "مجسم 3D حصري · للإدارة فقط (قابل للتعديل من الأونر)",
-    tier: "admin",
-    adminOnly: true,
+    roleEn: "Custom 3D avatar · Focus Points Shop",
+    roleAr: "شخصية 3D مميزة · متجر نقاط التركيز",
+    tier: "shop",
     glbUrl: "/models/character_01.glb",
     packageId: "avatar_character_01",
-    defaultPointsPrice: 5000,
+    defaultPointsPrice: 4500,
     palette: {
       cloak: "#1f2436",
       cloakInner: "#121521",
