@@ -1,2 +1,6 @@
 /models/*
   Cache-Control: public, max-age=31536000, immutable
+
+/app-version.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-store, max-age=0

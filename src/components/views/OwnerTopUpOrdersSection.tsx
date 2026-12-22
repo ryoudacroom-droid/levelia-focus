@@ -11,6 +11,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import {
   getSignedReceiptUrl,
   rpcOwnerApproveTopUpOrder,
@@ -29,6 +30,7 @@ export function OwnerTopUpOrdersSection({
 }) {
   const { pushToast } = useGameStore();
   const { isAr, dir, t } = useLanguage();
+  const isOnline = useOnlineStatus();
 
   const [orders, setOrders] = useState<OwnerTopUpOrderRecord[]>([]);
   const [filter, setFilter] = useState<TopUpOrderStatus>("pending");
@@ -41,6 +43,10 @@ export function OwnerTopUpOrdersSection({
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
   const loadOrders = useCallback(async () => {
+    if (!isOnline) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     const res = await rpcOwnerListTopUpOrders();
     if (!res.error) {
@@ -50,7 +56,7 @@ export function OwnerTopUpOrdersSection({
       );
     }
     setLoading(false);
-  }, [onPendingCountChange]);
+  }, [onPendingCountChange, isOnline]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -283,7 +289,7 @@ export function OwnerTopUpOrdersSection({
                       <>
                         <button
                           type="button"
-                          disabled={busy}
+                          disabled={busy || !isOnline}
                           onClick={() => setConfirmApproveOrder(o)}
                           className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#4ADE80] px-3 text-xs font-extrabold text-[#0E0F12] hover:opacity-90 disabled:opacity-50"
                         >
@@ -306,9 +312,9 @@ export function OwnerTopUpOrdersSection({
                             />
                             <button
                               type="button"
-                              disabled={busy}
+                              disabled={busy || !isOnline}
                               onClick={() => void handleReject(o)}
-                              className="h-8 rounded-lg bg-[#EF4444] px-2.5 text-xs font-bold text-white"
+                              className="h-8 rounded-lg bg-[#EF4444] px-2.5 text-xs font-bold text-white disabled:opacity-50"
                             >
                               {isAr ? "تأكيد الرفض" : "Confirm"}
                             </button>
@@ -326,9 +332,9 @@ export function OwnerTopUpOrdersSection({
                         ) : (
                           <button
                             type="button"
-                            disabled={busy}
+                            disabled={busy || !isOnline}
                             onClick={() => setRejectId(o.id)}
-                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#EF4444]/45 bg-[#EF4444]/10 px-3 text-xs font-bold text-[#EF4444] hover:bg-[#EF4444]/20"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#EF4444]/45 bg-[#EF4444]/10 px-3 text-xs font-bold text-[#EF4444] hover:bg-[#EF4444]/20 disabled:opacity-50"
                           >
                             <X className="h-3.5 w-3.5" />
                             {isAr ? "رفض" : "Reject"}
@@ -386,7 +392,7 @@ export function OwnerTopUpOrdersSection({
                 </button>
                 <button
                   type="button"
-                  disabled={busyId === confirmApproveOrder.id}
+                  disabled={busyId === confirmApproveOrder.id || !isOnline}
                   onClick={() => void handleApprove(confirmApproveOrder)}
                   className="h-10 rounded-xl bg-[#4ADE80] text-xs font-extrabold text-[#0E0F12] disabled:opacity-50"
                 >

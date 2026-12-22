@@ -51,11 +51,26 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build Next.js web app (verify static export)
-        # Note: capacitor.config.ts currently uses webDir: "public" with remote
-        # server.url: "https://levelia-focus.pages.dev", so out/ is not bundled
-        # into the APK. If webDir is ever changed to "out", make both
-        # NEXT_PUBLIC_SUPABASE_* secrets mandatory here before building.
+      - name: Validate required public Supabase env secrets
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          MISSING=""
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ]; then
+            MISSING="$MISSING NEXT_PUBLIC_SUPABASE_URL"
+          fi
+          if [ -z "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            MISSING="$MISSING NEXT_PUBLIC_SUPABASE_ANON_KEY"
+          fi
+          if [ -n "$MISSING" ]; then
+            echo "::error::Missing required GitHub Actions secret(s) for bundled offline-first APK:$MISSING"
+            exit 1
+          fi
+
+      - name: Build Next.js web app (static export into out/)
+        # capacitor.config.ts uses webDir: "out" (Offline-First Bundled Mode),
+        # so out/ is copied directly into android/app/src/main/assets/public/.
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
@@ -90,9 +105,9 @@ jobs:
           make_latest: "true"
           prerelease: false
           body: |
-            Direct Android APK download for **Levelia Focus** (Live URL mode — auto-updates whenever Cloudflare Pages deploys).
+            Direct Android APK download for **Levelia Focus** (Offline-First Bundled Mode — works fully offline for Focus Timer, Tasks, Study Hub, and Normal Store, with automatic Supabase sync and in-app update alerts when online).
 
             - **Direct download:** `https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk`
             - **Package ID:** `com.levelia.focus`
-            - **Live URL:** `https://levelia-focus.pages.dev`
+            - **Web app:** `https://levelia-focus.pages.dev`
           files: Levelia-Focus.apk

@@ -18,6 +18,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { getAvatarById } from "@/lib/avatars";
 import { useAuth } from "@/store/useAuthStore";
 import { useInbox } from "@/store/useInboxStore";
@@ -30,6 +31,7 @@ export function InboxModal() {
   const { isAr, dir, t } = useLanguage();
   const ti = t.inbox;
   const { mode, openAuthModal } = useAuth();
+  const isOnline = useOnlineStatus();
   const {
     messages,
     unclaimedCount,
@@ -243,7 +245,7 @@ export function InboxModal() {
             {mode === "authenticated" && unclaimedCount > 1 && (
               <button
                 type="button"
-                disabled={claimingAll || Boolean(claimingId)}
+                disabled={claimingAll || Boolean(claimingId) || !isOnline}
                 onClick={() => void claimAll()}
                 className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#E5A93C] px-3 text-[11px] font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-50"
               >
@@ -283,6 +285,18 @@ export function InboxModal() {
         {showInfo && (
           <div className="shrink-0 border-b border-[#262A33] bg-[#0E0F12] px-5 py-2.5 text-[11px] text-[#9CA3AF]">
             {ti.generalOnlyNote}
+          </div>
+        )}
+
+        {/* Offline Claim Notice */}
+        {!isOnline && mode === "authenticated" && (
+          <div
+            role="status"
+            className="shrink-0 border-b border-[#E5A93C]/30 bg-[#15171C] px-5 py-2.5 text-[11px] font-semibold text-[#E5A93C]"
+          >
+            {isAr
+              ? "اتصل بالإنترنت لإتمام عمليات الشراء أو استلام المكافآت."
+              : "Connect to the internet to complete purchases or claim rewards."}
           </div>
         )}
 
@@ -388,7 +402,7 @@ export function InboxModal() {
                     ) : (
                       <button
                         type="button"
-                        disabled={isClaimingThis || claimingAll}
+                        disabled={isClaimingThis || claimingAll || !isOnline}
                         onClick={() => void claimOne(msg.id)}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-[#E5A93C] px-3 py-1.5 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-50"
                       >

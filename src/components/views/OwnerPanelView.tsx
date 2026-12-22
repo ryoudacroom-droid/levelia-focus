@@ -19,6 +19,7 @@ import { OwnerPlayersAndGiftsSection } from "@/components/views/OwnerPlayersAndG
 import { OwnerPromoCodesSection } from "@/components/views/OwnerPromoCodesSection";
 import { OwnerStoreSettingsSection } from "@/components/views/OwnerStoreSettingsSection";
 import { OwnerTopUpOrdersSection } from "@/components/views/OwnerTopUpOrdersSection";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { getCurrentSeason, getUtcMonthPeriodId } from "@/lib/rpg-engine";
 import {
   fetchAllProfilesForOwner,
@@ -59,6 +60,7 @@ export function OwnerPanelView() {
   const { user, accountBadges, triggerCloudReload } = useAuth();
   const { pushToast } = useGameStore();
   const { isAr, dir, t } = useLanguage();
+  const isOnline = useOnlineStatus();
 
   const [subview, setSubview] = useState<OwnerSubview>("hub");
   const [subviewDirty, setSubviewDirty] = useState(false);
@@ -98,6 +100,10 @@ export function OwnerPanelView() {
 
   const loadData = useCallback(async () => {
     if (!isOwner) return;
+    if (!isOnline) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     const [pRes, aRes, ftOpen, sRes, stRes, oRes] = await Promise.all([
@@ -123,7 +129,7 @@ export function OwnerPanelView() {
     }
     setFirstTrialOpen(ftOpen);
     setLoading(false);
-  }, [isOwner]);
+  }, [isOwner, isOnline]);
 
   useEffect(() => {
     if (!isOwner) return;
@@ -422,6 +428,21 @@ export function OwnerPanelView() {
         </header>
       )}
 
+      {/* Offline Notice Banner */}
+      {!isOnline && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-[#E5A93C]/40 bg-[#15171C] px-3.5 py-2.5 text-xs font-semibold text-[#E5A93C]"
+        >
+          <ShieldAlert className="h-4 w-4 shrink-0" />
+          <span>
+            {isAr
+              ? "أنت غير متصل بالإنترنت — تعديلات الإدارة والطلبات معطّلة مؤقتاً."
+              : "You are offline — order approvals and store pricing mutations are disabled."}
+          </span>
+        </div>
+      )}
+
       {/* MAIN HUB (ZERO forms, ZERO price inputs, ZERO walls of 0s) */}
       {subview === "hub" && (
         <div className="space-y-4">
@@ -446,7 +467,7 @@ export function OwnerPanelView() {
               </div>
               <button
                 type="button"
-                disabled={togglingStore || !storeSettings}
+                disabled={togglingStore || !storeSettings || !isOnline}
                 onClick={() => void handleToggleStoreStatus()}
                 className={`h-8 rounded-full border px-3.5 font-mono text-[11px] font-extrabold transition-colors disabled:opacity-50 ${
                   storeIsOpen
@@ -526,7 +547,7 @@ export function OwnerPanelView() {
             <div className="grid gap-2 sm:grid-cols-2">
               <button
                 type="button"
-                disabled={currentSeasonAlreadyAwarded || loading}
+                disabled={currentSeasonAlreadyAwarded || loading || !isOnline}
                 onClick={() => setConfirmAction("awardTop3")}
                 className="h-10 rounded-xl bg-[#E5A93C] px-4 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-45"
               >
@@ -602,15 +623,17 @@ export function OwnerPanelView() {
             <div className="grid gap-2 sm:grid-cols-2">
               <button
                 type="button"
+                disabled={!isOnline}
                 onClick={() => setConfirmAction("settleWeekly")}
-                className="h-10 rounded-xl border border-[#E5A93C]/50 bg-[#E5A93C]/10 px-4 text-xs font-bold text-[#E5A93C] hover:bg-[#E5A93C]/20"
+                className="h-10 rounded-xl border border-[#E5A93C]/50 bg-[#E5A93C]/10 px-4 text-xs font-bold text-[#E5A93C] hover:bg-[#E5A93C]/20 disabled:opacity-45"
               >
                 {t.leaderboard.settleWeeklyBtn}
               </button>
               <button
                 type="button"
+                disabled={!isOnline}
                 onClick={() => setConfirmAction("settleMonthly")}
-                className="h-10 rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 text-xs font-bold text-[#F4F5F7] hover:border-[#E5A93C]/60"
+                className="h-10 rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 text-xs font-bold text-[#F4F5F7] hover:border-[#E5A93C]/60 disabled:opacity-45"
               >
                 {t.leaderboard.settleMonthlyBtn}
               </button>

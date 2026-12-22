@@ -30,6 +30,7 @@ import {
 } from "@/components/guide/OnboardingGuideModal";
 import { InboxModal } from "@/components/inbox/InboxModal";
 import { ToastStack } from "@/components/ToastStack";
+import { UpdatePromptModal } from "@/components/UpdatePromptModal";
 import { DashboardView } from "@/components/views/DashboardView";
 import { LeaderboardView } from "@/components/views/LeaderboardView";
 import { OwnerPanelView } from "@/components/views/OwnerPanelView";
@@ -40,6 +41,7 @@ import {
 import { StreakHistoryView } from "@/components/views/StreakHistoryView";
 import { StudyHubView } from "@/components/views/StudyHubView";
 import { TopUpView, type StoreDeepLinkTarget } from "@/components/views/TopUpView";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { toRoman } from "@/lib/rarity";
 import { DAILY_GENERAL_EXP_CAP } from "@/lib/rpg-engine";
 import { useAuth } from "@/store/useAuthStore";
@@ -76,6 +78,7 @@ export function AppShell() {
   const { state, isHydrated, todayLog } = useGameStore();
   const { unclaimedCount, openInbox } = useInbox();
   const { lang, setLang, t } = useLanguage();
+  const isOnline = useOnlineStatus();
   const {
     mode,
     authUsername,
@@ -581,6 +584,27 @@ export function AppShell() {
         </header>
         )}
 
+        {/* Subtle Offline Mode Pill (shown ONLY when offline) */}
+        {!isOnline && (
+          <div className="flex justify-center border-b border-[#262A33] bg-[#0E0F12] px-4 py-1.5">
+            <div
+              role="status"
+              aria-live="polite"
+              className="inline-flex items-center gap-2 rounded-full border border-[#E5A93C]/40 bg-[#15171C] px-3 py-1 text-[11px] font-semibold text-[#E5A93C]"
+            >
+              <span
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#E5A93C]"
+                aria-hidden="true"
+              />
+              <span>
+                {lang === "ar"
+                  ? "وضع الأوفلاين · محفوظ محلياً"
+                  : "Offline Mode · Saved locally"}
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Main Content Area */}
         <main
           className={
@@ -686,6 +710,7 @@ export function AppShell() {
         onClose={() => setGuideModalMode("closed")}
         onSwitchMode={setGuideModalMode}
       />
+      <UpdatePromptModal />
       <ToastStack />
     </div>
   );

@@ -39,6 +39,7 @@ export const GUEST_MODE_KEY = "levelia_focus_guest_mode_v1";
 export const LAST_RESET_NONCE_KEY = "levelia_focus_reset_nonce_v1";
 export const ACTIVE_TIMER_SESSION_KEY = "levelia_active_timer_v1";
 export const PERSISTED_TIMER_SESSION_KEY = "levelia_focus_timer_session_v2";
+export const CACHED_AUTH_USER_KEY = "levelia_cached_auth_user_v1";
 
 // Account-scoped keys that MUST be wiped on sign-out and schema migration.
 // Non-account keys (levelia_focus_language_v1, levelia_focus_onboarding_seen,
@@ -48,6 +49,7 @@ const LEGACY_ACCOUNT_STORAGE_KEYS = [
   STUDY_HUB_STORAGE_KEY,
   LAST_RESET_NONCE_KEY,
   PERSISTED_TIMER_SESSION_KEY,
+  CACHED_AUTH_USER_KEY,
   "levelia_completed_timer_ids_v2",
   "levelia_deep_focus_config_v1",
   "levelia_deep_focus_cancelled_v1",
@@ -388,6 +390,74 @@ export function clearActiveTimerSession() {
     window.localStorage.removeItem(PERSISTED_TIMER_SESSION_KEY);
   } catch {
     // Ignore storage errors gracefully
+  }
+}
+
+export function saveCachedAuthUser(user: {
+  id: string;
+  email?: string;
+  user_metadata?: Record<string, unknown>;
+  app_metadata?: Record<string, unknown>;
+  aud?: string;
+  created_at?: string;
+}): void {
+  if (typeof window === "undefined" || !user?.id) return;
+  try {
+    window.localStorage.setItem(
+      CACHED_AUTH_USER_KEY,
+      JSON.stringify({
+        id: user.id,
+        email: user.email ?? "",
+        user_metadata: user.user_metadata ?? {},
+        app_metadata: user.app_metadata ?? {},
+        aud: user.aud ?? "authenticated",
+        created_at: user.created_at ?? "",
+      })
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadCachedAuthUser(): {
+  id: string;
+  email: string;
+  user_metadata: Record<string, unknown>;
+  app_metadata: Record<string, unknown>;
+  aud: string;
+  created_at: string;
+} | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(CACHED_AUTH_USER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (typeof parsed.id !== "string" || !parsed.id.trim()) return null;
+    return {
+      id: parsed.id,
+      email: typeof parsed.email === "string" ? parsed.email : "",
+      user_metadata:
+        parsed.user_metadata && typeof parsed.user_metadata === "object"
+          ? (parsed.user_metadata as Record<string, unknown>)
+          : {},
+      app_metadata:
+        parsed.app_metadata && typeof parsed.app_metadata === "object"
+          ? (parsed.app_metadata as Record<string, unknown>)
+          : {},
+      aud: typeof parsed.aud === "string" ? parsed.aud : "authenticated",
+      created_at: typeof parsed.created_at === "string" ? parsed.created_at : "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearCachedAuthUser(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(CACHED_AUTH_USER_KEY);
+  } catch {
+    // Ignore
   }
 }
 

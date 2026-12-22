@@ -33,6 +33,7 @@ import { TitleBadge } from "@/components/TitleBadge";
 import { CosmeticPreviewModal } from "@/components/views/CosmeticPreviewModal";
 import { CrateRevealModal } from "@/components/views/CrateRevealModal";
 import { SeasonPassTrack } from "@/components/views/SeasonPassTrack";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import {
   EXCLUSIVE_TRIOS,
   formatTop3CountLabel,
@@ -353,6 +354,7 @@ export function SeasonCratesView({
     equipCosmetic,
   } = useGameStore();
   const { accountBadges, mode, openAuthModal } = useAuth();
+  const isOnline = useOnlineStatus();
   const { redeemCode, openInbox } = useInbox();
   const { isAr, t } = useLanguage();
   const sc = t.seasonCrates;
@@ -1193,6 +1195,14 @@ export function SeasonCratesView({
                   </div>
                 )}
 
+                {!isOnline && (
+                  <p className="rounded-xl border border-[#E5A93C]/40 bg-[#0E0F12] px-3 py-2 text-xs font-semibold text-[#E5A93C]">
+                    {isAr
+                      ? "اتصل بالإنترنت لإتمام عمليات الشراء أو استلام المكافآت."
+                      : "Connect to the internet to complete purchases or claim rewards."}
+                  </p>
+                )}
+
                 <div className="flex items-center justify-end gap-2">
                   <button
                     type="button"
@@ -1204,7 +1214,9 @@ export function SeasonCratesView({
                   <button
                     type="submit"
                     disabled={
-                      redeeming || (mode === "authenticated" && !promoInput.trim())
+                      redeeming ||
+                      !isOnline ||
+                      (mode === "authenticated" && !promoInput.trim())
                     }
                     className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] px-5 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
                   >

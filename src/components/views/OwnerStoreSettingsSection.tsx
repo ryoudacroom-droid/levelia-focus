@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Save, Search } from "lucide-react";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { AVATAR_CATALOG } from "@/lib/avatars";
 import {
   fetchStoreSettings,
@@ -25,6 +26,7 @@ export function OwnerStoreSettingsSection({
 }: OwnerStoreSettingsSectionProps) {
   const { pushToast } = useGameStore();
   const { isAr } = useLanguage();
+  const isOnline = useOnlineStatus();
 
   const [tab, setTab] = useState<PricingTab>("passes");
   const [avatarSearch, setAvatarSearch] = useState("");
@@ -45,6 +47,10 @@ export function OwnerStoreSettingsSection({
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
+    if (!isOnline) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     const res = await fetchStoreSettings();
     if (res.settings) {
@@ -60,7 +66,7 @@ export function OwnerStoreSettingsSection({
       setPricing(merged);
     }
     setLoading(false);
-  }, []);
+  }, [isOnline]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -572,7 +578,7 @@ export function OwnerStoreSettingsSection({
               </button>
               <button
                 type="button"
-                disabled={saving}
+                disabled={saving || !isOnline}
                 onClick={() => void handleSave()}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#E5A93C] px-4 text-xs font-extrabold text-[#0E0F12] hover:opacity-90 disabled:opacity-50"
               >

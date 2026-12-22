@@ -55,8 +55,21 @@ public class MainActivity extends BridgeActivity {
                 @Override
                 public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                     if (request != null && request.isForMainFrame()) {
-                        view.loadUrl(OFFLINE_PAGE);
-                        return;
+                        Uri failingUri = request.getUrl();
+                        String scheme = failingUri != null && failingUri.getScheme() != null
+                            ? failingUri.getScheme().toLowerCase()
+                            : "";
+                        String host = failingUri != null && failingUri.getHost() != null
+                            ? failingUri.getHost().toLowerCase()
+                            : "";
+                        boolean isLocalBundled =
+                            "file".equals(scheme) ||
+                            "localhost".equals(host) ||
+                            "127.0.0.1".equals(host);
+                        if (!isLocalBundled) {
+                            view.loadUrl(OFFLINE_PAGE);
+                            return;
+                        }
                     }
                     super.onReceivedError(view, request, error);
                 }

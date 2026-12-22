@@ -2856,6 +2856,11 @@ export function readStoredLanguage(): Language {
 }
 
 export function translateAuthError(message: string, lang: Language): string {
+  if (message === "OFFLINE_AUTH_REQUIRED") {
+    return lang === "ar"
+      ? "يلزم الاتصال بالإنترنت لتسجيل الدخول — يمكنك المتابعة في وضع الضيف/الأوفلاين."
+      : "Internet required to sign in — you can continue in Guest/Offline mode.";
+  }
   if (lang !== "ar") return message;
   const lower = message.toLowerCase();
   if (lower.includes("invalid login credentials")) {

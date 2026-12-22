@@ -39,6 +39,7 @@ interface StoreTreasurySectionProps {
   subscription?: SubscriptionState;
   nowMs?: number;
   livePricingLoaded: boolean;
+  isOnline?: boolean;
   onBuy: (pkg: TopUpPackageMeta) => void;
   onOpenPassInfo: () => void;
   onOpenPaymentInfo: () => void;
@@ -107,6 +108,7 @@ export function StoreTreasurySection({
   subscription,
   nowMs,
   livePricingLoaded,
+  isOnline = true,
   onBuy,
   onOpenPassInfo,
   onOpenPaymentInfo,
@@ -175,6 +177,20 @@ export function StoreTreasurySection({
 
   return (
     <div className="space-y-6">
+      {!isOnline && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-[#E5A93C]/40 bg-[#15171C] px-3.5 py-2.5 text-xs font-semibold text-[#E5A93C]"
+        >
+          <Lock className="h-4 w-4 shrink-0" />
+          <span>
+            {isAr
+              ? "اتصل بالإنترنت لإتمام عمليات الشراء أو استلام المكافآت."
+              : "Connect to the internet to complete purchases or claim rewards."}
+          </span>
+        </div>
+      )}
+
       {/* Compact Utility Actions Row */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
@@ -422,7 +438,7 @@ export function StoreTreasurySection({
                 ) : isUpgrade ? (
                   <button
                     type="button"
-                    disabled={!settings.is_store_open}
+                    disabled={!settings.is_store_open || !isOnline}
                     onClick={() => onBuy(pkg)}
                     className="mt-4 h-10 w-full rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
                   >
@@ -434,7 +450,7 @@ export function StoreTreasurySection({
                 ) : (
                   <button
                     type="button"
-                    disabled={!settings.is_store_open}
+                    disabled={!settings.is_store_open || !isOnline}
                     onClick={() => onBuy(pkg)}
                     className={`mt-4 h-10 w-full rounded-xl text-xs font-extrabold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 ${
                       isLegendary
@@ -525,7 +541,7 @@ export function StoreTreasurySection({
 
                 <button
                   type="button"
-                  disabled={!settings.is_store_open || !packReady}
+                  disabled={!settings.is_store_open || !packReady || !isOnline}
                   onClick={() => onBuy(pkg)}
                   className={`mt-4 h-10 w-full rounded-xl text-xs font-extrabold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 ${
                     isMiddle
@@ -587,7 +603,7 @@ export function StoreTreasurySection({
 
                 <button
                   type="button"
-                  disabled={!settings.is_store_open}
+                  disabled={!settings.is_store_open || !isOnline}
                   onClick={() => onBuy(pkg)}
                   className={`mt-4 h-10 w-full rounded-xl text-xs font-extrabold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 ${
                     isMega

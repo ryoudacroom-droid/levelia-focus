@@ -13,12 +13,14 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { translateAuthError } from "@/lib/i18n";
 import { useAuth } from "@/store/useAuthStore";
 import { useLanguage } from "@/store/useLanguageStore";
 
 export function AuthModal() {
   const { lang, dir, t } = useLanguage();
+  const isOnline = useOnlineStatus();
   const {
     isAuthModalOpen,
     authModalTab,
@@ -218,6 +220,15 @@ export function AuthModal() {
                 </div>
               </div>
 
+              {!isOnline && (
+                <div className="flex items-start gap-2 rounded-xl border border-[#E5A93C]/40 bg-[#0E0F12] p-3 text-xs text-[#E5A93C]">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span className="leading-relaxed">
+                    {translateAuthError("OFFLINE_AUTH_REQUIRED", lang)}
+                  </span>
+                </div>
+              )}
+
               {error && (
                 <div className="flex items-start gap-2 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-3 text-xs text-rose-200">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
@@ -227,7 +238,7 @@ export function AuthModal() {
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !isOnline}
                 className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#E5A93C] text-sm font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? (

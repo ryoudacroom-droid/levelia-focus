@@ -3,9 +3,8 @@ import type { CapacitorConfig } from "@capacitor/cli";
 const config: CapacitorConfig = {
   appId: "com.levelia.focus",
   appName: "Levelia Focus",
-  webDir: "public",
+  webDir: "out",
   server: {
-    url: "https://levelia-focus.pages.dev",
     cleartext: false,
     androidScheme: "https",
   },

@@ -21,6 +21,7 @@ import {
 } from "@/lib/sync-merge";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
 import type { AccountBadges } from "@/types/game";
 
@@ -102,6 +103,7 @@ export function CloudSyncBridge() {
   } = useGameStore();
   const { hubState, isHubHydrated, hydrateHubFromCloud, applyMergedHub } =
     useStudyHub();
+  const { isAr } = useLanguage();
 
   const firstSyncDoneKeyRef = useRef<string | null>(null);
   const bootedKeyRef = useRef<string | null>(null);
@@ -112,6 +114,8 @@ export function CloudSyncBridge() {
   const inFlightRef = useRef<Promise<SyncResult> | null>(null);
   const rerunRef = useRef<boolean>(false);
   const lastResumeAtRef = useRef<number>(0);
+  const wasOfflineRef = useRef<boolean>(false);
+  const isArRef = useRef<boolean>(isAr);
 
   const stateRef = useRef(state);
   const hubRef = useRef(hubState);
@@ -147,6 +151,10 @@ export function CloudSyncBridge() {
     cloudReloadNonceRef.current = cloudReloadNonce;
   }, [cloudReloadNonce]);
 
+  useEffect(() => {
+    isArRef.current = isAr;
+  }, [isAr]);
+
   const cancelPendingWrite = useCallback(() => {
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
@@ -169,9 +177,12 @@ export function CloudSyncBridge() {
       const isFirstForKey = firstSyncDoneKeyRef.current !== syncKey;
 
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        wasOfflineRef.current = true;
         setSyncState("offline");
         return { ok: false, offline: true };
       }
+
+      const reconnectingFromOffline = reason === "online" || wasOfflineRef.current;
 
       setSyncState(isFirstForKey ? "loading" : "syncing");
 
@@ -187,6 +198,7 @@ export function CloudSyncBridge() {
         if (cloud.error) {
           const isOffline =
             typeof navigator !== "undefined" && navigator.onLine === false;
+          if (isOffline) wasOfflineRef.current = true;
           setSyncState(isOffline ? "offline" : "error", cloud.error);
           if (isFirstForKey && !isOffline && reason === "boot") {
             pushToast(
@@ -384,7 +396,15 @@ export function CloudSyncBridge() {
           firstSyncDoneKeyRef.current = syncKey;
           markSyncedNow();
 
-          if (isFirstForKey) {
+          if (reconnectingFromOffline) {
+            wasOfflineRef.current = false;
+            pushToast({
+              title: isArRef.current
+                ? "عاد الاتصال · تمت مزامنة التقدم"
+                : "Back online · Progress synced",
+              tone: "info",
+            });
+          } else if (isFirstForKey) {
             pushToast({
               title: "Cloud Save Loaded ✓",
               description: `Synced as ${currentAuthUsername}.`,
@@ -440,7 +460,15 @@ export function CloudSyncBridge() {
         firstSyncDoneKeyRef.current = syncKey;
         markSyncedNow();
 
-        if (isFirstForKey) {
+        if (reconnectingFromOffline) {
+          wasOfflineRef.current = false;
+          pushToast({
+            title: isArRef.current
+              ? "عاد الاتصال · تمت مزامنة التقدم"
+              : "Back online · Progress synced",
+            tone: "info",
+          });
+        } else if (isFirstForKey) {
           pushToast({
             title: "Cloud Save Loaded ✓",
             description: `Synced as ${currentAuthUsername}.`,
@@ -651,7 +679,10 @@ export function CloudSyncBridge() {
 
     const handleFocus = () => triggerResume(false);
     const handleOnline = () => triggerResume(true);
-    const handleOffline = () => setSyncState("offline");
+    const handleOffline = () => {
+      wasOfflineRef.current = true;
+      setSyncState("offline");
+    };
 
     const triggerExitFlush = () => {
       const syncKey = `${user.id}:${cloudReloadNonceRef.current}`;
@@ -680,12 +711,38 @@ export function CloudSyncBridge() {
     window.addEventListener("pagehide", handlePageHide);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
+    let disposed = false;
+    let appListenerHandle: { remove: () => Promise<void> } | null = null;
+    void (async () => {
+      try {
+        const { Capacitor } = await import("@capacitor/core");
+        if (!Capacitor.isNativePlatform()) return;
+        const { App } = await import("@capacitor/app");
+        const handle = await App.addListener("appStateChange", ({ isActive }) => {
+          if (disposed) return;
+          if (isActive) triggerResume(wasOfflineRef.current);
+          else triggerExitFlush();
+        });
+        if (disposed) {
+          void handle.remove().catch(() => {});
+        } else {
+          appListenerHandle = handle;
+        }
+      } catch {
+        // Not running in native Capacitor environment
+      }
+    })();
+
     return () => {
+      disposed = true;
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("pagehide", handlePageHide);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (appListenerHandle) {
+        void appListenerHandle.remove().catch(() => {});
+      }
     };
   }, [mode, user, requestSync, setSyncState]);
 

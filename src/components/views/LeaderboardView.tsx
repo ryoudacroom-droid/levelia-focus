@@ -29,6 +29,7 @@ import { LiveCountdown } from "@/components/LiveCountdown";
 import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
 import { HistoryFlexCard } from "@/components/views/HistoryFlexCard";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import {
   formatTop3CountLabel,
   parseEncodedCosmeticId,
@@ -138,6 +139,7 @@ export function LeaderboardView({
   const { state, effectiveNow } = useGameStore();
   const { refreshInbox } = useInbox();
   const { isAr, dir, t } = useLanguage();
+  const isOnline = useOnlineStatus();
   const lb = t.leaderboard;
   const {
     user,
@@ -161,7 +163,10 @@ export function LeaderboardView({
   const userEntryRef = useRef<HTMLDivElement | null>(null);
 
   const canUseLive =
-    mode === "authenticated" && Boolean(user) && isSupabaseConfigured;
+    isOnline &&
+    mode === "authenticated" &&
+    Boolean(user) &&
+    isSupabaseConfigured;
 
   const clockNow = effectiveNow || state.season.startTimestamp;
   const currentSeason = useMemo(() => getCurrentSeason(clockNow), [clockNow]);
@@ -574,6 +579,28 @@ export function LeaderboardView({
         )}
       </header>
 
+      {/* Offline Empty-State Card (never show error toast or stuck spinner) */}
+      {!isOnline ? (
+        <section
+          role="status"
+          className="flex flex-col items-center justify-center rounded-2xl border border-[#262A33] bg-[#15171C] px-6 py-12 text-center"
+        >
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+            <CloudOff className="h-6 w-6" />
+          </span>
+          <h2 className="mt-4 text-base font-extrabold text-[#F4F5F7]">
+            {isAr
+              ? "التصنيف غير متاح بدون إنترنت"
+              : "Leaderboard Unavailable Offline"}
+          </h2>
+          <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#9CA3AF]">
+            {isAr
+              ? "أعد الاتصال بالإنترنت لعرض الترتيب المباشر."
+              : "Reconnect to the internet to view live rankings."}
+          </p>
+        </section>
+      ) : (
+        <>
       {/* Subtle Guest / Demo Inline Strip */}
       {!isShowingLive && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#262A33] bg-[#16181D] px-3.5 py-2 text-xs text-[#9CA3AF]">
@@ -965,6 +992,8 @@ export function LeaderboardView({
               </div>
             </section>
           )}
+        </>
+      )}
         </>
       )}
 

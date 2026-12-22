@@ -1,0 +1,14 @@
+{
+  "latestVersion": "1.1.0",
+  "minSupportedVersion": "1.1.0",
+  "forceUpdate": false,
+  "downloadUrl": "https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk",
+  "releaseNotesEn": [
+    "Full offline support for Focus Timer, Tasks, Study Hub, and Normal Store.",
+    "Automatic cloud sync when you reconnect."
+  ],
+  "releaseNotesAr": [
+    "دعم كامل للأوفلاين للتايمر والمهام و Study Hub والمتجر العادي.",
+    "مزامنة تلقائية للتقدم فور عودة الاتصال بالإنترنت."
+  ]
+}

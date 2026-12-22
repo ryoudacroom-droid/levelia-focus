@@ -761,8 +761,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const res = selectAvatarState(prev, avatarId, now, opts);
         return res.ok ? res.state : prev;
       });
-      // Fire-and-reconcile server-validated RPC when authenticated only (guarded by capturedUid)
-      if (mode === "authenticated" && currentUidRef.current) {
+      // Fire-and-reconcile server-validated RPC when authenticated & online only (guarded by capturedUid)
+      const isOnlineNow =
+        typeof navigator === "undefined" || navigator.onLine !== false;
+      if (mode === "authenticated" && currentUidRef.current && isOnlineNow) {
         const capturedUid = currentUidRef.current;
         void equipAvatarOnServer(avatarId).then((serverRes) => {
           if (currentUidRef.current !== capturedUid) return;

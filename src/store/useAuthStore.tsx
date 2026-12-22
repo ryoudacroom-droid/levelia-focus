@@ -14,8 +14,11 @@ import type { User } from "@supabase/supabase-js";
 import { DEFAULT_ACCOUNT_BADGES } from "@/lib/items-catalog";
 import {
   clearAllAccountStorage,
-  setGuestPreference,
+  clearCachedAuthUser,
   getGuestPreference,
+  loadCachedAuthUser,
+  saveCachedAuthUser,
+  setGuestPreference,
 } from "@/lib/storage";
 import {
   extractUsernameFromUser,
@@ -93,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     "signin"
   );
   const userRef = useRef<User | null>(null);
+  const explicitSignOutRef = useRef(false);
   const beforeSignOutFlushesRef = useRef<
     Set<(capturedUid: string) => Promise<{ ok: boolean; error?: string }>>
   >(new Set());
@@ -132,35 +136,98 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let active = true;
 
-    client.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      const sessionUser = data.session?.user ?? null;
-      if (sessionUser) {
-        setUser(sessionUser);
+    const isLikelyNetworkError = (err: unknown): boolean => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return true;
+      }
+      if (!err) return false;
+      const msg =
+        err instanceof Error
+          ? `${err.name} ${err.message}`
+          : typeof err === "object" && "message" in err
+            ? `${String((err as { name?: unknown }).name ?? "")} ${String((err as { message?: unknown }).message ?? "")}`
+            : String(err);
+      const lower = msg.toLowerCase();
+      return (
+        lower.includes("failed to fetch") ||
+        lower.includes("networkerror") ||
+        lower.includes("authretryablefetcherror") ||
+        lower.includes("network") ||
+        lower.includes("load failed")
+      );
+    };
+
+    const hydrateCachedOfflineUser = (reasonOffline: boolean) => {
+      const cached = loadCachedAuthUser();
+      if (cached && reasonOffline) {
+        const offlineUser = cached as unknown as User;
+        setUser(offlineUser);
         setMode("authenticated");
+        setSyncStatus("offline");
         setGuestPreference(false);
         setIsAuthModalOpen(false);
-      } else {
+        return true;
+      }
+      return false;
+    };
+
+    client.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (!active) return;
+        const sessionUser = data.session?.user ?? null;
+        if (sessionUser) {
+          saveCachedAuthUser(sessionUser);
+          setUser(sessionUser);
+          setMode("authenticated");
+          setGuestPreference(false);
+          setIsAuthModalOpen(false);
+          return;
+        }
+        const offlineNow =
+          typeof navigator !== "undefined" && navigator.onLine === false;
+        if (hydrateCachedOfflineUser(offlineNow || isLikelyNetworkError(error))) {
+          return;
+        }
         setUser(null);
         setMode("guest");
-        setSyncStatus("local");
-        // Show the Auth Gate once on first visit if user hasn't picked Guest mode
-        if (!getGuestPreference()) {
+        setSyncStatus(offlineNow ? "offline" : "local");
+        // Show the Auth Gate once on first visit only when online and user hasn't picked Guest mode
+        if (!offlineNow && !getGuestPreference()) {
           setIsAuthModalOpen(true);
         }
-      }
-    });
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        const offlineNow =
+          typeof navigator !== "undefined" && navigator.onLine === false;
+        if (hydrateCachedOfflineUser(offlineNow || isLikelyNetworkError(err))) {
+          return;
+        }
+        setUser(null);
+        setMode("guest");
+        setSyncStatus("offline");
+      });
 
     const { data: subscription } = client.auth.onAuthStateChange(
       (_event, session) => {
         if (!active) return;
         const sessionUser = session?.user ?? null;
         if (sessionUser) {
+          explicitSignOutRef.current = false;
+          saveCachedAuthUser(sessionUser);
           setUser(sessionUser);
           setMode("authenticated");
           setGuestPreference(false);
           setIsAuthModalOpen(false);
         } else {
+          const offlineNow =
+            typeof navigator !== "undefined" && navigator.onLine === false;
+          // NEVER drop a cached authenticated user because of an offline refresh failure
+          if (!explicitSignOutRef.current && offlineNow && userRef.current) {
+            setSyncStatus("offline");
+            return;
+          }
           setUser(null);
           setMode("guest");
           setSyncStatus("local");
@@ -183,26 +250,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           error: "Supabase is not configured. Continue as Guest instead.",
         };
       }
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return { ok: false, error: "OFFLINE_AUTH_REQUIRED" };
+      }
       const userErr = validateUsername(username);
       if (userErr) return { ok: false, error: userErr };
       const passErr = validatePassword(password);
       if (passErr) return { ok: false, error: passErr };
 
       const email = usernameToAuthEmail(username);
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+      let data: { user: User | null } = { user: null };
+      let error: { message: string } | null = null;
+      try {
+        const res = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        data = res.data;
+        error = res.error;
+      } catch {
+        return { ok: false, error: "OFFLINE_AUTH_REQUIRED" };
+      }
 
       if (error) {
-        const msg =
-          error.message.toLowerCase().includes("invalid login")
-            ? "Invalid username or password."
-            : error.message;
+        const lower = error.message.toLowerCase();
+        if (lower.includes("failed to fetch") || lower.includes("network")) {
+          return { ok: false, error: "OFFLINE_AUTH_REQUIRED" };
+        }
+        const msg = lower.includes("invalid login")
+          ? "Invalid username or password."
+          : error.message;
         return { ok: false, error: msg };
       }
 
       if (data.user) {
+        explicitSignOutRef.current = false;
+        saveCachedAuthUser(data.user);
         setUser(data.user);
         setMode("authenticated");
         setGuestPreference(false);
@@ -221,6 +304,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           error: "Supabase is not configured. Continue as Guest instead.",
         };
       }
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return { ok: false, error: "OFFLINE_AUTH_REQUIRED" };
+      }
       const trimmedUser = username.trim();
       const userErr = validateUsername(trimmedUser);
       if (userErr) return { ok: false, error: userErr };
@@ -228,18 +314,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (passErr) return { ok: false, error: passErr };
 
       const email = usernameToAuthEmail(trimmedUser);
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            username: trimmedUser,
+      let data: { user: User | null; session: unknown } = { user: null, session: null };
+      let error: { message: string } | null = null;
+      try {
+        const res = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              username: trimmedUser,
+            },
           },
-        },
-      });
+        });
+        data = res.data;
+        error = res.error;
+      } catch {
+        return { ok: false, error: "OFFLINE_AUTH_REQUIRED" };
+      }
 
       if (error) {
         const lower = error.message.toLowerCase();
+        if (lower.includes("failed to fetch") || lower.includes("network")) {
+          return { ok: false, error: "OFFLINE_AUTH_REQUIRED" };
+        }
         const msg = lower.includes("already registered")
           ? "That username is already taken. Try signing in instead."
           : error.message;
@@ -247,6 +344,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (data.session && data.user) {
+        explicitSignOutRef.current = false;
+        saveCachedAuthUser(data.user);
         setUser(data.user);
         setMode("authenticated");
         setGuestPreference(false);
@@ -268,7 +367,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    explicitSignOutRef.current = true;
     const capturedUid = userRef.current?.id ?? null;
+    clearCachedAuthUser();
 
     // 1. While still authenticated, best-effort flush pending saves bound to capturedUid
     if (capturedUid && beforeSignOutFlushesRef.current.size > 0) {

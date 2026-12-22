@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { StoreAvatarsSection } from "@/components/views/StoreAvatarsSection";
 import { StoreTreasurySection } from "@/components/views/StoreTreasurySection";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import {
   evaluatePrestigePackage,
   resolveActiveSubscription,
@@ -69,6 +70,7 @@ export function TopUpView({
   initialTarget?: StoreDeepLinkTarget | null;
 } = {}) {
   const { user, mode, openAuthModal } = useAuth();
+  const isOnline = useOnlineStatus();
   const { state, pushToast } = useGameStore();
   const { openInbox, redeemCode } = useInbox();
   const { isAr, dir, t } = useLanguage();
@@ -111,6 +113,11 @@ export function TopUpView({
   const consumedNonceRef = useRef<number | null>(null);
 
   const loadStore = useCallback(async () => {
+    setNowMs(Date.now());
+    if (!isOnline) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     const sRes = await fetchStoreSettings();
     if (sRes.settings) {
@@ -131,7 +138,7 @@ export function TopUpView({
     }
     setNowMs(Date.now());
     setLoading(false);
-  }, [mode, user]);
+  }, [mode, user, isOnline]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -229,6 +236,15 @@ export function TopUpView({
 
   const openCheckout = (pkg: TopUpPackageMeta) => {
     if (pkg.kind === "avatar") return; // Cash avatar purchases discontinued
+    if (!isOnline) {
+      pushToast({
+        title: isAr
+          ? "اتصل بالإنترنت لإتمام عمليات الشراء أو استلام المكافآت."
+          : "Connect to the internet to complete purchases or claim rewards.",
+        tone: "warning",
+      });
+      return;
+    }
     if (pkg.kind === "subscription") {
       const ev = getSelectedEval(pkg);
       if (ev && ev.status !== "buy" && ev.status !== "upgrade") {
@@ -499,6 +515,7 @@ export function TopUpView({
           subscription={resolvedSub ?? state.subscription}
           nowMs={nowMs}
           livePricingLoaded={livePricingLoaded}
+          isOnline={isOnline}
           onBuy={openCheckout}
           onOpenPassInfo={() => setShowPassInfo(true)}
           onOpenPaymentInfo={() => setShowPaymentInfo(true)}
@@ -751,9 +768,16 @@ export function TopUpView({
                   {promoFeedback.text}
                 </p>
               )}
+              {!isOnline && (
+                <p className="mt-3 rounded-xl border border-[#E5A93C]/40 bg-[#0E0F12] px-3 py-2 text-xs font-semibold text-[#E5A93C]">
+                  {isAr
+                    ? "اتصل بالإنترنت لإتمام عمليات الشراء أو استلام المكافآت."
+                    : "Connect to the internet to complete purchases or claim rewards."}
+                </p>
+              )}
               <button
                 type="submit"
-                disabled={promoBusy || !promoInput.trim()}
+                disabled={promoBusy || !promoInput.trim() || !isOnline}
                 className="mt-4 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 {promoBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -912,7 +936,7 @@ export function TopUpView({
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || !isOnline}
                   className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#E5A93C] px-5 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-50"
                 >
                   {submitting ? (
