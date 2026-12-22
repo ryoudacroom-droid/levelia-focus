@@ -25,6 +25,13 @@ import {
   putStudyBody,
 } from "@/lib/study-content-db";
 import {
+  deleteCloudStudyBodies,
+  fetchCloudStudyBody,
+  syncStudyBodiesWithCloud,
+  upsertCloudStudyBody,
+  type StudyBodiesSyncResult,
+} from "@/lib/study-content-sync";
+import {
   canMoveFolder,
   computeMcqQuestionUnitHash,
   computeStudyPageUnitHash,
@@ -124,6 +131,7 @@ interface StudyHubContextValue {
   resetFileProgress: (fileId: string) => void;
   exportFileJson: (fileId: string) => Promise<string | null>;
   loadMaterialBody: (fileId: string) => Promise<StudyBodyPayload | null>;
+  syncStudyLibraryNow: () => Promise<StudyBodiesSyncResult>;
   markMaterialOpened: (fileId: string) => void;
 
   // Today's Study smart collection & daily recovery
@@ -391,7 +399,20 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
       const fromDb = await getStudyBody(fileId);
       if (fromDb) return fromDb;
 
-      // 3. Built-in sample fallback if DB was cleared
+      // 3. On-demand cloud fetch (caches into local IndexedDB automatically)
+      const activeUid = currentUidRef.current;
+      const isOnlineNow =
+        typeof navigator === "undefined" || navigator.onLine !== false;
+      if (activeUid && isOnlineNow && !file.sampleKey) {
+        const fromCloud = await fetchCloudStudyBody(
+          activeUid,
+          file.id,
+          getFileContentHash(file)
+        );
+        if (fromCloud) return fromCloud;
+      }
+
+      // 4. Built-in sample fallback if DB was cleared
       if (file.sampleKey === SAMPLE_STUDY_KEY) {
         const body: StudyBodyPayload = {
           fileId: file.id,
@@ -529,6 +550,12 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
       for (const fid of removedFileIds) {
         void deleteStudyBody(fid);
       }
+      if (currentUidRef.current && removedFileIds.size > 0) {
+        void deleteCloudStudyBodies(
+          currentUidRef.current,
+          Array.from(removedFileIds)
+        );
+      }
 
       const nextPlanByDate: Record<string, string[]> = {};
       for (const [dk, ids] of Object.entries(cur.todayPlanByDate ?? {})) {
@@ -604,13 +631,14 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
           updatedAt: now,
           ...(options.sampleKey ? { sampleKey: options.sampleKey } : {}),
         };
+        const mcqBody: StudyBodyPayload = {
+          fileId,
+          type: "mcq",
+          questions: pack.questions,
+          updatedAt: now,
+        };
         if (useIdb) {
-          void putStudyBody(fileId, {
-            fileId,
-            type: "mcq",
-            questions: pack.questions,
-            updatedAt: now,
-          }).then((ok) => {
+          void putStudyBody(fileId, mcqBody).then((ok) => {
             if (!ok) {
               // Graceful fallback to inline body if IndexedDB write fails
               setHubState((prev) => ({
@@ -623,6 +651,9 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
               }));
             }
           });
+        }
+        if (currentUidRef.current && !options.sampleKey) {
+          void upsertCloudStudyBody(currentUidRef.current, newFile, mcqBody);
         }
       } else {
         newFile = {
@@ -643,13 +674,14 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
           updatedAt: now,
           ...(options.sampleKey ? { sampleKey: options.sampleKey } : {}),
         };
+        const studyBody: StudyBodyPayload = {
+          fileId,
+          type: "study",
+          pages: pack.pages,
+          updatedAt: now,
+        };
         if (useIdb) {
-          void putStudyBody(fileId, {
-            fileId,
-            type: "study",
-            pages: pack.pages,
-            updatedAt: now,
-          }).then((ok) => {
+          void putStudyBody(fileId, studyBody).then((ok) => {
             if (!ok) {
               setHubState((prev) => ({
                 ...prev,
@@ -661,6 +693,9 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
               }));
             }
           });
+        }
+        if (currentUidRef.current && !options.sampleKey) {
+          void upsertCloudStudyBody(currentUidRef.current, newFile, studyBody);
         }
       }
 
@@ -785,6 +820,9 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
     (fileId: string) => {
       const cur = hubRef.current;
       void deleteStudyBody(fileId);
+      if (currentUidRef.current) {
+        void deleteCloudStudyBodies(currentUidRef.current, [fileId]);
+      }
       const nextPlanByDate: Record<string, string[]> = {};
       for (const [dk, ids] of Object.entries(cur.todayPlanByDate ?? {})) {
         nextPlanByDate[dk] = ids.filter((id) => id !== fileId);
@@ -1423,6 +1461,14 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
     [hubState, todayKey]
   );
 
+  const syncStudyLibraryNow = useCallback(async (): Promise<StudyBodiesSyncResult> => {
+    const uid = currentUidRef.current;
+    if (!uid) {
+      return { uploaded: 0, downloaded: 0, missing: 0, skipped: true };
+    }
+    return syncStudyBodiesWithCloud(uid, hubRef.current.files);
+  }, []);
+
   const value = useMemo<StudyHubContextValue>(
     () => ({
       hubState,
@@ -1445,6 +1491,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
       resetFileProgress,
       exportFileJson,
       loadMaterialBody,
+      syncStudyLibraryNow,
       markMaterialOpened,
       addToTodayStudy,
       removeFromTodayStudy,
@@ -1482,6 +1529,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
       resetFileProgress,
       exportFileJson,
       loadMaterialBody,
+      syncStudyLibraryNow,
       markMaterialOpened,
       addToTodayStudy,
       removeFromTodayStudy,

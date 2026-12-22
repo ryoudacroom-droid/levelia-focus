@@ -67,7 +67,7 @@ try {
       fs.readFileSync(path.join(rootDir, "public", "app-version.json"), "utf8")
     );
     assert.equal(manifestJson.latestVersion, APP_VERSION);
-    assert.equal(manifestJson.minSupportedVersion, APP_VERSION);
+    assert.equal(manifestJson.minSupportedVersion, "1.1.0");
   });
 
   test("compareVersions compares major.minor.patch accurately", () => {

@@ -1,14 +1,16 @@
 {
-  "latestVersion": "1.1.0",
+  "latestVersion": "1.2.0",
   "minSupportedVersion": "1.1.0",
   "forceUpdate": false,
   "downloadUrl": "https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk",
   "releaseNotesEn": [
-    "Full offline support for Focus Timer, Tasks, Study Hub, and Normal Store.",
-    "Automatic cloud sync when you reconnect."
+    "Fixed cross-device Study Hub & MCQ sync between laptop, mobile web, and Android APK.",
+    "Added Study Group (up to 20 members): study live together, display & swap avatars in the lobby, and let the Session Leader start the timer.",
+    "Fixed offline status pill spacing on Android."
   ],
   "releaseNotesAr": [
-    "دعم كامل للأوفلاين للتايمر والمهام و Study Hub والمتجر العادي.",
-    "مزامنة تلقائية للتقدم فور عودة الاتصال بالإنترنت."
+    "إصلاح مزامنة Study Hub وبنوك الـ MCQ بين اللابتوب والموبايل وتطبيق الأندرويد.",
+    "إضافة Study Group (حتى 20 شخص): ذاكروا سوا لايف بأفاتاراتكم، غيّروا الأفاتار قبل البدء، وقائد السيشن يبدأ التايمر.",
+    "تحسين موضع شريط وضع الأوفلاين على الأندرويد."
   ]
 }

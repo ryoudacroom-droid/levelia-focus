@@ -23,6 +23,7 @@ import {
   Pencil,
   Play,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -34,6 +35,7 @@ import { ImportPromptModal } from "@/components/study/ImportPromptModal";
 import { McqViewer } from "@/components/study/McqViewer";
 import { StudyMaterialViewer } from "@/components/study/StudyMaterialViewer";
 import { TodaysStudyView } from "@/components/study/TodaysStudyView";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { getDailyFocusPointsSummary } from "@/lib/focus-points";
 import {
   buildFlattenedFolderOptions,
@@ -51,6 +53,7 @@ import {
   isFileCompleted,
   normalizeParentId,
 } from "@/lib/study-library";
+import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
@@ -67,6 +70,8 @@ type StatusFilter = "all" | "not_started" | "in_progress" | "completed";
 type SortOrder = "recent" | "name" | "progress";
 
 export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
+  const { mode: authMode } = useAuth();
+  const isOnline = useOnlineStatus();
   const { state: gameState, todayKey, pushToast } = useGameStore();
   const {
     hubState,
@@ -82,6 +87,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
     deleteFile,
     resetFileProgress,
     exportFileJson,
+    syncStudyLibraryNow,
     addToTodayStudy,
     removeFromTodayStudy,
     restoreYesterdayMaterials,
@@ -89,6 +95,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
     loadSamplePack,
   } = useStudyHub();
   const { isAr, lang } = useLanguage();
+  const [syncingLibrary, setSyncingLibrary] = useState(false);
 
   // Navigation & viewer state
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
@@ -451,8 +458,49 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
           )}
         </div>
 
-        {/* Right Controls: Secondary matte AI Guide + Primary warm amber + Add */}
+        {/* Right Controls: Sync Library + AI Guide + Primary warm amber + Add */}
         <div className="flex shrink-0 items-center gap-2">
+          {authMode === "authenticated" && (
+            <button
+              type="button"
+              disabled={!isOnline || syncingLibrary}
+              onClick={() => {
+                setSyncingLibrary(true);
+                void syncStudyLibraryNow()
+                  .then((res) => {
+                    if (res.error) {
+                      pushToast({
+                        title: isAr ? "فشل مزامنة المكتبة" : "Library Sync Failed",
+                        description: res.error,
+                        tone: "warning",
+                      });
+                    } else if (res.skipped) {
+                      pushToast({
+                        title: isAr ? "غير متصل بالإنترنت" : "You are offline",
+                        tone: "warning",
+                      });
+                    } else {
+                      pushToast({
+                        title: isAr ? "تمت مزامنة المكتبة ✓" : "Study Library Synced ✓",
+                        description: isAr
+                          ? `تم رفع ${res.uploaded} وتحميل ${res.downloaded}.`
+                          : `Uploaded ${res.uploaded} · Downloaded ${res.downloaded}.`,
+                        tone: "info",
+                      });
+                    }
+                  })
+                  .finally(() => setSyncingLibrary(false));
+              }}
+              title={isAr ? "مزامنة المكتبة" : "Sync Study Library"}
+              aria-label={isAr ? "مزامنة المكتبة" : "Sync Study Library"}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:border-[#E5A93C]/60 hover:text-[#E5A93C] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${syncingLibrary ? "animate-spin text-[#E5A93C]" : ""}`}
+              />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() =>

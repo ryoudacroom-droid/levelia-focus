@@ -20,6 +20,7 @@ import {
   Store,
   Trophy,
   User,
+  Users,
 } from "lucide-react";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { FocusPointsModal } from "@/components/dashboard/FocusPointsModal";
@@ -39,6 +40,7 @@ import {
   type SeasonsDeepLinkTarget,
 } from "@/components/views/SeasonCratesView";
 import { StreakHistoryView } from "@/components/views/StreakHistoryView";
+import { StudyGroupView } from "@/components/views/StudyGroupView";
 import { StudyHubView } from "@/components/views/StudyHubView";
 import { TopUpView, type StoreDeepLinkTarget } from "@/components/views/TopUpView";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
@@ -199,6 +201,12 @@ export function AppShell() {
     Icon: typeof Home;
   }> = [
     ...primaryNavItems,
+    {
+      id: "study-group" as NavView,
+      label: t.nav.studyGroup,
+      shortLabel: t.nav.studyGroupShort,
+      Icon: Users,
+    },
     ...(isOwner
       ? [
           {
@@ -300,6 +308,21 @@ export function AppShell() {
       >
         <Coins className="h-3.5 w-3.5 text-[#E5A93C]" />
         <span dir="ltr">{focusPoints.toLocaleString()}</span>
+      </button>
+
+      {/* Study Group Quick Button (mobile-friendly access alongside 5-tab bottom bar) */}
+      <button
+        type="button"
+        onClick={() => setActiveView("study-group")}
+        aria-label={t.nav.studyGroup}
+        title={t.nav.studyGroup}
+        className={`flex h-9 w-9 items-center justify-center rounded-full border bg-[#16181D] transition-colors hover:bg-[#1D2028] ${
+          activeView === "study-group"
+            ? "border-[#E5A93C] text-[#E5A93C]"
+            : "border-[#262A33] text-[#9CA3AF] hover:text-[#F4F5F7]"
+        }`}
+      >
+        <Users className="h-4 w-4" />
       </button>
 
       {/* Inbox / Rewards Notification Bell */}
@@ -416,6 +439,20 @@ export function AppShell() {
               >
                 {syncMeta.short}
               </span>
+            </button>
+
+            {/* Study Group */}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setIsProfileMenuOpen(false);
+                setActiveView("study-group");
+              }}
+              className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-[#F4F5F7] transition-colors hover:bg-[#1D2028]"
+            >
+              <Users className="h-3.5 w-3.5 text-[#E5A93C]" />
+              {t.nav.studyGroup}
             </button>
 
             {/* Help / Guide */}
@@ -571,7 +608,7 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Minimal Top Header Bar (Mobile & Desktop) */}
         {!isInStudyFocus && (
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#262A33] bg-[#0E0F12] px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] lg:h-16 lg:px-8 lg:py-0">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#262A33] bg-[#0E0F12] px-4 pb-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] lg:h-16 lg:px-8 lg:py-0">
           <div className="flex items-center gap-3">
             <div className="lg:hidden">{renderBrand(true)}</div>
             <p className="hidden text-sm font-bold tracking-tight text-[#F4F5F7] lg:block">
@@ -584,9 +621,15 @@ export function AppShell() {
         </header>
         )}
 
-        {/* Subtle Offline Mode Pill (shown ONLY when offline) */}
+        {/* Subtle Offline Mode Pill (safe-area aware so it never overlaps Android status bar) */}
         {!isOnline && (
-          <div className="flex justify-center border-b border-[#262A33] bg-[#0E0F12] px-4 py-1.5">
+          <div
+            className={`flex justify-center border-b border-[#262A33] bg-[#0E0F12] px-4 pb-1.5 ${
+              isInStudyFocus
+                ? "pt-[max(0.5rem,env(safe-area-inset-top))]"
+                : "pt-1.5"
+            }`}
+          >
             <div
               role="status"
               aria-live="polite"
@@ -637,6 +680,7 @@ export function AppShell() {
                     onFocusModeChange={setStudyFocusMode}
                   />
                 )}
+                {activeView === "study-group" && <StudyGroupView />}
                 {activeView === "season-crates" && (
                   <SeasonCratesView
                     onNavigate={setActiveView}

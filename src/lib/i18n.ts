@@ -50,6 +50,8 @@ export interface Translations {
     topUpShort: string;
     leaderboard: string;
     leaderboardShort: string;
+    studyGroup: string;
+    studyGroupShort: string;
     streakHistory: string;
     streakHistoryShort: string;
     ownerPanel: string;
@@ -817,6 +819,8 @@ export const I18N: Record<Language, Translations> = {
       topUpShort: "Store",
       leaderboard: "Leaderboard",
       leaderboardShort: "Ranks",
+      studyGroup: "Study Group",
+      studyGroupShort: "Group",
       streakHistory: "Streak History",
       streakHistoryShort: "History",
       ownerPanel: "Owner Panel",
@@ -1855,6 +1859,8 @@ export const I18N: Record<Language, Translations> = {
       topUpShort: "المتجر",
       leaderboard: "المتصدرين",
       leaderboardShort: "الترتيب",
+      studyGroup: "مجموعة المذاكرة",
+      studyGroupShort: "مجموعة",
       streakHistory: "سجل الستريك",
       streakHistoryShort: "السجل",
       ownerPanel: "لوحة المالك",

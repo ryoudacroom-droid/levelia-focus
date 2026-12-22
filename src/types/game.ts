@@ -21,6 +21,7 @@ export interface AccountBadges {
 export type NavView =
   | "dashboard"
   | "study-hub"
+  | "study-group"
   | "season-crates"
   | "top-up"
   | "leaderboard"

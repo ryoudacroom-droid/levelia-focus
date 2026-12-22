@@ -14,6 +14,7 @@ import {
   setLocalResetNonce,
   type CloudProfileRow,
 } from "@/lib/storage";
+import { syncStudyBodiesWithCloud } from "@/lib/study-content-sync";
 import {
   didRemoteContributeChanges,
   progressFingerprint,
@@ -116,6 +117,8 @@ export function CloudSyncBridge() {
   const lastResumeAtRef = useRef<number>(0);
   const wasOfflineRef = useRef<boolean>(false);
   const isArRef = useRef<boolean>(isAr);
+  const lastBodySyncSigRef = useRef<string | null>(null);
+  const bodySyncInFlightRef = useRef<boolean>(false);
 
   const stateRef = useRef(state);
   const hubRef = useRef(hubState);
@@ -161,6 +164,27 @@ export function CloudSyncBridge() {
       debounceTimerRef.current = null;
     }
   }, []);
+
+  const triggerStudyBodySweep = useCallback(
+    (uid: string, force = false) => {
+      if (bodySyncInFlightRef.current) return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      const files = hubRef.current.files;
+      const sig = `${uid}:${files.map((f) => f.id).sort().join(",")}`;
+      if (!force && lastBodySyncSigRef.current === sig) return;
+      bodySyncInFlightRef.current = true;
+      void syncStudyBodiesWithCloud(uid, files)
+        .then((res) => {
+          if (!res.error && !res.skipped) {
+            lastBodySyncSigRef.current = sig;
+          }
+        })
+        .finally(() => {
+          bodySyncInFlightRef.current = false;
+        });
+    },
+    []
+  );
 
   const performSync = useCallback(
     async (reason: SyncReason): Promise<SyncResult> => {
@@ -395,6 +419,10 @@ export function CloudSyncBridge() {
           lastFingerprintRef.current = finalFp;
           firstSyncDoneKeyRef.current = syncKey;
           markSyncedNow();
+          triggerStudyBodySweep(
+            currentUser.id,
+            reconnectingFromOffline || isFirstForKey || reason === "manual"
+          );
 
           if (reconnectingFromOffline) {
             wasOfflineRef.current = false;
@@ -459,6 +487,10 @@ export function CloudSyncBridge() {
         lastFingerprintRef.current = finalFp;
         firstSyncDoneKeyRef.current = syncKey;
         markSyncedNow();
+        triggerStudyBodySweep(
+          currentUser.id,
+          reconnectingFromOffline || isFirstForKey || reason === "manual"
+        );
 
         if (reconnectingFromOffline) {
           wasOfflineRef.current = false;
@@ -497,6 +529,7 @@ export function CloudSyncBridge() {
       pushToast,
       setAccountBadges,
       setSyncState,
+      triggerStudyBodySweep,
     ]
   );
 
@@ -577,6 +610,7 @@ export function CloudSyncBridge() {
       lastFingerprintRef.current = null;
       knownResetNonceRef.current = 0;
       rerunRef.current = false;
+      lastBodySyncSigRef.current = null;
       cancelPendingWrite();
     });
     return () => {
@@ -594,6 +628,7 @@ export function CloudSyncBridge() {
       lastFingerprintRef.current = null;
       knownResetNonceRef.current = 0;
       rerunRef.current = false;
+      lastBodySyncSigRef.current = null;
       cancelPendingWrite();
     }
   }, [mode, user, cancelPendingWrite]);

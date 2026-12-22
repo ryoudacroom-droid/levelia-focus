@@ -18,6 +18,7 @@ import {
   Type,
   X,
 } from "lucide-react";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useLanguage } from "@/store/useLanguageStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
 import type {
@@ -86,9 +87,11 @@ export function StudyMaterialViewer({
     toggleStudyPageBookmark,
   } = useStudyHub();
   const { isAr } = useLanguage();
+  const isOnline = useOnlineStatus();
 
   const [pages, setPages] = useState<StudyPage[]>(() => file.pages ?? []);
   const [loadingBody, setLoadingBody] = useState(file.pages.length === 0);
+  const [retryCount, setRetryCount] = useState(0);
   const [activeIndex, setActiveIndex] = useState(() =>
     Math.max(0, file.lastPageIndex ?? 0)
   );
@@ -127,7 +130,7 @@ export function StudyMaterialViewer({
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file.id]);
+  }, [file.id, retryCount]);
 
   // Clamp activeIndex once pages arrive
   useEffect(() => {
@@ -680,10 +683,25 @@ export function StudyMaterialViewer({
             </div>
           </div>
         ) : !activePage ? (
-          <div className="rounded-xl border border-[#262A33] bg-[#16181D] p-6 text-center text-sm text-[#9CA3AF]">
-            {isAr
-              ? "تعذر تحميل صفحات هذه المادة."
-              : "Could not load pages for this material."}
+          <div className="space-y-3 rounded-xl border border-[#262A33] bg-[#16181D] p-6 text-center text-sm text-[#9CA3AF]">
+            <p>
+              {!isOnline
+                ? isAr
+                  ? "اتصل بالإنترنت مرة واحدة لتحميل هذه المادة على هذا الجهاز."
+                  : "Connect to the internet once to download this material to this device."
+                : isAr
+                  ? "تعذر تحميل صفحات هذه المادة. تأكد من مزامنتها من الجهاز الأصلي ثم أعد المحاولة."
+                  : "Could not load pages for this material. Make sure it synced from your original device, then retry."}
+            </p>
+            {isOnline && (
+              <button
+                type="button"
+                onClick={() => setRetryCount((c) => c + 1)}
+                className="inline-flex h-9 items-center justify-center rounded-xl bg-[#E5A93C] px-4 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+              >
+                {isAr ? "إعادة المحاولة" : "Retry"}
+              </button>
+            )}
           </div>
         ) : (
           <article className="space-y-6">

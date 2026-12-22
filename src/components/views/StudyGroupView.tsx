@@ -1,0 +1,1042 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import {
+  Check,
+  CloudOff,
+  Copy,
+  Crown,
+  Loader2,
+  LogIn,
+  LogOut,
+  Play,
+  Plus,
+  RefreshCw,
+  Shield,
+  Users,
+  X,
+} from "lucide-react";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import {
+  AVATAR_CATALOG,
+  getAvatarById,
+  isAvatarUnlocked,
+  type AvatarCatalogItem,
+} from "@/lib/avatars";
+import { playCompletionChime, unlockAudioContext } from "@/lib/sound-engine";
+import {
+  cancelStudyGroupSession,
+  completeStudyGroupSession,
+  computeGroupRemainingMs,
+  createStudyGroup,
+  fetchMyActiveStudyGroup,
+  fetchStudyGroupSnapshot,
+  joinStudyGroupByCode,
+  leaveStudyGroup,
+  normalizeRoomCode,
+  resetStudyGroupToLobby,
+  startStudyGroupSession,
+  STUDY_GROUP_DURATIONS,
+  STUDY_GROUP_MAX_MEMBERS,
+  STUDY_GROUP_MIN_MEMBERS,
+  updateStudyGroupAvatar,
+  updateStudyGroupSettings,
+  type StudyGroupMode,
+  type StudyGroupSnapshot,
+} from "@/lib/study-group";
+import { supabase } from "@/lib/supabase";
+import { hasSessionCompleted, markSessionCompleted } from "@/lib/timer-persistence";
+import { useAuth } from "@/store/useAuthStore";
+import { useGameStore } from "@/store/useGameStore";
+import { useLanguage } from "@/store/useLanguageStore";
+
+function formatClock(ms: number): string {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+export function StudyGroupView() {
+  const isOnline = useOnlineStatus();
+  const { user, mode: authMode, authUsername, accountBadges, openAuthModal } = useAuth();
+  const { state, completePomodoro, selectAvatar, pushToast } = useGameStore();
+  const { isAr, dir } = useLanguage();
+
+  const isAuthenticated = authMode === "authenticated" && Boolean(user);
+  const isAdminOrOwner =
+    accountBadges.role === "owner" || accountBadges.role === "admin";
+  const currentUserId = user?.id ?? "";
+  const currentUsername =
+    state.profile.username?.trim() || authUsername || "Wanderer";
+  const currentEquippedAvatarId = getAvatarById(state.avatar?.selectedId).id;
+
+  const [snapshot, setSnapshot] = useState<StudyGroupSnapshot | null>(null);
+  const [loading, setLoading] = useState<boolean>(isAuthenticated && isOnline);
+  const [busy, setBusy] = useState(false);
+  const [joinCode, setJoinCode] = useState("");
+  const [entryError, setEntryError] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+  const [updatingAvatarId, setUpdatingAvatarId] = useState<string | null>(null);
+  const [remainingMs, setRemainingMs] = useState(0);
+  const [completedMemberCount, setCompletedMemberCount] = useState<number | null>(
+    null
+  );
+  const completedGroupIdsRef = useRef<Set<string>>(new Set());
+
+  const ownedAvatars = useMemo<AvatarCatalogItem[]>(() => {
+    return AVATAR_CATALOG.filter((item) =>
+      isAvatarUnlocked(state.avatar, item.id, { isAdminOrOwner })
+    );
+  }, [state.avatar, isAdminOrOwner]);
+
+  const group = snapshot?.group ?? null;
+  const members = snapshot?.members ?? [];
+  const isHost = Boolean(group && currentUserId && group.host_id === currentUserId);
+  const groupId = group?.id ?? null;
+
+  const refreshSnapshot = useCallback(async (targetGroupId: string) => {
+    const res = await fetchStudyGroupSnapshot(targetGroupId);
+    if (!res.error) {
+      if (!res.snapshot) {
+        setSnapshot(null);
+      } else {
+        setSnapshot(res.snapshot);
+      }
+    }
+  }, []);
+
+  // Load any existing active group on mount when authenticated & online
+  useEffect(() => {
+    if (!isAuthenticated || !isOnline || !currentUserId) {
+      queueMicrotask(() => setLoading(false));
+      return;
+    }
+    let active = true;
+    queueMicrotask(() => setLoading(true));
+    void fetchMyActiveStudyGroup(currentUserId).then((res) => {
+      if (!active) return;
+      if (res.snapshot) setSnapshot(res.snapshot);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, isOnline, currentUserId]);
+
+  // Realtime subscription + 5s polling fallback for live lobby/timer updates
+  useEffect(() => {
+    if (!groupId || !isOnline || !supabase) return;
+
+    const channel = supabase
+      .channel(`study-group-${groupId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "study_groups",
+          filter: `id=eq.${groupId}`,
+        },
+        () => {
+          void refreshSnapshot(groupId);
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "study_group_members",
+          filter: `group_id=eq.${groupId}`,
+        },
+        () => {
+          void refreshSnapshot(groupId);
+        }
+      )
+      .subscribe();
+
+    const poll = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void refreshSnapshot(groupId);
+    }, 5000);
+
+    return () => {
+      window.clearInterval(poll);
+      void supabase?.removeChannel(channel);
+    };
+  }, [groupId, isOnline, refreshSnapshot]);
+
+  // Close avatar picker on Escape
+  useEffect(() => {
+    if (!avatarPickerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAvatarPickerOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [avatarPickerOpen]);
+
+  // Lock avatar picker if session leaves lobby
+  useEffect(() => {
+    if (group && group.status !== "lobby" && avatarPickerOpen) {
+      queueMicrotask(() => setAvatarPickerOpen(false));
+    }
+  }, [group, avatarPickerOpen]);
+
+  // Synced wall-clock countdown for running sessions
+  useEffect(() => {
+    if (!group || group.status !== "running" || !group.ends_at) {
+      queueMicrotask(() => setRemainingMs(0));
+      return;
+    }
+
+    const sessionRewardKey = `sg_${group.id}_${group.started_at ?? group.ends_at}`;
+
+    const tick = () => {
+      const rem = computeGroupRemainingMs(group.ends_at, Date.now());
+      setRemainingMs(rem);
+      if (
+        rem <= 0 &&
+        !completedGroupIdsRef.current.has(sessionRewardKey) &&
+        !hasSessionCompleted(sessionRewardKey)
+      ) {
+        completedGroupIdsRef.current.add(sessionRewardKey);
+        markSessionCompleted(sessionRewardKey);
+        setCompletedMemberCount(members.length);
+        playCompletionChime("focus");
+        const startedMs = group.started_at ? Date.parse(group.started_at) : Date.now();
+        completePomodoro(group.duration_minutes, null, startedMs);
+        if (isHost) {
+          void completeStudyGroupSession(group.id).then(() =>
+            refreshSnapshot(group.id)
+          );
+        }
+        pushToast({
+          title: isAr
+            ? `اكتملت جلسة المجموعة مع ${members.length} شركاء!`
+            : `Group session complete with ${members.length} partners!`,
+          tone: "level",
+        });
+      }
+    };
+
+    queueMicrotask(tick);
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [
+    group,
+    members.length,
+    isHost,
+    isAr,
+    completePomodoro,
+    refreshSnapshot,
+    pushToast,
+  ]);
+
+  const handleCreate = async () => {
+    if (!isAuthenticated || !currentUserId || !isOnline || busy) return;
+    unlockAudioContext();
+    setBusy(true);
+    setEntryError(null);
+    const res = await createStudyGroup({
+      hostId: currentUserId,
+      username: currentUsername,
+      avatarId: currentEquippedAvatarId,
+      durationMinutes: 25,
+      mode: "focus",
+    });
+    setBusy(false);
+    if (res.error || !res.snapshot) {
+      setEntryError(res.error ?? "Could not create room.");
+      return;
+    }
+    setCompletedMemberCount(null);
+    setSnapshot(res.snapshot);
+  };
+
+  const handleJoin = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!isAuthenticated || !currentUserId || !isOnline || busy) return;
+    const clean = normalizeRoomCode(joinCode);
+    if (clean.length !== 6) {
+      setEntryError(
+        isAr
+          ? "أدخل كود غرفة مكون من 6 أحرف أو أرقام."
+          : "Enter a valid 6-character room code."
+      );
+      return;
+    }
+    unlockAudioContext();
+    setBusy(true);
+    setEntryError(null);
+    const res = await joinStudyGroupByCode({
+      code: clean,
+      userId: currentUserId,
+      username: currentUsername,
+      avatarId: currentEquippedAvatarId,
+    });
+    setBusy(false);
+    if (res.error || !res.snapshot) {
+      const msg =
+        res.error === "ROOM_NOT_FOUND"
+          ? isAr
+            ? "لم يتم العثور على غرفة بهذا الكود."
+            : "No room found with that code."
+          : res.error === "ROOM_FULL"
+            ? isAr
+              ? "هذه الغرفة ممتلئة (20/20)."
+              : "This room is full (20/20)."
+            : res.error === "NOT_LOBBY"
+              ? isAr
+                ? "بدأت هذه الجلسة بالفعل ولا يمكن الانضمام الآن."
+                : "This session has already started."
+              : res.error ?? (isAr ? "تعذّر الانضمام." : "Could not join room.");
+      setEntryError(msg);
+      return;
+    }
+    setJoinCode("");
+    setCompletedMemberCount(null);
+    setSnapshot(res.snapshot);
+  };
+
+  const handleCopyCode = async () => {
+    if (!group) return;
+    try {
+      await navigator.clipboard.writeText(group.code);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 1800);
+    } catch {
+      pushToast({ title: group.code, tone: "info" });
+    }
+  };
+
+  const handleSwapAvatar = async (avatarId: string) => {
+    if (!group || group.status !== "lobby" || !currentUserId) return;
+    setUpdatingAvatarId(avatarId);
+    // Keep local equipped avatar in sync when allowed by existing rules
+    selectAvatar(avatarId);
+    const res = await updateStudyGroupAvatar({
+      groupId: group.id,
+      userId: currentUserId,
+      avatarId,
+    });
+    setUpdatingAvatarId(null);
+    if (!res.ok) {
+      pushToast({
+        title: isAr ? "تعذّر تغيير الأفاتار" : "Could not switch avatar",
+        description: res.error,
+        tone: "warning",
+      });
+      return;
+    }
+    setSnapshot((prev) =>
+      prev
+        ? {
+            ...prev,
+            members: prev.members.map((m) =>
+              m.user_id === currentUserId ? { ...m, avatar_id: avatarId } : m
+            ),
+          }
+        : prev
+    );
+    setAvatarPickerOpen(false);
+  };
+
+  const handleSettingsChange = async (next: {
+    durationMinutes?: number;
+    mode?: StudyGroupMode;
+  }) => {
+    if (!group || !isHost || group.status !== "lobby") return;
+    const durationMinutes = next.durationMinutes ?? group.duration_minutes;
+    const mode = next.mode ?? group.mode;
+    setSnapshot((prev) =>
+      prev
+        ? {
+            ...prev,
+            group: { ...prev.group, duration_minutes: durationMinutes, mode },
+          }
+        : prev
+    );
+    await updateStudyGroupSettings({ groupId: group.id, durationMinutes, mode });
+  };
+
+  const handleStartSession = async () => {
+    if (!group || !isHost || members.length < STUDY_GROUP_MIN_MEMBERS || busy) {
+      return;
+    }
+    unlockAudioContext();
+    setBusy(true);
+    const res = await startStudyGroupSession({
+      groupId: group.id,
+      durationMinutes: group.duration_minutes,
+      mode: group.mode,
+    });
+    setBusy(false);
+    if (res.error || !res.group) {
+      pushToast({
+        title: isAr ? "تعذّر بدء الجلسة" : "Could not start session",
+        description: res.error,
+        tone: "warning",
+      });
+      return;
+    }
+    setCompletedMemberCount(null);
+    setSnapshot((prev) => (prev ? { ...prev, group: res.group! } : prev));
+  };
+
+  const handleCancelSession = async () => {
+    if (!group || !isHost || busy) return;
+    setBusy(true);
+    await cancelStudyGroupSession(group.id);
+    setBusy(false);
+    await refreshSnapshot(group.id);
+  };
+
+  const handleBackToLobby = async () => {
+    if (!group || !isHost || busy) return;
+    setBusy(true);
+    await resetStudyGroupToLobby(group.id);
+    setCompletedMemberCount(null);
+    setBusy(false);
+    await refreshSnapshot(group.id);
+  };
+
+  const handleLeaveRoom = async () => {
+    if (!group || !currentUserId || busy) return;
+    setBusy(true);
+    await leaveStudyGroup({ groupId: group.id, userId: currentUserId, isHost });
+    setBusy(false);
+    setCompletedMemberCount(null);
+    setSnapshot(null);
+  };
+
+  // Offline Gate
+  if (!isOnline) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-4">
+        <header className="flex items-center gap-2">
+          <Users className="h-5 w-5 text-[#E5A93C]" />
+          <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7]">
+            {isAr ? "مجموعة المذاكرة" : "Study Group"}
+          </h1>
+        </header>
+        <section
+          role="status"
+          className="flex flex-col items-center justify-center rounded-2xl border border-[#262A33] bg-[#15171C] px-6 py-12 text-center"
+        >
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+            <CloudOff className="h-6 w-6" />
+          </span>
+          <h2 className="mt-4 text-base font-extrabold text-[#F4F5F7]">
+            {isAr
+              ? "مجموعة المذاكرة غير متاحة بدون إنترنت"
+              : "Study Group Unavailable Offline"}
+          </h2>
+          <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#9CA3AF]">
+            {isAr
+              ? "أعد الاتصال بالإنترنت لإنشاء أو الانضمام إلى غرفة مذاكرة جماعية."
+              : "Reconnect to the internet to create or join a live co-study room."}
+          </p>
+        </section>
+      </div>
+    );
+  }
+
+  // Guest Gate
+  if (!isAuthenticated) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-4">
+        <header className="flex items-center gap-2">
+          <Users className="h-5 w-5 text-[#E5A93C]" />
+          <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7]">
+            {isAr ? "مجموعة المذاكرة" : "Study Group"}
+          </h1>
+        </header>
+        <section className="flex flex-col items-center justify-center rounded-2xl border border-[#262A33] bg-[#15171C] px-6 py-12 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+            <Users className="h-6 w-6" />
+          </span>
+          <h2 className="mt-4 text-base font-extrabold text-[#F4F5F7]">
+            {isAr ? "سجّل الدخول للمذاكرة مع فريقك" : "Sign in to study together"}
+          </h2>
+          <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#9CA3AF]">
+            {isAr
+              ? "أنشئ غرفة أو انضم بكود حتى 20 عضواً في وقت واحد."
+              : "Create a room or join by code with up to 20 study partners."}
+          </p>
+          <button
+            type="button"
+            onClick={() => openAuthModal("signin")}
+            className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-[#E5A93C] px-5 text-xs font-extrabold text-[#0E0F12] hover:bg-[#D4952A]"
+          >
+            <LogIn className="h-4 w-4 rtl:rotate-180" />
+            <span>{isAr ? "تسجيل الدخول" : "Sign In"}</span>
+          </button>
+        </section>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="mx-auto flex max-w-2xl items-center justify-center gap-2 rounded-2xl border border-[#262A33] bg-[#16181D] py-16 text-sm text-[#9CA3AF]">
+        <Loader2 className="h-5 w-5 animate-spin text-[#E5A93C]" />
+        <span>{isAr ? "جاري التحميل..." : "Loading Study Group..."}</span>
+      </div>
+    );
+  }
+
+  // Entry Screen (No Active Room)
+  if (!group) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-4">
+        <header className="space-y-1">
+          <div className="flex items-center gap-2">
+            <Users className="h-5 w-5 text-[#E5A93C]" />
+            <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7] sm:text-2xl">
+              {isAr ? "مجموعة المذاكرة" : "Study Group"}
+            </h1>
+            <span
+              dir="ltr"
+              className="rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#E5A93C]"
+            >
+              2–{STUDY_GROUP_MAX_MEMBERS}
+            </span>
+          </div>
+          <p className="text-xs text-[#9CA3AF]">
+            {isAr
+              ? "ذاكر لايف مع حتى 20 زميلاً بأفاتاراتكم وتايمر متزامن."
+              : "Study live with up to 20 partners, shared avatars, and a synced timer."}
+          </p>
+        </header>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          {/* Create Room Card */}
+          <section className="flex flex-col justify-between rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
+            <div>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5A93C]/40 bg-[#E5A93C]/10 text-[#E5A93C]">
+                <Plus className="h-5 w-5" />
+              </span>
+              <h2 className="mt-3.5 text-base font-extrabold text-[#F4F5F7]">
+                {isAr ? "إنشاء غرفة" : "Create Room"}
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#9CA3AF]">
+                {isAr
+                  ? "ابدأ غرفة جديدة حتى 20 عضواً وكن قائد السيشن."
+                  : "Start a new room for up to 20 members as Session Leader."}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleCreate()}
+              className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-colors hover:bg-[#D4952A] disabled:opacity-50"
+            >
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Crown className="h-4 w-4" />
+              )}
+              <span>{isAr ? "إنشاء غرفة جديدة" : "Create Room"}</span>
+            </button>
+          </section>
+
+          {/* Join Room Card */}
+          <form
+            onSubmit={(e) => void handleJoin(e)}
+            className="flex flex-col justify-between rounded-2xl border border-[#262A33] bg-[#16181D] p-5"
+          >
+            <div>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#262A33] bg-[#0E0F12] text-[#F4F5F7]">
+                <LogIn className="h-5 w-5 rtl:rotate-180" />
+              </span>
+              <h2 className="mt-3.5 text-base font-extrabold text-[#F4F5F7]">
+                {isAr ? "انضمام بكود" : "Join Room"}
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#9CA3AF]">
+                {isAr
+                  ? "أدخل الكود المكون من 6 أحرف للانضمام للغرفة."
+                  : "Enter the 6-character invite code to join the lobby."}
+              </p>
+              <input
+                type="text"
+                dir="ltr"
+                maxLength={6}
+                value={joinCode}
+                onChange={(e) => {
+                  setJoinCode(normalizeRoomCode(e.target.value));
+                  setEntryError(null);
+                }}
+                placeholder="AB3K9M"
+                className="mt-3 h-11 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 text-center font-mono text-base font-extrabold uppercase tracking-[0.25em] text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy || joinCode.length !== 6}
+              className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#262A33] bg-[#1D2028] text-xs font-extrabold text-[#F4F5F7] transition-colors hover:border-[#E5A93C]/60 hover:text-[#E5A93C] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Users className="h-4 w-4" />
+              )}
+              <span>{isAr ? "انضم الآن" : "Join Room"}</span>
+            </button>
+          </form>
+        </div>
+
+        {entryError && (
+          <p className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 py-2.5 text-xs font-semibold text-[#EF4444]">
+            {entryError}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  // Completed / Cancelled Summary Screen
+  if (group.status === "completed" || group.status === "cancelled") {
+    const isCompleted = group.status === "completed";
+    const partnerCount = completedMemberCount ?? members.length;
+    return (
+      <div className="mx-auto max-w-xl space-y-4">
+        <section className="rounded-2xl border border-[#262A33] bg-[#15171C] p-6 text-center">
+          <span
+            className={`mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border ${
+              isCompleted
+                ? "border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]"
+                : "border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444]"
+            }`}
+          >
+            {isCompleted ? <Check className="h-6 w-6" /> : <X className="h-6 w-6" />}
+          </span>
+          <h2 className="mt-4 text-lg font-extrabold text-[#F4F5F7]">
+            {isCompleted
+              ? isAr
+                ? `اكتملت الجلسة مع ${partnerCount} شركاء مذاكرة!`
+                : `Completed with ${partnerCount} study partners!`
+              : isAr
+                ? "تم إلغاء جلسة المجموعة"
+                : "Group session cancelled"}
+          </h2>
+          <p className="mt-1 text-xs text-[#9CA3AF]">
+            {isCompleted
+              ? isAr
+                ? `تمت إضافة ${group.duration_minutes} دقيقة إلى تقدمك بنجاح.`
+                : `Your ${group.duration_minutes}m Focus session reward has been recorded.`
+              : isAr
+                ? "قام قائد السيشن بإيقاف هذه الجلسة."
+                : "The Session Leader cancelled this session."}
+          </p>
+
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            {isHost && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleBackToLobby()}
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#E5A93C] px-5 text-xs font-extrabold text-[#0E0F12] hover:bg-[#D4952A] disabled:opacity-50"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>{isAr ? "العودة للّوبي" : "Back to Lobby"}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleLeaveRoom()}
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] px-5 text-xs font-bold text-[#9CA3AF] hover:text-[#F4F5F7]"
+            >
+              <LogOut className="h-3.5 w-3.5 rtl:rotate-180" />
+              <span>{isAr ? "مغادرة" : "Leave"}</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  // Running Session Screen
+  if (group.status === "running") {
+    const progressPct =
+      group.duration_minutes > 0
+        ? Math.min(
+            100,
+            Math.max(
+              0,
+              Math.round(
+                (1 - remainingMs / (group.duration_minutes * 60_000)) * 100
+              )
+            )
+          )
+        : 0;
+
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <header className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#262A33] bg-[#16181D] px-4 py-3">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2.5 py-1 text-[11px] font-bold text-[#E5A93C]">
+              <Shield className="h-3 w-3" />
+              {group.mode === "deep_focus"
+                ? isAr
+                  ? "تركيز عميق"
+                  : "Deep Focus"
+                : isAr
+                  ? "تركيز"
+                  : "Focus"}
+            </span>
+            <span dir="ltr" className="font-mono text-xs font-bold text-[#9CA3AF]">
+              {members.length} {isAr ? "يركّزون الآن" : "focusing"}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void (isHost ? handleCancelSession() : handleLeaveRoom())
+            }
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 text-xs font-bold text-[#EF4444] hover:bg-[#EF4444]/20 disabled:opacity-50"
+          >
+            {isHost ? <X className="h-3.5 w-3.5" /> : <LogOut className="h-3.5 w-3.5" />}
+            <span>
+              {isHost
+                ? isAr
+                  ? "إلغاء الجلسة"
+                  : "Cancel Session"
+                : isAr
+                  ? "مغادرة"
+                  : "Leave"}
+            </span>
+          </button>
+        </header>
+
+        {/* Synced Timer Card */}
+        <section className="rounded-2xl border border-[#262A33] bg-[#15171C] px-6 py-10 text-center">
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#E5A93C]">
+            {isAr ? "المؤقت الجماعي المتزامن" : "Synced Group Timer"}
+          </p>
+          <p
+            dir="ltr"
+            className="mt-3 font-mono text-6xl font-extrabold tracking-tight text-[#F4F5F7] sm:text-7xl"
+          >
+            {formatClock(remainingMs)}
+          </p>
+          <div className="mx-auto mt-6 h-2 max-w-md overflow-hidden rounded-full bg-[#262A33]">
+            <div
+              className="h-full rounded-full bg-[#E5A93C] transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+          <p className="mt-3 font-mono text-xs text-[#9CA3AF]" dir="ltr">
+            {group.code} · {group.duration_minutes}m
+          </p>
+        </section>
+
+        {/* Live Focusing Avatars Strip (lightweight WebP only) */}
+        <section className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+          {members.map((m) => {
+            const meta = getAvatarById(m.avatar_id);
+            const memberIsHost = m.user_id === group.host_id;
+            return (
+              <div
+                key={m.id}
+                className={`flex flex-col items-center rounded-xl border bg-[#16181D] p-2.5 text-center ${
+                  memberIsHost ? "border-[#E5A93C]/60" : "border-[#262A33]"
+                }`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`/thumbnails/${meta.id}.webp`}
+                  alt={m.username}
+                  loading="lazy"
+                  className="h-14 w-14 rounded-xl bg-[#0E0F12] object-contain p-1"
+                />
+                <p className="mt-1.5 w-full truncate text-[11px] font-bold text-[#F4F5F7]">
+                  {m.username}
+                </p>
+              </div>
+            );
+          })}
+        </section>
+      </div>
+    );
+  }
+
+  // Lobby Screen (`status === 'lobby'`)
+  const canStart = isHost && members.length >= STUDY_GROUP_MIN_MEMBERS;
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      {/* Room Header */}
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#262A33] bg-[#16181D] px-4 py-3.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => void handleCopyCode()}
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#E5A93C]/45 bg-[#0E0F12] px-3 font-mono text-sm font-extrabold tracking-[0.18em] text-[#E5A93C] hover:bg-[#1D2028]"
+          >
+            <span dir="ltr">{group.code}</span>
+            {copiedCode ? (
+              <Check className="h-3.5 w-3.5 text-[#4ADE80]" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+          </button>
+
+          <span
+            dir="ltr"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#262A33] bg-[#0E0F12] px-3 py-1 font-mono text-xs font-bold text-[#F4F5F7]"
+          >
+            <Users className="h-3.5 w-3.5 text-[#E5A93C]" />
+            {members.length} / {group.max_members}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAvatarPickerOpen(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 text-xs font-bold text-[#F4F5F7] hover:border-[#E5A93C]/60 hover:text-[#E5A93C]"
+          >
+            <span>{isAr ? "تغيير الأفاتار" : "Change Avatar"}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleLeaveRoom()}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 text-xs font-bold text-[#EF4444] hover:bg-[#EF4444]/20 disabled:opacity-50"
+          >
+            <LogOut className="h-3.5 w-3.5 rtl:rotate-180" />
+            <span>
+              {isHost
+                ? isAr
+                  ? "إغلاق الغرفة"
+                  : "Close"
+                : isAr
+                  ? "مغادرة"
+                  : "Leave"}
+            </span>
+          </button>
+        </div>
+      </header>
+
+      {/* Responsive Avatar Grid (Up to 20 Members — lightweight WebP thumbnails ONLY) */}
+      <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+        {members.map((m) => {
+          const meta = getAvatarById(m.avatar_id);
+          const memberIsHost = m.user_id === group.host_id;
+          const isSelf = m.user_id === currentUserId;
+          return (
+            <div
+              key={m.id}
+              className={`relative flex flex-col items-center rounded-2xl border bg-[#16181D] p-3 text-center ${
+                memberIsHost ? "border-[#E5A93C]/70" : "border-[#262A33]"
+              }`}
+            >
+              {memberIsHost && (
+                <span className="absolute start-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-[#E5A93C]/45 bg-[#E5A93C]/10 px-2 py-0.5 text-[9px] font-bold text-[#E5A93C]">
+                  <Crown className="h-2.5 w-2.5" />
+                  <span>{isAr ? "قائد السيشن" : "Leader"}</span>
+                </span>
+              )}
+              {isSelf && (
+                <span className="absolute end-2.5 top-2.5 rounded-full border border-[#4ADE80]/35 bg-[#4ADE80]/10 px-2 py-0.5 text-[9px] font-bold text-[#4ADE80]">
+                  {isAr ? "أنت" : "You"}
+                </span>
+              )}
+
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`/thumbnails/${meta.id}.webp`}
+                alt={isAr ? meta.nameAr : meta.nameEn}
+                loading="lazy"
+                className="mt-5 h-20 w-20 rounded-xl bg-[#0E0F12] object-contain p-1.5"
+              />
+              <p className="mt-2 w-full truncate text-xs font-extrabold text-[#F4F5F7]">
+                {m.username}
+              </p>
+              <p className="text-[10px] text-[#9CA3AF]">
+                {isAr ? meta.nameAr : meta.nameEn}
+              </p>
+            </div>
+          );
+        })}
+      </section>
+
+      {members.length < STUDY_GROUP_MIN_MEMBERS && (
+        <div className="rounded-2xl border border-dashed border-[#262A33] bg-[#15171C] px-4 py-4 text-center text-xs text-[#9CA3AF]">
+          {isAr
+            ? `شارك الكود ${group.code} لدعوة حتى 19 شريك مذاكرة.`
+            : `Share code ${group.code} to invite up to 19 study partners.`}
+        </div>
+      )}
+
+      {/* Leader Controls OR Member Waiting Bar */}
+      {isHost ? (
+        <section className="space-y-3 rounded-2xl border border-[#262A33] bg-[#16181D] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {STUDY_GROUP_DURATIONS.map((mins) => {
+                const active = group.duration_minutes === mins;
+                return (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => void handleSettingsChange({ durationMinutes: mins })}
+                    className={`h-9 rounded-lg border px-3 font-mono text-xs font-bold transition-colors ${
+                      active
+                        ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
+                        : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                    }`}
+                  >
+                    {mins}m
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="inline-flex rounded-xl border border-[#262A33] bg-[#0E0F12] p-1">
+              {(["focus", "deep_focus"] as StudyGroupMode[]).map((m) => {
+                const active = group.mode === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => void handleSettingsChange({ mode: m })}
+                    className={`rounded-lg px-3 py-1 text-[11px] font-bold transition-colors ${
+                      active
+                        ? "bg-[#E5A93C] text-[#0E0F12]"
+                        : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                    }`}
+                  >
+                    {m === "deep_focus"
+                      ? isAr
+                        ? "تركيز عميق"
+                        : "Deep Focus"
+                      : isAr
+                        ? "تركيز"
+                        : "Focus"}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={!canStart || busy}
+            onClick={() => void handleStartSession()}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#E5A93C] text-sm font-extrabold text-[#0E0F12] transition-colors hover:bg-[#D4952A] disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {busy ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Play className="h-4 w-4 fill-current" />
+            )}
+            <span>{isAr ? "ابدأ السيشن" : "Start Session"}</span>
+          </button>
+
+          {members.length < STUDY_GROUP_MIN_MEMBERS && (
+            <p className="text-center text-[11px] font-semibold text-[#9CA3AF]">
+              {isAr
+                ? "تحتاج عضوين على الأقل للبدء."
+                : "Need at least 2 members to start."}
+            </p>
+          )}
+        </section>
+      ) : (
+        <div
+          role="status"
+          className="flex items-center justify-center gap-2 rounded-2xl border border-[#262A33] bg-[#15171C] px-4 py-4 text-xs font-semibold text-[#9CA3AF]"
+        >
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#E5A93C]" />
+          <span>
+            {isAr
+              ? "في انتظار قائد السيشن لبدء الجلسة…"
+              : "Waiting for Session Leader to start…"}
+          </span>
+        </div>
+      )}
+
+      {/* Pre-Session Owned Avatar Picker Modal */}
+      {avatarPickerOpen &&
+        group.status === "lobby" &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="safe-modal-pad fixed inset-0 z-[110] flex items-center justify-center p-4"
+            style={{ backgroundColor: "rgba(14, 15, 18, 0.92)" }}
+            role="dialog"
+            aria-modal="true"
+            dir={dir}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setAvatarPickerOpen(false);
+            }}
+          >
+            <div className="flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[#262A33] bg-[#15171C]">
+              <div className="flex items-center justify-between border-b border-[#262A33] px-4 py-3.5">
+                <h3 className="text-sm font-extrabold text-[#F4F5F7]">
+                  {isAr ? "اختر أفاتارك للجلسة" : "Choose Your Avatar"}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setAvatarPickerOpen(false)}
+                  aria-label={isAr ? "إغلاق" : "Close"}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2.5 overflow-y-auto p-4">
+                {ownedAvatars.map((item) => {
+                  const mine = members.find((m) => m.user_id === currentUserId);
+                  const selected = mine?.avatar_id === item.id;
+                  const savingThis = updatingAvatarId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      disabled={Boolean(updatingAvatarId)}
+                      onClick={() => void handleSwapAvatar(item.id)}
+                      className={`flex flex-col items-center rounded-xl border p-2 text-center transition-colors ${
+                        selected
+                          ? "border-[#E5A93C] bg-[#E5A93C]/10"
+                          : "border-[#262A33] bg-[#0E0F12] hover:border-[#E5A93C]/50"
+                      }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={`/thumbnails/${item.id}.webp`}
+                        alt={isAr ? item.nameAr : item.nameEn}
+                        className="h-14 w-14 object-contain"
+                      />
+                      <span className="mt-1 w-full truncate text-[10px] font-bold text-[#F4F5F7]">
+                        {savingThis
+                          ? "..."
+                          : isAr
+                            ? item.nameAr
+                            : item.nameEn}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+}
