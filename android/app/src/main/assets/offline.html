@@ -3,98 +3,392 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0E0F12" />
   <title>Levelia Focus — Offline</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
     html, body {
       min-height: 100vh;
-      background: #060913;
-      background-image:
-        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(56, 189, 248, 0.16), transparent 60%),
-        radial-gradient(ellipse 60% 45% at 90% 100%, rgba(168, 85, 247, 0.12), transparent 60%);
-      color: #f1f5f9;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      min-height: 100dvh;
+      background-color: #0E0F12;
+      color: #F4F5F7;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    body {
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+      padding:
+        max(20px, env(safe-area-inset-top))
+        max(18px, env(safe-area-inset-right))
+        max(20px, env(safe-area-inset-bottom))
+        max(18px, env(safe-area-inset-left));
     }
+
     .card {
       width: 100%;
-      max-width: 400px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 24px;
-      padding: 32px 24px;
+      max-width: 390px;
+      background-color: #15171C;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 22px;
+      padding: 28px 22px 24px;
       text-align: center;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
     }
-    .badge {
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background-color: #0E0F12;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #9CA3AF;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background-color: #EF4444;
+      flex-shrink: 0;
+      transition: background-color 0.2s ease;
+    }
+
+    .status-pill[data-state="checking"] .status-dot {
+      background-color: #E5A93C;
+    }
+
+    .status-pill[data-state="reconnecting"] .status-dot {
+      background-color: #4ADE80;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 22px;
+    }
+
+    .emblem-frame {
+      width: 72px;
+      height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 20px;
+      background-color: #0E0F12;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .emblem-frame svg {
+      width: 48px;
+      height: 48px;
+      display: block;
+    }
+
+    .brand-name {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.1;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #F4F5F7;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      margin-top: 3px;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #E5A93C;
+    }
+
+    .copy-en {
+      direction: ltr;
+      margin-top: 24px;
+    }
+
+    .copy-en h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: #F4F5F7;
+      line-height: 1.25;
+    }
+
+    .copy-en p {
+      margin-top: 8px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #9CA3AF;
+    }
+
+    .divider {
+      height: 1px;
+      width: 100%;
+      background-color: rgba(255, 255, 255, 0.08);
+      margin: 18px 0;
+    }
+
+    .copy-ar {
+      direction: rtl;
+    }
+
+    .copy-ar h2 {
+      font-size: 19px;
+      font-weight: 800;
+      color: #F4F5F7;
+      line-height: 1.35;
+    }
+
+    .copy-ar p {
+      margin-top: 6px;
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: #9CA3AF;
+    }
+
+    .retry-btn {
+      margin-top: 24px;
+      width: 100%;
+      min-height: 48px;
+      border: 1px solid #E5A93C;
+      border-radius: 14px;
+      background-color: #E5A93C;
+      color: #0E0F12;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 64px;
-      height: 64px;
-      border-radius: 18px;
-      background: linear-gradient(135deg, rgba(56,189,248,0.22), rgba(168,85,247,0.22));
-      border: 1px solid rgba(56, 189, 248, 0.5);
-      font-weight: 900;
-      font-size: 26px;
-      letter-spacing: -1px;
-      color: #7dd3fc;
-      margin-bottom: 18px;
-    }
-    h1 {
-      font-size: 22px;
-      font-weight: 800;
-      margin-bottom: 8px;
-    }
-    p {
-      font-size: 13px;
-      line-height: 1.6;
-      color: #94a3b8;
-    }
-    .ar {
-      direction: rtl;
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px solid rgba(148, 163, 184, 0.16);
-      font-size: 14px;
-      color: #cbd5e1;
-    }
-    .btn {
-      margin-top: 24px;
-      width: 100%;
-      border: none;
-      border-radius: 14px;
-      padding: 13px 20px;
-      font-size: 14px;
-      font-weight: 800;
-      color: #060913;
-      background: linear-gradient(90deg, #38bdf8, #a855f7);
+      gap: 9px;
+      padding: 12px 18px;
       cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
     }
-    .btn:active {
-      opacity: 0.9;
+
+    .retry-btn:hover {
+      background-color: #D4952A;
+      border-color: #D4952A;
+    }
+
+    .retry-btn:active {
+      background-color: #D4952A;
+      border-color: #D4952A;
       transform: scale(0.985);
+    }
+
+    .retry-btn:focus-visible {
+      outline: 2px solid #E5A93C;
+      outline-offset: 2px;
+    }
+
+    .retry-btn:disabled {
+      cursor: default;
+      opacity: 0.85;
+    }
+
+    .retry-icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .retry-btn.is-loading .retry-icon {
+      animation: spin 0.85s linear infinite;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .hint {
+      margin-top: 12px;
+      min-height: 18px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #9CA3AF;
+      transition: color 0.2s ease;
+    }
+
+    .hint[data-state="checking"] {
+      color: #E5A93C;
+    }
+
+    .hint[data-state="offline"] {
+      color: #9CA3AF;
+    }
+
+    .hint[data-state="reconnecting"] {
+      color: #4ADE80;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .retry-btn.is-loading .retry-icon {
+        animation: none;
+      }
+      .status-dot, .retry-btn, .hint {
+        transition: none;
+      }
     }
   </style>
 </head>
 <body>
-  <main class="card">
-    <div class="badge">LF</div>
-    <h1>You're Offline</h1>
-    <p>Levelia Focus needs an internet connection to sync your EXP, quests, and leaderboard rankings. Please reconnect and try again.</p>
-    <div class="ar">
-      <strong>لا يوجد اتصال بالإنترنت</strong>
-      <p style="margin-top:4px;">يرجى التحقق من اتصال الإنترنت ثم الضغط على إعادة المحاولة لفتح Levelia Focus.</p>
+  <main class="card" role="main">
+    <div id="status-pill" class="status-pill" data-state="offline" aria-live="polite">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="status-text">Offline · غير متصل</span>
     </div>
-    <button class="btn" type="button" onclick="retry()">Retry / إعادة المحاولة</button>
+
+    <div class="brand">
+      <div class="emblem-frame" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Levelia Focus Logo">
+          <path fill="#E5A93C" fill-rule="evenodd" d="M30 36 34 15 51 4 67 14 73 37 65 51 51 61 44 56 39 43Z M36 32 51 18 65 32 61 44 51 52 41 44Z M40 33 49 36 48 40 43 39Z M62 33 53 36 54 40 59 39Z M80 46 87 13 99 2 100 18 89 49Z M70 47 99 57 93 63 69 55Z M78 62 87 65 82 81 73 78Z M46 63 51 67 65 57 73 61 69 76 51 97 36 85 43 78 51 83 62 70 51 76 45 71Z M13 39H26V44H24V46A20 20 0 1 1 17 46V44H13Z M21 52A13.5 13.5 0 1 0 21 79A13.5 13.5 0 1 0 21 52Z M18 55H23V64L29 68 26 72 18 67Z"/>
+        </svg>
+      </div>
+      <div class="brand-name">
+        <span class="brand-title">Levelia</span>
+        <span class="brand-sub">FOCUS</span>
+      </div>
+    </div>
+
+    <section class="copy-en" aria-label="Offline notice in English">
+      <h1>Connection Lost</h1>
+      <p>Reconnect to sync your focus sessions, EXP, and quests.</p>
+    </section>
+
+    <div class="divider" role="separator" aria-hidden="true"></div>
+
+    <section class="copy-ar" aria-label="تنبيه عدم الاتصال باللغة العربية">
+      <h2>انقطع الاتصال بالإنترنت</h2>
+      <p>أعد الاتصال لمزامنة جلسات التركيز ونقاط الخبرة والمهام.</p>
+    </section>
+
+    <button id="retry-btn" class="retry-btn" type="button" onclick="retry()">
+      <svg class="retry-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+        <path d="M21 3v6h-6" />
+      </svg>
+      <span id="retry-label">Try Again · إعادة المحاولة</span>
+    </button>
+
+    <p id="hint" class="hint" data-state="idle" aria-live="polite"></p>
   </main>
+
   <script>
-    function retry() {
-      window.location.href = "https://levelia-focus.pages.dev";
-    }
+    (function () {
+      var APP_URL = "https://levelia-focus.pages.dev";
+      var statusPill = document.getElementById("status-pill");
+      var statusText = document.getElementById("status-text");
+      var retryBtn = document.getElementById("retry-btn");
+      var retryLabel = document.getElementById("retry-label");
+      var hint = document.getElementById("hint");
+      var busy = false;
+      var navigating = false;
+
+      function setState(state, pillLabel, btnLabel, hintText, loading) {
+        statusPill.setAttribute("data-state", state);
+        statusText.textContent = pillLabel;
+        retryLabel.textContent = btnLabel;
+        hint.setAttribute("data-state", state);
+        hint.textContent = hintText;
+        retryBtn.disabled = Boolean(loading);
+        if (loading) {
+          retryBtn.classList.add("is-loading");
+        } else {
+          retryBtn.classList.remove("is-loading");
+        }
+      }
+
+      function reconnect() {
+        if (navigating) return;
+        navigating = true;
+        busy = true;
+        setState(
+          "reconnecting",
+          "Reconnecting… · جاري إعادة الاتصال",
+          "Reconnecting… · جاري إعادة الاتصال",
+          "Reconnecting… · جاري إعادة الاتصال",
+          true
+        );
+        window.setTimeout(function () {
+          window.location.replace(APP_URL);
+        }, 450);
+      }
+
+      function showStillOffline() {
+        busy = false;
+        setState(
+          "offline",
+          "Offline · غير متصل",
+          "Try Again · إعادة المحاولة",
+          "Still offline — check your connection · لا يزال غير متصل",
+          false
+        );
+      }
+
+      window.retry = function retry() {
+        if (busy || navigating) return;
+        busy = true;
+        setState(
+          "checking",
+          "Checking… · جاري التحقق",
+          "Checking… · جاري التحقق",
+          "Checking connection… · جاري التحقق من الاتصال",
+          true
+        );
+
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          window.setTimeout(showStillOffline, 400);
+          return;
+        }
+
+        var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        var timerId = window.setTimeout(function () {
+          if (controller) controller.abort();
+        }, 3000);
+
+        fetch(APP_URL + "/levelia-focus.svg?ping=" + Date.now(), {
+          mode: "no-cors",
+          cache: "no-store",
+          signal: controller ? controller.signal : undefined
+        })
+          .then(function () {
+            window.clearTimeout(timerId);
+            reconnect();
+          })
+          .catch(function () {
+            window.clearTimeout(timerId);
+            showStillOffline();
+          });
+      };
+
+      window.addEventListener("online", function () {
+        reconnect();
+      });
+    })();
   </script>
 </body>
 </html>
