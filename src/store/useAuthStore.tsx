@@ -1,20 +1,21 @@
 "use client";
 
 import {
-  createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
+  createContext,
   type ReactNode,
 } from "react";
 import type { User } from "@supabase/supabase-js";
 import { DEFAULT_ACCOUNT_BADGES } from "@/lib/items-catalog";
 import {
-  clearActiveTimerSession,
-  getGuestPreference,
+  clearAllAccountStorage,
   setGuestPreference,
+  getGuestPreference,
 } from "@/lib/storage";
 import {
   extractUsernameFromUser,
@@ -64,6 +65,10 @@ interface AuthContextValue {
   markSyncedNow: () => void;
   triggerManualSync: () => void;
   triggerCloudReload: () => void;
+  registerBeforeSignOutFlush: (
+    fn: (capturedUid: string) => Promise<{ ok: boolean; error?: string }>
+  ) => () => void;
+  registerOnSignOutReset: (fn: () => void) => () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -87,6 +92,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authModalTab, setAuthModalTab] = useState<"signin" | "signup">(
     "signin"
   );
+  const userRef = useRef<User | null>(null);
+  const beforeSignOutFlushesRef = useRef<
+    Set<(capturedUid: string) => Promise<{ ok: boolean; error?: string }>>
+  >(new Set());
+  const onSignOutResetsRef = useRef<Set<() => void>>(new Set());
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  const registerBeforeSignOutFlush = useCallback(
+    (fn: (capturedUid: string) => Promise<{ ok: boolean; error?: string }>) => {
+      beforeSignOutFlushesRef.current.add(fn);
+      return () => {
+        beforeSignOutFlushesRef.current.delete(fn);
+      };
+    },
+    []
+  );
+
+  const registerOnSignOutReset = useCallback((fn: () => void) => {
+    onSignOutResetsRef.current.add(fn);
+    return () => {
+      onSignOutResetsRef.current.delete(fn);
+    };
+  }, []);
 
   // Initialize Supabase session and subscribe to auth changes
   useEffect(() => {
@@ -237,17 +268,74 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    if (supabase) {
-      await supabase.auth.signOut();
+    const capturedUid = userRef.current?.id ?? null;
+
+    // 1. While still authenticated, best-effort flush pending saves bound to capturedUid
+    if (capturedUid && beforeSignOutFlushesRef.current.size > 0) {
+      const flushTasks = Array.from(beforeSignOutFlushesRef.current).map((fn) =>
+        fn(capturedUid).catch((err: unknown) => ({
+          ok: false,
+          error: err instanceof Error ? err.message : "Pre-sign-out flush failed.",
+        }))
+      );
+      try {
+        const results = await Promise.race([
+          Promise.all(flushTasks),
+          new Promise<Array<{ ok: boolean; error?: string }>>((resolve) =>
+            setTimeout(
+              () => resolve([{ ok: false, error: "Sign-out flush timed out." }]),
+              4000
+            )
+          ),
+        ]);
+        const failed = results.find((r) => !r.ok);
+        if (failed && typeof console !== "undefined") {
+          console.warn("[Levelia Auth] Pre-sign-out flush warning:", failed.error);
+        }
+      } catch (err) {
+        if (typeof console !== "undefined") {
+          console.warn("[Levelia Auth] Pre-sign-out flush error:", err);
+        }
+      }
     }
+
+    // 2. Immediately clear in-memory auth refs so in-flight callbacks bail out
+    userRef.current = null;
     setUser(null);
     setMode("guest");
     setSyncStatus("local");
     setSyncError(null);
     setLastSyncedAt(null);
     setAccountBadgesState(DEFAULT_ACCOUNT_BADGES);
+
+    // 3. Cancel pending timers/debounces and reset in-memory stores to clean Guest
+    onSignOutResetsRef.current.forEach((resetFn) => {
+      try {
+        resetFn();
+      } catch {
+        // Ignore individual reset errors
+      }
+    });
+
+    // 4. Sign out from Supabase Auth
+    if (supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch (err) {
+        if (typeof console !== "undefined") {
+          console.warn("[Levelia Auth] supabase.auth.signOut error:", err);
+        }
+      }
+    }
+
+    // 5. Wipe ALL account-scoped storage (localStorage, sessionStorage, Deep Focus, IndexedDB)
+    await clearAllAccountStorage(capturedUid);
     setGuestPreference(true);
-    clearActiveTimerSession();
+
+    // 6. Hard-navigate to entry route so zero stale closures or React state survive
+    if (typeof window !== "undefined") {
+      window.location.replace("/");
+    }
   }, []);
 
   const continueAsGuest = useCallback(() => {
@@ -330,6 +418,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       markSyncedNow,
       triggerManualSync,
       triggerCloudReload,
+      registerBeforeSignOutFlush,
+      registerOnSignOutReset,
     }),
     [
       user,
@@ -354,6 +444,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       markSyncedNow,
       triggerManualSync,
       triggerCloudReload,
+      registerBeforeSignOutFlush,
+      registerOnSignOutReset,
     ]
   );
 

@@ -6,6 +6,7 @@ import {
   getUtcMonthPeriodId,
   getUtcYearPeriodId,
 } from "./rpg-engine";
+import { clearAllStudyBodies } from "./study-content-db";
 import { supabase } from "./supabase";
 import type {
   GameState,
@@ -29,25 +30,132 @@ import type { StudyHubState } from "@/types/study";
 
 export const STORAGE_KEY = "levelia_focus_state_v1";
 export const STUDY_HUB_STORAGE_KEY = "levelia_focus_hub_v1";
+export const STORAGE_SCHEMA_VERSION_KEY = "levelia_storage_schema_v";
+export const STORAGE_SCHEMA_VERSION = "2";
+export const ACTIVE_STORAGE_OWNER_KEY = "levelia_active_storage_owner_v2";
+export const NAMESPACED_STATE_PREFIX = "levelia_state_v2_";
+export const NAMESPACED_HUB_PREFIX = "levelia_hub_v2_";
 export const GUEST_MODE_KEY = "levelia_focus_guest_mode_v1";
 export const LAST_RESET_NONCE_KEY = "levelia_focus_reset_nonce_v1";
 export const ACTIVE_TIMER_SESSION_KEY = "levelia_active_timer_v1";
 export const PERSISTED_TIMER_SESSION_KEY = "levelia_focus_timer_session_v2";
+
+// Account-scoped keys that MUST be wiped on sign-out and schema migration.
+// Non-account keys (levelia_focus_language_v1, levelia_focus_onboarding_seen,
+// 3D GLB/thumbnail caches, levelia_storage_schema_v) are intentionally preserved.
+const LEGACY_ACCOUNT_STORAGE_KEYS = [
+  STORAGE_KEY,
+  STUDY_HUB_STORAGE_KEY,
+  LAST_RESET_NONCE_KEY,
+  PERSISTED_TIMER_SESSION_KEY,
+  "levelia_completed_timer_ids_v2",
+  "levelia_deep_focus_config_v1",
+  "levelia_deep_focus_cancelled_v1",
+  "levelia_focus_locker_seen_v1",
+  "levelia_focus_todo_view",
+  "levelia_reader_prefs_v1",
+  "levelia_focus_pomodoro_prefs_v1",
+  "levelia_focus_pomodoro_prefs_v2",
+] as const;
+
+export function getGameStorageKey(uid?: string | null): string {
+  const bucket = uid && uid.trim() ? uid.trim() : "guest";
+  return `${NAMESPACED_STATE_PREFIX}${bucket}`;
+}
+
+export function getStudyHubStorageKey(uid?: string | null): string {
+  const bucket = uid && uid.trim() ? uid.trim() : "guest";
+  return `${NAMESPACED_HUB_PREFIX}${bucket}`;
+}
+
+export function getActiveStorageOwner(): string {
+  if (typeof window === "undefined") return "guest";
+  try {
+    const val = window.localStorage.getItem(ACTIVE_STORAGE_OWNER_KEY);
+    return val && val.trim() ? val.trim() : "guest";
+  } catch {
+    return "guest";
+  }
+}
+
+export function setActiveStorageOwner(owner: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    const bucket = owner && owner.trim() ? owner.trim() : "guest";
+    window.localStorage.setItem(ACTIVE_STORAGE_OWNER_KEY, bucket);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/**
+ * Bootstrap schema check BEFORE hydration: if missing or outdated, wipes all
+ * legacy un-namespaced account keys + IndexedDB study content while preserving
+ * non-account keys (language, onboarding seen, 3D GLB/thumbnail caches).
+ */
+export function ensureStorageSchemaVersion(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const current = window.localStorage.getItem(STORAGE_SCHEMA_VERSION_KEY);
+    if (current === STORAGE_SCHEMA_VERSION) return false;
+    for (const key of LEGACY_ACCOUNT_STORAGE_KEYS) {
+      window.localStorage.removeItem(key);
+    }
+    window.sessionStorage.removeItem(ACTIVE_TIMER_SESSION_KEY);
+    window.localStorage.setItem(ACTIVE_STORAGE_OWNER_KEY, "guest");
+    window.localStorage.setItem(
+      STORAGE_SCHEMA_VERSION_KEY,
+      STORAGE_SCHEMA_VERSION
+    );
+    void clearAllStudyBodies();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pure, unit-testable hydration policy preventing cross-account contamination:
+ * - Cloud row exists + same uid cached locally -> monotonic same-uid merge.
+ * - Cloud row exists + different uid or "guest" -> NEVER merge; hydrate strictly from cloud.
+ * - Cloud row missing (brand-new uid) -> NEVER migrate localStorage; initialize clean defaults.
+ */
+export function resolveSignInHydrationPlan(params: {
+  cloudExists: boolean;
+  targetUid: string;
+  localOwnerUid: string | null;
+  serverResetDetected?: boolean;
+}): "reset_from_cloud" | "init_new_clean" | "hydrate_cloud_only" | "merge_same_uid" {
+  if (params.cloudExists && params.serverResetDetected) {
+    return "reset_from_cloud";
+  }
+  if (!params.cloudExists) {
+    return "init_new_clean";
+  }
+  if (
+    params.localOwnerUid &&
+    params.localOwnerUid !== "guest" &&
+    params.localOwnerUid === params.targetUid
+  ) {
+    return "merge_same_uid";
+  }
+  return "hydrate_cloud_only";
+}
 
 /**
  * Clean persistence interface keeping localStorage as instant cache & guest
  * fallback alongside Supabase cloud sync.
  */
 export interface StorageAdapter {
-  load(): GameState | null;
-  save(state: GameState): void;
-  clear(): void;
+  load(uid?: string | null): GameState | null;
+  save(state: GameState, uid?: string | null): void;
+  clear(uid?: string | null): void;
 }
 
 export interface StudyHubStorageAdapter {
-  load(): StudyHubState | null;
-  save(state: StudyHubState): void;
-  clear(): void;
+  load(uid?: string | null): StudyHubState | null;
+  save(state: StudyHubState, uid?: string | null): void;
+  clear(uid?: string | null): void;
 }
 
 export interface CloudProfileRow {
@@ -204,10 +312,11 @@ export function hasMeaningfulLocalProgress(
 }
 
 export const localStorageAdapter: StorageAdapter = {
-  load() {
+  load(uid?: string | null) {
     if (typeof window === "undefined") return null;
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
+      const targetKey = getGameStorageKey(uid ?? getActiveStorageOwner());
+      const raw = window.localStorage.getItem(targetKey);
       if (!raw) return null;
       const parsed: unknown = JSON.parse(raw);
       if (!isValidGameState(parsed)) return null;
@@ -216,17 +325,20 @@ export const localStorageAdapter: StorageAdapter = {
       return null;
     }
   },
-  save(state: GameState) {
+  save(state: GameState, uid?: string | null) {
     if (typeof window === "undefined") return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const owner = uid !== undefined ? (uid && uid.trim() ? uid.trim() : "guest") : getActiveStorageOwner();
+      window.localStorage.setItem(getGameStorageKey(owner), JSON.stringify(state));
+      window.localStorage.setItem(ACTIVE_STORAGE_OWNER_KEY, owner);
     } catch {
       // Ignore quota or private-mode errors gracefully
     }
   },
-  clear() {
+  clear(uid?: string | null) {
     if (typeof window === "undefined") return;
     try {
+      window.localStorage.removeItem(getGameStorageKey(uid ?? getActiveStorageOwner()));
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
       // Ignore
@@ -235,10 +347,11 @@ export const localStorageAdapter: StorageAdapter = {
 };
 
 export const studyHubStorageAdapter: StudyHubStorageAdapter = {
-  load() {
+  load(uid?: string | null) {
     if (typeof window === "undefined") return null;
     try {
-      const raw = window.localStorage.getItem(STUDY_HUB_STORAGE_KEY);
+      const targetKey = getStudyHubStorageKey(uid ?? getActiveStorageOwner());
+      const raw = window.localStorage.getItem(targetKey);
       if (!raw) return null;
       const parsed: unknown = JSON.parse(raw);
       if (!isValidStudyHubState(parsed)) return null;
@@ -247,17 +360,20 @@ export const studyHubStorageAdapter: StudyHubStorageAdapter = {
       return null;
     }
   },
-  save(state: StudyHubState) {
+  save(state: StudyHubState, uid?: string | null) {
     if (typeof window === "undefined") return;
     try {
-      window.localStorage.setItem(STUDY_HUB_STORAGE_KEY, JSON.stringify(state));
+      const owner = uid !== undefined ? (uid && uid.trim() ? uid.trim() : "guest") : getActiveStorageOwner();
+      window.localStorage.setItem(getStudyHubStorageKey(owner), JSON.stringify(state));
+      window.localStorage.setItem(ACTIVE_STORAGE_OWNER_KEY, owner);
     } catch {
       // Ignore quota or private-mode errors gracefully
     }
   },
-  clear() {
+  clear(uid?: string | null) {
     if (typeof window === "undefined") return;
     try {
+      window.localStorage.removeItem(getStudyHubStorageKey(uid ?? getActiveStorageOwner()));
       window.localStorage.removeItem(STUDY_HUB_STORAGE_KEY);
     } catch {
       // Ignore
@@ -275,20 +391,63 @@ export function clearActiveTimerSession() {
   }
 }
 
+/**
+ * Wipes ALL account-scoped keys (legacy + namespaced v2 buckets + Deep Focus
+ * timer session + sessionStorage + IndexedDB study bodies), preserving ONLY
+ * non-account caches (language, onboarding seen, schema version, 3D caches).
+ */
+export async function clearAllAccountStorage(uidToClear?: string | null): Promise<void> {
+  if (typeof window !== "undefined") {
+    try {
+      for (const key of LEGACY_ACCOUNT_STORAGE_KEYS) {
+        window.localStorage.removeItem(key);
+      }
+      if (uidToClear) {
+        window.localStorage.removeItem(getGameStorageKey(uidToClear));
+        window.localStorage.removeItem(getStudyHubStorageKey(uidToClear));
+      }
+      // Sweep all namespaced account buckets so zero previous-account state remains
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const k = window.localStorage.key(i);
+        if (!k) continue;
+        if (
+          k.startsWith(NAMESPACED_STATE_PREFIX) ||
+          k.startsWith(NAMESPACED_HUB_PREFIX)
+        ) {
+          keysToRemove.push(k);
+        }
+      }
+      for (const k of keysToRemove) {
+        window.localStorage.removeItem(k);
+      }
+      window.localStorage.setItem(ACTIVE_STORAGE_OWNER_KEY, "guest");
+      window.sessionStorage.removeItem(ACTIVE_TIMER_SESSION_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  await clearAllStudyBodies();
+}
+
 export function clearAllStorage() {
   localStorageAdapter.clear();
   studyHubStorageAdapter.clear();
   clearActiveTimerSession();
 }
 
-export function loadOrCreateInitialState(now: number = Date.now()): GameState {
-  return localStorageAdapter.load() ?? createInitialGameState(now);
+export function loadOrCreateInitialState(
+  now: number = Date.now(),
+  uid?: string | null
+): GameState {
+  return localStorageAdapter.load(uid) ?? createInitialGameState(now);
 }
 
 export function loadOrCreateStudyHubState(
-  now: number = Date.now()
+  now: number = Date.now(),
+  uid?: string | null
 ): StudyHubState {
-  return studyHubStorageAdapter.load() ?? createInitialStudyHubState(now);
+  return studyHubStorageAdapter.load(uid) ?? createInitialStudyHubState(now);
 }
 
 // ============================================================================

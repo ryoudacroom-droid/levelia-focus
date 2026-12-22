@@ -45,7 +45,13 @@ import {
   syncTodoStarsForToday,
 } from "@/lib/rpg-engine";
 import { toRoman } from "@/lib/rarity";
-import { equipAvatarOnServer, loadOrCreateInitialState, localStorageAdapter } from "@/lib/storage";
+import {
+  ensureStorageSchemaVersion,
+  equipAvatarOnServer,
+  getActiveStorageOwner,
+  loadOrCreateInitialState,
+  localStorageAdapter,
+} from "@/lib/storage";
 import {
   appendFocusSession,
   mergeGameStates,
@@ -80,8 +86,9 @@ interface GameContextValue {
   toasts: ToastMessage[];
   pushToast: (toast: Omit<ToastMessage, "id">, durationMs?: number) => void;
   dismissToast: (id: string) => void;
-  hydrateFromCloud: (cloudState: GameState) => GameState;
-  applyMergedState: (remote: GameState) => GameState;
+  hydrateFromCloud: (cloudState: GameState, uid?: string | null) => GameState;
+  applyMergedState: (remote: GameState, uid?: string | null) => GameState;
+  resetToGuestState: () => GameState;
   setUsername: (name: string) => void;
   completePomodoro: (
     focusedMinutes?: number,
@@ -157,12 +164,16 @@ interface GameContextValue {
 const GameContext = createContext<GameContextValue | null>(null);
 
 export function GameProvider({ children }: { children: ReactNode }) {
-  const { mode, accountBadges } = useAuth();
+  const { user, mode, accountBadges, registerOnSignOutReset } = useAuth();
   const { t } = useLanguage();
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
   }, [t]);
+  const currentUidRef = useRef<string | null>(user?.id ?? null);
+  useEffect(() => {
+    currentUidRef.current = mode === "authenticated" && user ? user.id : null;
+  }, [mode, user]);
   const [state, setState] = useState<GameState>(() =>
     createInitialGameState(0)
   );
@@ -209,11 +220,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Hydrate from localStorage on client mount
+  // Hydrate from namespaced localStorage on client mount (after schema version check)
   useEffect(() => {
     queueMicrotask(() => {
+      ensureStorageSchemaVersion();
       const now = Date.now();
-      const loaded = loadOrCreateInitialState(now);
+      const owner = getActiveStorageOwner();
+      const loaded = loadOrCreateInitialState(now, owner === "guest" ? null : owner);
       const { state: synced, seasonReset } = syncSeasonAndStreaks(loaded, now);
       setState(synced);
       setRealNow(now);
@@ -229,11 +242,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
     });
   }, [pushToast]);
 
-  // Persist to localStorage whenever state updates after hydration
+  // Persist to namespaced localStorage whenever state updates after hydration
   useEffect(() => {
     if (!isHydrated) return;
-    localStorageAdapter.save(state);
-  }, [state, isHydrated]);
+    if (mode === "loading") return;
+    const owner = mode === "authenticated" && user ? user.id : "guest";
+    // Never write guest defaults over an authenticated owner bucket
+    localStorageAdapter.save(state, owner);
+  }, [state, isHydrated, mode, user]);
 
   // 60-second rollover check (plus immediate check on tab re-entry)
   // Live 1-second countdown displays live inside isolated <LiveCountdown /> leaves
@@ -339,31 +355,55 @@ export function GameProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const hydrateFromCloud = useCallback((cloudState: GameState): GameState => {
+  const hydrateFromCloud = useCallback(
+    (cloudState: GameState, uid?: string | null): GameState => {
+      const now = Date.now();
+      const { state: synced } = syncSeasonAndStreaks(cloudState, now);
+      const targetUid = uid ?? currentUidRef.current ?? "guest";
+      stateRef.current = synced;
+      localStorageAdapter.save(synced, targetUid);
+      setState(synced);
+      return synced;
+    },
+    []
+  );
+
+  const applyMergedState = useCallback(
+    (remote: GameState, uid?: string | null): GameState => {
+      const now = Date.now();
+      const base = stateRef.current;
+      const merged = syncSeasonAndStreaks(
+        mergeGameStates(base, remote, now),
+        now
+      ).state;
+      const targetUid = uid ?? currentUidRef.current ?? "guest";
+      stateRef.current = merged;
+      localStorageAdapter.save(merged, targetUid);
+      setState((prev) =>
+        prev === base
+          ? merged
+          : syncSeasonAndStreaks(mergeGameStates(prev, remote, now), now).state
+      );
+      return merged;
+    },
+    []
+  );
+
+  const resetToGuestState = useCallback((): GameState => {
     const now = Date.now();
-    const { state: synced } = syncSeasonAndStreaks(cloudState, now);
-    stateRef.current = synced;
-    localStorageAdapter.save(synced);
-    setState(synced);
-    return synced;
+    const clean = createInitialGameState(now);
+    clean.profile.username = "Guest";
+    stateRef.current = clean;
+    setActiveTaskId(null);
+    setState(clean);
+    return clean;
   }, []);
 
-  const applyMergedState = useCallback((remote: GameState): GameState => {
-    const now = Date.now();
-    const base = stateRef.current;
-    const merged = syncSeasonAndStreaks(
-      mergeGameStates(base, remote, now),
-      now
-    ).state;
-    stateRef.current = merged;
-    localStorageAdapter.save(merged);
-    setState((prev) =>
-      prev === base
-        ? merged
-        : syncSeasonAndStreaks(mergeGameStates(prev, remote, now), now).state
-    );
-    return merged;
-  }, []);
+  useEffect(() => {
+    return registerOnSignOutReset(() => {
+      resetToGuestState();
+    });
+  }, [registerOnSignOutReset, resetToGuestState]);
 
   const setUsername = useCallback(
     (name: string) => {
@@ -721,9 +761,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const res = selectAvatarState(prev, avatarId, now, opts);
         return res.ok ? res.state : prev;
       });
-      // Fire-and-reconcile server-validated RPC when authenticated only
-      if (mode === "authenticated") {
+      // Fire-and-reconcile server-validated RPC when authenticated only (guarded by capturedUid)
+      if (mode === "authenticated" && currentUidRef.current) {
+        const capturedUid = currentUidRef.current;
         void equipAvatarOnServer(avatarId).then((serverRes) => {
+          if (currentUidRef.current !== capturedUid) return;
           if (serverRes.unavailable) return;
           if (serverRes.ok) {
             commit((prev) => ({
@@ -965,6 +1007,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       dismissToast,
       hydrateFromCloud,
       applyMergedState,
+      resetToGuestState,
       setUsername,
       completePomodoro,
       addTask,
@@ -1000,6 +1043,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       dismissToast,
       hydrateFromCloud,
       applyMergedState,
+      resetToGuestState,
       setUsername,
       completePomodoro,
       addTask,

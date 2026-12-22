@@ -13,6 +13,7 @@ import {
 import { createId } from "@/lib/rpg-engine";
 import {
   createInitialStudyHubState,
+  getActiveStorageOwner,
   loadOrCreateStudyHubState,
   studyHubStorageAdapter,
 } from "@/lib/storage";
@@ -44,6 +45,7 @@ import {
   SAMPLE_STUDY_MATERIAL_PACK,
 } from "@/lib/study-samples";
 import { mergeStudyHubStates, stampHubChange } from "@/lib/sync-merge";
+import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import type {
@@ -94,8 +96,9 @@ interface StudyHubContextValue {
   todayFileIds: string[];
   todayFiles: StudyFileRecord[];
   yesterdayUnfinished: StudyFileRecord[];
-  hydrateHubFromCloud: (cloudHub: StudyHubState) => void;
-  applyMergedHub: (remote: StudyHubState) => StudyHubState;
+  hydrateHubFromCloud: (cloudHub: StudyHubState, uid?: string | null) => void;
+  applyMergedHub: (remote: StudyHubState, uid?: string | null) => StudyHubState;
+  resetHubToGuestState: () => void;
 
   // Folder CRUD (unified, nested, cycle-safe)
   createFolder: (name: string, parentId?: string | null) => StudyFolder | null;
@@ -165,6 +168,7 @@ interface StudyHubContextValue {
 const StudyHubContext = createContext<StudyHubContextValue | null>(null);
 
 export function StudyHubProvider({ children }: { children: ReactNode }) {
+  const { user, mode, registerOnSignOutReset } = useAuth();
   const {
     todayKey,
     pushToast,
@@ -173,6 +177,12 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
     recordStudyEffortProgress,
   } = useGameStore();
   const { isAr, lang } = useLanguage();
+  const currentUidRef = useRef<string | null>(
+    mode === "authenticated" && user ? user.id : null
+  );
+  useEffect(() => {
+    currentUidRef.current = mode === "authenticated" && user ? user.id : null;
+  }, [mode, user]);
 
   const [hubState, setHubState] = useState<StudyHubState>(() =>
     createInitialStudyHubState(0)
@@ -197,10 +207,14 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
     isArRef.current = isAr;
   }, [lang, isAr]);
 
-  // Hydrate from localStorage on mount
+  // Hydrate from namespaced localStorage on mount
   useEffect(() => {
     const id = window.setTimeout(() => {
-      const loaded = loadOrCreateStudyHubState(Date.now());
+      const owner = getActiveStorageOwner();
+      const loaded = loadOrCreateStudyHubState(
+        Date.now(),
+        owner === "guest" ? null : owner
+      );
       hubRef.current = loaded;
       setHubState(loaded);
       setIsHubHydrated(true);
@@ -208,19 +222,23 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(id);
   }, []);
 
-  // Persist lightweight metadata to localStorage whenever hydrated state changes
+  // Persist lightweight metadata to namespaced localStorage whenever hydrated state changes
   useEffect(() => {
     if (!isHubHydrated) return;
-    studyHubStorageAdapter.save(hubState);
-  }, [hubState, isHubHydrated]);
+    if (mode === "loading") return;
+    const owner = mode === "authenticated" && user ? user.id : "guest";
+    studyHubStorageAdapter.save(hubState, owner);
+  }, [hubState, isHubHydrated, mode, user]);
 
   // Non-destructive background migration of inline bodies -> IndexedDB (never blocks Home paint!)
   useEffect(() => {
     if (!isHubHydrated || migrationStartedRef.current) return;
     if (!hasIndexedDbSupport()) return;
     migrationStartedRef.current = true;
+    const capturedUid = currentUidRef.current;
 
     const timer = window.setTimeout(async () => {
+      if (currentUidRef.current !== capturedUid) return;
       const current = hubRef.current;
       const toMigrate = current.files.filter(
         (f) =>
@@ -293,7 +311,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
         });
         const next: StudyHubState = { ...prev, files: nextFiles };
         hubRef.current = next;
-        studyHubStorageAdapter.save(next);
+        studyHubStorageAdapter.save(next, capturedUid ?? "guest");
         return next;
       });
     }, 350);
@@ -305,26 +323,46 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
     const stamped = stampHubChange(hubRef.current, next, Date.now());
     hubRef.current = stamped;
     setHubState(stamped);
-    studyHubStorageAdapter.save(stamped);
+    studyHubStorageAdapter.save(stamped, currentUidRef.current ?? "guest");
   }, []);
 
-  const hydrateHubFromCloud = useCallback((cloudHub: StudyHubState) => {
-    hubRef.current = cloudHub;
-    studyHubStorageAdapter.save(cloudHub);
-    setHubState(cloudHub);
+  const hydrateHubFromCloud = useCallback(
+    (cloudHub: StudyHubState, uid?: string | null) => {
+      const targetUid = uid ?? currentUidRef.current ?? "guest";
+      hubRef.current = cloudHub;
+      studyHubStorageAdapter.save(cloudHub, targetUid);
+      setHubState(cloudHub);
+    },
+    []
+  );
+
+  const applyMergedHub = useCallback(
+    (remote: StudyHubState, uid?: string | null): StudyHubState => {
+      const now = Date.now();
+      const base = hubRef.current;
+      const merged = mergeStudyHubStates(base, remote, now);
+      const targetUid = uid ?? currentUidRef.current ?? "guest";
+      hubRef.current = merged;
+      studyHubStorageAdapter.save(merged, targetUid);
+      setHubState((prev) =>
+        prev === base ? merged : mergeStudyHubStates(prev, remote, now)
+      );
+      return merged;
+    },
+    []
+  );
+
+  const resetHubToGuestState = useCallback(() => {
+    const clean = createInitialStudyHubState(Date.now());
+    hubRef.current = clean;
+    setHubState(clean);
   }, []);
 
-  const applyMergedHub = useCallback((remote: StudyHubState): StudyHubState => {
-    const now = Date.now();
-    const base = hubRef.current;
-    const merged = mergeStudyHubStates(base, remote, now);
-    hubRef.current = merged;
-    studyHubStorageAdapter.save(merged);
-    setHubState((prev) =>
-      prev === base ? merged : mergeStudyHubStates(prev, remote, now)
-    );
-    return merged;
-  }, []);
+  useEffect(() => {
+    return registerOnSignOutReset(() => {
+      resetHubToGuestState();
+    });
+  }, [registerOnSignOutReset, resetHubToGuestState]);
 
   const loadMaterialBody = useCallback(
     async (fileId: string): Promise<StudyBodyPayload | null> => {
@@ -1394,6 +1432,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
       yesterdayUnfinished,
       hydrateHubFromCloud,
       applyMergedHub,
+      resetHubToGuestState,
       createFolder,
       renameFolder,
       moveFolder,
@@ -1430,6 +1469,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
       yesterdayUnfinished,
       hydrateHubFromCloud,
       applyMergedHub,
+      resetHubToGuestState,
       createFolder,
       renameFolder,
       moveFolder,

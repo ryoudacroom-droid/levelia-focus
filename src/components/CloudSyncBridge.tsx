@@ -1,12 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import { createInitialGameState } from "@/lib/rpg-engine";
 import {
   clearAllStorage,
+  createInitialStudyHubState,
   fetchCloudSave,
+  getActiveStorageOwner,
   getLocalResetNonce,
-  hasMeaningfulLocalProgress,
+  resolveSignInHydrationPlan,
   saveCloudSnapshot,
+  setActiveStorageOwner,
   setLocalResetNonce,
   type CloudProfileRow,
 } from "@/lib/storage";
@@ -38,6 +42,7 @@ interface SyncResult {
   ok: boolean;
   offline?: boolean;
   skipped?: boolean;
+  action?: "loaded" | "initialized" | "pushed" | "up_to_date";
   error?: string;
 }
 
@@ -85,13 +90,14 @@ export function CloudSyncBridge() {
     setSyncState,
     setAccountBadges,
     markSyncedNow,
+    registerBeforeSignOutFlush,
+    registerOnSignOutReset,
   } = useAuth();
   const {
     state,
     isHydrated,
     hydrateFromCloud,
     applyMergedState,
-    setUsername,
     pushToast,
   } = useGameStore();
   const { hubState, isHubHydrated, hydrateHubFromCloud, applyMergedHub } =
@@ -203,19 +209,29 @@ export function CloudSyncBridge() {
           : knownResetNonceRef.current;
         const serverResetDetected = badges.resetNonce > baselineNonce;
 
-        // 1. Server-initiated account reset strictly replaces local state
-        if (cloud.exists && serverResetDetected) {
+        // 1. Resolve strict cross-account hydration plan
+        const localOwnerUid = getActiveStorageOwner();
+        const plan = resolveSignInHydrationPlan({
+          cloudExists: cloud.exists,
+          targetUid: currentUser.id,
+          localOwnerUid,
+          serverResetDetected,
+        });
+
+        // 1a. Server-initiated account reset strictly replaces local state
+        if (plan === "reset_from_cloud") {
           clearAllStorage();
-          let nextGame = stateRef.current;
-          const nextHub = cloud.studyHubState ?? hubRef.current;
+          let nextGame = createInitialGameState(Date.now());
+          const nextHub = cloud.studyHubState ?? createInitialStudyHubState(Date.now());
           if (cloud.gameState) {
-            nextGame = hydrateFromCloud(cloud.gameState);
-            stateRef.current = nextGame;
+            nextGame = hydrateFromCloud(cloud.gameState, currentUser.id);
+          } else {
+            nextGame = hydrateFromCloud(nextGame, currentUser.id);
           }
-          if (cloud.studyHubState) {
-            hydrateHubFromCloud(cloud.studyHubState);
-            hubRef.current = cloud.studyHubState;
-          }
+          stateRef.current = nextGame;
+          hydrateHubFromCloud(nextHub, currentUser.id);
+          hubRef.current = nextHub;
+          setActiveStorageOwner(currentUser.id);
           knownResetNonceRef.current = badges.resetNonce;
           setLocalResetNonce(currentUser.id, badges.resetNonce);
           lastSyncedSignatureRef.current = stableStringify({
@@ -231,35 +247,28 @@ export function CloudSyncBridge() {
               "Stale local data was cleared to match your fresh cloud save.",
             tone: "warning",
           });
-          return { ok: true };
+          return { ok: true, action: "loaded" };
         }
 
-        // 2. First-time cloud user: migrate local progress (unless reset occurred)
-        if (!cloud.exists) {
-          let localGame = stateRef.current;
-          const localHub = hubRef.current;
-          const hadLocalProgress =
-            !serverResetDetected &&
-            hasMeaningfulLocalProgress(localGame, localHub);
+        // 2. Brand-new cloud uid: NEVER migrate localStorage into a new account!
+        if (plan === "init_new_clean") {
+          const now = Date.now();
+          const freshGame = createInitialGameState(now);
+          freshGame.profile.username = currentAuthUsername || "Wanderer";
+          const freshHub = createInitialStudyHubState(now);
 
-          if (serverResetDetected) {
-            clearAllStorage();
-          }
-
-          if (localGame.profile.username === "Wanderer" && currentAuthUsername) {
-            localGame = {
-              ...localGame,
-              profile: { ...localGame.profile, username: currentAuthUsername },
-            };
-            setUsername(currentAuthUsername);
-          }
+          hydrateFromCloud(freshGame, currentUser.id);
+          stateRef.current = freshGame;
+          hydrateHubFromCloud(freshHub, currentUser.id);
+          hubRef.current = freshHub;
+          setActiveStorageOwner(currentUser.id);
 
           setSyncState("syncing");
           const saved = await saveCloudSnapshot(
             currentUser.id,
             currentAuthUsername,
-            localGame,
-            localHub,
+            freshGame,
+            freshHub,
             badges.resetNonce
           );
           if (!stillActive()) return { ok: false, skipped: true };
@@ -274,7 +283,7 @@ export function CloudSyncBridge() {
             return {
               ok: false,
               offline: isOffline,
-              error: saved.error ?? "Cloud migration failed.",
+              error: saved.error ?? "Cloud account initialization failed.",
             };
           }
 
@@ -287,28 +296,57 @@ export function CloudSyncBridge() {
           knownResetNonceRef.current = resolvedBadges.resetNonce;
           setLocalResetNonce(currentUser.id, resolvedBadges.resetNonce);
           lastSyncedSignatureRef.current = stableStringify({
-            g: localGame,
-            h: localHub,
+            g: freshGame,
+            h: freshHub,
           });
-          lastFingerprintRef.current = progressFingerprint(localGame, localHub);
+          lastFingerprintRef.current = progressFingerprint(freshGame, freshHub);
           firstSyncDoneKeyRef.current = syncKey;
           markSyncedNow();
           pushToast({
-            title: hadLocalProgress
-              ? "Local Progress Migrated to Cloud ✓"
-              : "Cloud Account Ready ✓",
+            title: "New Cloud Account Initialized ✓",
             description:
               resolvedBadges.role === "owner"
                 ? "Welcome back, Owner! Owner Panel & Trio unlocked."
-                : hadLocalProgress
-                ? "Your levels, streaks, crates, and Study Hub are now backed up."
-                : "Progress auto-syncs safely across all your devices.",
+                : "Started fresh with clean stats. Progress auto-syncs across devices.",
             tone: resolvedBadges.role === "owner" ? "level" : "info",
           });
-          return { ok: true };
+          return { ok: true, action: "initialized" };
         }
 
-        // 3. Normal path: Pull -> Monotonic Merge -> Conditional Push
+        // 3a. Existing account from a DIFFERENT local owner or Guest: NEVER merge cross-uid!
+        if (plan === "hydrate_cloud_only") {
+          const now = Date.now();
+          const cloudGame =
+            cloud.gameState ??
+            (() => {
+              const g = createInitialGameState(now);
+              g.profile.username = currentAuthUsername || "Wanderer";
+              return g;
+            })();
+          const cloudHub = cloud.studyHubState ?? createInitialStudyHubState(now);
+
+          const finalGame = hydrateFromCloud(cloudGame, currentUser.id);
+          stateRef.current = finalGame;
+          hydrateHubFromCloud(cloudHub, currentUser.id);
+          hubRef.current = cloudHub;
+          setActiveStorageOwner(currentUser.id);
+
+          const finalSig = stableStringify({ g: finalGame, h: cloudHub });
+          knownResetNonceRef.current = badges.resetNonce;
+          setLocalResetNonce(currentUser.id, badges.resetNonce);
+          lastSyncedSignatureRef.current = finalSig;
+          lastFingerprintRef.current = progressFingerprint(finalGame, cloudHub);
+          firstSyncDoneKeyRef.current = syncKey;
+          markSyncedNow();
+          pushToast({
+            title: "Cloud Profile Loaded ✓",
+            description: `Synced as ${currentAuthUsername}.`,
+            tone: "info",
+          });
+          return { ok: true, action: "loaded" };
+        }
+
+        // 3b. Same-uid path: Pull -> Monotonic Merge -> Conditional Push
         const localGameBefore = stateRef.current;
         const localHubBefore = hubRef.current;
         const cloudSig = stableStringify({
@@ -317,10 +355,10 @@ export function CloudSyncBridge() {
         });
 
         const finalGame = cloud.gameState
-          ? applyMergedState(cloud.gameState)
+          ? applyMergedState(cloud.gameState, currentUser.id)
           : localGameBefore;
         const finalHub = cloud.studyHubState
-          ? applyMergedHub(cloud.studyHubState)
+          ? applyMergedHub(cloud.studyHubState, currentUser.id)
           : localHubBefore;
 
         const finalSig = stableStringify({ g: finalGame, h: finalHub });
@@ -359,7 +397,7 @@ export function CloudSyncBridge() {
               tone: "info",
             });
           }
-          return { ok: true };
+          return { ok: true, action: isFirstForKey ? "loaded" : "up_to_date" };
         }
 
         // Merged state has newer/additional data — push conditionally on updated_at
@@ -375,7 +413,6 @@ export function CloudSyncBridge() {
         if (!stillActive()) return { ok: false, skipped: true };
 
         if (saved.conflict || saved.staleResetNonce) {
-          // Another device wrote concurrently (or server reset happened): re-pull & merge
           continue;
         }
 
@@ -416,7 +453,7 @@ export function CloudSyncBridge() {
             tone: "info",
           });
         }
-        return { ok: true };
+        return { ok: true, action: "pushed" };
       }
 
       const conflictMsg = "Sync conflict — please try again.";
@@ -432,7 +469,6 @@ export function CloudSyncBridge() {
       pushToast,
       setAccountBadges,
       setSyncState,
-      setUsername,
     ]
   );
 
@@ -487,6 +523,39 @@ export function CloudSyncBridge() {
   useEffect(() => {
     requestSyncRef.current = requestSync;
   }, [requestSync]);
+
+  // Register pre-sign-out flush & reset hooks bound to capturedUid
+  useEffect(() => {
+    const unregFlush = registerBeforeSignOutFlush(async (capturedUid) => {
+      cancelPendingWrite();
+      if (userRef.current?.id !== capturedUid || modeRef.current !== "authenticated") {
+        return { ok: true };
+      }
+      const syncKey = `${capturedUid}:${cloudReloadNonceRef.current}`;
+      if (firstSyncDoneKeyRef.current !== syncKey) {
+        return { ok: true };
+      }
+      const curSig = stableStringify({ g: stateRef.current, h: hubRef.current });
+      if (curSig === lastSyncedSignatureRef.current) {
+        return { ok: true };
+      }
+      const res = await requestSyncRef.current("exit");
+      return { ok: res.ok || Boolean(res.skipped), error: res.error };
+    });
+    const unregReset = registerOnSignOutReset(() => {
+      firstSyncDoneKeyRef.current = null;
+      bootedKeyRef.current = null;
+      lastSyncedSignatureRef.current = null;
+      lastFingerprintRef.current = null;
+      knownResetNonceRef.current = 0;
+      rerunRef.current = false;
+      cancelPendingWrite();
+    });
+    return () => {
+      unregFlush();
+      unregReset();
+    };
+  }, [registerBeforeSignOutFlush, registerOnSignOutReset, cancelPendingWrite]);
 
   // Reset tracking when signed out
   useEffect(() => {
@@ -647,16 +716,24 @@ export function CloudSyncBridge() {
       if (!res.ok) {
         pushToast({
           title: "Manual Sync Failed",
-          description: res.error ?? "Check connection or Supabase schema.",
+          description: res.error ?? "Saved locally pending sync. Check connection.",
           tone: "warning",
         });
         return;
       }
-      pushToast({
-        title: "Synced to Cloud ✓",
-        description: "Latest stats and Study Hub merged and saved.",
-        tone: "info",
-      });
+      if (res.action === "pushed" || res.action === "initialized") {
+        pushToast({
+          title: "Synced to Cloud ✓",
+          description: "Latest stats and Study Hub saved to Supabase.",
+          tone: "info",
+        });
+      } else {
+        pushToast({
+          title: "Already Up to Date ✓",
+          description: "Cloud save matches your current progress.",
+          tone: "info",
+        });
+      }
     };
     void runManual();
 
