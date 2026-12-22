@@ -236,7 +236,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
       });
 
       sessionRef.current = nextSession;
-      // Normal Focus & Rest stay in-memory only; Deep Focus persists locally.
+      // Focus sessions (Normal & Deep Focus) persist locally; Rest stays in-memory only.
       savePersistedTimerSession(nextSession);
 
       setHasActiveFocusSession(targetMode === "focus");
@@ -308,7 +308,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
     [completePomodoro, launchFreshSession, clearGraceTimeout]
   );
 
-  // Hydrate prefs, Deep Focus config, cancelled flag, and persisted Deep Focus session ONLY
+  // Hydrate prefs, Deep Focus config, cancelled flag, and persisted Focus session (Normal or Deep Focus)
   useEffect(() => {
     if (!isHydrated || hasInitializedRef.current) return;
     hasInitializedRef.current = true;
@@ -324,7 +324,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         : localDeep;
     saveDeepFocusConfig(mergedDeep);
 
-    // Deletes any stale/legacy non-Deep-Focus session automatically
+    // Deletes any stale/legacy Rest, completed, or corrupt session automatically
     const saved = loadPersistedTimerSession();
     const wasCancelled = hasDeepFocusCancelledFlag();
     const now = Date.now();
@@ -362,7 +362,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         return;
       }
 
-      // Paused Deep Focus sessions must NEVER be cancelled by leave/heartbeat rules
+      // Paused Focus sessions (Normal or Deep Focus) must NEVER be cancelled by leave/heartbeat rules
       if (saved.status === "paused") {
         const remMs = computeSessionRemainingMs(saved, now);
         const totalSec = Math.max(1, Math.round(saved.durationMs / 1000));
@@ -372,6 +372,24 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         setTotalSeconds(totalSec);
         setRemainingSeconds(remMs / 1000);
         setIsRunning(false);
+        if (saved.linkedTaskId) setActiveTaskId(saved.linkedTaskId);
+        return;
+      }
+
+      // Running Normal Focus session: refresh-safe wall-clock resume, ZERO 30s cancel rule
+      if (!saved.deepFocusEnabled) {
+        const remMs = computeSessionRemainingMs(saved, now);
+        if (remMs <= 0) {
+          completeActiveSession(saved, { fromHydration: true });
+          return;
+        }
+        const totalSec = Math.max(1, Math.round(saved.durationMs / 1000));
+        sessionRef.current = saved;
+        setHasActiveFocusSession(true);
+        setMode("focus");
+        setTotalSeconds(totalSec);
+        setRemainingSeconds(remMs / 1000);
+        setIsRunning(true);
         if (saved.linkedTaskId) setActiveTaskId(saved.linkedTaskId);
         return;
       }
@@ -451,7 +469,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
     }
   }, []);
 
-  // Sync linkedTaskId into active Deep Focus persisted session only
+  // Sync linkedTaskId into active persisted Focus session (Normal or Deep Focus)
   useEffect(() => {
     const cur = sessionRef.current;
     if (!cur || cur.mode !== "focus") return;
@@ -951,8 +969,8 @@ export const PomodoroTimer = memo(function PomodoroTimer({
             </div>
             <p className="mt-0.5 text-[11px] leading-snug text-[#9CA3AF]">
               {isAr
-                ? "يحفظ الوقت عند الريفريش، لكن الخروج لأكثر من 30 ثانية يلغي الجلسة بالكامل."
-                : "Refresh-safe, but leaving for more than 30s cancels the entire session."}
+                ? "الخروج من التطبيق لأكثر من 30 ثانية يلغي الجلسة بالكامل."
+                : "Leaving the app for more than 30s cancels the entire session."}
             </p>
           </div>
           <button

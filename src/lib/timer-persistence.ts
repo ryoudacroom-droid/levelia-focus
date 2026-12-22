@@ -13,10 +13,12 @@ export type DeepFocusReturnDecision = "resume" | "cancel" | "complete";
 
 /**
  * Local-only timer session record.
- * - Normal Focus (`deepFocusEnabled === false`) and Rest (`mode === "rest"`)
- *   stay strictly in memory and are NEVER persisted to localStorage.
+ * - All Focus sessions (`mode === "focus"`, both Normal Focus and Deep Focus)
+ *   are persisted locally so they survive hard refreshes and reloads.
+ * - Rest sessions (`mode === "rest"`) stay strictly in memory and are NEVER
+ *   persisted to localStorage.
  * - Only Deep Focus sessions (`mode === "focus" && deepFocusEnabled === true`)
- *   are persisted locally to survive brief refreshes (< 30s).
+ *   enforce the 30-second leave-to-cancel lifecycle.
  * - `deepFocusLeftAtMs` and `deepFocusHeartbeatAtMs` are local-only and must
  *   NEVER be synced to Supabase.
  */
@@ -61,6 +63,12 @@ export const DEFAULT_DEEP_FOCUS_CONFIG: DeepFocusConfig = {
 export function generateTimerSessionId(now: number = Date.now()): string {
   const rand = Math.random().toString(36).slice(2, 8);
   return `tm_${now}_${rand}`;
+}
+
+export function isPersistableTimerSession(
+  session: Pick<PersistedTimerSession, "mode">
+): boolean {
+  return session.mode === "focus";
 }
 
 export function isDeepFocusPersistedSession(
@@ -185,7 +193,7 @@ export function resolveDeepFocusReturn(
   return "resume";
 }
 
-// ── localStorage Persistence (Deep Focus ONLY) ───────────────────────────────
+// ── localStorage Persistence (All Focus Sessions; Rest stays in-memory) ───────
 
 export function loadPersistedTimerSession(): PersistedTimerSession | null {
   if (typeof window === "undefined") return null;
@@ -216,12 +224,14 @@ export function loadPersistedTimerSession(): PersistedTimerSession | null {
       return null;
     }
 
-    // Strict guard: delete stale/legacy non-Deep-Focus or completed sessions
-    if (p.mode !== "focus" || p.deepFocusEnabled !== true || p.status === "completed") {
+    // Strict guard: delete stale/legacy Rest, completed, or corrupt sessions
+    // (Valid Normal Focus and Deep Focus sessions both persist across reloads.)
+    if (p.mode !== "focus" || p.status === "completed") {
       clearPersistedTimerSession();
       return null;
     }
 
+    const deepOn = p.deepFocusEnabled === true;
     const legacyLeft =
       typeof p.graceStartedAtMs === "number" && Number.isFinite(p.graceStartedAtMs)
         ? p.graceStartedAtMs
@@ -253,9 +263,9 @@ export function loadPersistedTimerSession(): PersistedTimerSession | null {
         typeof p.totalPausedMs === "number" && Number.isFinite(p.totalPausedMs)
           ? Math.max(0, p.totalPausedMs)
           : 0,
-      deepFocusEnabled: true,
+      deepFocusEnabled: deepOn,
       linkedTaskId: typeof p.linkedTaskId === "string" ? p.linkedTaskId : null,
-      deepFocusLeftAtMs: leftAt,
+      deepFocusLeftAtMs: deepOn ? leftAt : null,
       deepFocusHeartbeatAtMs: heartbeatAt,
     };
   } catch {
@@ -266,12 +276,13 @@ export function loadPersistedTimerSession(): PersistedTimerSession | null {
 
 export function savePersistedTimerSession(session: PersistedTimerSession): void {
   if (typeof window === "undefined") return;
-  // Normal Focus & Rest are strictly in-memory — never persist them.
-  if (!isDeepFocusPersistedSession(session) || session.status === "completed") {
+  // Rest is strictly in-memory — never persist it (and never keep completed sessions).
+  if (!isPersistableTimerSession(session) || session.status === "completed") {
     clearPersistedTimerSession();
     return;
   }
   try {
+    const deepOn = Boolean(session.deepFocusEnabled);
     const clean: PersistedTimerSession = {
       sessionId: session.sessionId,
       mode: "focus",
@@ -281,9 +292,9 @@ export function savePersistedTimerSession(session: PersistedTimerSession): void 
       expectedEndAtMs: session.expectedEndAtMs,
       pausedAtMs: session.pausedAtMs,
       totalPausedMs: session.totalPausedMs,
-      deepFocusEnabled: true,
+      deepFocusEnabled: deepOn,
       linkedTaskId: session.linkedTaskId ?? null,
-      deepFocusLeftAtMs: session.deepFocusLeftAtMs,
+      deepFocusLeftAtMs: deepOn ? session.deepFocusLeftAtMs : null,
       deepFocusHeartbeatAtMs: session.deepFocusHeartbeatAtMs,
     };
     window.localStorage.setItem(
