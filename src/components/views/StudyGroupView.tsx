@@ -58,7 +58,15 @@ function formatClock(ms: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-export function StudyGroupView() {
+interface StudyGroupViewProps {
+  embedded?: boolean;
+  onSessionRunningChange?: (running: boolean) => void;
+}
+
+export function StudyGroupView({
+  embedded = false,
+  onSessionRunningChange,
+}: StudyGroupViewProps = {}) {
   const isOnline = useOnlineStatus();
   const { user, mode: authMode, authUsername, accountBadges, openAuthModal } = useAuth();
   const { state, completePomodoro, selectAvatar, pushToast } = useGameStore();
@@ -96,6 +104,17 @@ export function StudyGroupView() {
   const members = snapshot?.members ?? [];
   const isHost = Boolean(group && currentUserId && group.host_id === currentUserId);
   const groupId = group?.id ?? null;
+  const isGroupRunning = group?.status === "running";
+
+  useEffect(() => {
+    onSessionRunningChange?.(isGroupRunning);
+  }, [isGroupRunning, onSessionRunningChange]);
+
+  useEffect(() => {
+    return () => {
+      onSessionRunningChange?.(false);
+    };
+  }, [onSessionRunningChange]);
 
   const refreshSnapshot = useCallback(async (targetGroupId: string) => {
     const res = await fetchStudyGroupSnapshot(targetGroupId);
@@ -421,13 +440,15 @@ export function StudyGroupView() {
   // Offline Gate
   if (!isOnline) {
     return (
-      <div className="mx-auto max-w-2xl space-y-4">
-        <header className="flex items-center gap-2">
-          <Users className="h-5 w-5 text-[#E5A93C]" />
-          <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7]">
-            {isAr ? "مجموعة المذاكرة" : "Study Group"}
-          </h1>
-        </header>
+      <div className={embedded ? "space-y-4" : "mx-auto max-w-2xl space-y-4"}>
+        {!embedded && (
+          <header className="flex items-center gap-2">
+            <Users className="h-5 w-5 text-[#E5A93C]" />
+            <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7]">
+              {isAr ? "مجموعة المذاكرة" : "Study Group"}
+            </h1>
+          </header>
+        )}
         <section
           role="status"
           className="flex flex-col items-center justify-center rounded-2xl border border-[#262A33] bg-[#15171C] px-6 py-12 text-center"
@@ -453,13 +474,15 @@ export function StudyGroupView() {
   // Guest Gate
   if (!isAuthenticated) {
     return (
-      <div className="mx-auto max-w-2xl space-y-4">
-        <header className="flex items-center gap-2">
-          <Users className="h-5 w-5 text-[#E5A93C]" />
-          <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7]">
-            {isAr ? "مجموعة المذاكرة" : "Study Group"}
-          </h1>
-        </header>
+      <div className={embedded ? "space-y-4" : "mx-auto max-w-2xl space-y-4"}>
+        {!embedded && (
+          <header className="flex items-center gap-2">
+            <Users className="h-5 w-5 text-[#E5A93C]" />
+            <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7]">
+              {isAr ? "مجموعة المذاكرة" : "Study Group"}
+            </h1>
+          </header>
+        )}
         <section className="flex flex-col items-center justify-center rounded-2xl border border-[#262A33] bg-[#15171C] px-6 py-12 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
             <Users className="h-6 w-6" />
@@ -487,7 +510,11 @@ export function StudyGroupView() {
 
   if (loading) {
     return (
-      <div className="mx-auto flex max-w-2xl items-center justify-center gap-2 rounded-2xl border border-[#262A33] bg-[#16181D] py-16 text-sm text-[#9CA3AF]">
+      <div
+        className={`${
+          embedded ? "" : "mx-auto max-w-2xl "
+        }flex items-center justify-center gap-2 rounded-2xl border border-[#262A33] bg-[#16181D] py-16 text-sm text-[#9CA3AF]`}
+      >
         <Loader2 className="h-5 w-5 animate-spin text-[#E5A93C]" />
         <span>{isAr ? "جاري التحميل..." : "Loading Study Group..."}</span>
       </div>
@@ -497,26 +524,28 @@ export function StudyGroupView() {
   // Entry Screen (No Active Room)
   if (!group) {
     return (
-      <div className="mx-auto max-w-2xl space-y-4">
-        <header className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-[#E5A93C]" />
-            <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7] sm:text-2xl">
-              {isAr ? "مجموعة المذاكرة" : "Study Group"}
-            </h1>
-            <span
-              dir="ltr"
-              className="rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#E5A93C]"
-            >
-              2–{STUDY_GROUP_MAX_MEMBERS}
-            </span>
-          </div>
-          <p className="text-xs text-[#9CA3AF]">
-            {isAr
-              ? "ذاكر لايف مع حتى 20 زميلاً بأفاتاراتكم وتايمر متزامن."
-              : "Study live with up to 20 partners, shared avatars, and a synced timer."}
-          </p>
-        </header>
+      <div className={embedded ? "space-y-3" : "mx-auto max-w-2xl space-y-4"}>
+        {!embedded && (
+          <header className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-[#E5A93C]" />
+              <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7] sm:text-2xl">
+                {isAr ? "مجموعة المذاكرة" : "Study Group"}
+              </h1>
+              <span
+                dir="ltr"
+                className="rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#E5A93C]"
+              >
+                2–{STUDY_GROUP_MAX_MEMBERS}
+              </span>
+            </div>
+            <p className="text-xs text-[#9CA3AF]">
+              {isAr
+                ? "ذاكر لايف مع حتى 20 زميلاً بأفاتاراتكم وتايمر متزامن."
+                : "Study live with up to 20 partners, shared avatars, and a synced timer."}
+            </p>
+          </header>
+        )}
 
         <div className="grid gap-3 sm:grid-cols-2">
           {/* Create Room Card */}

@@ -349,6 +349,13 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
       const now = Date.now();
       const base = hubRef.current;
       const merged = mergeStudyHubStates(base, remote, now);
+      const mergedIds = new Set(merged.files.map((f) => f.id));
+      for (const oldFile of base.files) {
+        if (!mergedIds.has(oldFile.id)) {
+          // Clean up local IndexedDB payload when a file is removed via remote tombstone
+          void deleteStudyBody(oldFile.id);
+        }
+      }
       const targetUid = uid ?? currentUidRef.current ?? "guest";
       hubRef.current = merged;
       studyHubStorageAdapter.save(merged, targetUid);

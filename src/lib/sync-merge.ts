@@ -22,6 +22,7 @@ import type {
 } from "@/types/study";
 
 export const TOMBSTONE_TTL_MS = 120 * 24 * 60 * 60 * 1000;
+export const STUDY_HUB_TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const SESSION_OVERLAP_TOLERANCE_MS = 60_000;
 
 export function getSessionBounds(session: FocusSessionLog): {
@@ -119,10 +120,11 @@ export function stableStringify(value: unknown): string {
 
 function pruneTombstones(
   map: Record<string, number> | undefined,
-  now: number
+  now: number,
+  ttlMs: number = TOMBSTONE_TTL_MS
 ): Record<string, number> | undefined {
   if (!map) return undefined;
-  const cutoff = now - TOMBSTONE_TTL_MS;
+  const cutoff = now - ttlMs;
   const out: Record<string, number> = {};
   let hasAny = false;
   for (const [id, ts] of Object.entries(map)) {
@@ -137,7 +139,8 @@ function pruneTombstones(
 function mergeTombstones(
   a: Record<string, number> | undefined,
   b: Record<string, number> | undefined,
-  now: number
+  now: number,
+  ttlMs: number = TOMBSTONE_TTL_MS
 ): Record<string, number> | undefined {
   if (!a && !b) return undefined;
   const combined: Record<string, number> = {};
@@ -155,7 +158,7 @@ function mergeTombstones(
       }
     }
   }
-  return pruneTombstones(combined, now);
+  return pruneTombstones(combined, now, ttlMs);
 }
 
 function stripTaskUpdatedAt(task: DailyTask): Omit<DailyTask, "updatedAt"> {
@@ -1423,73 +1426,76 @@ export function mergeStudyHubStates(
   const deletedFolderIds = mergeTombstones(
     local.deletedFolderIds,
     remote.deletedFolderIds,
-    now
+    now,
+    STUDY_HUB_TOMBSTONE_TTL_MS
   );
   const deletedFileIds = mergeTombstones(
     local.deletedFileIds,
     remote.deletedFileIds,
-    now
+    now,
+    STUDY_HUB_TOMBSTONE_TTL_MS
   );
 
-  // Folders: union by id minus tombstones; winner = larger updatedAt ?? createdAt (tie -> remote)
+  const isTombstoned = (
+    map: Record<string, number> | undefined,
+    id: string | null | undefined,
+    itemTs: number
+  ): boolean => {
+    if (!map || !id) return false;
+    const deletedAt = map[id];
+    return typeof deletedAt === "number" && deletedAt >= itemTs;
+  };
+
+  // Folders: union by id minus tombstones (deletedAt >= updatedAt ?? createdAt); winner = larger timestamp
   const folderMap = new Map<string, StudyFolder>();
   const folderOrder: string[] = [];
   for (const folder of remote.folders ?? []) {
-    if (deletedFolderIds && deletedFolderIds[folder.id] !== undefined) continue;
+    const folderTs = folder.updatedAt ?? folder.createdAt ?? 0;
+    if (isTombstoned(deletedFolderIds, folder.id, folderTs)) continue;
     if (!folderMap.has(folder.id)) {
       folderMap.set(folder.id, folder);
       folderOrder.push(folder.id);
     }
   }
   for (const folder of local.folders ?? []) {
-    if (deletedFolderIds && deletedFolderIds[folder.id] !== undefined) continue;
+    const folderTs = folder.updatedAt ?? folder.createdAt ?? 0;
+    if (isTombstoned(deletedFolderIds, folder.id, folderTs)) continue;
     const existing = folderMap.get(folder.id);
     if (!existing) {
       folderMap.set(folder.id, folder);
       folderOrder.push(folder.id);
     } else {
       const existingTs = existing.updatedAt ?? existing.createdAt ?? 0;
-      const candTs = folder.updatedAt ?? folder.createdAt ?? 0;
-      if (candTs > existingTs) {
+      if (folderTs > existingTs) {
         folderMap.set(folder.id, folder);
       }
     }
   }
   const mergedFolders = folderOrder.map((id) => folderMap.get(id)!);
 
-  // Files: union by id minus tombstones; winner = larger updatedAt ?? createdAt (tie -> remote)
+  // Files: union by id minus tombstones (deletedAt >= updatedAt ?? createdAt); winner = larger timestamp
   const fileMap = new Map<string, StudyFileRecord>();
   const fileOrder: string[] = [];
   for (const file of remote.files ?? []) {
-    if (deletedFileIds && deletedFileIds[file.id] !== undefined) continue;
-    if (
-      file.folderId &&
-      deletedFolderIds &&
-      deletedFolderIds[file.folderId] !== undefined
-    ) {
-      continue;
-    }
+    const fileTs = file.updatedAt ?? file.createdAt ?? 0;
+    if (isTombstoned(deletedFileIds, file.id, fileTs)) continue;
+    if (isTombstoned(deletedFolderIds, file.folderId, fileTs)) continue;
     if (!fileMap.has(file.id)) {
       fileMap.set(file.id, file);
       fileOrder.push(file.id);
     }
   }
   for (const file of local.files ?? []) {
-    if (deletedFileIds && deletedFileIds[file.id] !== undefined) continue;
-    if (
-      file.folderId &&
-      deletedFolderIds &&
-      deletedFolderIds[file.folderId] !== undefined
-    ) {
-      continue;
-    }
+    const fileTs = file.updatedAt ?? file.createdAt ?? 0;
+    if (isTombstoned(deletedFileIds, file.id, fileTs)) continue;
+    if (isTombstoned(deletedFolderIds, file.folderId, fileTs)) continue;
     const existing = fileMap.get(file.id);
     if (!existing) {
       fileMap.set(file.id, file);
       fileOrder.push(file.id);
     } else {
       const existingTs = existing.updatedAt ?? existing.createdAt ?? 0;
-      const candTs = file.updatedAt ?? file.createdAt ?? 0;
+      const candTs = fileTs;
       const winner = candTs > existingTs ? file : existing;
       const loser = candTs > existingTs ? existing : file;
       fileMap.set(file.id, mergeStudyFile(winner, loser));

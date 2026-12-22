@@ -1083,6 +1083,78 @@ const { WEEKLY_SEASON_REWARD_BRACKETS } = require(path.join(outDir, "lib", "rpg-
   console.log("Scenario 18 passed: Owen public (4,500 FP, non-free) + adminOnly override + Kaito 2,500 pts verified");
 }
 
+// Scenario 19: Study Hub tombstones prevent zombie resurrection & prune after 30 days
+{
+  const folder = {
+    id: "folder_bio",
+    section: "unified",
+    parentId: null,
+    name: "Biology",
+    createdAt: t0,
+    updatedAt: t0,
+  };
+  const fileInFolder = {
+    id: "mcq_bio_1",
+    type: "mcq",
+    folderId: "folder_bio",
+    title: "Bio Bank",
+    questions: [],
+    questionCount: 10,
+    attempts: {},
+    targetDate: null,
+    createdAt: t0,
+    updatedAt: t0,
+  };
+  const rootFile = {
+    id: "study_notes_1",
+    type: "study",
+    folderId: null,
+    title: "Lecture 1",
+    pages: [],
+    pageCount: 5,
+    completedPageIds: [],
+    targetDate: null,
+    createdAt: t0,
+    updatedAt: t0,
+  };
+
+  // Device A is a stale open laptop tab holding folder + both files
+  const staleDeviceA = {
+    ...createInitialHub(t0),
+    folders: [folder],
+    files: [fileInFolder, rootFile],
+  };
+
+  // Device B deletes the folder (and fileInFolder) + deletes rootFile at t0 + 60s
+  const tDelete = t0 + 60_000;
+  const deviceBDeleted = stampHubChange(
+    staleDeviceA,
+    { ...staleDeviceA, folders: [], files: [] },
+    tDelete
+  );
+  assert.equal(deviceBDeleted.deletedFolderIds.folder_bio, tDelete);
+  assert.equal(deviceBDeleted.deletedFileIds.mcq_bio_1, tDelete);
+  assert.equal(deviceBDeleted.deletedFileIds.study_notes_1, tDelete);
+
+  // Merge stale Device A with Device B's cloud state -> zero zombie resurrection
+  const merged = mergeStudyHubStates(staleDeviceA, deviceBDeleted, tDelete + 5_000);
+  assert.equal(merged.folders.length, 0, "Deleted folder must NOT resurrect");
+  assert.equal(merged.files.length, 0, "Deleted files must NOT resurrect");
+  assert.equal(merged.deletedFolderIds.folder_bio, tDelete);
+  assert.equal(merged.deletedFileIds.study_notes_1, tDelete);
+
+  // After 31 days, tombstones prune cleanly
+  const tLater = tDelete + 31 * 24 * 60 * 60 * 1000;
+  const pruned = mergeStudyHubStates(
+    { ...createInitialHub(tLater), deletedFileIds: merged.deletedFileIds, deletedFolderIds: merged.deletedFolderIds },
+    createInitialHub(tLater),
+    tLater
+  );
+  assert.equal(pruned.deletedFileIds, undefined, "Tombstones older than 30d must be pruned");
+  assert.equal(pruned.deletedFolderIds, undefined, "Folder tombstones older than 30d must be pruned");
+  console.log("Scenario 19 passed: Study Hub tombstones prevent zombie resurrection & prune after 30 days");
+}
+
 console.log("ALL SYNC SIMULATIONS PASSED");
 } finally {
   fs.rmSync(outDir, { recursive: true, force: true });

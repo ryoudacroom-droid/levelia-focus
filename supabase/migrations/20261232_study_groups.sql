@@ -232,3 +232,9 @@ begin
     end if;
   end if;
 end $$;
+
+-- Explicit table grants for authenticated role (idempotent)
+grant select, insert, update, delete on table public.study_material_bodies to authenticated;
+grant select, insert, update, delete on table public.study_reward_ledger to authenticated;
+grant select, insert, update, delete on table public.study_groups to authenticated;
+grant select, insert, update, delete on table public.study_group_members to authenticated;

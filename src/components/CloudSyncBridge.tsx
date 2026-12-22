@@ -27,7 +27,7 @@ import { useStudyHub } from "@/store/useStudyHubStore";
 import type { AccountBadges } from "@/types/game";
 
 const AUTO_SAVE_DEBOUNCE_MS = 1500;
-const RESUME_THROTTLE_MS = 3000;
+const RESUME_THROTTLE_MS = 10_000;
 const MAX_CONFLICT_RETRIES = 3;
 
 type SyncReason =
@@ -421,7 +421,10 @@ export function CloudSyncBridge() {
           markSyncedNow();
           triggerStudyBodySweep(
             currentUser.id,
-            reconnectingFromOffline || isFirstForKey || reason === "manual"
+            reconnectingFromOffline ||
+              isFirstForKey ||
+              reason === "manual" ||
+              reason === "resume"
           );
 
           if (reconnectingFromOffline) {
@@ -489,7 +492,10 @@ export function CloudSyncBridge() {
         markSyncedNow();
         triggerStudyBodySweep(
           currentUser.id,
-          reconnectingFromOffline || isFirstForKey || reason === "manual"
+          reconnectingFromOffline ||
+            isFirstForKey ||
+            reason === "manual" ||
+            reason === "resume"
         );
 
         if (reconnectingFromOffline) {
