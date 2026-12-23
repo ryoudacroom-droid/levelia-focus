@@ -69,7 +69,7 @@ export function ToastStack() {
         return (
           <div
             key={toast.id}
-            className={`pointer-events-auto animate-float-in flex items-start gap-3 rounded-xl border p-3.5 backdrop-blur-md ${style.wrapper}`}
+            className={`pointer-events-auto animate-float-in flex items-start gap-3 rounded-xl border p-3.5  ${style.wrapper}`}
           >
             <div
               className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${style.iconClass}`}

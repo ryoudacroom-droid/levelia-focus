@@ -17,12 +17,14 @@ export function NativeAndroidBridge() {
     if (!Capacitor.isNativePlatform()) return;
 
     void StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
-    void StatusBar.setBackgroundColor({ color: "#0E0F12" }).catch(() => {});
+    void StatusBar.setBackgroundColor({ color: "#0D0F14" }).catch(() => {});
 
     let handle: PluginListenerHandle | null = null;
     let cancelled = false;
 
     void App.addListener("backButton", ({ canGoBack }) => {
+      const sheet=document.querySelector("dialog[open]");
+      if(sheet){sheet.dispatchEvent(new Event("cancel",{cancelable:true}));return}
       const openDialog = document.querySelector('[role="dialog"]');
       if (openDialog) {
         window.dispatchEvent(

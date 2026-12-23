@@ -138,7 +138,7 @@ export function OwnerTopUpOrdersSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           role="tablist"
-          className="grid grid-cols-3 gap-1 rounded-xl border border-[#262A33] bg-[#16181D] p-1"
+          className="grid grid-cols-3 gap-1 rounded-xl border border-border-subtle bg-surface p-1"
         >
           {(["pending", "approved", "rejected"] as TopUpOrderStatus[]).map(
             (st) => (
@@ -150,17 +150,17 @@ export function OwnerTopUpOrdersSection({
                 onClick={() => setFilter(st)}
                 className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors ${
                   filter === st
-                    ? "bg-[#E5A93C] text-[#0E0F12]"
-                    : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                    ? "bg-accent-primary text-background"
+                    : "text-text-secondary hover:text-foreground"
                 }`}
               >
                 <span>{filterLabels[st]}</span>
                 {st === "pending" && pendingCount > 0 && (
                   <span
-                    className={`rounded-full px-1.5 py-px font-mono text-[9px] font-extrabold ${
+                    className={`rounded-full px-1.5 py-px font-mono text-xs font-extrabold ${
                       filter === st
-                        ? "bg-[#0E0F12] text-[#E5A93C]"
-                        : "bg-[#E5A93C] text-[#0E0F12]"
+                        ? "bg-background text-accent-primary"
+                        : "bg-accent-primary text-background"
                     }`}
                   >
                     {pendingCount}
@@ -175,27 +175,27 @@ export function OwnerTopUpOrdersSection({
           type="button"
           disabled={loading}
           onClick={() => void loadOrders()}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#16181D] px-3 text-xs font-bold text-[#9CA3AF] hover:border-[#E5A93C]/50 hover:text-[#F4F5F7] disabled:opacity-50"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3 text-xs font-bold text-text-secondary hover:border-accent-primary/50 hover:text-foreground disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           <span>{t.common.refresh}</span>
         </button>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D]">
+      <div className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
         {loading && orders.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-xs text-[#9CA3AF]">
-            <Loader2 className="h-4 w-4 animate-spin text-[#E5A93C]" />
+          <div className="flex items-center justify-center gap-2 py-12 text-xs text-text-secondary">
+            <Loader2 className="h-4 w-4 animate-spin text-accent-primary" />
             {t.common.loading}
           </div>
         ) : filtered.length === 0 ? (
-          <p className="py-12 text-center text-xs text-[#6B7280]">
+          <p className="py-12 text-center text-xs text-text-muted">
             {isAr
               ? `لا توجد طلبات ${filterLabels[filter]}.`
               : `No ${filter} orders.`}
           </p>
         ) : (
-          <div className="divide-y divide-[#262A33]">
+          <div className="divide-y divide-border-subtle">
             {filtered.map((o) => {
               const pkg = getTopUpPackage(o.package_id);
               const isLegacyAvatar = o.package_id.startsWith("avatar_");
@@ -209,16 +209,16 @@ export function OwnerTopUpOrdersSection({
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-extrabold text-[#F4F5F7]">
+                      <span className="text-sm font-extrabold text-foreground">
                         {o.username ?? (isAr ? "غير معروف" : "Unknown")}
                       </span>
                       {isLegacyAvatar && (
-                        <span className="rounded-full border border-[#262A33] bg-[#0E0F12] px-2 py-0.5 text-[9px] font-bold text-[#9CA3AF]">
+                        <span className="rounded-full border border-border-subtle bg-background px-2 py-0.5 text-xs font-bold text-text-secondary">
                           {isAr ? "طلب شخصية سابق" : "Legacy Avatar"}
                         </span>
                       )}
                       {isPointsPack && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2 py-0.5 font-mono text-[9px] font-bold text-[#E5A93C]">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-accent-primary/40 bg-accent-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-accent-primary">
                           <Coins className="h-2.5 w-2.5" />
                           {(o.points_amount ?? 0).toLocaleString()}{" "}
                           {isAr ? "نقطة" : "pts"}
@@ -226,7 +226,7 @@ export function OwnerTopUpOrdersSection({
                       )}
                     </div>
 
-                    <p className="text-xs font-bold text-[#E5A93C]">
+                    <p className="text-xs font-bold text-accent-primary">
                       {pkg ? (isAr ? pkg.nameAr : pkg.nameEn) : o.package_id} ·{" "}
                       <span dir="ltr" className="font-mono">
                         {o.amount} {o.currency}
@@ -234,8 +234,8 @@ export function OwnerTopUpOrdersSection({
                     </p>
 
                     {Boolean(o.is_upgrade) && (o.credited_amount ?? 0) > 0 && (
-                      <p className="text-[10px] font-semibold text-[#9CA3AF]">
-                        <span className="me-1 rounded bg-[#E5A93C]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#E5A93C]">
+                      <p className="text-xs font-semibold text-text-secondary">
+                        <span className="me-1 rounded bg-accent-primary/15 px-1.5 py-0.5 text-xs font-bold text-accent-primary">
                           {isAr ? "ترقية" : "Upgrade"}
                         </span>
                         <span dir="ltr" className="font-mono">
@@ -251,7 +251,7 @@ export function OwnerTopUpOrdersSection({
 
                     <p
                       dir="ltr"
-                      className="text-start font-mono text-[10px] text-[#9CA3AF]"
+                      className="text-start font-mono text-xs text-text-secondary"
                     >
                       Ref: {o.instapay_ref} ·{" "}
                       {new Date(o.created_at).toLocaleString()}
@@ -261,7 +261,7 @@ export function OwnerTopUpOrdersSection({
                       o.status === "pending" &&
                       (o.preview_comp_general_exp > 0 ||
                         o.preview_comp_season_track_exp > 0) && (
-                        <p className="inline-flex items-center gap-1 rounded-lg border border-[#4ADE80]/35 bg-[#4ADE80]/10 px-2 py-0.5 font-mono text-[10px] text-[#4ADE80]">
+                        <p className="inline-flex items-center gap-1 rounded-lg border border-accent-positive/35 bg-accent-positive/10 px-2 py-0.5 font-mono text-xs text-accent-positive">
                           <Zap className="h-3 w-3" />
                           +{o.preview_comp_general_exp} Gen / +
                           {o.preview_comp_season_track_exp} Track EXP
@@ -269,7 +269,7 @@ export function OwnerTopUpOrdersSection({
                       )}
 
                     {o.rejection_reason && (
-                      <p className="text-[11px] text-[#EF4444]">
+                      <p className="text-xs text-danger">
                         {isAr ? "السبب:" : "Reason:"} {o.rejection_reason}
                       </p>
                     )}
@@ -279,7 +279,7 @@ export function OwnerTopUpOrdersSection({
                     <button
                       type="button"
                       onClick={() => void handleViewReceipt(o.receipt_path)}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#262A33] bg-[#0E0F12] px-3 text-xs font-bold text-[#F4F5F7] hover:border-[#E5A93C]/60"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-subtle bg-background px-3 text-xs font-bold text-foreground hover:border-accent-primary/60"
                     >
                       <Eye className="h-3.5 w-3.5" />
                       {isAr ? "الإيصال" : "Receipt"}
@@ -291,7 +291,7 @@ export function OwnerTopUpOrdersSection({
                           type="button"
                           disabled={busy || !isOnline}
                           onClick={() => setConfirmApproveOrder(o)}
-                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#4ADE80] px-3 text-xs font-extrabold text-[#0E0F12] hover:opacity-90 disabled:opacity-50"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-accent-positive px-3 text-xs font-extrabold text-background hover:opacity-90 disabled:opacity-50"
                         >
                           {busy ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -308,13 +308,13 @@ export function OwnerTopUpOrdersSection({
                               value={rejectReason}
                               onChange={(e) => setRejectReason(e.target.value)}
                               placeholder={isAr ? "سبب الرفض..." : "Reason..."}
-                              className="h-8 w-36 rounded-lg border border-[#EF4444]/50 bg-[#0E0F12] px-2.5 text-xs text-[#F4F5F7] placeholder:text-[#6B7280] outline-none"
+                              className="h-8 w-36 rounded-lg border border-danger/50 bg-background px-2.5 text-xs text-foreground placeholder:text-text-muted outline-none"
                             />
                             <button
                               type="button"
                               disabled={busy || !isOnline}
                               onClick={() => void handleReject(o)}
-                              className="h-8 rounded-lg bg-[#EF4444] px-2.5 text-xs font-bold text-white disabled:opacity-50"
+                              className="h-8 rounded-lg bg-danger px-2.5 text-xs font-bold text-white disabled:opacity-50"
                             >
                               {isAr ? "تأكيد الرفض" : "Confirm"}
                             </button>
@@ -324,7 +324,7 @@ export function OwnerTopUpOrdersSection({
                                 setRejectId(null);
                                 setRejectReason("");
                               }}
-                              className="h-8 rounded-lg border border-[#262A33] bg-[#0E0F12] px-2 text-xs text-[#9CA3AF]"
+                              className="h-8 rounded-lg border border-border-subtle bg-background px-2 text-xs text-text-secondary"
                             >
                               {t.common.cancel}
                             </button>
@@ -334,7 +334,7 @@ export function OwnerTopUpOrdersSection({
                             type="button"
                             disabled={busy || !isOnline}
                             onClick={() => setRejectId(o.id)}
-                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#EF4444]/45 bg-[#EF4444]/10 px-3 text-xs font-bold text-[#EF4444] hover:bg-[#EF4444]/20 disabled:opacity-50"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-danger/45 bg-danger/10 px-3 text-xs font-bold text-danger hover:bg-danger/20 disabled:opacity-50"
                           >
                             <X className="h-3.5 w-3.5" />
                             {isAr ? "رفض" : "Reject"}
@@ -355,29 +355,29 @@ export function OwnerTopUpOrdersSection({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[105] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            className="safe-modal-pad fixed inset-0 z-[105] flex items-center justify-center bg-background/90 p-4"
             role="dialog"
             aria-modal="true"
             dir={dir}
             onClick={() => setConfirmApproveOrder(null)}
           >
             <div
-              className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl"
+              className="w-full max-w-sm space-y-4 rounded-2xl border border-border-subtle bg-surface p-5 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-base font-extrabold text-[#F4F5F7]">
+              <h3 className="text-base font-extrabold text-foreground">
                 {isAr ? "تأكيد الموافقة على الطلب" : "Confirm Order Approval"}
               </h3>
-              <div className="space-y-1 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3 text-xs">
-                <p className="font-bold text-[#F4F5F7]">
+              <div className="space-y-1 rounded-xl border border-border-subtle bg-background p-3 text-xs">
+                <p className="font-bold text-foreground">
                   {confirmApproveOrder.username ?? "Player"}
                 </p>
-                <p className="text-[#E5A93C]">
+                <p className="text-accent-primary">
                   {getTopUpPackage(confirmApproveOrder.package_id)?.[
                     isAr ? "nameAr" : "nameEn"
                   ] ?? confirmApproveOrder.package_id}
                 </p>
-                <p dir="ltr" className="text-start font-mono text-[#9CA3AF]">
+                <p dir="ltr" className="text-start font-mono text-text-secondary">
                   {confirmApproveOrder.amount} {confirmApproveOrder.currency} ·{" "}
                   {confirmApproveOrder.instapay_ref}
                 </p>
@@ -386,7 +386,7 @@ export function OwnerTopUpOrdersSection({
                 <button
                   type="button"
                   onClick={() => setConfirmApproveOrder(null)}
-                  className="h-10 rounded-xl border border-[#262A33] bg-[#0E0F12] text-xs font-bold text-[#9CA3AF]"
+                  className="h-10 rounded-xl border border-border-subtle bg-background text-xs font-bold text-text-secondary"
                 >
                   {t.common.cancel}
                 </button>
@@ -394,7 +394,7 @@ export function OwnerTopUpOrdersSection({
                   type="button"
                   disabled={busyId === confirmApproveOrder.id || !isOnline}
                   onClick={() => void handleApprove(confirmApproveOrder)}
-                  className="h-10 rounded-xl bg-[#4ADE80] text-xs font-extrabold text-[#0E0F12] disabled:opacity-50"
+                  className="h-10 rounded-xl bg-accent-positive text-xs font-extrabold text-background disabled:opacity-50"
                 >
                   {t.common.confirm}
                 </button>
@@ -404,26 +404,26 @@ export function OwnerTopUpOrdersSection({
           document.body
         )}
 
-      {/* Receipt Lightbox Modal (ZERO backdrop-blur) */}
+      {/* Receipt Lightbox Modal (ZERO ) */}
       {lightboxUrl &&
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[110] flex h-[100dvh] w-screen items-center justify-center bg-[#0E0F12]/95 p-4"
+            className="fixed inset-0 z-[110] flex h-[100dvh] w-screen items-center justify-center bg-background/95 p-4"
             role="dialog"
             aria-modal="true"
             dir={dir}
             onClick={() => setLightboxUrl(null)}
           >
             <div
-              className="relative max-h-[90dvh] max-w-3xl overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D] p-3"
+              className="relative max-h-[90dvh] max-w-3xl overflow-hidden rounded-2xl border border-border-subtle bg-surface p-3"
               onClick={(e) => e.stopPropagation()}
             >
               <button
                 type="button"
                 onClick={() => setLightboxUrl(null)}
                 aria-label={t.common.close}
-                className="absolute end-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#F4F5F7]"
+                className="absolute end-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-foreground"
               >
                 <X className="h-4 w-4" />
               </button>

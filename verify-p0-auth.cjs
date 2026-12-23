@@ -196,6 +196,23 @@ try {
         assert.equal(localStorage.getItem(STORAGE_SCHEMA_VERSION_KEY), STORAGE_SCHEMA_VERSION);
       });
 
+      await test("UID cleanup preserves an unrelated account and guest progress", async () => {
+        global.window = { localStorage: makeStorage(), sessionStorage: makeStorage() };
+        ensureStorageSchemaVersion();
+        for (const uid of ["guest", "other", "departing"]) {
+          const game = createInitialGameState(1000);
+          game.profile.username = uid;
+          localStorageAdapter.save(game, uid);
+          studyHubStorageAdapter.save(createInitialStudyHubState(1000), uid);
+        }
+        await clearAllAccountStorage("departing");
+        assert.equal(localStorageAdapter.load("departing"), null);
+        for (const uid of ["guest", "other"]) {
+          assert.equal(localStorageAdapter.load(uid).profile.username, uid);
+          assert.ok(studyHubStorageAdapter.load(uid));
+        }
+      });
+
       await test("Namespaced UID buckets isolate Owner vs New Account vs returning Owner", () => {
         const localStorage = makeStorage();
         const sessionStorage = makeStorage();

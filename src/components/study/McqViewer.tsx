@@ -274,19 +274,19 @@ export function McqViewer({
     return (
       <section key={q.id} className="space-y-4">
         {/* Question Stem Card */}
-        <div className="rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
+        <div className="rounded-2xl border border-border-subtle bg-surface p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-bold text-[#E5A93C]">
+            <span className="font-mono text-xs font-bold text-accent-primary">
               {isAr ? `سؤال ${displayNum}` : `Question ${displayNum}`}
             </span>
             <button
               type="button"
               onClick={() => toggleMcqFlag(file.id, q.id)}
               aria-label={isAr ? "تمييز السؤال" : "Flag question"}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold transition-colors ${
                 isFlagged
-                  ? "border-[#E5A93C] bg-[#E5A93C]/15 text-[#E5A93C]"
-                  : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  ? "border-accent-primary bg-accent-primary/15 text-accent-primary"
+                  : "border-border-subtle bg-background text-text-secondary hover:text-foreground"
               }`}
             >
               <Flag
@@ -304,7 +304,7 @@ export function McqViewer({
           </div>
           <p
             dir="auto"
-            className="whitespace-pre-line text-[16px] font-medium leading-[1.68] text-[#F4F5F7]"
+            className="whitespace-pre-line text-[16px] font-medium leading-[1.68] text-foreground"
           >
             {q.stem}
           </p>
@@ -312,18 +312,18 @@ export function McqViewer({
 
         {/* Spoiler-Free Visual Reference (shown BEFORE options) */}
         {q.visualReference && (
-          <div className="flex items-start gap-3 rounded-xl border border-[#262A33] bg-[#16181D] px-4 py-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+          <div className="flex items-start gap-3 rounded-xl border border-border-subtle bg-surface px-4 py-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-background text-accent-primary">
               <FileImage className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#E5A93C]">
+              <p className="text-xs font-bold uppercase tracking-wider text-accent-primary">
                 {isAr ? "صورة مطلوبة من الملف الأصلي" : "Image Required"}
               </p>
-              <p dir="auto" className="mt-0.5 text-xs font-semibold text-[#F4F5F7]">
+              <p dir="auto" className="mt-0.5 text-xs font-semibold text-foreground">
                 {q.visualReference.title}
               </p>
-              <p className="mt-1 text-[11px] text-[#9CA3AF]">
+              <p className="mt-1 text-xs text-text-secondary">
                 {isAr
                   ? `راجع الصفحة رقم ${q.visualReference.pdfPage} من الملف الأصلي قبل الإجابة.`
                   : `Refer to original PDF page ${q.visualReference.pdfPage} before answering this question.`}
@@ -338,30 +338,30 @@ export function McqViewer({
             const isSelected = chosen === optIdx;
             const isCorrectOption = optIdx === q.correctIndex;
             let stateClasses =
-              "border-[#262A33] bg-[#16181D] text-[#F4F5F7] hover:border-[#E5A93C]/50 hover:bg-[#1D2028]";
-            let badgeClasses = "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]";
+              "border-border-subtle bg-surface text-foreground hover:border-accent-primary/50 hover:bg-surface-elevated";
+            let badgeClasses = "border-border-subtle bg-background text-text-secondary";
             let statusIcon: React.ReactNode = null;
             let statusLabel: string | null = null;
 
             if (!canRevealFeedback && isSelected) {
               stateClasses =
-                "border-[#E5A93C] bg-[#E5A93C]/10 text-[#F4F5F7]";
-              badgeClasses = "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]";
+                "border-accent-primary bg-accent-primary/10 text-foreground";
+              badgeClasses = "border-accent-primary bg-accent-primary text-background";
             } else if (revealThis && isCorrectOption) {
               stateClasses =
-                "border-[#4ADE80] bg-[#4ADE80]/10 text-[#F4F5F7]";
-              badgeClasses = "border-[#4ADE80] bg-[#4ADE80] text-[#0E0F12]";
-              statusIcon = <CheckCircle2 className="h-4 w-4 shrink-0 text-[#4ADE80]" />;
+                "border-accent-positive bg-accent-positive/10 text-foreground";
+              badgeClasses = "border-accent-positive bg-accent-positive text-background";
+              statusIcon = <CheckCircle2 className="h-4 w-4 shrink-0 text-accent-positive" />;
               statusLabel = isAr ? "إجابة صحيحة" : "Correct";
             } else if (revealThis && isSelected && !isCorrectOption) {
               stateClasses =
-                "border-[#EF4444] bg-[#EF4444]/10 text-[#F4F5F7]";
-              badgeClasses = "border-[#EF4444] bg-[#EF4444] text-[#F4F5F7]";
-              statusIcon = <XCircle className="h-4 w-4 shrink-0 text-[#EF4444]" />;
+                "border-danger bg-danger/10 text-foreground";
+              badgeClasses = "border-danger bg-danger text-foreground";
+              statusIcon = <XCircle className="h-4 w-4 shrink-0 text-danger" />;
               statusLabel = isAr ? "إجابة خاطئة" : "Incorrect";
             } else if (revealThis) {
               stateClasses =
-                "border-[#262A33] bg-[#16181D] text-[#9CA3AF] opacity-75";
+                "border-border-subtle bg-surface text-text-secondary opacity-75";
             }
 
             return (
@@ -397,7 +397,7 @@ export function McqViewer({
           <div className="space-y-3 pt-1">
             <p
               className={`flex items-center gap-1.5 text-xs font-bold ${
-                isCorrect ? "text-[#4ADE80]" : "text-[#EF4444]"
+                isCorrect ? "text-accent-positive" : "text-danger"
               }`}
             >
               {isCorrect ? (
@@ -417,8 +417,8 @@ export function McqViewer({
 
             {/* Original Explanation Card — omitted completely when empty! */}
             {hasExplanation && (
-              <div className="rounded-xl border border-[#262A33] bg-[#16181D] p-4">
-                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+              <div className="rounded-xl border border-border-subtle bg-surface p-4">
+                <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-text-secondary">
                   {isAr ? "الشرح الأصلي" : "Explanation"}
                 </p>
                 <p
@@ -432,14 +432,14 @@ export function McqViewer({
 
             {/* Separate Post-Answer Mnemonic Card */}
             {mnemonicText && (
-              <div className="rounded-xl border border-[#E5A93C]/40 bg-[#1D2028] p-4">
-                <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#E5A93C]">
+              <div className="rounded-xl border border-accent-primary/40 bg-surface-elevated p-4">
+                <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-accent-primary">
                   <Lightbulb className="h-3.5 w-3.5" />
                   {isAr ? "وسيلة تذكّر" : "Mnemonic"}
                 </p>
                 <p
                   dir="auto"
-                  className="whitespace-pre-line text-sm leading-relaxed text-[#F4F5F7]"
+                  className="whitespace-pre-line text-sm leading-relaxed text-foreground"
                 >
                   {mnemonicText}
                 </p>
@@ -452,31 +452,31 @@ export function McqViewer({
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-[#0E0F12] text-[#F4F5F7]">
+    <div className="flex min-h-[100dvh] flex-col bg-background text-foreground">
       {/* Sticky Runner Header */}
-      <header className="sticky top-0 z-30 border-b border-[#262A33] bg-[#0E0F12] pt-[env(safe-area-inset-top)]">
+      <header className="sticky top-0 z-30 border-b border-border-subtle bg-background pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-14 max-w-[760px] items-center justify-between gap-2 px-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={retryIds ? handleExitRetry : onBack}
               aria-label={isAr ? "رجوع" : "Back"}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#262A33] bg-[#16181D] text-[#F4F5F7] hover:bg-[#1D2028]"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface text-foreground hover:bg-surface-elevated"
             >
               <BackIcon className="h-4 w-4" />
             </button>
             <div className="min-w-0">
-              <h1 dir="auto" className="truncate text-sm font-bold text-[#F4F5F7]">
+              <h1 dir="auto" className="truncate text-sm font-bold text-foreground">
                 {retryIds
                   ? isAr
                     ? `مراجعة الأخطاء · ${file.title}`
                     : `Retry Wrong · ${file.title}`
                   : file.title}
               </h1>
-              <p className="font-mono text-[11px] text-[#9CA3AF]">
+              <p className="font-mono text-xs text-text-secondary">
                 {totalCount > 0 ? `${activeIndex + 1} / ${totalCount}` : "—"}
                 {canRevealFeedback && answeredCount > 0 && (
-                  <span className="ms-2 text-[#4ADE80]">
+                  <span className="ms-2 text-accent-positive">
                     {correctCount}/{answeredCount} ({accuracyPct}%)
                   </span>
                 )}
@@ -489,16 +489,16 @@ export function McqViewer({
               type="button"
               onClick={() => setNavigatorOpen(true)}
               aria-label={isAr ? "خريطة الأسئلة" : "Question navigator"}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:text-[#F4F5F7]"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-surface text-text-secondary hover:text-foreground"
             >
               <LayoutGrid className="h-4 w-4" />
             </button>
           </div>
         </div>
-        <div className="h-[2px] w-full bg-[#262A33]">
+        <div className="h-[2px] w-full bg-border-subtle">
           <div
             className={`h-full transition-all duration-300 ${
-              progressPct >= 100 ? "bg-[#4ADE80]" : "bg-[#E5A93C]"
+              progressPct >= 100 ? "bg-accent-positive" : "bg-accent-primary"
             }`}
             style={{ width: `${progressPct}%` }}
           />
@@ -510,14 +510,14 @@ export function McqViewer({
         {!showSummary && !loadingBody && orderedQuestions.length > 0 && !retryIds && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <div className="flex rounded-lg border border-[#262A33] bg-[#16181D] p-0.5 text-[11px] font-bold">
+              <div className="flex rounded-lg border border-border-subtle bg-surface p-0.5 text-xs font-bold">
                 <button
                   type="button"
                   onClick={() => setMcqSessionMode(file.id, "practice")}
                   className={`rounded-md px-2.5 py-1 transition-colors ${
                     sessionMode === "practice"
-                      ? "bg-[#E5A93C] text-[#0E0F12]"
-                      : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                      ? "bg-accent-primary text-background"
+                      : "text-text-secondary hover:text-foreground"
                   }`}
                 >
                   {isAr ? "تدريب" : "Practice"}
@@ -527,21 +527,21 @@ export function McqViewer({
                   onClick={() => setMcqSessionMode(file.id, "exam")}
                   className={`rounded-md px-2.5 py-1 transition-colors ${
                     sessionMode === "exam"
-                      ? "bg-[#E5A93C] text-[#0E0F12]"
-                      : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                      ? "bg-accent-primary text-background"
+                      : "text-text-secondary hover:text-foreground"
                   }`}
                 >
                   {isAr ? "اختبار" : "Exam"}
                 </button>
               </div>
-              <div className="flex rounded-lg border border-[#262A33] bg-[#16181D] p-0.5 text-[11px] font-semibold">
+              <div className="flex rounded-lg border border-border-subtle bg-surface p-0.5 text-xs font-semibold">
                 <button
                   type="button"
                   onClick={() => setViewMode("single")}
                   className={`rounded-md px-2 py-1 ${
                     viewMode === "single"
-                      ? "bg-[#1D2028] text-[#F4F5F7]"
-                      : "text-[#6B7280] hover:text-[#F4F5F7]"
+                      ? "bg-surface-elevated text-foreground"
+                      : "text-text-muted hover:text-foreground"
                   }`}
                 >
                   {isAr ? "فردي" : "Single"}
@@ -551,8 +551,8 @@ export function McqViewer({
                   onClick={() => setViewMode("list")}
                   className={`rounded-md px-2 py-1 ${
                     viewMode === "list"
-                      ? "bg-[#1D2028] text-[#F4F5F7]"
-                      : "text-[#6B7280] hover:text-[#F4F5F7]"
+                      ? "bg-surface-elevated text-foreground"
+                      : "text-text-muted hover:text-foreground"
                   }`}
                 >
                   {isAr ? "قائمة" : "List"}
@@ -565,10 +565,10 @@ export function McqViewer({
                 type="button"
                 onClick={handleToggleShuffle}
                 aria-label={isAr ? "خلط الترتيب" : "Shuffle order"}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                   file.shuffledOrder?.length
-                    ? "border-[#E5A93C] bg-[#E5A93C]/15 text-[#E5A93C]"
-                    : "border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                    ? "border-accent-primary bg-accent-primary/15 text-accent-primary"
+                    : "border-border-subtle bg-surface text-text-secondary hover:text-foreground"
                 }`}
               >
                 <Shuffle className="h-3 w-3" />
@@ -577,10 +577,10 @@ export function McqViewer({
               <button
                 type="button"
                 onClick={handleReset}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                   confirmReset
-                    ? "border-[#EF4444] bg-[#EF4444]/15 text-[#EF4444]"
-                    : "border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                    ? "border-danger bg-danger/15 text-danger"
+                    : "border-border-subtle bg-surface text-text-secondary hover:text-foreground"
                 }`}
               >
                 <RotateCcw className="h-3 w-3" />
@@ -598,14 +598,14 @@ export function McqViewer({
 
         {loadingBody ? (
           <div className="space-y-4">
-            <div className="h-32 animate-pulse rounded-2xl bg-[#16181D]" />
-            <div className="h-14 animate-pulse rounded-xl bg-[#16181D]" />
-            <div className="h-14 animate-pulse rounded-xl bg-[#16181D]" />
+            <div className="h-32 animate-pulse rounded-2xl bg-surface" />
+            <div className="h-14 animate-pulse rounded-xl bg-surface" />
+            <div className="h-14 animate-pulse rounded-xl bg-surface" />
           </div>
         ) : showSummary ? (
-          <div className="mx-auto max-w-md space-y-5 rounded-2xl border border-[#262A33] bg-[#16181D] p-6">
+          <div className="mx-auto max-w-md space-y-5 rounded-2xl border border-border-subtle bg-surface p-6">
             <div className="text-center">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#E5A93C]">
+              <p className="text-xs font-bold uppercase tracking-wider text-accent-primary">
                 {retryIds
                   ? isAr
                     ? "انتهت مراجعة الأخطاء"
@@ -614,69 +614,69 @@ export function McqViewer({
                     ? "ملخص الجلسة"
                     : "Session Summary"}
               </p>
-              <h2 dir="auto" className="mt-1 text-lg font-bold text-[#F4F5F7]">
+              <h2 dir="auto" className="mt-1 text-lg font-bold text-foreground">
                 {file.title}
               </h2>
-              <p className="mt-3 font-mono text-4xl font-extrabold text-[#F4F5F7]">
+              <p className="mt-3 font-mono text-4xl font-extrabold text-foreground">
                 {accuracyPct}%
               </p>
-              <p className="mt-0.5 text-xs text-[#9CA3AF]">
+              <p className="mt-0.5 text-xs text-text-secondary">
                 {isAr
                   ? `الدقة • ${answeredCount} / ${totalCount} سؤال مُجاب`
                   : `Accuracy • ${answeredCount} / ${totalCount} answered`}
               </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3 text-center">
+            <div className="grid grid-cols-3 gap-2 rounded-xl border border-border-subtle bg-background p-3 text-center">
               <div>
-                <p className="font-mono text-lg font-bold text-[#4ADE80]">
+                <p className="font-mono text-lg font-bold text-accent-positive">
                   {correctCount}
                 </p>
-                <p className="text-[10px] text-[#9CA3AF]">
+                <p className="text-xs text-text-secondary">
                   {isAr ? "صحيحة" : "Correct"}
                 </p>
               </div>
               <div>
-                <p className="font-mono text-lg font-bold text-[#EF4444]">
+                <p className="font-mono text-lg font-bold text-danger">
                   {incorrectCount}
                 </p>
-                <p className="text-[10px] text-[#9CA3AF]">
+                <p className="text-xs text-text-secondary">
                   {isAr ? "خاطئة" : "Incorrect"}
                 </p>
               </div>
               <div>
-                <p className="font-mono text-lg font-bold text-[#9CA3AF]">
+                <p className="font-mono text-lg font-bold text-text-secondary">
                   {unansweredCount}
                 </p>
-                <p className="text-[10px] text-[#9CA3AF]">
+                <p className="text-xs text-text-secondary">
                   {isAr ? "بدون إجابة" : "Skipped"}
                 </p>
               </div>
             </div>
 
             {!retryIds && (
-              <div className="space-y-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5 text-xs">
+              <div className="space-y-2 rounded-xl border border-border-subtle bg-background p-3.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-[#9CA3AF]">
+                  <span className="text-text-secondary">
                     {isAr ? "نقاط التركيز المكتسبة" : "Focus Points Earned"}
                   </span>
                   <span
                     dir="ltr"
                     className={`font-mono font-bold ${
-                      earnedCompletionFp > 0 ? "text-[#E5A93C]" : "text-[#6B7280]"
+                      earnedCompletionFp > 0 ? "text-accent-primary" : "text-text-muted"
                     }`}
                   >
                     {earnedCompletionFp > 0 ? `+${earnedCompletionFp}` : "0"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#9CA3AF]">
+                  <span className="text-text-secondary">
                     {isAr ? "مكافأة الاجتهاد المكتسبة" : "Extra Effort Earned"}
                   </span>
                   <span
                     dir="ltr"
                     className={`font-mono font-bold ${
-                      earnedEffortFp > 0 ? "text-[#4ADE80]" : "text-[#6B7280]"
+                      earnedEffortFp > 0 ? "text-accent-positive" : "text-text-muted"
                     }`}
                   >
                     {earnedEffortFp > 0 ? `+${earnedEffortFp}` : "0"}
@@ -690,7 +690,7 @@ export function McqViewer({
                 <button
                   type="button"
                   onClick={handleRetryWrong}
-                  className="w-full rounded-xl bg-[#E5A93C] py-2.5 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90"
+                  className="w-full rounded-xl bg-accent-primary py-2.5 text-xs font-bold text-background transition-opacity hover:opacity-90"
                 >
                   {isAr
                     ? `إعادة الأسئلة الخاطئة (${incorrectCount})`
@@ -703,14 +703,14 @@ export function McqViewer({
                   setShowSummary(false);
                   setActiveIndex(0);
                 }}
-                className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] py-2.5 text-xs font-semibold text-[#F4F5F7] hover:bg-[#1D2028]"
+                className="w-full rounded-xl border border-border-subtle bg-background py-2.5 text-xs font-semibold text-foreground hover:bg-surface-elevated"
               >
                 {isAr ? "مراجعة الأسئلة" : "Review Questions"}
               </button>
               <button
                 type="button"
                 onClick={retryIds ? handleExitRetry : onBack}
-                className="w-full rounded-xl py-2 text-xs font-semibold text-[#9CA3AF] hover:text-[#F4F5F7]"
+                className="w-full rounded-xl py-2 text-xs font-semibold text-text-secondary hover:text-foreground"
               >
                 {retryIds
                   ? isAr
@@ -724,7 +724,7 @@ export function McqViewer({
                 <button
                   type="button"
                   onClick={onBackToToday}
-                  className="w-full rounded-xl py-1.5 text-xs font-semibold text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="w-full rounded-xl py-1.5 text-xs font-semibold text-text-secondary hover:text-foreground"
                 >
                   {isAr ? "العودة لمذاكرة اليوم" : "Back to Today's Study"}
                 </button>
@@ -732,7 +732,7 @@ export function McqViewer({
             </div>
           </div>
         ) : orderedQuestions.length === 0 ? (
-          <div className="space-y-3 rounded-xl border border-[#262A33] bg-[#16181D] p-6 text-center text-sm text-[#9CA3AF]">
+          <div className="space-y-3 rounded-xl border border-border-subtle bg-surface p-6 text-center text-sm text-text-secondary">
             <p>
               {!isOnline
                 ? isAr
@@ -746,7 +746,7 @@ export function McqViewer({
               <button
                 type="button"
                 onClick={() => setRetryCount((c) => c + 1)}
-                className="inline-flex h-9 items-center justify-center rounded-xl bg-[#E5A93C] px-4 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+                className="inline-flex h-9 items-center justify-center rounded-xl bg-accent-primary px-4 text-xs font-extrabold text-background transition-opacity hover:opacity-90"
               >
                 {isAr ? "إعادة المحاولة" : "Retry"}
               </button>
@@ -763,13 +763,13 @@ export function McqViewer({
 
       {/* Sticky Bottom Action Bar */}
       {!showSummary && !loadingBody && orderedQuestions.length > 0 && (
-        <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-[#262A33] bg-[#0E0F12] pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5">
+        <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-background pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5">
           <div className="mx-auto flex max-w-[720px] items-center justify-between gap-3 px-4">
             <button
               type="button"
               disabled={viewMode === "list" || activeIndex <= 0}
               onClick={() => goToIndex(activeIndex - 1)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#16181D] px-3.5 py-2.5 text-xs font-semibold text-[#F4F5F7] hover:bg-[#1D2028] disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3.5 py-2.5 text-xs font-semibold text-foreground hover:bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-40"
             >
               <PrevIcon className="h-3.5 w-3.5" />
               {isAr ? "السابق" : "Previous"}
@@ -778,7 +778,7 @@ export function McqViewer({
             <button
               type="button"
               onClick={() => setNavigatorOpen(true)}
-              className="font-mono text-xs font-bold text-[#9CA3AF] hover:text-[#F4F5F7]"
+              className="font-mono text-xs font-bold text-text-secondary hover:text-foreground"
             >
               {answeredCount} / {totalCount}
             </button>
@@ -788,7 +788,7 @@ export function McqViewer({
               <button
                 type="button"
                 onClick={handleSubmitExam}
-                className="rounded-xl bg-[#E5A93C] px-4 py-2.5 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90"
+                className="rounded-xl bg-accent-primary px-4 py-2.5 text-xs font-bold text-background transition-opacity hover:opacity-90"
               >
                 {isAr ? "تسليم الاختبار" : "Submit Exam"}
               </button>
@@ -796,7 +796,7 @@ export function McqViewer({
               <button
                 type="button"
                 onClick={() => setShowSummary(true)}
-                className="rounded-xl bg-[#E5A93C] px-4 py-2.5 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90"
+                className="rounded-xl bg-accent-primary px-4 py-2.5 text-xs font-bold text-background transition-opacity hover:opacity-90"
               >
                 {isAr ? "عرض الملخص" : "Finish Session"}
               </button>
@@ -804,7 +804,7 @@ export function McqViewer({
               <button
                 type="button"
                 onClick={() => goToIndex(activeIndex + 1)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#E5A93C] px-4 py-2.5 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-accent-primary px-4 py-2.5 text-xs font-bold text-background transition-opacity hover:opacity-90"
               >
                 {isAr ? "التالي" : "Next Question"}
                 <NextIcon className="h-3.5 w-3.5" />
@@ -817,27 +817,27 @@ export function McqViewer({
       {/* Question Navigator Modal */}
       {navigatorOpen && (
         <div
-          className="fixed inset-0 z-[100] flex items-end justify-center bg-[#0E0F12]/92 sm:items-center sm:p-4"
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-background/92 sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
             if (e.target === e.currentTarget) setNavigatorOpen(false);
           }}
         >
-          <div className="flex max-h-[82dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-[#262A33] bg-[#16181D] pb-[env(safe-area-inset-bottom)] sm:rounded-2xl sm:pb-0">
-            <div className="flex items-center justify-between border-b border-[#262A33] px-4 py-3">
+          <div className="flex max-h-[82dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-border-subtle bg-surface pb-[env(safe-area-inset-bottom)] sm:rounded-2xl sm:pb-0">
+            <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
               <div>
-                <h3 className="text-sm font-bold text-[#F4F5F7]">
+                <h3 className="text-sm font-bold text-foreground">
                   {isAr ? "خريطة الأسئلة" : "Questions"}
                 </h3>
-                <p className="font-mono text-[11px] text-[#9CA3AF]">
+                <p className="font-mono text-xs text-text-secondary">
                   {answeredCount} / {totalCount} {isAr ? "مُجاب" : "answered"}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setNavigatorOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-background text-text-secondary"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -849,13 +849,13 @@ export function McqViewer({
                 const correct = answered && ans === q.correctIndex;
                 const flagged = flaggedSet.has(q.id);
                 const isCur = idx === activeIndex;
-                let cls = "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]";
+                let cls = "border-border-subtle bg-background text-text-secondary";
                 if (canRevealFeedback && answered) {
                   cls = correct
-                    ? "border-[#4ADE80]/50 bg-[#4ADE80]/15 text-[#4ADE80]"
-                    : "border-[#EF4444]/50 bg-[#EF4444]/15 text-[#EF4444]";
+                    ? "border-accent-positive/50 bg-accent-positive/15 text-accent-positive"
+                    : "border-danger/50 bg-danger/15 text-danger";
                 } else if (answered) {
-                  cls = "border-[#E5A93C]/60 bg-[#E5A93C]/15 text-[#E5A93C]";
+                  cls = "border-accent-primary/60 bg-accent-primary/15 text-accent-primary";
                 }
                 return (
                   <button
@@ -863,12 +863,12 @@ export function McqViewer({
                     type="button"
                     onClick={() => goToIndex(idx)}
                     className={`relative flex h-10 items-center justify-center rounded-lg border font-mono text-xs font-bold transition-colors ${cls} ${
-                      isCur ? "ring-2 ring-[#E5A93C]" : ""
+                      isCur ? "ring-2 ring-accent-primary" : ""
                     }`}
                   >
                     {idx + 1}
                     {flagged && (
-                      <span className="absolute end-1 top-1 h-1.5 w-1.5 rounded-full bg-[#E5A93C]" />
+                      <span className="absolute end-1 top-1 h-1.5 w-1.5 rounded-full bg-accent-primary" />
                     )}
                   </button>
                 );

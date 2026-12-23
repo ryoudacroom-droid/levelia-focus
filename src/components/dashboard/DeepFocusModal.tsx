@@ -31,7 +31,7 @@ export function DeepFocusModal({ open, onDismiss }: DeepFocusModalProps) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[110] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+      className="fixed inset-0 z-[110] flex items-center justify-center bg-background/92 p-4"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="deep-focus-cancelled-title"
@@ -41,19 +41,19 @@ export function DeepFocusModal({ open, onDismiss }: DeepFocusModalProps) {
         if (e.target === e.currentTarget) onDismiss();
       }}
     >
-      <div className="w-full max-w-sm rounded-2xl border border-[#262A33] bg-[#16181D] p-5 text-center">
-        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444]">
+      <div className="w-full max-w-sm rounded-2xl border border-border-subtle bg-surface p-5 text-center">
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-danger/40 bg-danger/10 text-danger">
           <AlertTriangle className="h-5 w-5" />
         </div>
         <h2
           id="deep-focus-cancelled-title"
-          className="mt-3.5 text-base font-extrabold text-[#F4F5F7]"
+          className="mt-3.5 text-base font-extrabold text-foreground"
         >
           {isAr ? "تم إلغاء الجلسة" : "Session Cancelled"}
         </h2>
         <p
           id="deep-focus-cancelled-desc"
-          className="mt-2 text-xs leading-relaxed text-[#9CA3AF]"
+          className="mt-2 text-xs leading-relaxed text-text-secondary"
         >
           {isAr
             ? "تم إلغاء الجلسة — لقد غادرت لأكثر من 30 ثانية أثناء تفعيل التركيز العميق. ابدأ جلسة جديدة للمحاولة مرة أخرى."
@@ -62,7 +62,7 @@ export function DeepFocusModal({ open, onDismiss }: DeepFocusModalProps) {
         <button
           type="button"
           onClick={onDismiss}
-          className="mt-4 h-10 w-full rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+          className="mt-4 h-10 w-full rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90"
         >
           {isAr ? "حسناً" : "Got it"}
         </button>

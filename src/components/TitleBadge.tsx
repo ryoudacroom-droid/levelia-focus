@@ -75,7 +75,7 @@ export const TitleBadge = memo(function TitleBadge({
 
   const sizeClass =
     size === "sm"
-      ? "px-2 py-0.5 text-[10px] gap-1"
+      ? "px-2 py-0.5 text-xs gap-1"
       : "px-2.5 py-0.5 text-xs gap-1.5";
   const iconClass = size === "sm" ? "h-2.5 w-2.5" : "h-3 w-3";
 
@@ -108,7 +108,7 @@ export const TitleBadge = memo(function TitleBadge({
     >
       {tier === 5 && (
         <Star
-          className={`${iconClass} relative z-10 shrink-0 fill-current text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.9)]`}
+          className={`${iconClass} relative z-10 shrink-0 fill-current text-white`}
         />
       )}
       {tier === 4 && (
@@ -124,10 +124,10 @@ export const TitleBadge = memo(function TitleBadge({
       {emblem && (
         <span
           className={`relative z-10 shrink-0 rounded-full px-1.5 py-px font-mono leading-none ${
-            size === "sm" ? "text-[8px]" : "text-[9px]"
+            size === "sm" ? "text-xs" : "text-xs"
           } ${
             tier === 5
-              ? "bg-white/25 text-white ring-1 ring-white/60 shadow-[0_0_8px_rgba(255,255,255,0.7)]"
+              ? "bg-white/25 text-white ring-1 ring-white/60"
               : tier === 4
               ? "bg-white/20 text-white ring-1 ring-white/40"
               : tier === 3

@@ -80,6 +80,7 @@ function formatTimer(seconds: number): string {
 }
 
 export interface TimerStatusSnapshot {
+  locked:boolean;
   isRunning: boolean;
   formatted: string;
   mode: "focus" | "break";
@@ -179,11 +180,12 @@ export const PomodoroTimer = memo(function PomodoroTimer({
   useEffect(() => {
     if (!onTimerStatusChange) return;
     onTimerStatusChange({
+      locked:isRunning||remainingSeconds<totalSeconds-0.1,
       isRunning,
       formatted: formatTimer(remainingSeconds),
       mode: mode === "focus" ? "focus" : "break",
     });
-  }, [isRunning, remainingSeconds, mode, onTimerStatusChange]);
+  }, [isRunning, remainingSeconds,totalSeconds, mode, onTimerStatusChange]);
 
   // Clear active grace fallback timeout helper
   const clearGraceTimeout = useCallback(() => {
@@ -826,20 +828,20 @@ export const PomodoroTimer = memo(function PomodoroTimer({
   const radius = 104;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference * (1 - progress);
-  const ringColor = mode === "focus" ? "#E5A93C" : "#4ADE80";
+  const ringColor = mode === "focus" ? "#F5B942" : "#34D399";
 
   return (
-    <section className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4 sm:p-5">
+    <section className="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
       {/* Compact Top Control Bar */}
       <div className="flex items-center justify-between gap-2">
-        <div className="inline-flex rounded-xl border border-[#262A33] bg-[#0E0F12] p-0.5">
+        <div className="inline-flex rounded-xl border border-border-subtle bg-background p-0.5">
           <button
             type="button"
             onClick={() => switchMode("focus")}
             className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
               mode === "focus"
-                ? "bg-[#E5A93C] text-[#0E0F12]"
-                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                ? "bg-accent-primary text-background"
+                : "text-text-secondary hover:text-foreground"
             }`}
           >
             {isAr ? "تركيز" : "Focus"}
@@ -849,8 +851,8 @@ export const PomodoroTimer = memo(function PomodoroTimer({
             onClick={() => switchMode("rest")}
             className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
               mode === "rest"
-                ? "bg-[#4ADE80] text-[#0E0F12]"
-                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                ? "bg-accent-positive text-background"
+                : "text-text-secondary hover:text-foreground"
             }`}
           >
             {isAr ? "راحة" : "Rest"}
@@ -864,7 +866,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
             onClick={() => setSoundEnabled((v) => !v)}
             title={soundEnabled ? t.pomodoro.muteChime : t.pomodoro.enableChime}
             aria-label={soundEnabled ? t.pomodoro.muteChime : t.pomodoro.enableChime}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] transition-colors hover:border-[#6B7280] hover:text-[#F4F5F7]"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary transition-colors hover:border-text-muted hover:text-foreground"
           >
             {soundEnabled ? (
               <Volume2 className="h-3.5 w-3.5" />
@@ -879,7 +881,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
             onClick={() => setShowSettingsModal(true)}
             title={isAr ? "إعدادات المؤقت والصوت" : "Timer & Sound Settings"}
             aria-label={isAr ? "إعدادات المؤقت والصوت" : "Timer settings"}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary transition-colors hover:border-accent-primary hover:text-accent-primary"
           >
             <Settings2 className="h-3.5 w-3.5" />
           </button>
@@ -890,7 +892,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
             onClick={() => setShowInfoModal(true)}
             title={isAr ? "قواعد التركيز والمكافآت" : "Focus Timer rules & rewards"}
             aria-label={isAr ? "معلومات مؤقت التركيز" : "Focus Timer info"}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary transition-colors hover:border-accent-primary hover:text-accent-primary"
           >
             <Info className="h-3.5 w-3.5" />
           </button>
@@ -899,8 +901,8 @@ export const PomodoroTimer = memo(function PomodoroTimer({
 
       {/* Completion Transition Banner (Focus -> Start Rest, Rest -> Start Focus) */}
       {completedBannerMode && !isRunning && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#4ADE80]/40 bg-[#0E0F12] px-3.5 py-2.5">
-          <p className="text-xs font-bold text-[#F4F5F7]">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent-positive/40 bg-background px-3.5 py-2.5">
+          <p className="text-xs font-bold text-foreground">
             {completedBannerMode === "focus"
               ? isAr
                 ? "اكتملت جلسة التركيز! خذ استراحة الآن؟"
@@ -917,10 +919,10 @@ export const PomodoroTimer = memo(function PomodoroTimer({
                   completedBannerMode === "focus" ? "rest" : "focus"
                 )
               }
-              className={`rounded-lg px-3 py-1.5 text-xs font-extrabold text-[#0E0F12] ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-extrabold text-background ${
                 completedBannerMode === "focus"
-                  ? "bg-[#4ADE80]"
-                  : "bg-[#E5A93C]"
+                  ? "bg-accent-positive"
+                  : "bg-accent-primary"
               }`}
             >
               {completedBannerMode === "focus"
@@ -935,7 +937,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
               type="button"
               onClick={() => setCompletedBannerMode(null)}
               aria-label={isAr ? "إخفاء" : "Dismiss"}
-              className="text-[#6B7280] hover:text-[#F4F5F7]"
+              className="text-text-muted hover:text-foreground"
             >
               <X className="h-4 w-4" />
             </button>
@@ -944,7 +946,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
       )}
 
       {/* Clean Deep Focus Toggle (locked while a Focus session is running or paused) */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2.5">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle bg-background px-3 py-2.5">
         <label
           className={`flex min-w-0 flex-1 items-start gap-2.5 ${
             hasActiveFocusSession ? "cursor-not-allowed opacity-75" : "cursor-pointer"
@@ -952,22 +954,22 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         >
           <Shield
             className={`mt-0.5 h-4 w-4 shrink-0 ${
-              deepFocusConfig.enabled ? "text-[#E5A93C]" : "text-[#6B7280]"
+              deepFocusConfig.enabled ? "text-accent-primary" : "text-text-muted"
             }`}
           />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-[#F4F5F7]">
+              <span className="text-xs font-bold text-foreground">
                 {isAr ? "التركيز العميق" : "Deep Focus"}
               </span>
               {hasActiveFocusSession && (
                 <Lock
-                  className="h-3 w-3 shrink-0 text-[#6B7280]"
+                  className="h-3 w-3 shrink-0 text-text-muted"
                   aria-label={isAr ? "مقفول أثناء الجلسة" : "Locked during session"}
                 />
               )}
             </div>
-            <p className="mt-0.5 text-[11px] leading-snug text-[#9CA3AF]">
+            <p className="mt-0.5 text-xs leading-snug text-text-secondary">
               {isAr
                 ? "الخروج من التطبيق لأكثر من 30 ثانية يلغي الجلسة بالكامل."
                 : "Leaving the app for more than 30s cancels the entire session."}
@@ -982,19 +984,19 @@ export const PomodoroTimer = memo(function PomodoroTimer({
             onClick={() => handleToggleDeepFocus(!deepFocusConfig.enabled)}
             className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
               deepFocusConfig.enabled
-                ? "border-[#E5A93C] bg-[#E5A93C]"
-                : "border-[#262A33] bg-[#16181D]"
+                ? "border-accent-primary bg-accent-primary"
+                : "border-border-subtle bg-surface"
             }`}
           >
             <span
               className={`inline-block h-3.5 w-3.5 rounded-full transition-transform ${
                 deepFocusConfig.enabled
                   ? isAr
-                    ? "-translate-x-4 bg-[#0E0F12]"
-                    : "translate-x-4 bg-[#0E0F12]"
+                    ? "-translate-x-4 bg-background"
+                    : "translate-x-4 bg-background"
                   : isAr
-                    ? "-translate-x-0.5 bg-[#9CA3AF]"
-                    : "translate-x-0.5 bg-[#9CA3AF]"
+                    ? "-translate-x-0.5 bg-text-secondary"
+                    : "translate-x-0.5 bg-text-secondary"
               }`}
             />
           </button>
@@ -1003,7 +1005,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
           <button
             type="button"
             onClick={() => void handleRequestNotifications()}
-            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-[#262A33] bg-[#16181D] px-2.5 text-[10px] font-bold text-[#9CA3AF] transition-colors hover:border-[#E5A93C]/50 hover:text-[#E5A93C]"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs font-bold text-text-secondary transition-colors hover:border-accent-primary/50 hover:text-accent-primary"
           >
             <Bell className="h-3 w-3" />
             <span>{isAr ? "تفعيل الإشعارات" : "Enable Notifications"}</span>
@@ -1012,16 +1014,16 @@ export const PomodoroTimer = memo(function PomodoroTimer({
       </div>
 
       {/* Compact Single-Line Linked Task Selector */}
-      <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-1.5">
-        <Link2 className="h-3.5 w-3.5 shrink-0 text-[#E5A93C]" />
+      <div className="mt-3 flex items-center gap-2 rounded-xl border border-border-subtle bg-background px-3 py-1.5">
+        <Link2 className="h-3.5 w-3.5 shrink-0 text-accent-primary" />
         <select
           id="pomodoro-active-task"
           aria-label={t.pomodoro.linkedTaskLabel}
           value={activeTask?.id ?? ""}
           onChange={(e) => setActiveTaskId(e.target.value || null)}
-          className="min-w-0 flex-1 bg-transparent text-xs font-medium text-[#F4F5F7] outline-none"
+          className="min-w-0 flex-1 bg-transparent text-xs font-medium text-foreground outline-none"
         >
-          <option value="" className="bg-[#16181D]">
+          <option value="" className="bg-surface">
             {t.pomodoro.freeFocusOption}
           </option>
           {incompleteTasks.map((task) => {
@@ -1029,7 +1031,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
             const est = task.estimatedSessions ?? 1;
             const remaining = Math.max(0, est - done);
             return (
-              <option key={task.id} value={task.id} className="bg-[#16181D]">
+              <option key={task.id} value={task.id} className="bg-surface">
                 {task.title} •{" "}
                 {t.pomodoro.optionSessionsLeft(done, est, remaining, done > est)}
               </option>
@@ -1039,7 +1041,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         {activeTask && (
           <span
             dir="ltr"
-            className="shrink-0 rounded-full bg-[#E5A93C]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#E5A93C]"
+            className="shrink-0 rounded-full bg-accent-primary/15 px-2 py-0.5 font-mono text-xs font-bold text-accent-primary"
           >
             {activeTask.completedSessions ?? 0}/{activeTask.estimatedSessions ?? 1}
           </span>
@@ -1047,8 +1049,8 @@ export const PomodoroTimer = memo(function PomodoroTimer({
       </div>
 
       {/* Centered Circular Timer + Compact Side Rail */}
-      <div className="my-5 flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-6">
-        <div className="relative flex h-56 w-56 shrink-0 items-center justify-center sm:h-60 sm:w-60">
+      <div className="my-2 flex flex-col items-center justify-center gap-2 sm:my-5 sm:flex-row sm:gap-6">
+        <div className="relative flex h-44 w-44 shrink-0 items-center justify-center sm:h-60 sm:w-60">
           <svg
             className="h-full w-full -rotate-90"
             viewBox="0 0 240 240"
@@ -1059,7 +1061,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
               cy="120"
               r={radius}
               fill="none"
-              stroke="#262A33"
+              stroke="#232836"
               strokeWidth="10"
             />
             <circle
@@ -1080,10 +1082,10 @@ export const PomodoroTimer = memo(function PomodoroTimer({
 
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
             <span
-              className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest ${
+              className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-bold uppercase tracking-widest ${
                 mode === "focus"
-                  ? "bg-[#E5A93C]/15 text-[#E5A93C]"
-                  : "bg-[#4ADE80]/15 text-[#4ADE80]"
+                  ? "bg-accent-primary/15 text-accent-primary"
+                  : "bg-accent-positive/15 text-accent-positive"
               }`}
             >
               {mode === "focus"
@@ -1098,12 +1100,12 @@ export const PomodoroTimer = memo(function PomodoroTimer({
             </span>
             <span
               dir="ltr"
-              className="mt-2 font-mono text-5xl font-bold tracking-tight text-[#F4F5F7]"
+              className="mt-2 font-mono text-4xl sm:text-5xl font-bold tracking-tight text-foreground"
             >
               {formatTimer(remainingSeconds)}
             </span>
             {isSessionLocked && (
-              <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold text-[#6B7280]">
+              <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-text-muted">
                 <Lock className="h-2.5 w-2.5" />
                 {isAr ? "مقفول" : "Locked"}
               </span>
@@ -1112,28 +1114,28 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         </div>
 
         {/* Side Progress Rail */}
-        <div className="flex w-full items-center justify-center gap-3 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2.5 sm:w-24 sm:flex-col sm:gap-3 sm:py-3">
+        <div className="flex w-full items-center justify-center gap-3 rounded-xl border border-border-subtle bg-background px-3 py-2.5 sm:w-24 sm:flex-col sm:gap-3 sm:py-3">
           <div className="flex items-center gap-1.5 sm:flex-col sm:gap-1 sm:text-center">
             <Flame
               className={`h-4 w-4 ${
-                todayLog.pomodoroStreakDone ? "text-[#4ADE80]" : "text-[#E5A93C]"
+                todayLog.pomodoroStreakDone ? "text-accent-positive" : "text-accent-primary"
               }`}
             />
-            <span dir="ltr" className="font-mono text-sm font-extrabold text-[#F4F5F7]">
+            <span dir="ltr" className="font-mono text-sm font-extrabold text-foreground">
               {state.streaks.pomodoro.current}
             </span>
-            <span className="hidden text-[9px] font-semibold uppercase tracking-wide text-[#6B7280] sm:block">
+            <span className="hidden text-xs font-semibold uppercase tracking-wide text-text-muted sm:block">
               {isAr ? "ستريك" : "Streak"}
             </span>
             {todayLog.pomodoroStreakDone && (
               <Check
-                className="h-3 w-3 text-[#4ADE80]"
+                className="h-3 w-3 text-accent-positive"
                 aria-label={t.pomodoro.dailyStreakSecured}
               />
             )}
           </div>
 
-          <div className="h-6 w-px bg-[#262A33] sm:h-px sm:w-full" aria-hidden="true" />
+          <div className="h-6 w-px bg-border-subtle sm:h-px sm:w-full" aria-hidden="true" />
 
           <div className="flex items-center gap-2 sm:flex-col sm:gap-1.5 sm:text-center">
             <div
@@ -1146,27 +1148,27 @@ export const PomodoroTimer = memo(function PomodoroTimer({
                   <span
                     key={idx}
                     className={`h-2.5 w-1.5 rounded-[2px] sm:h-1 sm:w-6 ${
-                      filled ? "bg-[#E5A93C]" : "bg-[#262A33]"
+                      filled ? "bg-accent-primary" : "bg-border-subtle"
                     }`}
                   />
                 );
               })}
             </div>
-            <span dir="ltr" className="font-mono text-[10px] font-bold text-[#9CA3AF]">
+            <span dir="ltr" className="font-mono text-xs font-bold text-text-secondary">
               {state.bankedMinutes}/10m
             </span>
-            <span className="hidden text-[9px] font-semibold uppercase tracking-wide text-[#6B7280] sm:block">
+            <span className="hidden text-xs font-semibold uppercase tracking-wide text-text-muted sm:block">
               {isAr ? "مدّخرة" : "Banked"}
             </span>
           </div>
 
-          <div className="h-6 w-px bg-[#262A33] sm:h-px sm:w-full" aria-hidden="true" />
+          <div className="h-6 w-px bg-border-subtle sm:h-px sm:w-full" aria-hidden="true" />
 
           <div className="flex items-center gap-1 sm:flex-col sm:gap-0.5 sm:text-center">
-            <span dir="ltr" className="font-mono text-xs font-bold text-[#F4F5F7]">
+            <span dir="ltr" className="font-mono text-xs font-bold text-foreground">
               {todayLog.focusedMinutes}m
             </span>
-            <span className="hidden text-[9px] font-semibold uppercase tracking-wide text-[#6B7280] sm:block">
+            <span className="hidden text-xs font-semibold uppercase tracking-wide text-text-muted sm:block">
               {t.common.today}
             </span>
           </div>
@@ -1178,8 +1180,8 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         <button
           type="button"
           onClick={handleStartPause}
-          className={`inline-flex h-11 min-w-36 items-center justify-center gap-2 rounded-xl px-6 text-sm font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 active:scale-[0.98] ${
-            mode === "focus" ? "bg-[#E5A93C]" : "bg-[#4ADE80]"
+          className={`inline-flex h-11 min-w-36 items-center justify-center gap-2 rounded-xl px-6 text-sm font-extrabold text-background transition-opacity hover:opacity-90 active:scale-[0.98] ${
+            mode === "focus" ? "bg-accent-primary" : "bg-accent-positive"
           }`}
         >
           {isRunning ? (
@@ -1204,7 +1206,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         <button
           type="button"
           onClick={handleReset}
-          className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#1D2028] px-4 text-sm font-semibold text-[#F4F5F7] transition-colors hover:border-[#6B7280]"
+          className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-border-subtle bg-surface-elevated px-4 text-sm font-semibold text-foreground transition-colors hover:border-text-muted"
         >
           <RotateCcw className="h-4 w-4" />
           <span>{t.pomodoro.reset}</span>
@@ -1224,9 +1226,9 @@ export const PomodoroTimer = memo(function PomodoroTimer({
               className={`h-8 rounded-lg border px-3 font-mono text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                 active
                   ? mode === "focus"
-                    ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
-                    : "border-[#4ADE80] bg-[#4ADE80] text-[#0E0F12]"
-                  : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:border-[#6B7280] hover:text-[#F4F5F7]"
+                    ? "border-accent-primary bg-accent-primary text-background"
+                    : "border-accent-positive bg-accent-positive text-background"
+                  : "border-border-subtle bg-background text-text-secondary hover:border-text-muted hover:text-foreground"
               }`}
             >
               {preset}m
@@ -1237,10 +1239,10 @@ export const PomodoroTimer = memo(function PomodoroTimer({
           type="button"
           onClick={() => setShowCustomDuration((v) => !v)}
           aria-expanded={showCustomDuration}
-          className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors ${
+          className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
             showCustomDuration
-              ? "border-[#E5A93C] bg-[#1D2028] text-[#E5A93C]"
-              : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+              ? "border-accent-primary bg-surface-elevated text-accent-primary"
+              : "border-border-subtle bg-background text-text-secondary hover:text-foreground"
           }`}
         >
           <SlidersHorizontal className="h-3 w-3" />
@@ -1250,16 +1252,16 @@ export const PomodoroTimer = memo(function PomodoroTimer({
 
       {/* Expandable Custom Duration Slider & Stepper */}
       {showCustomDuration && (
-        <div className="mt-3 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
-          <div className="mb-2 flex items-center justify-between text-[11px]">
-            <span className="font-semibold text-[#9CA3AF]">
+        <div className="mt-3 rounded-xl border border-border-subtle bg-background p-3">
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span className="font-semibold text-text-secondary">
               {mode === "focus" ? t.pomodoro.focusDuration : t.pomodoro.breakDuration}{" "}
-              <span dir="ltr" className="font-mono text-[#6B7280]">
+              <span dir="ltr" className="font-mono text-text-muted">
                 ({minMins}–{maxMins}m)
               </span>
             </span>
             {isSessionLocked && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#E5A93C]">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent-primary">
                 <Lock className="h-3 w-3" />
                 {t.pomodoro.lockedMidSession}
               </span>
@@ -1279,18 +1281,18 @@ export const PomodoroTimer = memo(function PomodoroTimer({
                   ? "Adjust focus duration in minutes"
                   : "Adjust break duration in minutes"
               }
-              className={`h-2 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-[#262A33] disabled:cursor-not-allowed disabled:opacity-45 ${
-                mode === "focus" ? "accent-[#E5A93C]" : "accent-[#4ADE80]"
+              className={`h-2 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-border-subtle disabled:cursor-not-allowed disabled:opacity-45 ${
+                mode === "focus" ? "accent-accent-primary" : "accent-accent-positive"
               }`}
             />
 
-            <div className="flex shrink-0 items-center rounded-lg border border-[#262A33] bg-[#16181D] p-0.5">
+            <div className="flex shrink-0 items-center rounded-lg border border-border-subtle bg-surface p-0.5">
               <button
                 type="button"
                 disabled={isSessionLocked || currentMins <= minMins}
                 onClick={() => applyDuration(mode, currentMins - 5)}
                 aria-label="Decrease duration by 5 minutes"
-                className="rounded-md p-1.5 text-[#9CA3AF] transition-colors hover:bg-[#1D2028] hover:text-[#F4F5F7] disabled:cursor-not-allowed disabled:opacity-35"
+                className="rounded-md p-1.5 text-text-secondary transition-colors hover:bg-surface-elevated hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
@@ -1320,14 +1322,14 @@ export const PomodoroTimer = memo(function PomodoroTimer({
                   }
                 }}
                 aria-label="Custom duration in minutes"
-                className="w-12 bg-transparent text-center font-mono text-xs font-bold text-[#F4F5F7] outline-none disabled:opacity-50"
+                className="w-12 bg-transparent text-center font-mono text-xs font-bold text-foreground outline-none disabled:opacity-50"
               />
               <button
                 type="button"
                 disabled={isSessionLocked || currentMins >= maxMins}
                 onClick={() => applyDuration(mode, currentMins + 5)}
                 aria-label="Increase duration by 5 minutes"
-                className="rounded-md p-1.5 text-[#9CA3AF] transition-colors hover:bg-[#1D2028] hover:text-[#F4F5F7] disabled:cursor-not-allowed disabled:opacity-35"
+                className="rounded-md p-1.5 text-text-secondary transition-colors hover:bg-surface-elevated hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
@@ -1341,7 +1343,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-background/92 p-4"
             role="dialog"
             aria-modal="true"
             aria-label={isAr ? "إعدادات المؤقت والصوت" : "Timer & Sound Settings"}
@@ -1349,28 +1351,28 @@ export const PomodoroTimer = memo(function PomodoroTimer({
               if (e.target === e.currentTarget) setShowSettingsModal(false);
             }}
           >
-            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
-              <div className="flex items-center justify-between border-b border-[#262A33] pb-3">
-                <h3 className="text-sm font-extrabold text-[#F4F5F7]">
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border-subtle bg-surface p-5">
+              <div className="flex items-center justify-between border-b border-border-subtle pb-3">
+                <h3 className="text-sm font-extrabold text-foreground">
                   {isAr ? "إعدادات المؤقت والصوت" : "Timer & Sound Settings"}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowSettingsModal(false)}
                   aria-label={t.common.close}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
               <div className="space-y-3 text-xs">
-                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 py-3">
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-border-subtle bg-background px-3.5 py-3">
                   <div>
-                    <p className="font-bold text-[#F4F5F7]">
+                    <p className="font-bold text-foreground">
                       {isAr ? "صوت انتهاء الجلسة" : "Completion Sound"}
                     </p>
-                    <p className="text-[11px] text-[#6B7280]">
+                    <p className="text-xs text-text-muted">
                       {isAr
                         ? "نغمة هادئة عند 00:00"
                         : "Warm harmonic chime at 00:00"}
@@ -1380,7 +1382,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
                     type="checkbox"
                     checked={soundEnabled}
                     onChange={(e) => setSoundEnabled(e.target.checked)}
-                    className="h-4 w-4 accent-[#E5A93C]"
+                    className="h-4 w-4 accent-accent-primary"
                   />
                 </label>
 
@@ -1388,7 +1390,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
                   <button
                     type="button"
                     onClick={() => previewCompletionChime("focus")}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2 text-[11px] font-bold text-[#E5A93C] hover:border-[#E5A93C]/60"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-background px-3 py-2 text-xs font-bold text-accent-primary hover:border-accent-primary/60"
                   >
                     <Volume2 className="h-3.5 w-3.5" />
                     {isAr ? "تجربة صوت التركيز" : "Preview Focus"}
@@ -1396,19 +1398,19 @@ export const PomodoroTimer = memo(function PomodoroTimer({
                   <button
                     type="button"
                     onClick={() => previewCompletionChime("rest")}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2 text-[11px] font-bold text-[#4ADE80] hover:border-[#4ADE80]/60"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-background px-3 py-2 text-xs font-bold text-accent-positive hover:border-accent-positive/60"
                   >
                     <Volume2 className="h-3.5 w-3.5" />
                     {isAr ? "تجربة صوت الراحة" : "Preview Rest"}
                   </button>
                 </div>
 
-                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 py-3">
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-border-subtle bg-background px-3.5 py-3">
                   <div>
-                    <p className="font-bold text-[#F4F5F7]">
+                    <p className="font-bold text-foreground">
                       {isAr ? "بدء الراحة تلقائياً" : "Auto-start Rest"}
                     </p>
-                    <p className="text-[11px] text-[#6B7280]">
+                    <p className="text-xs text-text-muted">
                       {isAr
                         ? "بعد انتهاء جلسة التركيز"
                         : "Automatically chain into Rest after Focus"}
@@ -1418,16 +1420,16 @@ export const PomodoroTimer = memo(function PomodoroTimer({
                     type="checkbox"
                     checked={autoStartRest}
                     onChange={(e) => setAutoStartRest(e.target.checked)}
-                    className="h-4 w-4 accent-[#4ADE80]"
+                    className="h-4 w-4 accent-accent-positive"
                   />
                 </label>
 
-                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 py-3">
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-border-subtle bg-background px-3.5 py-3">
                   <div>
-                    <p className="font-bold text-[#F4F5F7]">
+                    <p className="font-bold text-foreground">
                       {isAr ? "بدء التركيز تلقائياً" : "Auto-start Focus"}
                     </p>
-                    <p className="text-[11px] text-[#6B7280]">
+                    <p className="text-xs text-text-muted">
                       {isAr
                         ? "بعد انتهاء الاستراحة"
                         : "Automatically return to Focus after Rest"}
@@ -1437,7 +1439,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
                     type="checkbox"
                     checked={autoStartFocus}
                     onChange={(e) => setAutoStartFocus(e.target.checked)}
-                    className="h-4 w-4 accent-[#E5A93C]"
+                    className="h-4 w-4 accent-accent-primary"
                   />
                 </label>
               </div>
@@ -1451,7 +1453,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-background/92 p-4"
             role="dialog"
             aria-modal="true"
             aria-label={isAr ? "قواعد مؤقت التركيز" : "Focus Timer Rules"}
@@ -1459,41 +1461,41 @@ export const PomodoroTimer = memo(function PomodoroTimer({
               if (e.target === e.currentTarget) setShowInfoModal(false);
             }}
           >
-            <div className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
-              <div className="flex items-center justify-between border-b border-[#262A33] pb-3">
-                <h3 className="text-sm font-extrabold text-[#F4F5F7]">
+            <div className="w-full max-w-md rounded-2xl border border-border-subtle bg-surface p-5">
+              <div className="flex items-center justify-between border-b border-border-subtle pb-3">
+                <h3 className="text-sm font-extrabold text-foreground">
                   {t.pomodoro.title}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowInfoModal(false)}
                   aria-label={t.common.close}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <div className="mt-4 space-y-2.5 text-xs leading-relaxed text-[#9CA3AF]">
-                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
-                  <p className="font-bold text-[#E5A93C]">
+              <div className="mt-4 space-y-2.5 text-xs leading-relaxed text-text-secondary">
+                <div className="rounded-xl border border-border-subtle bg-background p-3">
+                  <p className="font-bold text-accent-primary">
                     {t.pomodoro.subtitleFocus}
                   </p>
                   <p className="mt-1">
                     {t.pomodoro.previewExp(focusMinutes, previewStudyExp, previewRemainder)}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
-                  <p className="font-bold text-[#4ADE80]">
+                <div className="rounded-xl border border-border-subtle bg-background p-3">
+                  <p className="font-bold text-accent-positive">
                     {t.pomodoro.firstFocusLocks}
                   </p>
                   <p className="mt-1">{t.pomodoro.breakNoExp}</p>
                 </div>
-                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
-                  <p className="font-bold text-[#F4F5F7]">
+                <div className="rounded-xl border border-border-subtle bg-background p-3">
+                  <p className="font-bold text-foreground">
                     {t.pomodoro.bankedTitle}
                   </p>
                   <p className="mt-1">{t.pomodoro.bankedSubtitle}</p>
-                  <p className="mt-1 font-mono text-[11px] text-[#E5A93C]">
+                  <p className="mt-1 font-mono text-xs text-accent-primary">
                     {t.pomodoro.bankedCounter(state.bankedMinutes)} ·{" "}
                     {t.pomodoro.todaySummary(
                       todayLog.focusedMinutes,
@@ -1501,8 +1503,8 @@ export const PomodoroTimer = memo(function PomodoroTimer({
                     )}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
-                  <p className="font-bold text-[#F4F5F7]">
+                <div className="rounded-xl border border-border-subtle bg-background p-3">
+                  <p className="font-bold text-foreground">
                     {t.pomodoro.lockedMidSession}
                   </p>
                   <p className="mt-1" dir="ltr">

@@ -79,20 +79,20 @@ export function InboxModal() {
     if (type === "code") {
       return {
         label: ti.sourceCode,
-        cls: "border-[#262A33] bg-[#16181D] text-[#E5A93C]",
+        cls: "border-border-subtle bg-surface text-accent-primary",
         Icon: Ticket,
       };
     }
     if (type === "topup") {
       return {
         label: ti.sourceTopup,
-        cls: "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]",
+        cls: "border-accent-positive/35 bg-accent-positive/10 text-accent-positive",
         Icon: CreditCard,
       };
     }
     return {
       label: ti.sourceGift,
-      cls: "border-[#E5A93C]/35 bg-[#E5A93C]/10 text-[#E5A93C]",
+      cls: "border-accent-primary/35 bg-accent-primary/10 text-accent-primary",
       Icon: Gift,
     };
   };
@@ -110,7 +110,7 @@ export function InboxModal() {
       chips.push({
         key: "s1",
         label: ti.crateChip(p.star1Crates!, 1),
-        cls: "border-[#262A33] bg-[#16181D] text-[#F4F5F7]",
+        cls: "border-border-subtle bg-surface text-foreground",
         Icon: Gift,
       });
     }
@@ -118,7 +118,7 @@ export function InboxModal() {
       chips.push({
         key: "s2",
         label: ti.crateChip(p.star2Crates!, 2),
-        cls: "border-[#262A33] bg-[#16181D] text-[#F4F5F7]",
+        cls: "border-border-subtle bg-surface text-foreground",
         Icon: Sparkles,
       });
     }
@@ -126,7 +126,7 @@ export function InboxModal() {
       chips.push({
         key: "s3",
         label: ti.crateChip(p.star3Crates!, 3),
-        cls: "border-[#E5A93C]/50 bg-[#E5A93C]/10 text-[#E5A93C]",
+        cls: "border-accent-primary/50 bg-accent-primary/10 text-accent-primary",
         Icon: Sparkles,
       });
     }
@@ -134,7 +134,7 @@ export function InboxModal() {
       chips.push({
         key: "exp",
         label: ti.generalExpChip(p.generalExp!),
-        cls: "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]",
+        cls: "border-accent-positive/35 bg-accent-positive/10 text-accent-positive",
         Icon: Zap,
       });
     }
@@ -142,7 +142,7 @@ export function InboxModal() {
       chips.push({
         key: "comp-gen",
         label: ti.compGeneralChip(p.compensationGeneralExp!),
-        cls: "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]",
+        cls: "border-accent-positive/35 bg-accent-positive/10 text-accent-positive",
         Icon: Zap,
       });
     }
@@ -150,7 +150,7 @@ export function InboxModal() {
       chips.push({
         key: "comp-track",
         label: ti.compTrackChip(p.compensationSeasonTrackExp!),
-        cls: "border-[#E5A93C]/35 bg-[#E5A93C]/10 text-[#E5A93C]",
+        cls: "border-accent-primary/35 bg-accent-primary/10 text-accent-primary",
         Icon: Sparkles,
       });
     }
@@ -163,7 +163,7 @@ export function InboxModal() {
       chips.push({
         key: `sub-${idx}`,
         label: ti.subChip(sg.tier, sg.days),
-        cls: "border-[#E5A93C]/45 bg-[#E5A93C]/10 text-[#E5A93C]",
+        cls: "border-accent-primary/45 bg-accent-primary/10 text-accent-primary",
         Icon: Zap,
       });
     });
@@ -184,7 +184,7 @@ export function InboxModal() {
         label: isAr
           ? `+${p.focusPoints!.toLocaleString()} نقطة تركيز`
           : `+${p.focusPoints!.toLocaleString()} Focus Points`,
-        cls: "border-[#E5A93C]/50 bg-[#E5A93C]/10 text-[#E5A93C]",
+        cls: "border-accent-primary/50 bg-accent-primary/10 text-accent-primary",
         Icon: Coins,
       });
     }
@@ -195,7 +195,7 @@ export function InboxModal() {
         chips.push({
           key: `av-${idx}-${aid}`,
           label: isAr ? meta.nameAr : meta.nameEn,
-          cls: "border-[#E5A93C]/45 bg-[#16181D] text-[#F4F5F7]",
+          cls: "border-accent-primary/45 bg-surface text-foreground",
           Icon: Award,
           avatarThumb: `/thumbnails/${meta.id}.webp`,
         });
@@ -205,7 +205,7 @@ export function InboxModal() {
       chips.push({
         key: "top3",
         label: ti.top3AwardedChip,
-        cls: "border-[#E5A93C]/50 bg-[#E5A93C]/10 text-[#E5A93C]",
+        cls: "border-accent-primary/50 bg-accent-primary/10 text-accent-primary",
         Icon: Trophy,
       });
     }
@@ -214,7 +214,7 @@ export function InboxModal() {
 
   return createPortal(
     <div
-      className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-[#0E0F12]/90 sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-background/90 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={ti.modalTitle}
@@ -222,20 +222,20 @@ export function InboxModal() {
       onClick={closeInbox}
     >
       <div
-        className="animate-float-in relative flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D] shadow-2xl"
+        className="animate-float-in relative flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#262A33] px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-background text-accent-primary">
               <Mail className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-extrabold text-[#F4F5F7] sm:text-base">
+              <h2 className="truncate text-sm font-extrabold text-foreground sm:text-base">
                 {ti.modalTitle}
               </h2>
-              <p className="truncate text-[11px] text-[#9CA3AF]">
+              <p className="truncate text-xs text-text-secondary">
                 {ti.modalSubtitle}
               </p>
             </div>
@@ -247,7 +247,7 @@ export function InboxModal() {
                 type="button"
                 disabled={claimingAll || Boolean(claimingId) || !isOnline}
                 onClick={() => void claimAll()}
-                className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#E5A93C] px-3 text-[11px] font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1 rounded-xl bg-accent-primary px-3 text-xs font-extrabold text-background transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 {claimingAll ? (
                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -262,10 +262,10 @@ export function InboxModal() {
               onClick={() => setShowInfo((v) => !v)}
               aria-label={isAr ? "معلومات المكافآت" : "Reward info"}
               aria-expanded={showInfo}
-              className={`flex h-8 w-8 items-center justify-center rounded-full border bg-[#0E0F12] transition-colors ${
+              className={`flex h-8 w-8 items-center justify-center rounded-full border bg-background transition-colors ${
                 showInfo
-                  ? "border-[#E5A93C] text-[#E5A93C]"
-                  : "border-[#262A33] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  ? "border-accent-primary text-accent-primary"
+                  : "border-border-subtle text-text-secondary hover:text-foreground"
               }`}
             >
               <Info className="h-3.5 w-3.5" />
@@ -274,7 +274,7 @@ export function InboxModal() {
               type="button"
               onClick={closeInbox}
               aria-label={t.common.close}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary transition-colors hover:text-foreground"
             >
               <X className="h-4 w-4" />
             </button>
@@ -283,7 +283,7 @@ export function InboxModal() {
 
         {/* Optional compact info bar */}
         {showInfo && (
-          <div className="shrink-0 border-b border-[#262A33] bg-[#0E0F12] px-5 py-2.5 text-[11px] text-[#9CA3AF]">
+          <div className="shrink-0 border-b border-border-subtle bg-background px-5 py-2.5 text-xs text-text-secondary">
             {ti.generalOnlyNote}
           </div>
         )}
@@ -292,7 +292,7 @@ export function InboxModal() {
         {!isOnline && mode === "authenticated" && (
           <div
             role="status"
-            className="shrink-0 border-b border-[#E5A93C]/30 bg-[#15171C] px-5 py-2.5 text-[11px] font-semibold text-[#E5A93C]"
+            className="shrink-0 border-b border-accent-primary/30 bg-surface px-5 py-2.5 text-xs font-semibold text-accent-primary"
           >
             {isAr
               ? "اتصل بالإنترنت لإتمام عمليات الشراء أو استلام المكافآت."
@@ -302,7 +302,7 @@ export function InboxModal() {
 
         {/* Filter Tabs */}
         {mode === "authenticated" && (
-          <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[#262A33] bg-[#0E0F12] px-5 py-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border-subtle bg-background px-5 py-2.5">
             {tabs.map((tab) => {
               const active = filter === tab.id;
               return (
@@ -312,8 +312,8 @@ export function InboxModal() {
                   onClick={() => setFilter(tab.id)}
                   className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold leading-normal transition-colors ${
                     active
-                      ? "bg-[#E5A93C] text-[#0E0F12]"
-                      : "text-[#9CA3AF] hover:bg-[#1D2028] hover:text-[#F4F5F7]"
+                      ? "bg-accent-primary text-background"
+                      : "text-text-secondary hover:bg-surface-elevated hover:text-foreground"
                   }`}
                 >
                   {tab.label}
@@ -326,12 +326,12 @@ export function InboxModal() {
         {/* Body */}
         <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-5 py-4">
           {mode !== "authenticated" ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] px-5 py-8 text-center">
-              <Mail className="h-8 w-8 text-[#6B7280]" />
-              <h3 className="mt-2.5 text-sm font-bold text-[#F4F5F7]">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border-subtle bg-background px-5 py-8 text-center">
+              <Mail className="h-8 w-8 text-text-muted" />
+              <h3 className="mt-2.5 text-sm font-bold text-foreground">
                 {ti.guestTitle}
               </h3>
-              <p className="mt-1 max-w-xs text-xs text-[#9CA3AF]">
+              <p className="mt-1 max-w-xs text-xs text-text-secondary">
                 {ti.guestBody}
               </p>
               <button
@@ -340,24 +340,24 @@ export function InboxModal() {
                   closeInbox();
                   openAuthModal("signin");
                 }}
-                className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#E5A93C] px-5 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+                className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-xl bg-accent-primary px-5 text-xs font-extrabold text-background transition-opacity hover:opacity-90"
               >
                 <LogIn className="h-3.5 w-3.5 rtl:rotate-180" />
                 {ti.signInBtn}
               </button>
             </div>
           ) : loading && messages.length === 0 ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-sm text-[#9CA3AF]">
-              <Loader2 className="h-5 w-5 animate-spin text-[#E5A93C]" />
+            <div className="flex items-center justify-center gap-2 py-10 text-sm text-text-secondary">
+              <Loader2 className="h-5 w-5 animate-spin text-accent-primary" />
               {t.common.loading}
             </div>
           ) : filteredMessages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] px-5 py-8 text-center">
-              <Gift className="h-8 w-8 text-[#6B7280]" />
-              <h3 className="mt-2.5 text-sm font-bold text-[#F4F5F7]">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border-subtle bg-background px-5 py-8 text-center">
+              <Gift className="h-8 w-8 text-text-muted" />
+              <h3 className="mt-2.5 text-sm font-bold text-foreground">
                 {ti.emptyTitle}
               </h3>
-              <p className="mt-1 max-w-xs text-xs text-[#9CA3AF]">
+              <p className="mt-1 max-w-xs text-xs text-text-secondary">
                 {ti.emptyBody}
               </p>
             </div>
@@ -377,25 +377,25 @@ export function InboxModal() {
                   key={msg.id}
                   className={`rounded-xl border p-3.5 transition-colors ${
                     msg.claimed
-                      ? "border-[#262A33] bg-[#0E0F12]/60 opacity-75"
-                      : "border-[#E5A93C]/45 bg-[#0E0F12]"
+                      ? "border-border-subtle bg-background/60 opacity-75"
+                      : "border-accent-primary/45 bg-background"
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${source.cls}`}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-xs font-bold ${source.cls}`}
                       >
                         <SourceIcon className="h-3 w-3" />
                         {source.label}
                       </span>
-                      <span className="font-mono text-[10px] text-[#6B7280]">
+                      <span className="font-mono text-xs text-text-muted">
                         {dateText}
                       </span>
                     </div>
 
                     {msg.claimed ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#4ADE80]/35 bg-[#4ADE80]/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#4ADE80]">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-accent-positive/35 bg-accent-positive/10 px-2.5 py-0.5 font-mono text-xs font-bold text-accent-positive">
                         <Check className="h-3 w-3" />
                         {ti.claimedBadge}
                       </span>
@@ -404,7 +404,7 @@ export function InboxModal() {
                         type="button"
                         disabled={isClaimingThis || claimingAll || !isOnline}
                         onClick={() => void claimOne(msg.id)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#E5A93C] px-3 py-1.5 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-accent-primary px-3 py-1.5 text-xs font-extrabold text-background transition-opacity hover:opacity-90 disabled:opacity-50"
                       >
                         {isClaimingThis && (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -414,10 +414,10 @@ export function InboxModal() {
                     )}
                   </div>
 
-                  <h3 className="mt-2 text-sm font-extrabold text-[#F4F5F7]">
+                  <h3 className="mt-2 text-sm font-extrabold text-foreground">
                     {isAr ? msg.title_ar : msg.title_en}
                   </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-[#9CA3AF]">
+                  <p className="mt-1 text-xs leading-relaxed text-text-secondary">
                     {isAr ? msg.body_ar : msg.body_en}
                   </p>
 
@@ -427,14 +427,14 @@ export function InboxModal() {
                         <span
                           key={key}
                           dir="ltr"
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${cls}`}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-xs font-bold ${cls}`}
                         >
                           {avatarThumb ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={avatarThumb}
                               alt=""
-                              className="h-4 w-4 rounded-full bg-[#0E0F12] object-cover"
+                              className="h-4 w-4 rounded-full bg-background object-cover"
                             />
                           ) : (
                             <Icon className="h-3 w-3" />

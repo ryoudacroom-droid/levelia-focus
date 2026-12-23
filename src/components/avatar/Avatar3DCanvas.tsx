@@ -1,4 +1,5 @@
 "use client";
+import {Portrait} from "./Portrait";
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
@@ -712,75 +713,6 @@ function buildBoostAura(
   return { auraGroup, spinners, particles, waveRings, boostBook };
 }
 
-function AvatarFallbackSVG({
-  item,
-  boost,
-}: {
-  item: AvatarCatalogItem;
-  boost: number;
-}) {
-  const { palette, gender } = item;
-  const isFemale = gender === "female";
-  return (
-    <div
-      className="flex h-full w-full flex-col items-center justify-center rounded-2xl bg-gradient-to-b from-slate-900/90 via-slate-950/95 to-[#060913] p-4"
-      style={{
-        boxShadow:
-          boost > 0 ? `inset 0 0 36px ${palette.glow}33` : undefined,
-      }}
-    >
-      <svg
-        viewBox="0 0 120 148"
-        className="h-full max-h-44 w-auto drop-shadow-[0_8px_18px_rgba(0,0,0,0.65)]"
-        aria-hidden="true"
-      >
-        {/* Pedestal */}
-        <ellipse
-          cx="60"
-          cy="132"
-          rx="40"
-          ry="9"
-          fill="#0f172a"
-          stroke={boost > 0 ? "#22d3ee" : "#334155"}
-          strokeWidth={boost > 0 ? "2" : "1.5"}
-        />
-        {/* Boost halo */}
-        {boost >= 4 && (
-          <circle
-            cx="60"
-            cy="34"
-            r="26"
-            fill="none"
-            stroke="#fbbf24"
-            strokeWidth="2"
-            opacity="0.85"
-          />
-        )}
-        {/* Flowing A-line cloak / modest abaya */}
-        <polygon
-          points={isFemale ? "46,48 74,48 92,130 28,130" : "44,48 76,48 88,130 32,130"}
-          fill={palette.cloak}
-          stroke={palette.trim}
-          strokeWidth="1.5"
-        />
-        <polygon
-          points="56,50 64,50 66,128 54,128"
-          fill={palette.cloakInner}
-        />
-        {/* Hijab wrap (female) */}
-        {isFemale && (
-          <path
-            d="M40 34 C40 16, 80 16, 80 34 L82 64 L38 64 Z"
-            fill={palette.hijab ?? palette.cloakInner}
-          />
-        )}
-        {/* Faceless smooth head */}
-        <ellipse cx="60" cy="34" rx="12.5" ry="14" fill={palette.head} />
-      </svg>
-    </div>
-  );
-}
-
 export default function Avatar3DCanvas({
   avatarId,
   boost,
@@ -798,10 +730,9 @@ export default function Avatar3DCanvas({
   const [webglFailed, setWebglFailed] = useState(false);
   const [loadedGlbKey, setLoadedGlbKey] = useState<string | null>(null);
   const [failedGlbKey, setFailedGlbKey] = useState<string | null>(null);
-  const [retryNonce, setRetryNonce] = useState(0);
 
   const item = getAvatarById(avatarId);
-  const glbKey = item.glbUrl ? `${item.glbUrl}#${retryNonce}` : null;
+  const glbKey = item.glbUrl ? item.glbUrl : null;
   const glbLoadFailed = Boolean(glbKey && failedGlbKey === glbKey);
   const isGlbLoading = Boolean(
     item.glbUrl &&
@@ -1303,7 +1234,7 @@ export default function Avatar3DCanvas({
           if (keyToRecord) setFailedGlbKey(keyToRecord);
         }
       });
-  }, [item, retryNonce, glbKey]);
+  }, [item, glbKey]);
 
   // Effect 4: Pause / LowPower sync without recreating renderer
   useEffect(() => {
@@ -1317,10 +1248,10 @@ export default function Avatar3DCanvas({
     }
   }, [lowPowerMode, paused]);
 
-  if (webglFailed) {
+  if (webglFailed || glbLoadFailed) {
     return (
       <div className={className}>
-        <AvatarFallbackSVG item={item} boost={boost} />
+        <Portrait id={item.id}/>
       </div>
     );
   }
@@ -1328,23 +1259,7 @@ export default function Avatar3DCanvas({
   return (
     <div className={`relative h-full w-full select-none overflow-hidden ${className}`}>
       <div ref={containerRef} className="h-full w-full" />
-      {isGlbLoading && (
-        <div
-          className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/45"
-          aria-live="polite"
-        >
-          <span className="h-6 w-6 animate-spin rounded-full border-2 border-sky-400/30 border-t-sky-300" />
-        </div>
-      )}
-      {glbLoadFailed && item.glbUrl && (
-        <button
-          type="button"
-          onClick={() => setRetryNonce((n) => n + 1)}
-          className="absolute bottom-2 right-2 rounded-lg border border-amber-400/50 bg-slate-950/90 px-2.5 py-1 text-[10px] font-bold text-amber-200 transition hover:bg-amber-500/20"
-        >
-          Retry 3D
-        </button>
-      )}
+      {isGlbLoading && <div className="absolute inset-0 bg-surface"><Portrait id={item.id}/></div>}
     </div>
   );
 }

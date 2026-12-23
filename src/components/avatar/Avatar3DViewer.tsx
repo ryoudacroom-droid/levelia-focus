@@ -1,16 +1,10 @@
 "use client";
 
-import { memo } from "react";
-import dynamic from "next/dynamic";
+import { Portrait } from "./Portrait";
+import { memo, Suspense } from "react";
+import { lazy } from "react";
 
-const Avatar3DCanvas = dynamic(() => import("./Avatar3DCanvas"), {
-  ssr: false,
-  loading: () => (
-    <div className="flex h-full w-full items-center justify-center rounded-2xl bg-slate-950/60">
-      <div className="h-24 w-16 animate-pulse rounded-2xl bg-slate-800/70" />
-    </div>
-  ),
-});
+const Avatar3DCanvas = lazy(() => import("./Avatar3DCanvas"));
 
 interface Avatar3DViewerProps {
   avatarId: string | null | undefined;
@@ -27,13 +21,17 @@ export const Avatar3DViewer = memo(function Avatar3DViewer({
   paused = false,
   className = "",
 }: Avatar3DViewerProps) {
+  const portrait = <Portrait id={avatarId} />;
+  if (lowPowerMode) return <div className={className}>{portrait}</div>;
   return (
-    <Avatar3DCanvas
-      avatarId={avatarId}
-      boost={boost}
-      lowPowerMode={lowPowerMode}
-      paused={paused}
-      className={className}
-    />
+    <Suspense fallback={portrait}>
+      <Avatar3DCanvas
+        avatarId={avatarId}
+        boost={boost}
+        lowPowerMode={lowPowerMode}
+        paused={paused}
+        className={className}
+      />
+    </Suspense>
   );
 });

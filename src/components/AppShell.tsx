@@ -21,10 +21,15 @@ import {
   Trophy,
   User,
 } from "lucide-react";
+import { JourneyGuide } from "./guide/Journey";
+import { journeyCopy } from "@/lib/i18n";
+import { loadPersistedTimerSession } from "@/lib/timer-persistence";
+import { useStudyHub } from "@/store/useStudyHubStore";
+import { getActiveStorageOwner } from "@/lib/storage";
+import { AccountSettings } from "./auth/AccountSettings";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { FocusPointsModal } from "@/components/dashboard/FocusPointsModal";
 import {
-  ONBOARDING_SEEN_KEY,
   OnboardingGuideModal,
   type GuideModalMode,
 } from "@/components/guide/OnboardingGuideModal";
@@ -40,7 +45,10 @@ import {
 } from "@/components/views/SeasonCratesView";
 import { StreakHistoryView } from "@/components/views/StreakHistoryView";
 import { StudyHubView } from "@/components/views/StudyHubView";
-import { TopUpView, type StoreDeepLinkTarget } from "@/components/views/TopUpView";
+import {
+  TopUpView,
+  type StoreDeepLinkTarget,
+} from "@/components/views/TopUpView";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { toRoman } from "@/lib/rarity";
 import { DAILY_GENERAL_EXP_CAP } from "@/lib/rpg-engine";
@@ -55,18 +63,21 @@ export const ANDROID_APK_DOWNLOAD_URL =
 
 export function AppShell() {
   const [activeView, setActiveView] = useState<NavView>("dashboard");
-  const [guideModalMode, setGuideModalMode] = useState<GuideModalMode>("closed");
+  const [guideModalMode, setGuideModalMode] =
+    useState<GuideModalMode>("closed");
   const [isPointsModalOpen, setIsPointsModalOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isNativeApp, setIsNativeApp] = useState(false);
   const [seasonsTarget, setSeasonsTarget] =
     useState<SeasonsDeepLinkTarget | null>(null);
   const [storeTarget, setStoreTarget] = useState<StoreDeepLinkTarget | null>(
-    null
+    null,
   );
   const [studyFocusMode, setStudyFocusMode] = useState(false);
   const isInStudyFocus = activeView === "study-hub" && studyFocusMode;
-  const hasCheckedOnboardingRef = useRef(false);
+  const [replay, setReplay] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [sessionBusy, setSessionBusy] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -75,12 +86,15 @@ export function AppShell() {
     });
   }, []);
 
-  const { state, isHydrated, todayLog } = useGameStore();
+  const { isHubHydrated } = useStudyHub();
+  const { state, isHydrated, todayLog, hydrateFromCloud } = useGameStore();
   const { unclaimedCount, openInbox } = useInbox();
   const { lang, setLang, t } = useLanguage();
   const isOnline = useOnlineStatus();
   const {
     mode,
+    recoveryUid,
+    user,
     authUsername,
     syncStatus,
     syncError,
@@ -96,7 +110,7 @@ export function AppShell() {
       setSeasonsTarget({ section, nonce: Date.now() });
       setActiveView("season-crates");
     },
-    []
+    [],
   );
 
   const navigateToStore = useCallback(
@@ -104,7 +118,7 @@ export function AppShell() {
       setStoreTarget({ section, focus, nonce: Date.now() });
       setActiveView("top-up");
     },
-    []
+    [],
   );
 
   // Close profile dropdown on outside click or Escape
@@ -168,27 +182,63 @@ export function AppShell() {
     },
   ];
 
+  const c = journeyCopy[lang],
+    j = state.journey;
   useEffect(() => {
-    if (
-      !isHydrated ||
-      mode === "loading" ||
-      isAuthModalOpen ||
-      hasCheckedOnboardingRef.current
-    ) {
-      return;
+    if (isHydrated && sessionStorage.getItem("levelia_deleted")) {
+      sessionStorage.removeItem("levelia_deleted");
+      window.alert(c.deleted);
     }
-    hasCheckedOnboardingRef.current = true;
-    queueMicrotask(() => {
-      try {
-        const seen = window.localStorage.getItem(ONBOARDING_SEEN_KEY);
-        if (seen !== "true") {
-          setGuideModalMode("tour");
-        }
-      } catch {
-        // Ignore storage errors
-      }
-    });
-  }, [isHydrated, mode, isAuthModalOpen]);
+  }, [c, isHydrated]);
+  const hub = activeView === "study-hub";
+  const ready =
+    isHydrated &&
+    isHubHydrated &&
+    mode !== "loading" &&
+    getActiveStorageOwner() === (user?.id ?? "guest");
+  const recovery =
+    mode !== "loading" &&
+    typeof window !== "undefined" &&
+    new URLSearchParams(location.search).get("resetPassword") === "1";
+  const [dismissed, dismiss] = useState("");
+  const reminderKey = "levelia_secure_" + user?.id;
+  const canGuide =
+    !recovery &&
+    ready &&
+    !sessionBusy &&
+    !loadPersistedTimerSession() &&
+    !isInStudyFocus &&
+    !isAuthModalOpen &&
+    guideModalMode === "closed" &&
+    !settings;
+  const guide =
+    canGuide &&
+    (replay ||
+      (hub
+        ? !j?.studyHubTutorialRewardClaimed && j?.paused !== "study"
+        : activeView === "dashboard" &&
+          !user &&
+          (j?.wizard ||
+            j?.dashboard === "save" ||
+            (j?.dashboard &&
+              !j.dashboardTutorialCompleted &&
+              state.general.level === 1 &&
+              j.paused !== "dashboard"))));
+  const prompt =
+    canGuide &&
+    !guide &&
+    user &&
+    (!user.email_confirmed_at || user.email?.endsWith("@leveliafocus.app")) &&
+    dismissed !== reminderKey &&
+    !localStorage.getItem(reminderKey);
+  useEffect(() => {
+    function odds() {
+      setSeasonsTarget({ section: "odds", nonce: Date.now() });
+      setActiveView("season-crates");
+    }
+    window.addEventListener("levelia-odds", odds);
+    return () => window.removeEventListener("levelia-odds", odds);
+  }, []);
 
   const isOwner = mode === "authenticated" && accountBadges.role === "owner";
 
@@ -220,7 +270,7 @@ export function AppShell() {
       return {
         label: t.nav.localMode,
         short: t.nav.localShort,
-        cls: "border-[#262A33] bg-[#1D2028] text-[#9CA3AF]",
+        cls: "border-border-subtle bg-surface-elevated text-text-secondary",
         Icon: CloudOff,
         spin: false,
       };
@@ -229,7 +279,7 @@ export function AppShell() {
       return {
         label: syncStatus === "loading" ? t.nav.loading : t.nav.syncing,
         short: t.nav.syncingShort,
-        cls: "border-[#E5A93C]/40 bg-[#E5A93C]/10 text-[#E5A93C]",
+        cls: "border-accent-primary/40 bg-accent-primary/10 text-accent-primary",
         Icon: Loader2,
         spin: true,
       };
@@ -238,7 +288,7 @@ export function AppShell() {
       return {
         label: t.nav.offlinePending,
         short: t.nav.offlineShort,
-        cls: "border-[#E5A93C]/40 bg-[#E5A93C]/10 text-[#E5A93C]",
+        cls: "border-accent-primary/40 bg-accent-primary/10 text-accent-primary",
         Icon: CloudOff,
         spin: false,
       };
@@ -255,7 +305,7 @@ export function AppShell() {
     return {
       label: t.nav.synced,
       short: t.nav.syncedShort,
-      cls: "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]",
+      cls: "border-accent-positive/35 bg-accent-positive/10 text-accent-positive",
       Icon: Cloud,
       spin: false,
     };
@@ -278,10 +328,10 @@ export function AppShell() {
       />
       {showWordmark && (
         <span className="flex flex-col leading-none">
-          <span className="text-[15px] font-extrabold tracking-tight text-[#F4F5F7] leading-tight sm:text-base">
+          <span className="text-[15px] font-extrabold tracking-tight text-foreground leading-tight sm:text-base">
             Levelia
           </span>
-          <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#E5A93C] sm:text-[10px]">
+          <span className="text-xs font-bold uppercase tracking-[0.18em] text-accent-primary sm:text-xs">
             FOCUS
           </span>
         </span>
@@ -296,9 +346,9 @@ export function AppShell() {
         type="button"
         onClick={() => setIsPointsModalOpen(true)}
         aria-label={`Focus Points: ${focusPoints.toLocaleString()}`}
-        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#262A33] bg-[#16181D] px-3 font-mono text-xs font-bold text-[#F4F5F7] transition-colors hover:bg-[#1D2028]"
+        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 font-mono text-xs font-bold text-foreground transition-colors hover:bg-surface-elevated"
       >
-        <Coins className="h-3.5 w-3.5 text-[#E5A93C]" />
+        <Coins className="h-3.5 w-3.5 text-accent-primary" />
         <span dir="ltr">{focusPoints.toLocaleString()}</span>
       </button>
 
@@ -308,12 +358,12 @@ export function AppShell() {
         onClick={openInbox}
         aria-label={t.inbox.headerAria}
         title={t.inbox.headerBtn}
-        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:bg-[#1D2028] hover:text-[#F4F5F7]"
+        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border-subtle bg-surface text-text-secondary transition-colors hover:bg-surface-elevated hover:text-foreground"
       >
         <Bell className="h-4 w-4" />
         {unclaimedCount > 0 && (
           <span
-            className="absolute end-1.5 top-1.5 h-2 w-2 rounded-full bg-[#E5A93C]"
+            className="absolute end-1.5 top-1.5 h-2 w-2 rounded-full bg-accent-primary"
             aria-hidden="true"
           />
         )}
@@ -326,27 +376,27 @@ export function AppShell() {
           onClick={() => setIsProfileMenuOpen((v) => !v)}
           aria-expanded={isProfileMenuOpen}
           aria-haspopup="menu"
-          aria-label="Account and menu"
-          className={`flex h-9 w-9 items-center justify-center rounded-full border bg-[#16181D] text-[#F4F5F7] transition-colors hover:bg-[#1D2028] ${
-            isProfileMenuOpen ? "border-[#E5A93C]" : "border-[#262A33]"
+          aria-label={c.settings}
+          className={`flex h-9 w-9 items-center justify-center rounded-full border bg-surface text-foreground transition-colors hover:bg-surface-elevated ${
+            isProfileMenuOpen ? "border-accent-primary" : "border-border-subtle"
           }`}
         >
-          <User className="h-4 w-4 text-[#9CA3AF]" />
+          <User className="h-4 w-4 text-text-secondary" />
         </button>
 
         {isProfileMenuOpen && (
           <div
             role="menu"
-            className="absolute end-0 top-11 z-50 w-60 rounded-2xl border border-[#262A33] bg-[#16181D] p-2 shadow-xl"
+            className="absolute end-0 top-11 z-50 w-60 rounded-2xl border border-border-subtle bg-surface p-2 shadow-xl"
           >
             {/* Account Header */}
-            <div className="border-b border-[#262A33] px-2.5 pb-2.5 pt-1">
-              <p className="truncate text-xs font-bold text-[#F4F5F7]">
+            <div className="border-b border-border-subtle px-2.5 pb-2.5 pt-1">
+              <p className="truncate text-xs font-bold text-foreground">
                 {mode === "authenticated"
                   ? state.profile.username?.trim() || authUsername
                   : t.common.guest}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#6B7280]" dir="ltr">
+              <p className="mt-0.5 text-xs text-text-muted" dir="ltr">
                 {mode === "authenticated"
                   ? `@${authUsername}`
                   : t.nav.localMode}
@@ -355,22 +405,22 @@ export function AppShell() {
 
             {/* Language Switcher */}
             <div className="flex items-center justify-between px-2.5 py-2">
-              <span className="text-[11px] font-medium text-[#9CA3AF]">
+              <span className="text-xs font-medium text-text-secondary">
                 {lang === "ar" ? "اللغة" : "Language"}
               </span>
               <div
                 role="group"
                 aria-label={t.nav.langToggleAria}
-                className="inline-flex items-center rounded-lg border border-[#262A33] bg-[#0E0F12] p-0.5"
+                className="inline-flex items-center rounded-lg border border-border-subtle bg-background p-0.5"
               >
                 <button
                   type="button"
                   onClick={() => setLang("en")}
                   aria-pressed={lang === "en"}
-                  className={`rounded-md px-2 py-1 text-[10px] font-bold transition-colors ${
+                  className={`rounded-md px-2 py-1 text-xs font-bold transition-colors ${
                     lang === "en"
-                      ? "bg-[#E5A93C] text-[#0E0F12]"
-                      : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                      ? "bg-accent-primary text-background"
+                      : "text-text-secondary hover:text-foreground"
                   }`}
                 >
                   EN
@@ -379,10 +429,10 @@ export function AppShell() {
                   type="button"
                   onClick={() => setLang("ar")}
                   aria-pressed={lang === "ar"}
-                  className={`rounded-md px-2 py-1 text-[10px] font-bold transition-colors ${
+                  className={`rounded-md px-2 py-1 text-xs font-bold transition-colors ${
                     lang === "ar"
-                      ? "bg-[#E5A93C] text-[#0E0F12]"
-                      : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                      ? "bg-accent-primary text-background"
+                      : "text-text-secondary hover:text-foreground"
                   }`}
                 >
                   عربي
@@ -403,7 +453,7 @@ export function AppShell() {
                 }
               }}
               title={syncError ?? t.nav.clickToSync}
-              className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium text-[#F4F5F7] transition-colors hover:bg-[#1D2028]"
+              className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-elevated"
             >
               <span className="flex items-center gap-2">
                 <SyncIcon
@@ -414,12 +464,40 @@ export function AppShell() {
                 {mode === "authenticated" ? t.nav.clickToSync : t.nav.localMode}
               </span>
               <span
-                className={`rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold ${syncMeta.cls}`}
+                className={`rounded-full border px-2 py-0.5 font-mono text-xs font-bold ${syncMeta.cls}`}
               >
                 {syncMeta.short}
               </span>
             </button>
 
+            <button
+              className="p-2 text-sm"
+              onClick={() => {
+                setIsProfileMenuOpen(false);
+                setSettings(true);
+              }}
+            >
+              {c.settings}
+            </button>
+            {(hub || activeView === "dashboard") && (
+              <button
+                className="block p-2 text-sm"
+                onClick={() => {
+                  setIsProfileMenuOpen(false);
+                  if (j?.paused === (hub ? "study" : "dashboard"))
+                    hydrateFromCloud(
+                      { ...state, journey: { ...j, paused: undefined } },
+                      user?.id ?? "guest",
+                    );
+                  else setReplay(true);
+                }}
+              >
+                ?{" "}
+                {j?.paused === (hub ? "study" : "dashboard")
+                  ? c.resume
+                  : c.replay}
+              </button>
+            )}
             {/* Help / Guide */}
             <button
               type="button"
@@ -428,9 +506,9 @@ export function AppShell() {
                 setIsProfileMenuOpen(false);
                 setGuideModalMode("guide");
               }}
-              className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-[#F4F5F7] transition-colors hover:bg-[#1D2028]"
+              className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-elevated"
             >
-              <HelpCircle className="h-3.5 w-3.5 text-[#9CA3AF]" />
+              <HelpCircle className="h-3.5 w-3.5 text-text-secondary" />
               {t.common.guide}
             </button>
 
@@ -441,14 +519,14 @@ export function AppShell() {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setIsProfileMenuOpen(false)}
-                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-[#4ADE80] transition-colors hover:bg-[#1D2028]"
+                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-accent-positive transition-colors hover:bg-surface-elevated"
               >
                 <Download className="h-3.5 w-3.5" />
                 {t.nav.downloadAndroidApk}
               </a>
             )}
 
-            <div className="my-1 border-t border-[#262A33]" />
+            <div className="my-1 border-t border-border-subtle" />
 
             {/* Auth Action */}
             {mode === "authenticated" ? (
@@ -459,7 +537,7 @@ export function AppShell() {
                   setIsProfileMenuOpen(false);
                   void signOut();
                 }}
-                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-rose-400 transition-colors hover:bg-[#1D2028]"
+                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-danger transition-colors hover:bg-surface-elevated"
               >
                 <LogOut className="h-3.5 w-3.5 rtl:rotate-180" />
                 {t.nav.signOut}
@@ -472,7 +550,7 @@ export function AppShell() {
                   setIsProfileMenuOpen(false);
                   openAuthModal("signin");
                 }}
-                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-[#E5A93C] transition-colors hover:bg-[#1D2028]"
+                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-accent-primary transition-colors hover:bg-surface-elevated"
               >
                 <LogIn className="h-3.5 w-3.5 rtl:rotate-180" />
                 {t.nav.signInSync}
@@ -485,111 +563,111 @@ export function AppShell() {
   );
 
   return (
-    <div className="min-h-screen bg-[#0E0F12] text-[#F4F5F7] lg:flex">
+    <div className="min-h-screen bg-background text-foreground lg:flex">
       {/* Desktop Sidebar (Matte Carbon & Warm Amber) */}
       {!isInStudyFocus && (
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-e lg:border-[#262A33] lg:bg-[#0E0F12]">
-        <div className="flex h-16 items-center border-b border-[#262A33] px-5">
-          {renderBrand(true)}
-        </div>
+        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-e lg:border-border-subtle lg:bg-background">
+          <div className="flex h-16 items-center border-b border-border-subtle px-5">
+            {renderBrand(true)}
+          </div>
 
-        <nav className="flex-1 space-y-1 p-3" aria-label="Primary navigation">
-          {sidebarNavItems.map(({ id, label, Icon }) => {
-            const active = activeView === id;
-            const showCrateBadge = id === "season-crates" && crateCount > 0;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setActiveView(id)}
-                aria-current={active ? "page" : undefined}
-                className={`group flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
-                  active
-                    ? "border border-[#E5A93C]/35 bg-[#1D2028] text-[#E5A93C]"
-                    : "border border-transparent text-[#9CA3AF] hover:bg-[#16181D] hover:text-[#F4F5F7]"
-                }`}
-              >
-                <span className="flex items-center gap-3">
-                  <Icon
-                    className={`h-4 w-4 transition-colors ${
-                      active
-                        ? "text-[#E5A93C]"
-                        : "text-[#6B7280] group-hover:text-[#F4F5F7]"
-                    }`}
-                  />
-                  {label}
+          <nav className="flex-1 space-y-1 p-3" aria-label={t.nav.dashboard}>
+            {sidebarNavItems.map(({ id, label, Icon }) => {
+              const active = activeView === id;
+              const showCrateBadge = id === "season-crates" && crateCount > 0;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveView(id)}
+                  aria-current={active ? "page" : undefined}
+                  className={`group flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+                    active
+                      ? "border border-accent-primary/35 bg-surface-elevated text-accent-primary"
+                      : "border border-transparent text-text-secondary hover:bg-surface hover:text-foreground"
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <Icon
+                      className={`h-4 w-4 transition-colors ${
+                        active
+                          ? "text-accent-primary"
+                          : "text-text-muted group-hover:text-foreground"
+                      }`}
+                    />
+                    {label}
+                  </span>
+                  {showCrateBadge && (
+                    <span className="rounded-full bg-accent-primary px-2 py-0.5 font-mono text-xs font-extrabold text-background">
+                      {crateCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Compact Status Footer */}
+          <div className="border-t border-border-subtle p-4">
+            <div className="rounded-xl border border-border-subtle bg-surface p-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5 font-semibold text-foreground">
+                  <Shield className="h-3.5 w-3.5 text-accent-primary" />
+                  <span dir="ltr">Lv. {state.general.level}</span>
                 </span>
-                {showCrateBadge && (
-                  <span className="rounded-full bg-[#E5A93C] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#0E0F12]">
-                    {crateCount}
+                {state.general.boost > 0 && (
+                  <span className="inline-flex items-center gap-0.5 font-mono text-xs font-bold text-accent-primary">
+                    <Crown className="h-3 w-3" />
+                    {toRoman(state.general.boost)}
                   </span>
                 )}
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Compact Status Footer */}
-        <div className="border-t border-[#262A33] p-4">
-          <div className="rounded-xl border border-[#262A33] bg-[#16181D] p-3">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="flex items-center gap-1.5 font-semibold text-[#F4F5F7]">
-                <Shield className="h-3.5 w-3.5 text-[#E5A93C]" />
-                <span dir="ltr">Lv. {state.general.level}</span>
-              </span>
-              {state.general.boost > 0 && (
-                <span className="inline-flex items-center gap-0.5 font-mono text-[10px] font-bold text-[#E5A93C]">
-                  <Crown className="h-3 w-3" />
-                  {toRoman(state.general.boost)}
+                <span className="font-mono text-text-secondary" dir="ltr">
+                  SZN {state.season.level}
                 </span>
-              )}
-              <span className="font-mono text-[#9CA3AF]" dir="ltr">
-                SZN {state.season.level}
-              </span>
-            </div>
-            <div className="mt-2.5 flex items-center justify-between font-mono text-[10px] text-[#6B7280]">
-              <span>{t.nav.dailyCap}</span>
-              <span dir="ltr" className="text-[#9CA3AF]">
-                {todayLog.generalExpEarned}/{DAILY_GENERAL_EXP_CAP}
-              </span>
-            </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#262A33]">
-              <div
-                className="h-full rounded-full bg-[#E5A93C] transition-all duration-300"
-                style={{
-                  width: `${Math.min(
-                    100,
-                    (todayLog.generalExpEarned / DAILY_GENERAL_EXP_CAP) * 100
-                  )}%`,
-                }}
-              />
+              </div>
+              <div className="mt-2.5 flex items-center justify-between font-mono text-xs text-text-muted">
+                <span>{t.nav.dailyCap}</span>
+                <span dir="ltr" className="text-text-secondary">
+                  {todayLog.generalExpEarned}/{DAILY_GENERAL_EXP_CAP}
+                </span>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-border-subtle">
+                <div
+                  className="h-full rounded-full bg-accent-primary transition-all duration-300"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      (todayLog.generalExpEarned / DAILY_GENERAL_EXP_CAP) * 100,
+                    )}%`,
+                  }}
+                />
+              </div>
             </div>
           </div>
-        </div>
-      </aside>
+        </aside>
       )}
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Minimal Top Header Bar (Mobile & Desktop) */}
         {!isInStudyFocus && (
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#262A33] bg-[#0E0F12] px-4 pb-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] lg:h-16 lg:px-8 lg:py-0">
-          <div className="flex items-center gap-3">
-            <div className="lg:hidden">{renderBrand(true)}</div>
-            <p className="hidden text-sm font-bold tracking-tight text-[#F4F5F7] lg:block">
-              {activeView === "streak-history"
-                ? t.nav.streakHistory
-                : activeNavMeta?.label ?? t.nav.dashboard}
-            </p>
-          </div>
-          {renderHeaderControls()}
-        </header>
+          <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border-subtle bg-background px-4 pb-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] lg:h-16 lg:px-8 lg:py-0">
+            <div className="flex items-center gap-3">
+              <div className="lg:hidden">{renderBrand(true)}</div>
+              <p className="hidden text-sm font-bold tracking-tight text-foreground lg:block">
+                {activeView === "streak-history"
+                  ? t.nav.streakHistory
+                  : (activeNavMeta?.label ?? t.nav.dashboard)}
+              </p>
+            </div>
+            {renderHeaderControls()}
+          </header>
         )}
 
         {/* Subtle Offline Mode Pill (safe-area aware so it never overlaps Android status bar) */}
         {!isOnline && (
           <div
-            className={`flex justify-center border-b border-[#262A33] bg-[#0E0F12] px-4 pb-1.5 ${
+            className={`flex justify-center border-b border-border-subtle bg-background px-4 pb-1.5 ${
               isInStudyFocus
                 ? "pt-[max(0.5rem,env(safe-area-inset-top))]"
                 : "pt-1.5"
@@ -598,10 +676,10 @@ export function AppShell() {
             <div
               role="status"
               aria-live="polite"
-              className="inline-flex items-center gap-2 rounded-full border border-[#E5A93C]/40 bg-[#15171C] px-3 py-1 text-[11px] font-semibold text-[#E5A93C]"
+              className="inline-flex items-center gap-2 rounded-full border border-accent-primary/40 bg-surface px-3 py-1 text-xs font-semibold text-accent-primary"
             >
               <span
-                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#E5A93C]"
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent-primary"
                 aria-hidden="true"
               />
               <span>
@@ -622,7 +700,20 @@ export function AppShell() {
           }
         >
           <div className={isInStudyFocus ? "w-full" : "mx-auto max-w-5xl"}>
-            {!isHydrated ? (
+            {!ready && (syncStatus === "error" || syncStatus === "offline") ? (
+              <div className="space-y-3 p-4">
+                <p>{c.failed}</p>
+                <button
+                  className="rounded-xl bg-surface-elevated p-3"
+                  onClick={triggerManualSync}
+                >
+                  {c.retry}
+                </button>
+                <button className="p-3" onClick={() => void signOut()}>
+                  {t.auth.continueGuest}
+                </button>
+              </div>
+            ) : !ready ? (
               <div className="space-y-4">
                 <div className="rpg-panel h-72 animate-pulse rounded-2xl" />
                 <div className="grid gap-4 lg:grid-cols-12">
@@ -634,6 +725,8 @@ export function AppShell() {
               <>
                 {activeView === "dashboard" && (
                   <DashboardView
+                    onBusy={setSessionBusy}
+                    onHistory={() => setActiveView("streak-history")}
                     onOpenSeasons={navigateToSeasons}
                     onOpenStore={navigateToStore}
                     onOpenOwnerPanel={() => setActiveView("owner-panel")}
@@ -669,43 +762,63 @@ export function AppShell() {
 
       {/* Mobile 5-Tab Bottom Navigation Bar (Exact Order: Store, Study, Home, Seasons, Ranks) */}
       {!isInStudyFocus && (
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[#262A33] bg-[#0E0F12] px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
-      >
-        {primaryNavItems.map(({ id, shortLabel, Icon }) => {
-          const active = activeView === id;
-          const isCenter = id === "dashboard";
-          const showCrateBadge = id === "season-crates" && crateCount > 0;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setActiveView(id)}
-              aria-current={active ? "page" : undefined}
-              className={`relative flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold transition-colors ${
-                active
-                  ? "text-[#E5A93C]"
-                  : "text-[#6B7280] hover:text-[#9CA3AF]"
-              }`}
-            >
-              <span className="relative">
-                <Icon className={isCenter ? "h-[22px] w-[22px]" : "h-5 w-5"} />
-                {showCrateBadge && (
-                  <span className="absolute -end-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E5A93C] px-1 font-mono text-[9px] font-extrabold text-[#0E0F12]">
-                    {crateCount > 9 ? "9+" : crateCount}
-                  </span>
-                )}
-              </span>
-              <span>{shortLabel}</span>
-            </button>
-          );
-        })}
-      </nav>
+        <nav
+          aria-label={t.nav.dashboard}
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border-subtle bg-background px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
+        >
+          {primaryNavItems.map(({ id, shortLabel, Icon }) => {
+            const active = activeView === id;
+            const isCenter = id === "dashboard";
+            const showCrateBadge = id === "season-crates" && crateCount > 0;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveView(id)}
+                aria-current={active ? "page" : undefined}
+                className={`relative flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? "text-accent-primary"
+                    : "text-text-muted hover:text-text-secondary"
+                }`}
+              >
+                <span className="relative">
+                  <Icon
+                    className={isCenter ? "h-[22px] w-[22px]" : "h-5 w-5"}
+                  />
+                  {showCrateBadge && (
+                    <span className="absolute -end-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-primary px-1 font-mono text-xs font-extrabold text-background">
+                      {crateCount > 9 ? "9+" : crateCount}
+                    </span>
+                  )}
+                </span>
+                <span>{shortLabel}</span>
+              </button>
+            );
+          })}
+        </nav>
       )}
 
       {/* Global Modals & Toasts */}
-      <AuthModal />
+      {recovery ? (
+        <AccountSettings
+          recovery
+          valid={!!user && user.id === recoveryUid}
+          exit={() => location.replace("/")}
+        />
+      ) : settings ? (
+        <AccountSettings exit={() => setSettings(false)} />
+      ) : prompt ? (
+        <AccountSettings
+          prompt
+          exit={() => {
+            localStorage.setItem(reminderKey, "1");
+            dismiss(reminderKey);
+          }}
+        />
+      ) : (
+        <AuthModal />
+      )}
       <InboxModal />
       {isPointsModalOpen && (
         <FocusPointsModal
@@ -718,7 +831,15 @@ export function AppShell() {
         onClose={() => setGuideModalMode("closed")}
         onSwitchMode={setGuideModalMode}
       />
-      <UpdatePromptModal />
+      {guide && (
+        <JourneyGuide
+          key={(user?.id ?? "guest") + hub + replay}
+          hub={hub}
+          replay={replay}
+          close={() => setReplay(false)}
+        />
+      )}
+      {canGuide && !guide && !prompt && <UpdatePromptModal />}
       <ToastStack />
     </div>
   );

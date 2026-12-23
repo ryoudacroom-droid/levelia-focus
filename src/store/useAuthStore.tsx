@@ -1,4 +1,6 @@
 "use client";
+import { snapshotGuest, bindSnapshot } from "@/lib/guest-import";
+import { journeyCopy, readStoredLanguage } from "@/lib/i18n";
 
 import {
   useCallback,
@@ -15,7 +17,8 @@ import { DEFAULT_ACCOUNT_BADGES } from "@/lib/items-catalog";
 import {
   clearAllAccountStorage,
   clearCachedAuthUser,
-  getGuestPreference,
+  getActiveStorageOwner,
+  setActiveStorageOwner,
   loadCachedAuthUser,
   saveCachedAuthUser,
   setGuestPreference,
@@ -32,12 +35,7 @@ import type { AccountBadges } from "@/types/game";
 
 export type AuthMode = "loading" | "authenticated" | "guest";
 export type SyncStatus =
-  | "local"
-  | "loading"
-  | "syncing"
-  | "synced"
-  | "offline"
-  | "error";
+  "local" | "loading" | "syncing" | "synced" | "offline" | "error";
 
 interface AuthResult {
   ok: boolean;
@@ -55,10 +53,15 @@ interface AuthContextValue {
   cloudReloadNonce: number;
   accountBadges: AccountBadges;
   isSupabaseConfigured: boolean;
+  recoveryUid: string | null;
   isAuthModalOpen: boolean;
   authModalTab: "signin" | "signup";
   signIn: (username: string, password: string) => Promise<AuthResult>;
-  signUp: (username: string, password: string) => Promise<AuthResult>;
+  signUp: (
+    username: string,
+    password: string,
+    recovery: string,
+  ) => Promise<AuthResult>;
   signOut: () => Promise<void>;
   continueAsGuest: () => void;
   openAuthModal: (tab?: "signin" | "signup") => void;
@@ -69,7 +72,7 @@ interface AuthContextValue {
   triggerManualSync: () => void;
   triggerCloudReload: () => void;
   registerBeforeSignOutFlush: (
-    fn: (capturedUid: string) => Promise<{ ok: boolean; error?: string }>
+    fn: (capturedUid: string) => Promise<{ ok: boolean; error?: string }>,
   ) => () => void;
   registerOnSignOutReset: (fn: () => void) => () => void;
 }
@@ -79,21 +82,22 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [mode, setMode] = useState<AuthMode>(() =>
-    isSupabaseConfigured ? "loading" : "guest"
+    isSupabaseConfigured ? "loading" : "guest",
   );
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(() =>
-    isSupabaseConfigured ? "local" : "local"
+    isSupabaseConfigured ? "local" : "local",
   );
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [manualSyncNonce, setManualSyncNonce] = useState(0);
   const [cloudReloadNonce, setCloudReloadNonce] = useState(0);
   const [accountBadges, setAccountBadgesState] = useState<AccountBadges>(
-    DEFAULT_ACCOUNT_BADGES
+    DEFAULT_ACCOUNT_BADGES,
   );
+  const [recoveryUid, recover] = useState<string | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState<"signin" | "signup">(
-    "signin"
+    "signin",
   );
   const userRef = useRef<User | null>(null);
   const explicitSignOutRef = useRef(false);
@@ -113,7 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         beforeSignOutFlushesRef.current.delete(fn);
       };
     },
-    []
+    [],
   );
 
   const registerOnSignOutReset = useCallback((fn: () => void) => {
@@ -122,6 +126,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       onSignOutResetsRef.current.delete(fn);
     };
   }, []);
+
+  useEffect(() => {
+    if (
+      mode === "guest" &&
+      !sessionStorage.getItem("levelia_erasing") &&
+      !explicitSignOutRef.current &&
+      getActiveStorageOwner() !== "guest"
+    ) {
+      setActiveStorageOwner("guest");
+      window.location.reload();
+    }
+  }, [mode]);
 
   // Initialize Supabase session and subscribe to auth changes
   useEffect(() => {
@@ -186,16 +202,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         const offlineNow =
           typeof navigator !== "undefined" && navigator.onLine === false;
-        if (hydrateCachedOfflineUser(offlineNow || isLikelyNetworkError(error))) {
+        if (
+          hydrateCachedOfflineUser(offlineNow || isLikelyNetworkError(error))
+        ) {
           return;
         }
         setUser(null);
         setMode("guest");
         setSyncStatus(offlineNow ? "offline" : "local");
-        // Show the Auth Gate once on first visit only when online and user hasn't picked Guest mode
-        if (!offlineNow && !getGuestPreference()) {
-          setIsAuthModalOpen(true);
-        }
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -213,6 +227,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       (_event, session) => {
         if (!active) return;
         const sessionUser = session?.user ?? null;
+        if (_event === "PASSWORD_RECOVERY" && sessionUser)
+          recover(sessionUser.id);
+        if (!sessionUser) recover(null);
         if (sessionUser) {
           explicitSignOutRef.current = false;
           saveCachedAuthUser(sessionUser);
@@ -233,7 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setSyncStatus("local");
           setSyncError(null);
         }
-      }
+      },
     );
 
     return () => {
@@ -253,12 +270,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         return { ok: false, error: "OFFLINE_AUTH_REQUIRED" };
       }
-      const userErr = validateUsername(username);
+      const userErr = username.includes("@")
+        ? null
+        : validateUsername(username);
       if (userErr) return { ok: false, error: userErr };
       const passErr = validatePassword(password);
       if (passErr) return { ok: false, error: passErr };
 
-      const email = usernameToAuthEmail(username);
+      const email = username.includes("@")
+        ? username.trim().toLowerCase()
+        : usernameToAuthEmail(username);
       let data: { user: User | null } = { user: null };
       let error: { message: string } | null = null;
       try {
@@ -266,6 +287,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email,
           password,
         });
+        if (res.error && !username.includes("@")) {
+          const session = await supabase.functions.invoke("account", {
+            body: { action: "login", identifier: username, password },
+          });
+          if (!session.error && session.data?.access_token) {
+            const restored = await supabase.auth.setSession(session.data);
+            if (restored.data.user) return { ok: true };
+          }
+        }
         data = res.data;
         error = res.error;
       } catch {
@@ -293,11 +323,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return { ok: true };
     },
-    []
+    [],
   );
 
   const signUp = useCallback(
-    async (username: string, password: string): Promise<AuthResult> => {
+    async (
+      username: string,
+      password: string,
+      recovery: string,
+    ): Promise<AuthResult> => {
       if (!supabase) {
         return {
           ok: false,
@@ -313,8 +347,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const passErr = validatePassword(password);
       if (passErr) return { ok: false, error: passErr };
 
-      const email = usernameToAuthEmail(trimmedUser);
-      let data: { user: User | null; session: unknown } = { user: null, session: null };
+      const email = recovery.trim().toLowerCase();
+      const c = journeyCopy[readStoredLanguage()];
+      if (!email.includes("@") || email.endsWith("@leveliafocus.app"))
+        return { ok: false, error: c.email };
+      let ticket: string | undefined;
+      try {
+        ticket = await snapshotGuest();
+      } catch {
+        return { ok: false, error: c.failed };
+      }
+      let data: { user: User | null; session: unknown } = {
+        user: null,
+        session: null,
+      };
       let error: { message: string } | null = null;
       try {
         const res = await supabase.auth.signUp({
@@ -323,6 +369,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           options: {
             data: {
               username: trimmedUser,
+              guest_import: ticket,
             },
           },
         });
@@ -343,6 +390,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: msg };
       }
 
+      if (data.user?.identities?.length) bindSnapshot(ticket, data.user.id);
       if (data.session && data.user) {
         explicitSignOutRef.current = false;
         saveCachedAuthUser(data.user);
@@ -356,14 +404,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (data.user && !data.session) {
         return {
           ok: false,
-          error:
-            "Account created, but email confirmation is enabled in Supabase Auth. Disable 'Confirm email' in Supabase Dashboard -> Authentication -> Providers -> Email for instant username sign-up.",
+          error: c.verify,
         };
       }
 
       return { ok: true };
     },
-    []
+    [],
   );
 
   const signOut = useCallback(async () => {
@@ -376,22 +423,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const flushTasks = Array.from(beforeSignOutFlushesRef.current).map((fn) =>
         fn(capturedUid).catch((err: unknown) => ({
           ok: false,
-          error: err instanceof Error ? err.message : "Pre-sign-out flush failed.",
-        }))
+          error:
+            err instanceof Error ? err.message : "Pre-sign-out flush failed.",
+        })),
       );
       try {
         const results = await Promise.race([
           Promise.all(flushTasks),
           new Promise<Array<{ ok: boolean; error?: string }>>((resolve) =>
             setTimeout(
-              () => resolve([{ ok: false, error: "Sign-out flush timed out." }]),
-              4000
-            )
+              () =>
+                resolve([{ ok: false, error: "Sign-out flush timed out." }]),
+              4000,
+            ),
           ),
         ]);
         const failed = results.find((r) => !r.ok);
         if (failed && typeof console !== "undefined") {
-          console.warn("[Levelia Auth] Pre-sign-out flush warning:", failed.error);
+          console.warn(
+            "[Levelia Auth] Pre-sign-out flush warning:",
+            failed.error,
+          );
         }
       } catch (err) {
         if (typeof console !== "undefined") {
@@ -429,7 +481,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    // 5. Wipe ALL account-scoped storage (localStorage, sessionStorage, Deep Focus, IndexedDB)
+    // 5. Clear this UID and its session, keeping other local profiles.
     await clearAllAccountStorage(capturedUid);
     setGuestPreference(true);
 
@@ -460,7 +512,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSyncStatus(status);
       setSyncError(error);
     },
-    []
+    [],
   );
 
   const setAccountBadges = useCallback((badges: AccountBadges) => {
@@ -506,6 +558,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cloudReloadNonce,
       accountBadges,
       isSupabaseConfigured,
+      recoveryUid,
       isAuthModalOpen,
       authModalTab,
       signIn,
@@ -532,6 +585,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       manualSyncNonce,
       cloudReloadNonce,
       accountBadges,
+      recoveryUid,
       isAuthModalOpen,
       authModalTab,
       signIn,
@@ -547,7 +601,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       triggerCloudReload,
       registerBeforeSignOutFlush,
       registerOnSignOutReset,
-    ]
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

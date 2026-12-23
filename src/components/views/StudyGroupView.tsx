@@ -62,6 +62,7 @@ import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
 
 interface StudyGroupViewProps {
+  onJoined?:(joined:boolean)=>void;
   embedded?: boolean;
   pendingJoinCode?: string | null;
   onPendingJoinConsumed?: () => void;
@@ -87,7 +88,7 @@ export function StudyGroupView({
   embedded = false,
   pendingJoinCode = null,
   onPendingJoinConsumed,
-  onSessionRunningChange,
+  onJoined,onSessionRunningChange,
 }: StudyGroupViewProps = {}) {
   const isOnline = useOnlineStatus();
   const { user, mode: authMode, authUsername, accountBadges, openAuthModal } = useAuth();
@@ -161,6 +162,7 @@ export function StudyGroupView({
   const members = useMemo(() => snapshot?.members ?? [], [snapshot?.members]);
   const isHost = Boolean(group && currentUserId && group.host_id === currentUserId);
   const groupId = group?.id ?? null;
+  useEffect(()=>{onJoined?.(Boolean(groupId))},[groupId,onJoined]);
   const isGroupRunning = group?.status === "running";
 
   useEffect(() => {
@@ -667,25 +669,25 @@ export function StudyGroupView({
       <div className={embedded ? "space-y-4" : "mx-auto max-w-2xl space-y-4"}>
         {!embedded && (
           <header className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-[#E5A93C]" />
-            <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7]">
+            <Users className="h-5 w-5 text-accent-primary" />
+            <h1 className="text-xl font-extrabold tracking-tight text-foreground">
               {isAr ? "مجموعة المذاكرة" : "Study Group"}
             </h1>
           </header>
         )}
         <section
           role="status"
-          className="flex flex-col items-center justify-center rounded-2xl border border-[#262A33] bg-[#15171C] px-6 py-12 text-center"
+          className="flex flex-col items-center justify-center rounded-2xl border border-border-subtle bg-surface px-6 py-12 text-center"
         >
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-background text-accent-primary">
             <CloudOff className="h-6 w-6" />
           </span>
-          <h2 className="mt-4 text-base font-extrabold text-[#F4F5F7]">
+          <h2 className="mt-4 text-base font-extrabold text-foreground">
             {isAr
               ? "مجموعة المذاكرة غير متاحة بدون إنترنت"
               : "Study Group Unavailable Offline"}
           </h2>
-          <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#9CA3AF]">
+          <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-text-secondary">
             {isAr
               ? "أعد الاتصال بالإنترنت لإنشاء أو الانضمام إلى غرفة مذاكرة جماعية."
               : "Reconnect to the internet to create or join a live co-study room."}
@@ -701,20 +703,20 @@ export function StudyGroupView({
       <div className={embedded ? "space-y-4" : "mx-auto max-w-2xl space-y-4"}>
         {!embedded && (
           <header className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-[#E5A93C]" />
-            <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7]">
+            <Users className="h-5 w-5 text-accent-primary" />
+            <h1 className="text-xl font-extrabold tracking-tight text-foreground">
               {isAr ? "مجموعة المذاكرة" : "Study Group"}
             </h1>
           </header>
         )}
-        <section className="flex flex-col items-center justify-center rounded-2xl border border-[#262A33] bg-[#15171C] px-6 py-12 text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+        <section className="flex flex-col items-center justify-center rounded-2xl border border-border-subtle bg-surface px-6 py-12 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-background text-accent-primary">
             <Users className="h-6 w-6" />
           </span>
-          <h2 className="mt-4 text-base font-extrabold text-[#F4F5F7]">
+          <h2 className="mt-4 text-base font-extrabold text-foreground">
             {isAr ? "سجّل الدخول للمذاكرة مع فريقك" : "Sign in to study together"}
           </h2>
-          <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#9CA3AF]">
+          <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-text-secondary">
             {pendingJoinCode
               ? isAr
                 ? `سجّل الدخول للانضمام تلقائياً إلى الغرفة ${pendingJoinCode}.`
@@ -726,7 +728,7 @@ export function StudyGroupView({
           <button
             type="button"
             onClick={() => openAuthModal("signin")}
-            className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-[#E5A93C] px-5 text-xs font-extrabold text-[#0E0F12] hover:bg-[#D4952A]"
+            className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-accent-primary px-5 text-xs font-extrabold text-background hover:bg-accent-primary"
           >
             <LogIn className="h-4 w-4 rtl:rotate-180" />
             <span>{isAr ? "تسجيل الدخول" : "Sign In"}</span>
@@ -741,9 +743,9 @@ export function StudyGroupView({
       <div
         className={`${
           embedded ? "" : "mx-auto max-w-2xl "
-        }flex items-center justify-center gap-2 rounded-2xl border border-[#262A33] bg-[#16181D] py-16 text-sm text-[#9CA3AF]`}
+        }flex items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface py-16 text-sm text-text-secondary`}
       >
-        <Loader2 className="h-5 w-5 animate-spin text-[#E5A93C]" />
+        <Loader2 className="h-5 w-5 animate-spin text-accent-primary" />
         <span>{isAr ? "جاري التحميل..." : "Loading Study Group..."}</span>
       </div>
     );
@@ -756,18 +758,18 @@ export function StudyGroupView({
         {!embedded && (
           <header className="space-y-1">
             <div className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-[#E5A93C]" />
-              <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7] sm:text-2xl">
+              <Users className="h-5 w-5 text-accent-primary" />
+              <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
                 {isAr ? "مجموعة المذاكرة" : "Study Group"}
               </h1>
               <span
                 dir="ltr"
-                className="rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#E5A93C]"
+                className="rounded-full border border-accent-primary/40 bg-accent-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-accent-primary"
               >
                 2–{STUDY_GROUP_MAX_MEMBERS}
               </span>
             </div>
-            <p className="text-xs text-[#9CA3AF]">
+            <p className="text-xs text-text-secondary">
               {isAr
                 ? "ذاكر لايف مع حتى 20 زميلاً بأفاتاراتكم وتايمر متزامن."
                 : "Study live with up to 20 partners, shared avatars, and a synced timer."}
@@ -777,15 +779,15 @@ export function StudyGroupView({
 
         <div className="grid gap-3 sm:grid-cols-2">
           {/* Create Room Card */}
-          <section className="flex flex-col justify-between rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
+          <section className="flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface p-5">
             <div>
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5A93C]/40 bg-[#E5A93C]/10 text-[#E5A93C]">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-accent-primary/40 bg-accent-primary/10 text-accent-primary">
                 <Plus className="h-5 w-5" />
               </span>
-              <h2 className="mt-3.5 text-base font-extrabold text-[#F4F5F7]">
+              <h2 className="mt-3.5 text-base font-extrabold text-foreground">
                 {isAr ? "إنشاء غرفة" : "Create Room"}
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-[#9CA3AF]">
+              <p className="mt-1 text-xs leading-relaxed text-text-secondary">
                 {isAr
                   ? "ابدأ غرفة جديدة حتى 20 عضواً وكن قائد السيشن."
                   : "Start a new room for up to 20 members as Session Leader."}
@@ -795,7 +797,7 @@ export function StudyGroupView({
               type="button"
               disabled={busy}
               onClick={() => void handleCreate()}
-              className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-colors hover:bg-[#D4952A] disabled:opacity-50"
+              className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-colors hover:bg-accent-primary disabled:opacity-50"
             >
               {busy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -809,16 +811,16 @@ export function StudyGroupView({
           {/* Join Room Card */}
           <form
             onSubmit={(e) => void handleJoin(e)}
-            className="flex flex-col justify-between rounded-2xl border border-[#262A33] bg-[#16181D] p-5"
+            className="flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface p-5"
           >
             <div>
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#262A33] bg-[#0E0F12] text-[#F4F5F7]">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-subtle bg-background text-foreground">
                 <LogIn className="h-5 w-5 rtl:rotate-180" />
               </span>
-              <h2 className="mt-3.5 text-base font-extrabold text-[#F4F5F7]">
+              <h2 className="mt-3.5 text-base font-extrabold text-foreground">
                 {isAr ? "انضمام بكود" : "Join Room"}
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-[#9CA3AF]">
+              <p className="mt-1 text-xs leading-relaxed text-text-secondary">
                 {isAr
                   ? "أدخل الكود المكون من 6 أحرف للانضمام للغرفة."
                   : "Enter the 6-character invite code to join the lobby."}
@@ -833,14 +835,14 @@ export function StudyGroupView({
                   setEntryError(null);
                 }}
                 placeholder="AB3K9M"
-                className="mt-3 h-11 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 text-center font-mono text-base font-extrabold uppercase tracking-[0.25em] text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+                className="mt-3 h-11 w-full rounded-xl border border-border-subtle bg-background px-3.5 text-center font-mono text-base font-extrabold uppercase tracking-[0.25em] text-foreground placeholder:text-text-muted outline-none focus:border-accent-primary"
               />
             </div>
 
             <button
               type="submit"
               disabled={busy || joinCode.length !== 6}
-              className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#262A33] bg-[#1D2028] text-xs font-extrabold text-[#F4F5F7] transition-colors hover:border-[#E5A93C]/60 hover:text-[#E5A93C] disabled:cursor-not-allowed disabled:opacity-45"
+              className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface-elevated text-xs font-extrabold text-foreground transition-colors hover:border-accent-primary/60 hover:text-accent-primary disabled:cursor-not-allowed disabled:opacity-45"
             >
               {busy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -853,7 +855,7 @@ export function StudyGroupView({
         </div>
 
         {entryError && (
-          <p className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 py-2.5 text-xs font-semibold text-[#EF4444]">
+          <p className="rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-xs font-semibold text-danger">
             {entryError}
           </p>
         )}
@@ -878,9 +880,9 @@ export function StudyGroupView({
 
     return (
       <div className={embedded ? "space-y-4" : "mx-auto max-w-3xl space-y-4"}>
-        <header className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#262A33] bg-[#16181D] px-4 py-3">
+        <header className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border-subtle bg-surface px-4 py-3">
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2.5 py-1 text-[11px] font-bold text-[#E5A93C]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-primary/40 bg-accent-primary/10 px-2.5 py-1 text-xs font-bold text-accent-primary">
               <Shield className="h-3 w-3" />
               {group.mode === "deep_focus"
                 ? isAr
@@ -890,7 +892,7 @@ export function StudyGroupView({
                   ? "تركيز"
                   : "Focus"}
             </span>
-            <span dir="ltr" className="font-mono text-xs font-bold text-[#9CA3AF]">
+            <span dir="ltr" className="font-mono text-xs font-bold text-text-secondary">
               {members.length} {isAr ? "يركّزون الآن" : "focusing"}
             </span>
           </div>
@@ -901,7 +903,7 @@ export function StudyGroupView({
             onClick={() =>
               void (isHost ? handleCancelSession() : handleLeaveRoom())
             }
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 text-xs font-bold text-[#EF4444] hover:bg-[#EF4444]/20 disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-3 text-xs font-bold text-danger hover:bg-danger/20 disabled:opacity-50"
           >
             {isHost ? <X className="h-3.5 w-3.5" /> : <LogOut className="h-3.5 w-3.5" />}
             <span>
@@ -917,31 +919,31 @@ export function StudyGroupView({
         </header>
 
         {/* Synced Timer Card */}
-        <section className="rounded-2xl border border-[#262A33] bg-[#15171C] px-6 py-10 text-center">
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#E5A93C]">
+        <section className="rounded-2xl border border-border-subtle bg-surface px-6 py-10 text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent-primary">
             {isAr ? "المؤقت الجماعي المتزامن" : "Synced Group Timer"}
           </p>
           <p
             dir="ltr"
-            className="mt-3 font-mono text-6xl font-extrabold tracking-tight text-[#F4F5F7] sm:text-7xl"
+            className="mt-3 font-mono text-6xl font-extrabold tracking-tight text-foreground sm:text-7xl"
           >
             {formatClock(remainingMs)}
           </p>
           {activeLinkedTask && (
             <div className="mt-3 flex justify-center">
-              <span className="inline-flex max-w-xs items-center gap-1.5 rounded-full border border-[#E5A93C]/35 bg-[#0E0F12] px-3 py-1 text-[11px] font-semibold text-[#F4F5F7]">
-                <Link2 className="h-3 w-3 shrink-0 text-[#E5A93C]" />
+              <span className="inline-flex max-w-xs items-center gap-1.5 rounded-full border border-accent-primary/35 bg-background px-3 py-1 text-xs font-semibold text-foreground">
+                <Link2 className="h-3 w-3 shrink-0 text-accent-primary" />
                 <span className="truncate">{activeLinkedTask.title}</span>
               </span>
             </div>
           )}
-          <div className="mx-auto mt-6 h-2 max-w-md overflow-hidden rounded-full bg-[#262A33]">
+          <div className="mx-auto mt-6 h-2 max-w-md overflow-hidden rounded-full bg-border-subtle">
             <div
-              className="h-full rounded-full bg-[#E5A93C] transition-all duration-300"
+              className="h-full rounded-full bg-accent-primary transition-all duration-300"
               style={{ width: `${progressPct}%` }}
             />
           </div>
-          <p className="mt-3 font-mono text-xs text-[#9CA3AF]" dir="ltr">
+          <p className="mt-3 font-mono text-xs text-text-secondary" dir="ltr">
             {group.code} · {group.duration_minutes}m
           </p>
         </section>
@@ -954,8 +956,8 @@ export function StudyGroupView({
             return (
               <div
                 key={m.id}
-                className={`flex flex-col items-center rounded-xl border bg-[#16181D] p-2.5 text-center ${
-                  memberIsHost ? "border-[#E5A93C]/60" : "border-[#262A33]"
+                className={`flex flex-col items-center rounded-xl border bg-surface p-2.5 text-center ${
+                  memberIsHost ? "border-accent-primary/60" : "border-border-subtle"
                 }`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -963,9 +965,9 @@ export function StudyGroupView({
                   src={`/thumbnails/${meta.id}.webp`}
                   alt={m.username}
                   loading="lazy"
-                  className="h-14 w-14 rounded-xl bg-[#0E0F12] object-contain p-1"
+                  className="h-14 w-14 rounded-xl bg-background object-contain p-1"
                 />
-                <p className="mt-1.5 w-full truncate text-[11px] font-bold text-[#F4F5F7]">
+                <p className="mt-1.5 w-full truncate text-xs font-bold text-foreground">
                   {m.username}
                 </p>
               </div>
@@ -986,19 +988,19 @@ export function StudyGroupView({
       {lastCompletedSummary && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#4ADE80]/45 bg-[#15171C] px-4 py-3"
+          className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-accent-positive/45 bg-surface px-4 py-3"
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#4ADE80]/15 text-[#4ADE80]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent-positive/15 text-accent-positive">
               <Check className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-extrabold text-[#F4F5F7]">
+              <p className="text-xs font-extrabold text-foreground">
                 {isAr
                   ? `تم احتساب الجلسة ✓ (${lastCompletedSummary.minutes}د · ${lastCompletedSummary.partnerCount} شركاء)`
                   : `Session counted ✓ (${lastCompletedSummary.minutes}m · ${lastCompletedSummary.partnerCount} partners)`}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+              <p className="mt-0.5 text-xs text-text-secondary">
                 {isAr
                   ? `+${lastCompletedSummary.grantedGeneralExp} EXP · +${lastCompletedSummary.fpEarned} نقطة تركيز`
                   : `+${lastCompletedSummary.grantedGeneralExp} EXP · +${lastCompletedSummary.fpEarned} FP`}
@@ -1016,7 +1018,7 @@ export function StudyGroupView({
             type="button"
             onClick={() => setLastCompletedSummary(null)}
             aria-label={isAr ? "إغلاق" : "Dismiss"}
-            className="text-[#9CA3AF] hover:text-[#F4F5F7]"
+            className="text-text-secondary hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1026,7 +1028,7 @@ export function StudyGroupView({
       {cancelledNotice && !lastCompletedSummary && (
         <div
           role="status"
-          className="flex items-center justify-between gap-2 rounded-xl border border-[#EF4444]/40 bg-[#15171C] px-4 py-2.5 text-xs font-semibold text-[#EF4444]"
+          className="flex items-center justify-between gap-2 rounded-xl border border-danger/40 bg-surface px-4 py-2.5 text-xs font-semibold text-danger"
         >
           <span>
             {isAr
@@ -1044,17 +1046,17 @@ export function StudyGroupView({
       )}
 
       {/* Room Header with Code, Copy Invite Link, Share, Member Count & Avatar/Leave */}
-      <header className="space-y-2.5 rounded-2xl border border-[#262A33] bg-[#16181D] px-4 py-3.5">
+      <header className="space-y-2.5 rounded-2xl border border-border-subtle bg-surface px-4 py-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => void handleCopyCode()}
-              className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#E5A93C]/45 bg-[#0E0F12] px-3 font-mono text-sm font-extrabold tracking-[0.18em] text-[#E5A93C] hover:bg-[#1D2028]"
+              className="inline-flex h-9 items-center gap-2 rounded-xl border border-accent-primary/45 bg-background px-3 font-mono text-sm font-extrabold tracking-[0.18em] text-accent-primary hover:bg-surface-elevated"
             >
               <span dir="ltr">{group.code}</span>
               {copiedCode ? (
-                <Check className="h-3.5 w-3.5 text-[#4ADE80]" />
+                <Check className="h-3.5 w-3.5 text-accent-positive" />
               ) : (
                 <Copy className="h-3.5 w-3.5" />
               )}
@@ -1062,9 +1064,9 @@ export function StudyGroupView({
 
             <span
               dir="ltr"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#262A33] bg-[#0E0F12] px-3 py-1 font-mono text-xs font-bold text-[#F4F5F7]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-background px-3 py-1 font-mono text-xs font-bold text-foreground"
             >
-              <Users className="h-3.5 w-3.5 text-[#E5A93C]" />
+              <Users className="h-3.5 w-3.5 text-accent-primary" />
               {members.length} / {group.max_members}
             </span>
           </div>
@@ -1073,7 +1075,7 @@ export function StudyGroupView({
             <button
               type="button"
               onClick={() => setAvatarPickerOpen(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 text-xs font-bold text-[#F4F5F7] hover:border-[#E5A93C]/60 hover:text-[#E5A93C]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border-subtle bg-background px-3 text-xs font-bold text-foreground hover:border-accent-primary/60 hover:text-accent-primary"
             >
               <span>{isAr ? "تغيير الأفاتار" : "Change Avatar"}</span>
             </button>
@@ -1082,7 +1084,7 @@ export function StudyGroupView({
               type="button"
               disabled={busy}
               onClick={() => void handleLeaveRoom()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 text-xs font-bold text-[#EF4444] hover:bg-[#EF4444]/20 disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-danger/40 bg-danger/10 px-3 text-xs font-bold text-danger hover:bg-danger/20 disabled:opacity-50"
             >
               <LogOut className="h-3.5 w-3.5 rtl:rotate-180" />
               <span>
@@ -1099,16 +1101,16 @@ export function StudyGroupView({
         </div>
 
         {/* Shareable Invite Link Row */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-[#262A33] pt-2.5">
+        <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-2.5">
           <button
             type="button"
             onClick={() => void handleCopyInviteLink()}
-            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#262A33] bg-[#0E0F12] px-3 text-[11px] font-bold text-[#F4F5F7] transition-colors hover:border-[#E5A93C]/60 hover:text-[#E5A93C]"
+            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-background px-3 text-xs font-bold text-foreground transition-colors hover:border-accent-primary/60 hover:text-accent-primary"
           >
             {copiedLink ? (
-              <Check className="h-3.5 w-3.5 text-[#4ADE80]" />
+              <Check className="h-3.5 w-3.5 text-accent-positive" />
             ) : (
-              <Link2 className="h-3.5 w-3.5 text-[#E5A93C]" />
+              <Link2 className="h-3.5 w-3.5 text-accent-primary" />
             )}
             <span>
               {copiedLink
@@ -1125,7 +1127,7 @@ export function StudyGroupView({
             <button
               type="button"
               onClick={() => void handleShareInvite()}
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[#262A33] bg-[#0E0F12] px-3 text-[11px] font-bold text-[#9CA3AF] hover:border-[#E5A93C]/60 hover:text-[#E5A93C]"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-background px-3 text-xs font-bold text-text-secondary hover:border-accent-primary/60 hover:text-accent-primary"
             >
               <Share2 className="h-3.5 w-3.5" />
               <span>{isAr ? "مشاركة" : "Share"}</span>
@@ -1135,16 +1137,16 @@ export function StudyGroupView({
       </header>
 
       {/* Independent Per-Participant Link to Task Selector (mirrors Solo Focus) */}
-      <div className="flex items-center gap-2 rounded-xl border border-[#262A33] bg-[#16181D] px-3 py-2">
-        <Link2 className="h-3.5 w-3.5 shrink-0 text-[#E5A93C]" />
+      <div className="flex items-center gap-2 rounded-xl border border-border-subtle bg-surface px-3 py-2">
+        <Link2 className="h-3.5 w-3.5 shrink-0 text-accent-primary" />
         <select
           id="study-group-active-task"
           aria-label={t.pomodoro.linkedTaskLabel}
           value={activeLinkedTask?.id ?? ""}
           onChange={(e) => setLinkedTaskId(e.target.value || null)}
-          className="min-w-0 flex-1 bg-transparent text-xs font-medium text-[#F4F5F7] outline-none"
+          className="min-w-0 flex-1 bg-transparent text-xs font-medium text-foreground outline-none"
         >
-          <option value="" className="bg-[#16181D]">
+          <option value="" className="bg-surface">
             {t.pomodoro.freeFocusOption}
           </option>
           {incompleteTasks.map((task) => {
@@ -1152,7 +1154,7 @@ export function StudyGroupView({
             const est = task.estimatedSessions ?? 1;
             const remaining = Math.max(0, est - done);
             return (
-              <option key={task.id} value={task.id} className="bg-[#16181D]">
+              <option key={task.id} value={task.id} className="bg-surface">
                 {task.title} •{" "}
                 {t.pomodoro.optionSessionsLeft(done, est, remaining, done > est)}
               </option>
@@ -1162,7 +1164,7 @@ export function StudyGroupView({
         {activeLinkedTask && (
           <span
             dir="ltr"
-            className="shrink-0 rounded-full bg-[#E5A93C]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#E5A93C]"
+            className="shrink-0 rounded-full bg-accent-primary/15 px-2 py-0.5 font-mono text-xs font-bold text-accent-primary"
           >
             {activeLinkedTask.completedSessions ?? 0}/
             {activeLinkedTask.estimatedSessions ?? 1}
@@ -1179,18 +1181,18 @@ export function StudyGroupView({
           return (
             <div
               key={m.id}
-              className={`relative flex flex-col items-center rounded-2xl border bg-[#16181D] p-3 text-center ${
-                memberIsHost ? "border-[#E5A93C]/70" : "border-[#262A33]"
+              className={`relative flex flex-col items-center rounded-2xl border bg-surface p-3 text-center ${
+                memberIsHost ? "border-accent-primary/70" : "border-border-subtle"
               }`}
             >
               {memberIsHost && (
-                <span className="absolute start-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-[#E5A93C]/45 bg-[#E5A93C]/10 px-2 py-0.5 text-[9px] font-bold text-[#E5A93C]">
+                <span className="absolute start-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-accent-primary/45 bg-accent-primary/10 px-2 py-0.5 text-xs font-bold text-accent-primary">
                   <Crown className="h-2.5 w-2.5" />
                   <span>{isAr ? "قائد السيشن" : "Leader"}</span>
                 </span>
               )}
               {isSelf && (
-                <span className="absolute end-2.5 top-2.5 rounded-full border border-[#4ADE80]/35 bg-[#4ADE80]/10 px-2 py-0.5 text-[9px] font-bold text-[#4ADE80]">
+                <span className="absolute end-2.5 top-2.5 rounded-full border border-accent-positive/35 bg-accent-positive/10 px-2 py-0.5 text-xs font-bold text-accent-positive">
                   {isAr ? "أنت" : "You"}
                 </span>
               )}
@@ -1200,12 +1202,12 @@ export function StudyGroupView({
                 src={`/thumbnails/${meta.id}.webp`}
                 alt={isAr ? meta.nameAr : meta.nameEn}
                 loading="lazy"
-                className="mt-5 h-20 w-20 rounded-xl bg-[#0E0F12] object-contain p-1.5"
+                className="mt-5 h-20 w-20 rounded-xl bg-background object-contain p-1.5"
               />
-              <p className="mt-2 w-full truncate text-xs font-extrabold text-[#F4F5F7]">
+              <p className="mt-2 w-full truncate text-xs font-extrabold text-foreground">
                 {isSelf ? currentUsername : m.username}
               </p>
-              <p className="text-[10px] text-[#9CA3AF]">
+              <p className="text-xs text-text-secondary">
                 {isAr ? meta.nameAr : meta.nameEn}
               </p>
             </div>
@@ -1214,7 +1216,7 @@ export function StudyGroupView({
       </section>
 
       {members.length < STUDY_GROUP_MIN_MEMBERS && (
-        <div className="rounded-2xl border border-dashed border-[#262A33] bg-[#15171C] px-4 py-4 text-center text-xs text-[#9CA3AF]">
+        <div className="rounded-2xl border border-dashed border-border-subtle bg-surface px-4 py-4 text-center text-xs text-text-secondary">
           {isAr
             ? `شارك الكود ${group.code} لدعوة حتى 19 شريك مذاكرة.`
             : `Share code ${group.code} to invite up to 19 study partners.`}
@@ -1223,7 +1225,7 @@ export function StudyGroupView({
 
       {/* Leader Controls (EXACT Solo Focus duration presets + custom slider 10..120m) OR Member Waiting Bar */}
       {isHost ? (
-        <section className="space-y-3 rounded-2xl border border-[#262A33] bg-[#16181D] p-4">
+        <section className="space-y-3 rounded-2xl border border-border-subtle bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
               {STUDY_GROUP_DURATION_PRESETS.map((mins) => {
@@ -1235,8 +1237,8 @@ export function StudyGroupView({
                     onClick={() => void handleSettingsChange({ durationMinutes: mins })}
                     className={`h-8 rounded-lg border px-3 font-mono text-xs font-bold transition-colors ${
                       active
-                        ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
-                        : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:border-[#6B7280] hover:text-[#F4F5F7]"
+                        ? "border-accent-primary bg-accent-primary text-background"
+                        : "border-border-subtle bg-background text-text-secondary hover:border-text-muted hover:text-foreground"
                     }`}
                   >
                     {mins}m
@@ -1247,10 +1249,10 @@ export function StudyGroupView({
                 type="button"
                 onClick={() => setShowCustomDuration((v) => !v)}
                 aria-expanded={showCustomDuration}
-                className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors ${
+                className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
                   showCustomDuration
-                    ? "border-[#E5A93C] bg-[#1D2028] text-[#E5A93C]"
-                    : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                    ? "border-accent-primary bg-surface-elevated text-accent-primary"
+                    : "border-border-subtle bg-background text-text-secondary hover:text-foreground"
                 }`}
               >
                 <SlidersHorizontal className="h-3 w-3" />
@@ -1258,7 +1260,7 @@ export function StudyGroupView({
               </button>
             </div>
 
-            <div className="inline-flex rounded-xl border border-[#262A33] bg-[#0E0F12] p-1">
+            <div className="inline-flex rounded-xl border border-border-subtle bg-background p-1">
               {(["focus", "deep_focus"] as StudyGroupMode[]).map((m) => {
                 const active = group.mode === m;
                 return (
@@ -1266,10 +1268,10 @@ export function StudyGroupView({
                     key={m}
                     type="button"
                     onClick={() => void handleSettingsChange({ mode: m })}
-                    className={`rounded-lg px-3 py-1 text-[11px] font-bold transition-colors ${
+                    className={`rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
                       active
-                        ? "bg-[#E5A93C] text-[#0E0F12]"
-                        : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                        ? "bg-accent-primary text-background"
+                        : "text-text-secondary hover:text-foreground"
                     }`}
                   >
                     {m === "deep_focus"
@@ -1286,15 +1288,15 @@ export function StudyGroupView({
           </div>
 
           {showCustomDuration && (
-            <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
-              <div className="mb-2 flex items-center justify-between text-[11px]">
-                <span className="font-semibold text-[#9CA3AF]">
+            <div className="rounded-xl border border-border-subtle bg-background p-3">
+              <div className="mb-2 flex items-center justify-between text-xs">
+                <span className="font-semibold text-text-secondary">
                   {t.pomodoro.focusDuration}{" "}
-                  <span dir="ltr" className="font-mono text-[#6B7280]">
+                  <span dir="ltr" className="font-mono text-text-muted">
                     ({STUDY_GROUP_MIN_MINUTES}–{STUDY_GROUP_MAX_MINUTES}m)
                   </span>
                 </span>
-                <span dir="ltr" className="font-mono font-bold text-[#E5A93C]">
+                <span dir="ltr" className="font-mono font-bold text-accent-primary">
                   {group.duration_minutes}m
                 </span>
               </div>
@@ -1311,9 +1313,9 @@ export function StudyGroupView({
                     })
                   }
                   aria-label="Adjust group focus duration in minutes"
-                  className="h-2 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-[#262A33] accent-[#E5A93C]"
+                  className="h-2 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-border-subtle accent-accent-primary"
                 />
-                <div className="flex shrink-0 items-center rounded-lg border border-[#262A33] bg-[#16181D] p-0.5">
+                <div className="flex shrink-0 items-center rounded-lg border border-border-subtle bg-surface p-0.5">
                   <button
                     type="button"
                     disabled={group.duration_minutes <= STUDY_GROUP_MIN_MINUTES}
@@ -1323,7 +1325,7 @@ export function StudyGroupView({
                       })
                     }
                     aria-label="Decrease duration by 5 minutes"
-                    className="rounded-md p-1.5 text-[#9CA3AF] hover:bg-[#1D2028] hover:text-[#F4F5F7] disabled:opacity-35"
+                    className="rounded-md p-1.5 text-text-secondary hover:bg-surface-elevated hover:text-foreground disabled:opacity-35"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
@@ -1351,7 +1353,7 @@ export function StudyGroupView({
                       }
                     }}
                     aria-label="Custom group duration in minutes"
-                    className="w-12 bg-transparent text-center font-mono text-xs font-bold text-[#F4F5F7] outline-none"
+                    className="w-12 bg-transparent text-center font-mono text-xs font-bold text-foreground outline-none"
                   />
                   <button
                     type="button"
@@ -1362,7 +1364,7 @@ export function StudyGroupView({
                       })
                     }
                     aria-label="Increase duration by 5 minutes"
-                    className="rounded-md p-1.5 text-[#9CA3AF] hover:bg-[#1D2028] hover:text-[#F4F5F7] disabled:opacity-35"
+                    className="rounded-md p-1.5 text-text-secondary hover:bg-surface-elevated hover:text-foreground disabled:opacity-35"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -1375,7 +1377,7 @@ export function StudyGroupView({
             type="button"
             disabled={!canStart || busy}
             onClick={() => void handleStartSession()}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#E5A93C] text-sm font-extrabold text-[#0E0F12] transition-colors hover:bg-[#D4952A] disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent-primary text-sm font-extrabold text-background transition-colors hover:bg-accent-primary disabled:cursor-not-allowed disabled:opacity-45"
           >
             {busy ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -1394,7 +1396,7 @@ export function StudyGroupView({
           </button>
 
           {members.length < STUDY_GROUP_MIN_MEMBERS && (
-            <p className="text-center text-[11px] font-semibold text-[#9CA3AF]">
+            <p className="text-center text-xs font-semibold text-text-secondary">
               {isAr
                 ? "تحتاج عضوين على الأقل للبدء."
                 : "Need at least 2 members to start."}
@@ -1404,9 +1406,9 @@ export function StudyGroupView({
       ) : (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#262A33] bg-[#15171C] px-4 py-4 text-xs font-semibold text-[#9CA3AF]"
+          className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface px-4 py-4 text-xs font-semibold text-text-secondary"
         >
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#E5A93C]" />
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-primary" />
           <span>
             {isAr
               ? "في انتظار قائد السيشن لبدء الجلسة…"
@@ -1414,7 +1416,7 @@ export function StudyGroupView({
           </span>
           <span
             dir="ltr"
-            className="rounded-full border border-[#262A33] bg-[#0E0F12] px-2 py-0.5 font-mono text-[10px] font-bold text-[#E5A93C]"
+            className="rounded-full border border-border-subtle bg-background px-2 py-0.5 font-mono text-xs font-bold text-accent-primary"
           >
             {group.duration_minutes}m ·{" "}
             {group.mode === "deep_focus" ? "Deep Focus" : "Focus"}
@@ -1437,16 +1439,16 @@ export function StudyGroupView({
               if (e.target === e.currentTarget) setAvatarPickerOpen(false);
             }}
           >
-            <div className="flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[#262A33] bg-[#15171C]">
-              <div className="flex items-center justify-between border-b border-[#262A33] px-4 py-3.5">
-                <h3 className="text-sm font-extrabold text-[#F4F5F7]">
+            <div className="flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface">
+              <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3.5">
+                <h3 className="text-sm font-extrabold text-foreground">
                   {isAr ? "اختر أفاتارك للجلسة" : "Choose Your Avatar"}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setAvatarPickerOpen(false)}
                   aria-label={isAr ? "إغلاق" : "Close"}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1464,8 +1466,8 @@ export function StudyGroupView({
                       onClick={() => void handleSwapAvatar(item.id)}
                       className={`flex flex-col items-center rounded-xl border p-2 text-center transition-colors ${
                         selected
-                          ? "border-[#E5A93C] bg-[#E5A93C]/10"
-                          : "border-[#262A33] bg-[#0E0F12] hover:border-[#E5A93C]/50"
+                          ? "border-accent-primary bg-accent-primary/10"
+                          : "border-border-subtle bg-background hover:border-accent-primary/50"
                       }`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1474,7 +1476,7 @@ export function StudyGroupView({
                         alt={isAr ? item.nameAr : item.nameEn}
                         className="h-14 w-14 object-contain"
                       />
-                      <span className="mt-1 w-full truncate text-[10px] font-bold text-[#F4F5F7]">
+                      <span className="mt-1 w-full truncate text-xs font-bold text-foreground">
                         {savingThis
                           ? "..."
                           : isAr

@@ -6,7 +6,7 @@ import {
   getUtcMonthPeriodId,
   getUtcYearPeriodId,
 } from "./rpg-engine";
-import { clearAllStudyBodies } from "./study-content-db";
+import { deleteStudyBody } from "./study-content-db";
 import { supabase } from "./supabase";
 import type {
   GameState,
@@ -100,6 +100,15 @@ export function ensureStorageSchemaVersion(): boolean {
   try {
     const current = window.localStorage.getItem(STORAGE_SCHEMA_VERSION_KEY);
     if (current === STORAGE_SCHEMA_VERSION) return false;
+    // Only migrate old anonymous data when the device explicitly recorded guest mode.
+    if (getGuestPreference()&&!window.localStorage.getItem(CACHED_AUTH_USER_KEY)) {
+      for(const [oldKey,newKey,valid] of [[STORAGE_KEY,getGameStorageKey("guest"),isValidGameState],[STUDY_HUB_STORAGE_KEY,getStudyHubStorageKey("guest"),isValidStudyHubState]] as const){
+        const raw=window.localStorage.getItem(oldKey);
+        if(raw&&!window.localStorage.getItem(newKey)){
+          try{if(valid(JSON.parse(raw)))window.localStorage.setItem(newKey,raw)}catch{ /* invalid legacy JSON */ }
+        }
+      }
+    }
     for (const key of LEGACY_ACCOUNT_STORAGE_KEYS) {
       window.localStorage.removeItem(key);
     }
@@ -109,7 +118,7 @@ export function ensureStorageSchemaVersion(): boolean {
       STORAGE_SCHEMA_VERSION_KEY,
       STORAGE_SCHEMA_VERSION
     );
-    void clearAllStudyBodies();
+    // Never clear shared IndexedDB on upgrade. Namespaced metadata controls body access.
     return true;
   } catch {
     return false;
@@ -463,13 +472,19 @@ export function clearCachedAuthUser(): void {
 }
 
 /**
- * Wipes ALL account-scoped keys (legacy + namespaced v2 buckets + Deep Focus
- * timer session + sessionStorage + IndexedDB study bodies), preserving ONLY
- * non-account caches (language, onboarding seen, schema version, 3D caches).
+ * Clear only the departing identity and session-specific preferences.
  */
 export async function clearAllAccountStorage(uidToClear?: string | null): Promise<void> {
+  const owned = uidToClear ? studyHubStorageAdapter.load(uidToClear)?.files.map(f=>f.id) ?? [] : [];
   if (typeof window !== "undefined") {
     try {
+      for (let i=0;i<window.localStorage.length;i++){
+        const key=window.localStorage.key(i);
+        if(!key?.startsWith(NAMESPACED_HUB_PREFIX)||key===getStudyHubStorageKey(uidToClear))continue;
+        for(const f of studyHubStorageAdapter.load(key.slice(NAMESPACED_HUB_PREFIX.length))?.files??[]){
+          const j=owned.indexOf(f.id); if(j>=0) owned.splice(j,1);
+        }
+      }
       for (const key of LEGACY_ACCOUNT_STORAGE_KEYS) {
         window.localStorage.removeItem(key);
       }
@@ -477,28 +492,14 @@ export async function clearAllAccountStorage(uidToClear?: string | null): Promis
         window.localStorage.removeItem(getGameStorageKey(uidToClear));
         window.localStorage.removeItem(getStudyHubStorageKey(uidToClear));
       }
-      // Sweep all namespaced account buckets so zero previous-account state remains
-      const keysToRemove: string[] = [];
-      for (let i = 0; i < window.localStorage.length; i += 1) {
-        const k = window.localStorage.key(i);
-        if (!k) continue;
-        if (
-          k.startsWith(NAMESPACED_STATE_PREFIX) ||
-          k.startsWith(NAMESPACED_HUB_PREFIX)
-        ) {
-          keysToRemove.push(k);
-        }
-      }
-      for (const k of keysToRemove) {
-        window.localStorage.removeItem(k);
-      }
       window.localStorage.setItem(ACTIVE_STORAGE_OWNER_KEY, "guest");
       window.sessionStorage.removeItem(ACTIVE_TIMER_SESSION_KEY);
     } catch {
       // Ignore storage errors
     }
   }
-  await clearAllStudyBodies();
+  // Study bodies use shared file IDs. Only remove bodies belonging exclusively to this UID.
+  await Promise.all(owned.map(id=>deleteStudyBody(id)));
 }
 
 export function clearAllStorage() {

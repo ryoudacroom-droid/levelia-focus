@@ -1223,6 +1223,14 @@ export function mergeGameStates(
 
   let merged: GameState = {
     ...primary,
+    journey:{
+      ...secondary.journey,...primary.journey,
+      dashboardTutorialCompleted:Boolean(primary.journey?.dashboardTutorialCompleted||secondary.journey?.dashboardTutorialCompleted||primary.general.level>1),
+      studyHubTutorialCompleted:Boolean(primary.journey?.studyHubTutorialCompleted||secondary.journey?.studyHubTutorialCompleted),
+      ...(remote.journey?.studyHubTutorialRewardClaimed?{claim:"confirmed" as const,study:undefined}:{}),
+      studyHubTutorialRewardClaimed:remote.journey?.studyHubTutorialRewardClaimed,
+      recoveryEmailRewardClaimed:remote.journey?.recoveryEmailRewardClaimed,
+    },
     ...(mergedAvatar !== undefined ? { avatar: mergedAvatar } : {}),
     ...(mergedDeepFocusConfig !== undefined
       ? { deepFocusConfig: mergedDeepFocusConfig }
@@ -1701,6 +1709,7 @@ export function progressFingerprint(
     boost: game.general.boost ?? 0,
     seasonTotalExp: game.season.totalExp ?? 0,
     seasonTrackExp: game.seasonTrackExp ?? 0,
+    journey:game.journey,
     crateCount: game.unopenedCrates.length,
     inventorySum,
     focusSessions: game.focusSessions?.length ?? 0,

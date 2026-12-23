@@ -183,8 +183,8 @@ export function OwnerStoreSettingsSection({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#262A33] bg-[#16181D] py-12 text-xs text-[#9CA3AF]">
-        <Loader2 className="h-4 w-4 animate-spin text-[#E5A93C]" />
+      <div className="flex items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface py-12 text-xs text-text-secondary">
+        <Loader2 className="h-4 w-4 animate-spin text-accent-primary" />
         {isAr ? "جاري تحميل الإعدادات..." : "Loading store settings..."}
       </div>
     );
@@ -221,18 +221,18 @@ export function OwnerStoreSettingsSection({
   return (
     <div className={`space-y-4 ${isDirty ? "pb-20" : ""}`}>
       {/* Top Compact Payment Settings Card */}
-      <section className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4 space-y-3">
+      <section className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#E5A93C]">
+          <h2 className="text-xs font-extrabold uppercase tracking-wider text-accent-primary">
             {isAr ? "إعدادات الدفع" : "Payment Settings"}
           </h2>
           <button
             type="button"
             onClick={() => setIsOpen((v) => !v)}
-            className={`h-7 rounded-full border px-3 font-mono text-[10px] font-extrabold transition-colors ${
+            className={`h-7 rounded-full border px-3 font-mono text-xs font-extrabold transition-colors ${
               isOpen
-                ? "border-[#4ADE80]/45 bg-[#4ADE80]/10 text-[#4ADE80]"
-                : "border-[#EF4444]/45 bg-[#EF4444]/10 text-[#EF4444]"
+                ? "border-accent-positive/45 bg-accent-positive/10 text-accent-positive"
+                : "border-danger/45 bg-danger/10 text-danger"
             }`}
           >
             {isOpen
@@ -246,7 +246,7 @@ export function OwnerStoreSettingsSection({
         </div>
 
         <div>
-          <label className="mb-1 block text-[11px] font-semibold text-[#9CA3AF]">
+          <label className="mb-1 block text-xs font-semibold text-text-secondary">
             {isAr ? "رابط InstaPay" : "InstaPay Payment Link"}
           </label>
           <input
@@ -255,7 +255,7 @@ export function OwnerStoreSettingsSection({
             value={link}
             onChange={(e) => setLink(e.target.value)}
             placeholder="https://ipn.eg/S/..."
-            className="h-10 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 font-mono text-xs text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+            className="h-10 w-full rounded-xl border border-border-subtle bg-background px-3.5 font-mono text-xs text-foreground placeholder:text-text-muted outline-none focus:border-accent-primary"
           />
         </div>
       </section>
@@ -263,7 +263,7 @@ export function OwnerStoreSettingsSection({
       {/* 4 Pricing Category Filters (Drafts preserved across switches) */}
       <div
         role="tablist"
-        className="grid grid-cols-2 gap-1 rounded-xl border border-[#262A33] bg-[#16181D] p-1 sm:grid-cols-4"
+        className="grid grid-cols-2 gap-1 rounded-xl border border-border-subtle bg-surface p-1 sm:grid-cols-4"
       >
         {tabs.map((tItem) => {
           const active = tab === tItem.id;
@@ -276,8 +276,8 @@ export function OwnerStoreSettingsSection({
               onClick={() => setTab(tItem.id)}
               className={`h-9 rounded-lg px-2 text-xs font-bold transition-colors ${
                 active
-                  ? "bg-[#E5A93C] text-[#0E0F12]"
-                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  ? "bg-accent-primary text-background"
+                  : "text-text-secondary hover:text-foreground"
               }`}
             >
               {tItem.label}
@@ -292,17 +292,17 @@ export function OwnerStoreSettingsSection({
           {passTiers.map((tier) => (
             <div
               key={tier.key}
-              className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4 space-y-3"
+              className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-3"
             >
-              <h3 className="text-sm font-extrabold text-[#F4F5F7]">
+              <h3 className="text-sm font-extrabold text-foreground">
                 {tier.label}
               </h3>
-              <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 text-[10px] font-bold text-[#6B7280]">
+              <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 text-xs font-bold text-text-muted">
                 <span />
                 <span className="text-center font-mono">EGP</span>
                 <span className="text-center font-mono">USD</span>
 
-                <span className="text-xs font-semibold text-[#9CA3AF]">
+                <span className="text-xs font-semibold text-text-secondary">
                   {isAr ? "شهري" : "Monthly"}
                 </span>
                 <input
@@ -314,7 +314,7 @@ export function OwnerStoreSettingsSection({
                   onChange={(e) =>
                     setPriceField(tier.monthlyId, "egp", e.target.value)
                   }
-                  className="h-9 w-full rounded-lg border border-[#262A33] bg-[#0E0F12] px-2 font-mono text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+                  className="h-9 w-full rounded-lg border border-border-subtle bg-background px-2 font-mono text-xs text-foreground outline-none focus:border-accent-primary"
                 />
                 <input
                   type="number"
@@ -325,10 +325,10 @@ export function OwnerStoreSettingsSection({
                   onChange={(e) =>
                     setPriceField(tier.monthlyId, "usd", e.target.value)
                   }
-                  className="h-9 w-full rounded-lg border border-[#262A33] bg-[#0E0F12] px-2 font-mono text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+                  className="h-9 w-full rounded-lg border border-border-subtle bg-background px-2 font-mono text-xs text-foreground outline-none focus:border-accent-primary"
                 />
 
-                <span className="text-xs font-semibold text-[#9CA3AF]">
+                <span className="text-xs font-semibold text-text-secondary">
                   {isAr ? "سنوي" : "Yearly"}
                 </span>
                 <input
@@ -340,7 +340,7 @@ export function OwnerStoreSettingsSection({
                   onChange={(e) =>
                     setPriceField(tier.yearlyId, "egp", e.target.value)
                   }
-                  className="h-9 w-full rounded-lg border border-[#262A33] bg-[#0E0F12] px-2 font-mono text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+                  className="h-9 w-full rounded-lg border border-border-subtle bg-background px-2 font-mono text-xs text-foreground outline-none focus:border-accent-primary"
                 />
                 <input
                   type="number"
@@ -351,7 +351,7 @@ export function OwnerStoreSettingsSection({
                   onChange={(e) =>
                     setPriceField(tier.yearlyId, "usd", e.target.value)
                   }
-                  className="h-9 w-full rounded-lg border border-[#262A33] bg-[#0E0F12] px-2 font-mono text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+                  className="h-9 w-full rounded-lg border border-border-subtle bg-background px-2 font-mono text-xs text-foreground outline-none focus:border-accent-primary"
                 />
               </div>
             </div>
@@ -365,13 +365,13 @@ export function OwnerStoreSettingsSection({
           {TOPUP_PACKAGES.filter((p) => p.kind === "points").map((pkg, idx) => (
             <div
               key={pkg.id}
-              className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4 space-y-2.5"
+              className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-2.5"
             >
-              <p className="text-sm font-extrabold text-[#F4F5F7]">
+              <p className="text-sm font-extrabold text-foreground">
                 {isAr ? `الباقة ${idx + 1} · ${pkg.nameAr}` : `Pack ${idx + 1} · ${pkg.nameEn}`}
               </p>
               <label className="block">
-                <span className="text-[10px] font-bold text-[#E5A93C]">
+                <span className="text-xs font-bold text-accent-primary">
                   {isAr ? "نقاط التركيز" : "Focus Points"}
                 </span>
                 <input
@@ -381,12 +381,12 @@ export function OwnerStoreSettingsSection({
                   dir="ltr"
                   value={pricing[pkg.id]?.points ?? pkg.pointsAmount ?? 0}
                   onChange={(e) => setPriceField(pkg.id, "points", e.target.value)}
-                  className="mt-1 h-9 w-full rounded-lg border border-[#262A33] bg-[#0E0F12] px-3 font-mono text-xs font-bold text-[#E5A93C] outline-none focus:border-[#E5A93C]"
+                  className="mt-1 h-9 w-full rounded-lg border border-border-subtle bg-background px-3 font-mono text-xs font-bold text-accent-primary outline-none focus:border-accent-primary"
                 />
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <label className="block">
-                  <span className="font-mono text-[10px] font-bold text-[#9CA3AF]">
+                  <span className="font-mono text-xs font-bold text-text-secondary">
                     EGP
                   </span>
                   <input
@@ -396,11 +396,11 @@ export function OwnerStoreSettingsSection({
                     dir="ltr"
                     value={pricing[pkg.id]?.egp ?? 0}
                     onChange={(e) => setPriceField(pkg.id, "egp", e.target.value)}
-                    className="mt-1 h-9 w-full rounded-lg border border-[#262A33] bg-[#0E0F12] px-2.5 font-mono text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+                    className="mt-1 h-9 w-full rounded-lg border border-border-subtle bg-background px-2.5 font-mono text-xs text-foreground outline-none focus:border-accent-primary"
                   />
                 </label>
                 <label className="block">
-                  <span className="font-mono text-[10px] font-bold text-[#9CA3AF]">
+                  <span className="font-mono text-xs font-bold text-text-secondary">
                     USD
                   </span>
                   <input
@@ -410,7 +410,7 @@ export function OwnerStoreSettingsSection({
                     dir="ltr"
                     value={pricing[pkg.id]?.usd ?? 0}
                     onChange={(e) => setPriceField(pkg.id, "usd", e.target.value)}
-                    className="mt-1 h-9 w-full rounded-lg border border-[#262A33] bg-[#0E0F12] px-2.5 font-mono text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+                    className="mt-1 h-9 w-full rounded-lg border border-border-subtle bg-background px-2.5 font-mono text-xs text-foreground outline-none focus:border-accent-primary"
                   />
                 </label>
               </div>
@@ -421,18 +421,18 @@ export function OwnerStoreSettingsSection({
 
       {/* Category 3: 3 Compact Jackpot Crate Rows */}
       {tab === "crates" && (
-        <div className="divide-y divide-[#262A33] overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D]">
+        <div className="divide-y divide-border-subtle overflow-hidden rounded-2xl border border-border-subtle bg-surface">
           {TOPUP_PACKAGES.filter((p) => p.kind === "crates").map((pkg) => (
             <div
               key={pkg.id}
               className="flex flex-col gap-2.5 p-4 sm:flex-row sm:items-center sm:justify-between"
             >
-              <span className="text-sm font-extrabold text-[#F4F5F7]">
+              <span className="text-sm font-extrabold text-foreground">
                 {isAr ? pkg.nameAr : pkg.nameEn}
               </span>
               <div className="grid grid-cols-2 gap-2 sm:w-56">
-                <label className="flex items-center gap-1.5 rounded-lg border border-[#262A33] bg-[#0E0F12] px-2.5">
-                  <span className="font-mono text-[10px] font-bold text-[#6B7280]">
+                <label className="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-background px-2.5">
+                  <span className="font-mono text-xs font-bold text-text-muted">
                     EGP
                   </span>
                   <input
@@ -442,11 +442,11 @@ export function OwnerStoreSettingsSection({
                     dir="ltr"
                     value={pricing[pkg.id]?.egp ?? 0}
                     onChange={(e) => setPriceField(pkg.id, "egp", e.target.value)}
-                    className="h-9 w-full bg-transparent font-mono text-xs text-[#F4F5F7] outline-none"
+                    className="h-9 w-full bg-transparent font-mono text-xs text-foreground outline-none"
                   />
                 </label>
-                <label className="flex items-center gap-1.5 rounded-lg border border-[#262A33] bg-[#0E0F12] px-2.5">
-                  <span className="font-mono text-[10px] font-bold text-[#6B7280]">
+                <label className="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-background px-2.5">
+                  <span className="font-mono text-xs font-bold text-text-muted">
                     USD
                   </span>
                   <input
@@ -456,7 +456,7 @@ export function OwnerStoreSettingsSection({
                     dir="ltr"
                     value={pricing[pkg.id]?.usd ?? 0}
                     onChange={(e) => setPriceField(pkg.id, "usd", e.target.value)}
-                    className="h-9 w-full bg-transparent font-mono text-xs text-[#F4F5F7] outline-none"
+                    className="h-9 w-full bg-transparent font-mono text-xs text-foreground outline-none"
                   />
                 </label>
               </div>
@@ -467,21 +467,21 @@ export function OwnerStoreSettingsSection({
 
       {/* Category 4: Avatars — Slim Focus Points ONLY Rows (NO EGP/USD inputs; legacy fields preserved on save!) */}
       {tab === "avatars" && (
-        <div className="overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D]">
-          <div className="border-b border-[#262A33] p-3">
+        <div className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
+          <div className="border-b border-border-subtle p-3">
             <div className="relative w-full sm:max-w-xs">
-              <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]" />
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
               <input
                 type="text"
                 value={avatarSearch}
                 onChange={(e) => setAvatarSearch(e.target.value)}
                 placeholder={isAr ? "ابحث عن شخصية..." : "Search avatars..."}
-                className="h-9 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] ps-8 pe-3 text-xs text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+                className="h-9 w-full rounded-xl border border-border-subtle bg-background ps-8 pe-3 text-xs text-foreground placeholder:text-text-muted outline-none focus:border-accent-primary"
               />
             </div>
           </div>
 
-          <div className="divide-y divide-[#262A33]">
+          <div className="divide-y divide-border-subtle">
             {filteredAvatarPkgs.map((pkg) => {
               const avMeta = AVATAR_CATALOG.find((a) => a.id === pkg.avatarId);
               const isAdminOnly = Boolean(
@@ -508,16 +508,16 @@ export function OwnerStoreSettingsSection({
                         src={`/thumbnails/${pkg.avatarId}.webp`}
                         alt={displayName}
                         loading="lazy"
-                        className="h-10 w-10 shrink-0 rounded-lg border border-[#262A33] bg-[#0E0F12] object-contain p-0.5"
+                        className="h-10 w-10 shrink-0 rounded-lg border border-border-subtle bg-background object-contain p-0.5"
                       />
                     )}
-                    <span className="truncate text-xs font-extrabold text-[#F4F5F7]">
+                    <span className="truncate text-xs font-extrabold text-foreground">
                       {displayName}
                     </span>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
-                    <label className="flex items-center gap-1 rounded-lg border border-[#262A33] bg-[#0E0F12] px-2">
+                    <label className="flex items-center gap-1 rounded-lg border border-border-subtle bg-background px-2">
                       <input
                         type="number"
                         min={0}
@@ -528,9 +528,9 @@ export function OwnerStoreSettingsSection({
                         onChange={(e) =>
                           setPriceField(pkg.id, "points", e.target.value)
                         }
-                        className="h-8 w-16 bg-transparent text-end font-mono text-xs font-bold text-[#E5A93C] outline-none"
+                        className="h-8 w-16 bg-transparent text-end font-mono text-xs font-bold text-accent-primary outline-none"
                       />
-                      <span className="text-[10px] font-semibold text-[#6B7280]">
+                      <span className="text-xs font-semibold text-text-muted">
                         {isAr ? "ن" : "pts"}
                       </span>
                     </label>
@@ -538,10 +538,10 @@ export function OwnerStoreSettingsSection({
                     <button
                       type="button"
                       onClick={() => toggleAdminOnly(pkg.id)}
-                      className={`h-8 rounded-lg border px-2.5 text-[10px] font-bold transition-colors ${
+                      className={`h-8 rounded-lg border px-2.5 text-xs font-bold transition-colors ${
                         isAdminOnly
-                          ? "border-[#EF4444]/45 bg-[#EF4444]/10 text-[#EF4444]"
-                          : "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]"
+                          ? "border-danger/45 bg-danger/10 text-danger"
+                          : "border-accent-positive/35 bg-accent-positive/10 text-accent-positive"
                       }`}
                     >
                       {isAdminOnly
@@ -563,8 +563,8 @@ export function OwnerStoreSettingsSection({
       {/* Sticky Save Changes Bar (ONLY shown when unsaved changes exist) */}
       {isDirty && (
         <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-3xl px-4 lg:bottom-5">
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E5A93C] bg-[#16181D] px-4 py-3 shadow-2xl">
-            <span className="text-xs font-bold text-[#F4F5F7]">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-accent-primary bg-surface px-4 py-3 shadow-2xl">
+            <span className="text-xs font-bold text-foreground">
               {isAr ? "تغييرات غير محفوظة" : "Unsaved changes"}
             </span>
             <div className="flex items-center gap-2">
@@ -572,7 +572,7 @@ export function OwnerStoreSettingsSection({
                 type="button"
                 disabled={saving}
                 onClick={handleCancel}
-                className="h-9 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 text-xs font-bold text-[#9CA3AF] hover:text-[#F4F5F7]"
+                className="h-9 rounded-xl border border-border-subtle bg-background px-3.5 text-xs font-bold text-text-secondary hover:text-foreground"
               >
                 {isAr ? "إلغاء" : "Cancel"}
               </button>
@@ -580,7 +580,7 @@ export function OwnerStoreSettingsSection({
                 type="button"
                 disabled={saving || !isOnline}
                 onClick={() => void handleSave()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#E5A93C] px-4 text-xs font-extrabold text-[#0E0F12] hover:opacity-90 disabled:opacity-50"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-accent-primary px-4 text-xs font-extrabold text-background hover:opacity-90 disabled:opacity-50"
               >
                 {saving ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

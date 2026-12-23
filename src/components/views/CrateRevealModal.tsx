@@ -149,7 +149,7 @@ export function CrateRevealModal({
 
   return createPortal(
     <div
-      className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-[#0E0F12]/90 sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-background/90 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={sc.revealModalTitle}
@@ -157,7 +157,7 @@ export function CrateRevealModal({
       onClick={revealed ? onClose : handleSkip}
     >
       <div
-        className={`animate-float-in relative flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border bg-[#16181D] transition-all duration-300 ${burstClass}`}
+        className={`animate-float-in relative flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border bg-surface transition-all duration-300 ${burstClass}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Upgrade flash overlay */}
@@ -177,7 +177,7 @@ export function CrateRevealModal({
           <div className="flex flex-wrap items-center gap-2">
             <span
               dir="ltr"
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-extrabold ${
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-xs font-extrabold ${
                 displayedStar === 3
                   ? "border-amber-300/70 bg-amber-500/20 text-amber-100"
                   : displayedStar === 2
@@ -188,7 +188,7 @@ export function CrateRevealModal({
               <Sparkles className="h-3 w-3" />
               {displayedStar}★ {displayedStar === 3 ? sc.jackpotTag : sc.crateTag}
             </span>
-            <span className="font-mono text-[11px] text-slate-400">
+            <span className="font-mono text-xs text-slate-400">
               {drop.crate.sourceLevel === 0
                 ? sc.inboxGiftLabel
                 : drop.crate.sourceLevel === 1
@@ -202,7 +202,7 @@ export function CrateRevealModal({
               <button
                 type="button"
                 onClick={handleSkip}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900/90 px-2.5 py-1 text-[11px] font-semibold text-slate-300 transition hover:text-slate-100"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900/90 px-2.5 py-1 text-xs font-semibold text-slate-300 transition hover:text-slate-100"
               >
                 <FastForward className="h-3 w-3" />
                 {sc.skipAnim}
@@ -258,18 +258,18 @@ export function CrateRevealModal({
             ) : (
               <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                 <span
-                  className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider ${rarityMeta.badgeClass}`}
+                  className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider ${rarityMeta.badgeClass}`}
                 >
                   {sc.rarities[drop.effectiveRarity]}
                 </span>
                 <span
                   dir="ltr"
-                  className="rounded-full border border-white/15 bg-slate-900/90 px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-slate-100"
+                  className="rounded-full border border-white/15 bg-slate-900/90 px-2.5 py-0.5 font-mono text-xs font-extrabold text-slate-100"
                 >
                   +{drop.totalCopiesRolled} {drop.totalCopiesRolled === 1 ? "copy" : "copies"}
                 </span>
                 {drop.fallbackTriggered && (
-                  <span className="rounded-full border border-purple-400/50 bg-purple-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-purple-200">
+                  <span className="rounded-full border border-purple-400/50 bg-purple-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-purple-200">
                     {sc.fallbackCascadeBadge}
                   </span>
                 )}
@@ -288,17 +288,17 @@ export function CrateRevealModal({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {primary.isNew ? (
-                        <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+                        <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-300">
                           {t.common.newBadge}
                         </span>
                       ) : (
-                        <span dir="ltr" className="rounded-full bg-slate-800 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-200">
+                        <span dir="ltr" className="rounded-full bg-slate-800 px-2.5 py-0.5 font-mono text-xs font-bold text-slate-200">
                           +{primary.copiesAdded} ({primary.newCount}/{MAX_ITEM_STACK})
                         </span>
                       )}
                       {primary.tierUpgraded && (
                         <span
-                          className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase ${
+                          className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-extrabold uppercase ${
                             primary.newTier === 5
                               ? "badge-celestial-apex text-white"
                               : "border border-purple-400/70 bg-purple-500/25 text-purple-100"
@@ -312,7 +312,7 @@ export function CrateRevealModal({
                     </div>
 
                     {isEquipped(primary.item.id, primary.item.slot) ? (
-                      <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-300">
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
                         <Check className="h-3.5 w-3.5" />
                         {sc.equipped}
                       </span>
@@ -320,7 +320,7 @@ export function CrateRevealModal({
                       <button
                         type="button"
                         onClick={() => onEquip(primary.item.id, primary.item.slot)}
-                        className="rounded-lg bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-950 transition hover:bg-white"
+                        className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-bold text-slate-950 transition hover:bg-white"
                       >
                         {sc.equipNow}
                       </button>
@@ -359,7 +359,7 @@ export function CrateRevealModal({
 
                   {/* Updated X / 100 bar */}
                   <div className="mt-3 space-y-1">
-                    <div className="flex items-center justify-between font-mono text-[10px]">
+                    <div className="flex items-center justify-between font-mono text-xs">
                       <span className="text-slate-400">
                         {sc.copiesCounter(primary.newCount, MAX_ITEM_STACK)}
                       </span>
@@ -388,7 +388,7 @@ export function CrateRevealModal({
               {/* Multi-Item Rollover Breakdown */}
               {drop.allocations.length > 1 && (
                 <div className="rounded-xl border border-slate-700/80 bg-slate-950/75 p-3.5">
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                  <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-300">
                     {sc.rolloverHeading(drop.allocations.length)}
                   </p>
                   <div className="space-y-2">
@@ -409,17 +409,17 @@ export function CrateRevealModal({
                               </span>
                               <span
                                 dir="ltr"
-                                className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-200"
+                                className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-xs font-bold text-slate-200"
                               >
                                 +{alloc.copiesAdded}
                               </span>
                               {alloc.isNew && (
-                                <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-emerald-300">
+                                <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-xs font-bold text-emerald-300">
                                   {t.common.newBadge}
                                 </span>
                               )}
                               {alloc.tierUpgraded && (
-                                <span className="rounded bg-purple-500/25 px-1.5 py-0.5 font-mono text-[9px] font-bold text-purple-200">
+                                <span className="rounded bg-purple-500/25 px-1.5 py-0.5 font-mono text-xs font-bold text-purple-200">
                                   {alloc.newTier === 5
                                     ? "V MAX ★"
                                     : `TIER ${ROMAN[alloc.newTier - 1]}!`}
@@ -435,7 +435,7 @@ export function CrateRevealModal({
                                   }}
                                 />
                               </div>
-                              <span dir="ltr" className="font-mono text-[10px] text-slate-400">
+                              <span dir="ltr" className="font-mono text-xs text-slate-400">
                                 {alloc.newCount}/{MAX_ITEM_STACK}
                               </span>
                             </div>
@@ -445,7 +445,7 @@ export function CrateRevealModal({
                             type="button"
                             disabled={eq}
                             onClick={() => onEquip(alloc.item.id, alloc.item.slot)}
-                            className={`shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-bold transition ${
+                            className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
                               eq
                                 ? "bg-emerald-500/20 text-emerald-300"
                                 : "bg-slate-800 text-slate-200 hover:bg-slate-700"
@@ -469,7 +469,7 @@ export function CrateRevealModal({
                       <p className="text-xs font-extrabold text-amber-200">
                         {sc.overflowExpNote(drop.overflowBonusExp)}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-amber-100/80">
+                      <p className="mt-0.5 text-xs text-amber-100/80">
                         {sc.overflowGeneralOnlyNote(drop.overflowCopies)}
                       </p>
                     </div>
@@ -487,11 +487,11 @@ export function CrateRevealModal({
         </div>
 
         {/* Footer */}
-        <div className="relative z-10 flex flex-wrap items-center justify-end gap-2 border-t border-[#262A33] bg-[#0E0F12] px-5 py-3.5">
+        <div className="relative z-10 flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle bg-background px-5 py-3.5">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-[#262A33] bg-[#16181D] px-4 py-2 text-xs font-semibold text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
+            className="rounded-xl border border-border-subtle bg-surface px-4 py-2 text-xs font-semibold text-text-secondary transition-colors hover:text-foreground"
           >
             {t.common.close}
           </button>
@@ -499,7 +499,7 @@ export function CrateRevealModal({
             <button
               type="button"
               onClick={onOpenNext}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#E5A93C] px-4 py-2 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-accent-primary px-4 py-2 text-xs font-extrabold text-background transition-opacity hover:opacity-90"
             >
               <PackageOpen className="h-3.5 w-3.5" />
               {sc.openNextRemaining(remainingCrates)}

@@ -1,4 +1,6 @@
 "use client";
+import {importGuest} from "@/lib/guest-import";
+import {journeyCopy,readStoredLanguage} from "@/lib/i18n";
 
 import { useCallback, useEffect, useRef } from "react";
 import { createInitialGameState } from "@/lib/rpg-engine";
@@ -215,6 +217,11 @@ export function CloudSyncBridge() {
         userRef.current?.id === currentUser.id &&
         cloudReloadNonceRef.current === currentReloadNonce;
 
+      if(isFirstForKey){
+        try{await importGuest(currentUser)}
+        catch{setSyncState("error",journeyCopy[readStoredLanguage()].failed);return {ok:false,error:"import"}}
+        if(!stillActive())return {ok:false,skipped:true};
+      }
       for (let attempt = 0; attempt < MAX_CONFLICT_RETRIES; attempt += 1) {
         const cloud = await fetchCloudSave(currentUser.id);
         if (!stillActive()) return { ok: false, skipped: true };

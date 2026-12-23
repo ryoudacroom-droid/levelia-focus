@@ -173,7 +173,7 @@ interface StudyHubContextValue {
   toggleFileTodayTarget: (fileId: string) => void;
 }
 
-const StudyHubContext = createContext<StudyHubContextValue | null>(null);
+export const StudyHubContext = createContext<StudyHubContextValue | null>(null);
 
 export function StudyHubProvider({ children }: { children: ReactNode }) {
   const { user, mode, registerOnSignOutReset } = useAuth();
@@ -235,13 +235,13 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
     if (!isHubHydrated) return;
     if (mode === "loading") return;
     const owner = mode === "authenticated" && user ? user.id : "guest";
-    studyHubStorageAdapter.save(hubState, owner);
+    if(getActiveStorageOwner()===owner) studyHubStorageAdapter.save(hubState, owner);
   }, [hubState, isHubHydrated, mode, user]);
 
   // Non-destructive background migration of inline bodies -> IndexedDB (never blocks Home paint!)
   useEffect(() => {
     if (!isHubHydrated || migrationStartedRef.current) return;
-    if (!hasIndexedDbSupport()) return;
+    if (!hasIndexedDbSupport()||getActiveStorageOwner()!==(currentUidRef.current??"guest")) return;
     migrationStartedRef.current = true;
     const capturedUid = currentUidRef.current;
 
@@ -368,7 +368,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
   );
 
   const resetHubToGuestState = useCallback(() => {
-    const clean = createInitialStudyHubState(Date.now());
+    const clean = studyHubStorageAdapter.load("guest") ?? createInitialStudyHubState(Date.now());
     hubRef.current = clean;
     setHubState(clean);
   }, []);

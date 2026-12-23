@@ -54,7 +54,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0E0F12",
+  themeColor: "#0D0F14",
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
@@ -71,7 +71,7 @@ export default function RootLayout({
       lang="en"
       className={`${inter.variable} ${cairo.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="min-h-screen bg-[#0E0F12] font-sans text-[#F4F5F7] antialiased selection:bg-[#E5A93C]/25 selection:text-[#F4F5F7]">
+      <body className="min-h-screen bg-background font-sans text-foreground antialiased selection:bg-accent-primary/25 selection:text-foreground">
         <LanguageProvider>
           <AuthProvider>
             <GameProvider>

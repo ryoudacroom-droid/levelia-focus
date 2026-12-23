@@ -156,13 +156,13 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
       {/* Main Track Row (Scrollable 1–100 Journey + Desktop Trailing Next Milestone Preview) */}
       <div className="flex items-stretch gap-3">
         {/* Scrollable Horizontal Journey */}
-        <div className="relative min-w-0 flex-1 rounded-2xl border border-[#262A33] bg-[#16181D] px-2 py-3 sm:px-3">
+        <div className="relative min-w-0 flex-1 rounded-2xl border border-border-subtle bg-surface px-2 py-3 sm:px-3">
           {/* Desktop Scroll Arrows */}
           <button
             type="button"
             onClick={() => scrollByStep("prev")}
             aria-label={isAr ? "السابق" : "Previous levels"}
-            className="absolute start-1.5 top-1/2 z-20 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12]/95 text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C] md:flex"
+            className="absolute start-1.5 top-1/2 z-20 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-background/95 text-text-secondary transition-colors hover:border-accent-primary hover:text-accent-primary md:flex"
           >
             {isAr ? (
               <ChevronRight className="h-4 w-4" />
@@ -174,7 +174,7 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
             type="button"
             onClick={() => scrollByStep("next")}
             aria-label={isAr ? "التالي" : "Next levels"}
-            className="absolute end-1.5 top-1/2 z-20 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12]/95 text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C] md:flex"
+            className="absolute end-1.5 top-1/2 z-20 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-background/95 text-text-secondary transition-colors hover:border-accent-primary hover:text-accent-primary md:flex"
           >
             {isAr ? (
               <ChevronLeft className="h-4 w-4" />
@@ -209,16 +209,16 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
               else artVariant = "locked";
 
               const cardClasses = isEntitlementLocked
-                ? "border-dashed border-[#262A33] bg-[#0E0F12]/70 opacity-75 hover:border-[#E5A93C]/50"
+                ? "border-dashed border-border-subtle bg-background/70 opacity-75 hover:border-accent-primary/50"
                 : isReady
-                ? "border-[#E5A93C] bg-[#1D2028]"
+                ? "border-accent-primary bg-surface-elevated"
                 : isClaimed
-                ? "border-[#262A33] bg-[#0E0F12]/80"
+                ? "border-border-subtle bg-background/80"
                 : isJackpot
-                ? "border-[#E5A93C]/65 bg-[#12100C]"
+                ? "border-accent-primary/65 bg-[#12100C]"
                 : isMilestone
-                ? "border-[#E5A93C]/40 bg-[#12110E]"
-                : "border-[#262A33] bg-[#0E0F12]";
+                ? "border-accent-primary/40 bg-[#12110E]"
+                : "border-border-subtle bg-background";
 
               const handleCardClick = () => {
                 if (isEntitlementLocked) {
@@ -244,7 +244,7 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
                     <span
                       aria-hidden="true"
                       className={`pointer-events-none absolute -end-2 top-[44px] h-[2px] w-2 ${
-                        reachedLine ? "bg-[#E5A93C]" : "bg-[#262A33]"
+                        reachedLine ? "bg-accent-primary" : "bg-border-subtle"
                       }`}
                     />
                   )}
@@ -264,17 +264,17 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
                         : ` — ${sc.stateLocked}`
                     }`}
                     className={`relative flex h-[92px] w-full flex-col items-center justify-center rounded-xl border px-1.5 pb-1.5 pt-3 transition-colors sm:h-[96px] ${cardClasses} ${
-                      isCurrent ? "ring-1 ring-[#E5A93C]/80 ring-offset-1 ring-offset-[#16181D]" : ""
+                      isCurrent ? "ring-1 ring-accent-primary/80 ring-offset-1 ring-offset-surface" : ""
                     } ${isInteractive ? "cursor-pointer" : "cursor-default"}`}
                   >
                     {/* Top-start Milestone Star Badge */}
                     {isMilestone && !isClaimed && (
                       <span
                         dir="ltr"
-                        className={`absolute start-1 top-1 z-10 rounded px-1 py-0.5 font-mono text-[8px] font-extrabold leading-none ${
+                        className={`absolute start-1 top-1 z-10 rounded px-1 py-0.5 font-mono text-xs font-extrabold leading-none ${
                           isJackpot
-                            ? "bg-[#E5A93C] text-[#0E0F12]"
-                            : "bg-[#1D2028] text-[#E5A93C]"
+                            ? "bg-accent-primary text-background"
+                            : "bg-surface-elevated text-accent-primary"
                         }`}
                       >
                         {isJackpot ? "3★" : "2★"}
@@ -284,7 +284,7 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
                     {/* Top-end Status Icon */}
                     {isClaimed && (
                       <span
-                        className="absolute end-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#4ADE80]/20 text-[#4ADE80]"
+                        className="absolute end-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent-positive/20 text-accent-positive"
                         aria-label={sc.stateClaimed}
                       >
                         <Check className="h-2.5 w-2.5 stroke-[3]" />
@@ -292,7 +292,7 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
                     )}
                     {isEntitlementLocked && (
                       <span
-                        className="absolute end-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#1D2028] text-[#E5A93C]"
+                        className="absolute end-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-surface-elevated text-accent-primary"
                         aria-label={sc.legendaryPassBadge}
                       >
                         <Crown className="h-2.5 w-2.5" />
@@ -300,7 +300,7 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
                     )}
                     {!isClaimed && !isReady && !isEntitlementLocked && (
                       <span
-                        className="absolute end-1 top-1 flex h-4 w-4 items-center justify-center text-[#6B7280]"
+                        className="absolute end-1 top-1 flex h-4 w-4 items-center justify-center text-text-muted"
                         aria-label={sc.stateLocked}
                       >
                         <Lock className="h-2.5 w-2.5" />
@@ -316,17 +316,17 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
 
                     {/* Bottom Status Pill */}
                     {isReady && (
-                      <span className="mt-0.5 rounded-full bg-[#E5A93C] px-1.5 py-px text-[8px] font-extrabold uppercase leading-tight text-[#0E0F12]">
+                      <span className="mt-0.5 rounded-full bg-accent-primary px-1.5 py-px text-xs font-extrabold uppercase leading-tight text-background">
                         {sc.stateReady}
                       </span>
                     )}
                     {isEntitlementLocked && (
-                      <span className="mt-0.5 truncate rounded-full bg-[#1D2028] px-1.5 py-px text-[8px] font-bold leading-tight text-[#E5A93C]">
+                      <span className="mt-0.5 truncate rounded-full bg-surface-elevated px-1.5 py-px text-xs font-bold leading-tight text-accent-primary">
                         {isAr ? "أسطوري" : "Legend"}
                       </span>
                     )}
                     {isJackpot && !isReady && !isClaimed && !isEntitlementLocked && (
-                      <span className="mt-0.5 rounded-full bg-[#E5A93C]/15 px-1.5 py-px text-[8px] font-bold leading-tight text-[#E5A93C]">
+                      <span className="mt-0.5 rounded-full bg-accent-primary/15 px-1.5 py-px text-xs font-bold leading-tight text-accent-primary">
                         {sc.jackpotLabel}
                       </span>
                     )}
@@ -335,14 +335,14 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
                   {/* Level Label */}
                   <span
                     dir="ltr"
-                    className={`mt-1.5 font-mono text-[10px] font-bold ${
+                    className={`mt-1.5 font-mono text-xs font-bold ${
                       isCurrent
-                        ? "text-[#E5A93C]"
+                        ? "text-accent-primary"
                         : isClaimed
-                        ? "text-[#9CA3AF]"
+                        ? "text-text-secondary"
                         : isMilestone
-                        ? "text-[#F4F5F7]"
-                        : "text-[#6B7280]"
+                        ? "text-foreground"
+                        : "text-text-muted"
                     }`}
                   >
                     Lv.{lvl}
@@ -354,8 +354,8 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
         </div>
 
         {/* Desktop Trailing Independent Next Milestone Preview */}
-        <div className="hidden w-36 shrink-0 flex-col items-center justify-center rounded-2xl border border-[#262A33] bg-[#16181D] p-3 text-center md:flex">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+        <div className="hidden w-36 shrink-0 flex-col items-center justify-center rounded-2xl border border-border-subtle bg-surface p-3 text-center md:flex">
+          <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">
             {sc.nextMilestoneLabel}
           </span>
           {nextMilestone ? (
@@ -366,25 +366,25 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
                   ? onGoToTreasury()
                   : scrollToLevel(nextMilestone.level)
               }
-              className="mt-2 flex w-full flex-col items-center rounded-xl border border-[#E5A93C]/45 bg-[#0E0F12] p-2 transition-colors hover:border-[#E5A93C]"
+              className="mt-2 flex w-full flex-col items-center rounded-xl border border-accent-primary/45 bg-background p-2 transition-colors hover:border-accent-primary"
             >
               <SeasonCrateArt
                 variant={nextMilestone.isJackpot ? "jackpot" : "milestone"}
                 className="h-12 w-12"
               />
-              <span dir="ltr" className="mt-1 font-mono text-xs font-extrabold text-[#F4F5F7]">
+              <span dir="ltr" className="mt-1 font-mono text-xs font-extrabold text-foreground">
                 Lv.{nextMilestone.level} · {nextMilestone.badge}
               </span>
-              <span className="mt-0.5 text-[10px] font-medium text-[#E5A93C]">
+              <span className="mt-0.5 text-xs font-medium text-accent-primary">
                 {nextMilestone.isEntitlementLocked
                   ? sc.legendaryPassBadge
                   : sc.levelsLeft(nextMilestone.levelsRemaining)}
               </span>
             </button>
           ) : (
-            <div className="mt-2 flex w-full flex-col items-center rounded-xl border border-[#4ADE80]/35 bg-[#0E0F12] p-3">
-              <Check className="h-6 w-6 text-[#4ADE80]" />
-              <span className="mt-1.5 text-[10px] font-bold text-[#4ADE80]">
+            <div className="mt-2 flex w-full flex-col items-center rounded-xl border border-accent-positive/35 bg-background p-3">
+              <Check className="h-6 w-6 text-accent-positive" />
+              <span className="mt-1.5 text-xs font-bold text-accent-positive">
                 {sc.seasonCompleteLabel}
               </span>
             </div>
@@ -402,7 +402,7 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
                 ? onGoToTreasury()
                 : scrollToLevel(nextMilestone.level)
             }
-            className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#262A33] bg-[#16181D] px-3 py-2 text-start transition-colors hover:border-[#E5A93C]/60"
+            className="flex w-full items-center justify-between gap-2 rounded-xl border border-border-subtle bg-surface px-3 py-2 text-start transition-colors hover:border-accent-primary/60"
           >
             <div className="flex items-center gap-2.5">
               <SeasonCrateArt
@@ -410,22 +410,22 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
                 className="h-8 w-8 shrink-0"
               />
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+                <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">
                   {sc.nextRewardLabel}
                 </p>
-                <p dir="ltr" className="font-mono text-xs font-extrabold text-[#F4F5F7]">
+                <p dir="ltr" className="font-mono text-xs font-extrabold text-foreground">
                   Lv.{nextMilestone.level} · {nextMilestone.badge}
                 </p>
               </div>
             </div>
-            <span className="rounded-full bg-[#0E0F12] px-2.5 py-1 text-[10px] font-bold text-[#E5A93C]">
+            <span className="rounded-full bg-background px-2.5 py-1 text-xs font-bold text-accent-primary">
               {nextMilestone.isEntitlementLocked
                 ? sc.legendaryPassBadge
                 : sc.levelsLeft(nextMilestone.levelsRemaining)}
             </span>
           </button>
         ) : (
-          <div className="flex items-center justify-center gap-1.5 rounded-xl border border-[#4ADE80]/30 bg-[#16181D] px-3 py-2 text-xs font-bold text-[#4ADE80]">
+          <div className="flex items-center justify-center gap-1.5 rounded-xl border border-accent-positive/30 bg-surface px-3 py-2 text-xs font-bold text-accent-positive">
             <Check className="h-4 w-4" />
             <span>{sc.seasonCompleteLabel}</span>
           </div>
@@ -438,10 +438,10 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
           {/* Thin rail track */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-2 top-1/2 h-[2px] -translate-y-1/2 bg-[#262A33]"
+            className="pointer-events-none absolute inset-x-2 top-1/2 h-[2px] -translate-y-1/2 bg-border-subtle"
           >
             <div
-              className="h-full bg-[#E5A93C] transition-all duration-300"
+              className="h-full bg-exp transition-all duration-300"
               style={{ width: `${railProgressPct}%` }}
             />
           </div>
@@ -456,12 +456,12 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
                 type="button"
                 onClick={() => scrollToLevel(m)}
                 dir="ltr"
-                className={`relative z-10 inline-flex h-6 min-w-7 items-center justify-center rounded-full border px-1.5 font-mono text-[10px] font-bold transition-colors ${
+                className={`relative z-10 inline-flex h-6 min-w-7 items-center justify-center rounded-full border px-1.5 font-mono text-xs font-bold transition-colors ${
                   lockedForPremium
-                    ? "border-[#262A33] bg-[#0E0F12] text-[#6B7280] hover:border-[#E5A93C]/60"
+                    ? "border-border-subtle bg-background text-text-muted hover:border-accent-primary/60"
                     : reached
-                    ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
-                    : "border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:border-[#6B7280] hover:text-[#F4F5F7]"
+                    ? "border-accent-primary bg-accent-primary text-background"
+                    : "border-border-subtle bg-surface text-text-secondary hover:border-text-muted hover:text-foreground"
                 }`}
               >
                 {m}
@@ -474,7 +474,7 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
           <button
             type="button"
             onClick={() => scrollToLevel(focusTargetLevel)}
-            className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-[#E5A93C]/50 bg-[#16181D] px-2.5 text-[10px] font-bold text-[#E5A93C] transition-colors hover:bg-[#1D2028]"
+            className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-accent-primary/50 bg-surface px-2.5 text-xs font-bold text-accent-primary transition-colors hover:bg-surface-elevated"
           >
             <CornerUpLeft className="h-3 w-3" />
             <span>{sc.myLevelBtn}</span>

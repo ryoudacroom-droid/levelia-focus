@@ -18,7 +18,7 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: false,
+        detectSessionInUrl: true,
       },
     })
   : null;
@@ -54,9 +54,7 @@ export function extractUsernameFromUser(user: User | null): string {
   if (typeof metaName === "string" && metaName.trim().length > 0) {
     return metaName.trim();
   }
-  const email = user.email ?? "";
-  const atIndex = email.indexOf("@");
-  return atIndex > 0 ? email.slice(0, atIndex) : email;
+  return "player_"+user.id.slice(0,6);
 }
 
 /**
