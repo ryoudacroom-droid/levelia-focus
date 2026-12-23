@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "build:cf": "next build",
+    "build": "next build && node scripts/gate-update.cjs",
+    "build:cf": "npm run build",
     "deploy:cf": "npx wrangler pages deploy out --project-name levelia-focus",
     "preview": "npx serve out",
     "lint": "eslint",
@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
+    "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",

@@ -178,9 +178,9 @@ export function UpdatePromptModal() {
         }
       }}
     >
-      <div className="w-full max-w-sm rounded-2xl border border-[#262A33] bg-[#15171C] p-5">
+      <div className="w-full max-w-sm rounded-2xl border border-border-subtle bg-surface p-5">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2.5 py-1 text-[11px] font-bold text-[#E5A93C]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-primary/40 bg-accent-primary/10 px-2.5 py-1 text-xs font-bold text-accent-primary">
             <Sparkles className="h-3 w-3" />
             <span>
               {isMandatory
@@ -195,7 +195,7 @@ export function UpdatePromptModal() {
 
           <span
             dir="ltr"
-            className="rounded-full border border-[#262A33] bg-[#0E0F12] px-2.5 py-1 font-mono text-[10px] font-bold text-[#9CA3AF]"
+            className="rounded-full border border-border-subtle bg-background px-2.5 py-1 font-mono text-xs font-bold text-text-secondary"
           >
             v{APP_VERSION} → v{manifest.latestVersion}
           </span>
@@ -203,7 +203,7 @@ export function UpdatePromptModal() {
 
         <h2
           id="levelia-update-title"
-          className="mt-4 text-lg font-extrabold text-[#F4F5F7]"
+          className="mt-4 text-lg font-extrabold text-foreground"
         >
           {isMandatory
             ? isAr
@@ -214,7 +214,7 @@ export function UpdatePromptModal() {
               : "A newer version is ready"}
         </h2>
 
-        <p className="mt-1.5 text-xs leading-relaxed text-[#9CA3AF]">
+        <p className="mt-1.5 text-xs leading-relaxed text-text-secondary">
           {isMandatory
             ? isAr
               ? "يتطلب الاستمرار تثبيت أحدث إصدار لضمان المزامنة الآمنة وأحدث المميزات."
@@ -225,11 +225,11 @@ export function UpdatePromptModal() {
         </p>
 
         {notes.length > 0 && (
-          <ul className="mt-3.5 space-y-1.5 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3 text-xs leading-relaxed text-[#F4F5F7]">
+          <ul className="mt-3.5 space-y-1.5 rounded-xl border border-border-subtle bg-background p-3 text-xs leading-relaxed text-foreground">
             {notes.map((line, idx) => (
               <li key={idx} className="flex items-start gap-2">
                 <span
-                  className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#E5A93C]"
+                  className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-primary"
                   aria-hidden="true"
                 />
                 <span>{line}</span>
@@ -242,7 +242,7 @@ export function UpdatePromptModal() {
           <button
             type="button"
             onClick={handleDownload}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-colors hover:bg-[#D4952A]"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-colors hover:bg-accent-primary"
           >
             <Download className="h-4 w-4" />
             <span>{isAr ? "تحميل التحديث" : "Download Update"}</span>
@@ -252,7 +252,7 @@ export function UpdatePromptModal() {
             <button
               type="button"
               onClick={handleDismiss}
-              className="h-10 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] text-xs font-bold text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
+              className="h-10 w-full rounded-xl border border-border-subtle bg-background text-xs font-bold text-text-secondary transition-colors hover:text-foreground"
             >
               {isAr ? "لاحقاً" : "Later"}
             </button>

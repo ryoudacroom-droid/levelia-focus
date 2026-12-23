@@ -1,16 +1,17 @@
 {
-  "latestVersion": "1.2.2",
+  "latestVersion": "1.3.0",
   "minSupportedVersion": "1.1.0",
   "forceUpdate": false,
   "downloadUrl": "https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk",
   "releaseNotesEn": [
-    "Fixed Study Group sessions not counting when completing rounds while staying in the same room (race-free completed state + background wake credit).",
-    "General Level-Up rewards: earn +1 FP for every General Level gained (Lv 2–100), repeating every cycle reset.",
-    "Character Boost rewards: earn +10 FP on unlocking Character Boost and +10 FP on each Boost level-up."
+    "Guided onboarding with Owen, a 5-second focus demo, and daily goal setup.",
+    "Interactive Study Hub tour with sample MCQs, reading notes, and +50 FP reward.",
+    "Recovery email verification (+5 Star Chests), password reset, and account deletion settings."
   ],
   "releaseNotesAr": [
-    "إصلاح احتساب جلسات مجموعة المذاكرة عند إنهاء الجولة مع البقاء في نفس الغرفة (مع احتساب تلقائي عند العودة من الخلفية).",
-    "مكافآت المستوى العام: +1 نقطة تركيز لكل مستوى جديد (Lv 2 إلى 100)، وتتكرر في كل دورة جديدة.",
-    "مكافآت تعزيز الشخصية: +10 نقاط تركيز عند فتح Character Boost وعند كل ترقية لاحقة له."
-  ]
+    "جولة ترحيبية مع أوين، مؤقت تجريبي لـ 5 ثوانٍ، وتحديد هدفك اليومي.",
+    "جولة تفاعلية في مركز الدراسة بأمثلة للأسئلة والملاحظات مع مكافأة +50 نقطة تركيز.",
+    "توثيق بريد الاسترداد (+5 صناديق نجمة)، استعادة كلمة السر، وإعدادات حذف الحساب."
+  ],
+  "artifactAvailable": false
 }

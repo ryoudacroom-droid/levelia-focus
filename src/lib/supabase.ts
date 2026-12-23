@@ -18,10 +18,31 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: false,
+        detectSessionInUrl: true,
       },
     })
   : null;
+
+// Capture PASSWORD_RECOVERY eagerly at module load so cold-start ?resetPassword=1
+// redirects never miss the event before AuthProvider mounts.
+let pendingPasswordRecoveryUid: string | null = null;
+if (supabase && typeof window !== "undefined") {
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY" && session?.user) {
+      pendingPasswordRecoveryUid = session.user.id;
+    } else if (event === "SIGNED_OUT" || event === "USER_UPDATED") {
+      pendingPasswordRecoveryUid = null;
+    }
+  });
+}
+
+export function getPendingPasswordRecoveryUid(): string | null {
+  return pendingPasswordRecoveryUid;
+}
+
+export function clearPendingPasswordRecoveryUid(): void {
+  pendingPasswordRecoveryUid = null;
+}
 
 export const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,20}$/;
 
@@ -54,9 +75,7 @@ export function extractUsernameFromUser(user: User | null): string {
   if (typeof metaName === "string" && metaName.trim().length > 0) {
     return metaName.trim();
   }
-  const email = user.email ?? "";
-  const atIndex = email.indexOf("@");
-  return atIndex > 0 ? email.slice(0, atIndex) : email;
+  return "player_"+user.id.slice(0,6);
 }
 
 /**

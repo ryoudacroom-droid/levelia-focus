@@ -5,7 +5,7 @@
  * Keep APP_VERSION mirrored with `versionName` in `android/app/build.gradle`
  * and `public/app-version.json`.
  */
-export const APP_VERSION = "1.2.2";
+export const APP_VERSION = "1.3.0";
 export const REMOTE_VERSION_MANIFEST_URL =
   "https://levelia-focus.pages.dev/app-version.json";
 export const DEFAULT_APK_DOWNLOAD_URL =
@@ -81,6 +81,7 @@ function isSafeDownloadUrl(raw: unknown): raw is string {
 export function parseVersionManifest(raw: unknown): AppVersionManifest | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
+  if (obj.artifactAvailable === false) return null;
   if (
     typeof obj.latestVersion !== "string" ||
     !parseSemverParts(obj.latestVersion)

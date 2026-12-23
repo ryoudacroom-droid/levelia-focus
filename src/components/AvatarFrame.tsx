@@ -62,18 +62,18 @@ function getFrameTierEmblem(tier: EvolutionTier): string | null {
 function getTierBadgeStyle(tier: EvolutionTier, rarity: CatalogItem["rarity"]): string {
   if (tier === 5) {
     if (rarity === "common") {
-      return "border border-slate-100 bg-slate-900 text-white shadow-[0_0_10px_rgba(248,250,252,0.85)]";
+      return "border border-slate-100 bg-slate-900 text-white";
     }
     if (rarity === "rare") {
-      return "border border-sky-200 bg-sky-950 text-sky-100 shadow-[0_0_10px_rgba(56,189,248,0.9)]";
+      return "border border-sky-200 bg-sky-950 text-sky-100";
     }
     if (rarity === "epic") {
-      return "border border-fuchsia-200 bg-purple-950 text-fuchsia-100 shadow-[0_0_10px_rgba(217,70,239,0.9)]";
+      return "border border-fuchsia-200 bg-purple-950 text-fuchsia-100";
     }
-    return "border border-amber-200 bg-amber-950 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.95)]";
+    return "border border-amber-200 bg-amber-950 text-amber-100";
   }
   if (tier === 4) {
-    return "border border-white/50 bg-slate-900/95 text-white shadow-[0_0_8px_rgba(255,255,255,0.4)]";
+    return "border border-white/50 bg-slate-900/95 text-white";
   }
   if (tier === 3) {
     return "border border-slate-300/45 bg-slate-950/95 text-slate-100";
@@ -113,12 +113,12 @@ export const AvatarFrame = memo(function AvatarFrame({
   const tierBadgeSize =
     size === "sm"
       ? "px-1 py-px text-[7px] -top-1.5 -end-1.5"
-      : "px-1.5 py-0.5 text-[9px] -top-2 -end-2";
+      : "px-1.5 py-0.5 text-xs -top-2 -end-2";
 
   const boostBadgeSize =
     size === "sm"
-      ? "h-4 min-w-4 px-1 text-[8px] -bottom-1 -end-1"
-      : "h-6 min-w-6 px-1.5 text-[10px] -bottom-1.5 -end-1.5";
+      ? "h-4 min-w-4 px-1 text-xs -bottom-1 -end-1"
+      : "h-6 min-w-6 px-1.5 text-xs -bottom-1.5 -end-1.5";
 
   const frameClass = item
     ? isExclusive
@@ -151,7 +151,7 @@ export const AvatarFrame = memo(function AvatarFrame({
       {boost > 0 && (
         <span
           title={boostTitle}
-          className={`absolute z-20 flex items-center justify-center rounded-full border border-amber-300/80 bg-slate-950 font-mono font-bold text-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.5)] ${boostBadgeSize}`}
+          className={`absolute z-20 flex items-center justify-center rounded-full border border-amber-300/80 bg-slate-950 font-mono font-bold text-amber-300 ${boostBadgeSize}`}
         >
           {toRoman(boost)}
         </span>

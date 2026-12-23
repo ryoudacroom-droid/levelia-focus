@@ -210,13 +210,13 @@ export function OwnerDirectGiftSection({
       {/* Recipient banner */}
       {!initialRecipientId && (
         <div>
-          <label className="mb-1.5 block text-[11px] font-bold text-[#9CA3AF]">
+          <label className="mb-1.5 block text-xs font-bold text-text-secondary">
             {isAr ? "المستلم" : "Recipient"}
           </label>
           <select
             value={targetUserId}
             onChange={(e) => setTargetUserId(e.target.value)}
-            className="h-10 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 text-xs font-bold text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+            className="h-10 w-full rounded-xl border border-border-subtle bg-background px-3 text-xs font-bold text-foreground outline-none focus:border-accent-primary"
           >
             {profiles.map((p) => (
               <option key={p.id} value={p.id}>
@@ -229,7 +229,7 @@ export function OwnerDirectGiftSection({
 
       {/* Reward Type Chips */}
       <div>
-        <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-text-secondary">
           {isAr ? "اختر المكافآت" : "Choose Rewards"}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -242,14 +242,14 @@ export function OwnerDirectGiftSection({
                 onClick={() => toggleChip(key)}
                 className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors ${
                   active
-                    ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
-                    : "border-[#262A33] bg-[#0E0F12] text-[#F4F5F7] hover:border-[#E5A93C]/55"
+                    ? "border-accent-primary bg-accent-primary text-background"
+                    : "border-border-subtle bg-background text-foreground hover:border-accent-primary/55"
                 }`}
               >
                 {active ? (
                   <Check className="h-3.5 w-3.5" />
                 ) : (
-                  <Plus className="h-3.5 w-3.5 text-[#E5A93C]" />
+                  <Plus className="h-3.5 w-3.5 text-accent-primary" />
                 )}
                 <Icon className="hidden h-3 w-3 sm:block" />
                 <span>{label}</span>
@@ -261,8 +261,8 @@ export function OwnerDirectGiftSection({
 
       {/* Selected Reward Editors (ZERO permanent wall of 0s) */}
       {selectedChips.includes("crates") && (
-        <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5">
-          <p className="mb-2 text-xs font-bold text-[#F4F5F7]">
+        <div className="rounded-xl border border-border-subtle bg-background p-3.5">
+          <p className="mb-2 text-xs font-bold text-foreground">
             {isAr ? "الصناديق" : "Crates"}
           </p>
           <div className="grid grid-cols-3 gap-2">
@@ -272,7 +272,7 @@ export function OwnerDirectGiftSection({
               { label: "3★", val: star3, set: setStar3 },
             ].map((c) => (
               <label key={c.label} className="block">
-                <span className="font-mono text-[10px] font-bold text-[#E5A93C]">
+                <span className="font-mono text-xs font-bold text-accent-primary">
                   {c.label}
                 </span>
                 <input
@@ -283,7 +283,7 @@ export function OwnerDirectGiftSection({
                   onChange={(e) =>
                     c.set(Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0))
                   }
-                  className="mt-1 h-9 w-full rounded-lg border border-[#262A33] bg-[#16181D] px-2.5 font-mono text-xs font-bold text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+                  className="mt-1 h-9 w-full rounded-lg border border-border-subtle bg-surface px-2.5 font-mono text-xs font-bold text-foreground outline-none focus:border-accent-primary"
                 />
               </label>
             ))}
@@ -292,9 +292,9 @@ export function OwnerDirectGiftSection({
       )}
 
       {selectedChips.includes("points") && (
-        <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5">
+        <div className="rounded-xl border border-border-subtle bg-background p-3.5">
           <label className="block">
-            <span className="text-xs font-bold text-[#E5A93C]">
+            <span className="text-xs font-bold text-accent-primary">
               {isAr ? "نقاط التركيز" : "Focus Points"}
             </span>
             <input
@@ -307,25 +307,25 @@ export function OwnerDirectGiftSection({
                   Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0)
                 )
               }
-              className="mt-1.5 h-9 w-full rounded-lg border border-[#262A33] bg-[#16181D] px-3 font-mono text-xs font-bold text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+              className="mt-1.5 h-9 w-full rounded-lg border border-border-subtle bg-surface px-3 font-mono text-xs font-bold text-foreground outline-none focus:border-accent-primary"
             />
           </label>
         </div>
       )}
 
       {selectedChips.includes("avatar") && (
-        <div className="space-y-2.5 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5">
-          <p className="text-xs font-bold text-[#F4F5F7]">
+        <div className="space-y-2.5 rounded-xl border border-border-subtle bg-background p-3.5">
+          <p className="text-xs font-bold text-foreground">
             {isAr ? "اختر شخصية" : "Select Avatar"}
           </p>
           <div className="relative">
-            <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
             <input
               type="text"
               value={avatarSearch}
               onChange={(e) => setAvatarSearch(e.target.value)}
               placeholder={isAr ? "ابحث عن شخصية..." : "Search avatars..."}
-              className="h-9 w-full rounded-lg border border-[#262A33] bg-[#16181D] ps-8 pe-3 text-xs text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+              className="h-9 w-full rounded-lg border border-border-subtle bg-surface ps-8 pe-3 text-xs text-foreground placeholder:text-text-muted outline-none focus:border-accent-primary"
             />
           </div>
           <div className="grid max-h-48 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
@@ -338,8 +338,8 @@ export function OwnerDirectGiftSection({
                   onClick={() => setSelectedAvatarId(av.id)}
                   className={`flex flex-col items-center rounded-xl border p-1.5 text-center transition-colors ${
                     active
-                      ? "border-[#E5A93C] bg-[#1D2028]"
-                      : "border-[#262A33] bg-[#16181D] hover:border-[#6B7280]"
+                      ? "border-accent-primary bg-surface-elevated"
+                      : "border-border-subtle bg-surface hover:border-text-muted"
                   }`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -349,7 +349,7 @@ export function OwnerDirectGiftSection({
                     loading="lazy"
                     className="h-12 w-12 object-contain"
                   />
-                  <span className="mt-1 w-full truncate text-[10px] font-bold text-[#F4F5F7]">
+                  <span className="mt-1 w-full truncate text-xs font-bold text-foreground">
                     {isAr ? av.nameAr : av.nameEn}
                   </span>
                 </button>
@@ -360,8 +360,8 @@ export function OwnerDirectGiftSection({
       )}
 
       {selectedChips.includes("pass") && (
-        <div className="space-y-2.5 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5">
-          <p className="text-xs font-bold text-[#F4F5F7]">
+        <div className="space-y-2.5 rounded-xl border border-border-subtle bg-background p-3.5">
+          <p className="text-xs font-bold text-foreground">
             {isAr ? "باقة 2× برستيج" : "2× Pass"}
           </p>
           <div className="grid grid-cols-3 gap-1.5">
@@ -372,8 +372,8 @@ export function OwnerDirectGiftSection({
                 onClick={() => setSubTier(tier)}
                 className={`h-8 rounded-lg border text-xs font-bold capitalize transition-colors ${
                   subTier === tier
-                    ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
-                    : "border-[#262A33] bg-[#16181D] text-[#9CA3AF]"
+                    ? "border-accent-primary bg-accent-primary text-background"
+                    : "border-border-subtle bg-surface text-text-secondary"
                 }`}
               >
                 {tier}
@@ -386,10 +386,10 @@ export function OwnerDirectGiftSection({
                 key={d}
                 type="button"
                 onClick={() => setSubDays(d)}
-                className={`h-8 rounded-lg border px-3 font-mono text-[11px] font-bold ${
+                className={`h-8 rounded-lg border px-3 font-mono text-xs font-bold ${
                   subDays === d
-                    ? "border-[#E5A93C] bg-[#E5A93C]/15 text-[#E5A93C]"
-                    : "border-[#262A33] bg-[#16181D] text-[#9CA3AF]"
+                    ? "border-accent-primary bg-accent-primary/15 text-accent-primary"
+                    : "border-border-subtle bg-surface text-text-secondary"
                 }`}
               >
                 {d}d
@@ -405,19 +405,19 @@ export function OwnerDirectGiftSection({
                   Math.max(1, Number.parseInt(e.target.value || "1", 10) || 1)
                 )
               }
-              className="h-8 w-20 rounded-lg border border-[#262A33] bg-[#16181D] px-2 font-mono text-xs font-bold text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+              className="h-8 w-20 rounded-lg border border-border-subtle bg-surface px-2 font-mono text-xs font-bold text-foreground outline-none focus:border-accent-primary"
             />
           </div>
         </div>
       )}
 
       {selectedChips.includes("exp") && (
-        <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5">
+        <div className="rounded-xl border border-border-subtle bg-background p-3.5">
           <div className="flex items-center justify-between gap-2">
-            <label className="text-xs font-bold text-[#F4F5F7]">
+            <label className="text-xs font-bold text-foreground">
               {isAr ? "وحدات خبرة عامة (×10)" : "General EXP units (×10)"}
             </label>
-            <span dir="ltr" className="font-mono text-xs font-bold text-[#4ADE80]">
+            <span dir="ltr" className="font-mono text-xs font-bold text-accent-positive">
               = +{(expUnits * 10).toLocaleString()} EXP
             </span>
           </div>
@@ -431,17 +431,17 @@ export function OwnerDirectGiftSection({
                 Math.max(0, Number.parseInt(e.target.value || "0", 10) || 0)
               )
             }
-            className="mt-2 h-9 w-full rounded-lg border border-[#262A33] bg-[#16181D] px-3 font-mono text-xs font-bold text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+            className="mt-2 h-9 w-full rounded-lg border border-border-subtle bg-surface px-3 font-mono text-xs font-bold text-foreground outline-none focus:border-accent-primary"
           />
         </div>
       )}
 
       {/* Collapsible Custom Message */}
-      <div className="overflow-hidden rounded-xl border border-[#262A33] bg-[#0E0F12]">
+      <div className="overflow-hidden rounded-xl border border-border-subtle bg-background">
         <button
           type="button"
           onClick={() => setCustomizeMsg((v) => !v)}
-          className="flex h-10 w-full items-center justify-between px-3.5 text-xs font-bold text-[#9CA3AF] hover:text-[#F4F5F7]"
+          className="flex h-10 w-full items-center justify-between px-3.5 text-xs font-bold text-text-secondary hover:text-foreground"
         >
           <span>{isAr ? "تخصيص الرسالة" : "Customize Message"}</span>
           {customizeMsg ? (
@@ -451,14 +451,14 @@ export function OwnerDirectGiftSection({
           )}
         </button>
         {customizeMsg && (
-          <div className="grid gap-2.5 border-t border-[#262A33] p-3.5 sm:grid-cols-2">
+          <div className="grid gap-2.5 border-t border-border-subtle p-3.5 sm:grid-cols-2">
             <input
               type="text"
               dir="ltr"
               value={titleEn}
               onChange={(e) => setTitleEn(e.target.value)}
               placeholder="Title (EN)"
-              className="h-9 rounded-lg border border-[#262A33] bg-[#16181D] px-3 text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+              className="h-9 rounded-lg border border-border-subtle bg-surface px-3 text-xs text-foreground outline-none focus:border-accent-primary"
             />
             <input
               type="text"
@@ -466,7 +466,7 @@ export function OwnerDirectGiftSection({
               value={titleAr}
               onChange={(e) => setTitleAr(e.target.value)}
               placeholder="العنوان (AR)"
-              className="h-9 rounded-lg border border-[#262A33] bg-[#16181D] px-3 text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+              className="h-9 rounded-lg border border-border-subtle bg-surface px-3 text-xs text-foreground outline-none focus:border-accent-primary"
             />
             <input
               type="text"
@@ -474,7 +474,7 @@ export function OwnerDirectGiftSection({
               value={bodyEn}
               onChange={(e) => setBodyEn(e.target.value)}
               placeholder="Message (EN)"
-              className="h-9 rounded-lg border border-[#262A33] bg-[#16181D] px-3 text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+              className="h-9 rounded-lg border border-border-subtle bg-surface px-3 text-xs text-foreground outline-none focus:border-accent-primary"
             />
             <input
               type="text"
@@ -482,7 +482,7 @@ export function OwnerDirectGiftSection({
               value={bodyAr}
               onChange={(e) => setBodyAr(e.target.value)}
               placeholder="الرسالة (AR)"
-              className="h-9 rounded-lg border border-[#262A33] bg-[#16181D] px-3 text-xs text-[#F4F5F7] outline-none focus:border-[#E5A93C]"
+              className="h-9 rounded-lg border border-border-subtle bg-surface px-3 text-xs text-foreground outline-none focus:border-accent-primary"
             />
           </div>
         )}
@@ -490,13 +490,13 @@ export function OwnerDirectGiftSection({
 
       {/* Review Summary & Submit */}
       {payloadSummary.length > 0 && (
-        <div className="rounded-xl border border-[#E5A93C]/40 bg-[#0E0F12] p-3 text-xs">
-          <p className="font-bold text-[#E5A93C]">
+        <div className="rounded-xl border border-accent-primary/40 bg-background p-3 text-xs">
+          <p className="font-bold text-accent-primary">
             {isAr
               ? `إلى: ${recipient?.username ?? "—"}`
               : `Recipient: ${recipient?.username ?? "—"}`}
           </p>
-          <ul className="mt-1 space-y-0.5 text-[#F4F5F7]">
+          <ul className="mt-1 space-y-0.5 text-foreground">
             {payloadSummary.map((line, idx) => (
               <li key={idx}>• {line}</li>
             ))}
@@ -508,7 +508,7 @@ export function OwnerDirectGiftSection({
         type="button"
         disabled={sending || !targetUserId || payloadSummary.length === 0}
         onClick={() => setConfirmOpen(true)}
-        className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-45"
+        className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90 disabled:opacity-45"
       >
         {sending ? (
           <Loader2 className="h-4 w-4 animate-spin" />
@@ -522,25 +522,25 @@ export function OwnerDirectGiftSection({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[105] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            className="safe-modal-pad fixed inset-0 z-[105] flex items-center justify-center bg-background/90 p-4"
             role="dialog"
             aria-modal="true"
             dir={dir}
             onClick={() => setConfirmOpen(false)}
           >
             <div
-              className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl"
+              className="w-full max-w-sm space-y-4 rounded-2xl border border-border-subtle bg-surface p-5 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-base font-extrabold text-[#F4F5F7]">
+              <h3 className="text-base font-extrabold text-foreground">
                 {isAr ? "تأكيد إرسال الهدية" : "Confirm Direct Gift"}
               </h3>
-              <div className="space-y-1 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3 text-xs">
-                <p className="font-bold text-[#E5A93C]">
+              <div className="space-y-1 rounded-xl border border-border-subtle bg-background p-3 text-xs">
+                <p className="font-bold text-accent-primary">
                   {recipient?.username}
                 </p>
                 {payloadSummary.map((line, i) => (
-                  <p key={i} className="text-[#F4F5F7]">
+                  <p key={i} className="text-foreground">
                     • {line}
                   </p>
                 ))}
@@ -549,7 +549,7 @@ export function OwnerDirectGiftSection({
                 <button
                   type="button"
                   onClick={() => setConfirmOpen(false)}
-                  className="h-10 rounded-xl border border-[#262A33] bg-[#0E0F12] text-xs font-bold text-[#9CA3AF]"
+                  className="h-10 rounded-xl border border-border-subtle bg-background text-xs font-bold text-text-secondary"
                 >
                   {t.common.cancel}
                 </button>
@@ -557,7 +557,7 @@ export function OwnerDirectGiftSection({
                   type="button"
                   disabled={sending}
                   onClick={() => void handleConfirmSend()}
-                  className="h-10 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] disabled:opacity-50"
+                  className="h-10 rounded-xl bg-accent-primary text-xs font-extrabold text-background disabled:opacity-50"
                 >
                   {t.common.confirm}
                 </button>

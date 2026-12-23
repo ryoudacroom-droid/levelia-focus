@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - "public/app-version.json"
+      - "RELEASE-*.md"
 
 permissions:
   contents: write

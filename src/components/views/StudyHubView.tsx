@@ -160,11 +160,11 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
 
   // Toggle distraction-free full-screen mode in AppShell when Reader or MCQ Runner is open
   useEffect(() => {
-    onFocusModeChange?.(Boolean(activeFile));
+    onFocusModeChange?.(Boolean(activeFile)||importModalState.open);
     return () => {
       onFocusModeChange?.(false);
     };
-  }, [activeFile, onFocusModeChange]);
+  }, [activeFile,importModalState.open, onFocusModeChange]);
 
   // If current folder was deleted, return safely to root
   useEffect(() => {
@@ -408,11 +408,11 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                     setCurrentFolderId(normalizeParentId(currentFolder.parentId))
                   }
                   aria-label={isAr ? "رجوع" : "Back"}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#262A33] bg-[#16181D] text-[#F4F5F7]"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface text-foreground"
                 >
                   <BackIcon className="h-4 w-4" />
                 </button>
-                <h1 dir="auto" className="truncate text-sm font-bold text-[#F4F5F7]">
+                <h1 dir="auto" className="truncate text-sm font-bold text-foreground">
                   {getFolderDisplayName(currentFolder, lang)}
                 </h1>
               </div>
@@ -425,7 +425,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                 <button
                   type="button"
                   onClick={() => setCurrentFolderId(null)}
-                  className="text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="text-text-secondary hover:text-foreground"
                 >
                   {rootLabel}
                 </button>
@@ -433,15 +433,15 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                   const isLast = idx === breadcrumbs.length - 1;
                   return (
                     <span key={crumb.id} className="inline-flex items-center gap-1">
-                      <span className="text-[#6B7280]">/</span>
+                      <span className="text-text-muted">/</span>
                       <button
                         type="button"
                         onClick={() => setCurrentFolderId(crumb.id)}
                         dir="auto"
                         className={
                           isLast
-                            ? "font-bold text-[#F4F5F7]"
-                            : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                            ? "font-bold text-foreground"
+                            : "text-text-secondary hover:text-foreground"
                         }
                       >
                         {getFolderDisplayName(crumb, lang)}
@@ -452,7 +452,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
               </nav>
             </>
           ) : (
-            <h1 className="truncate text-base font-extrabold text-[#F4F5F7] lg:hidden">
+            <h1 className="truncate text-base font-extrabold text-foreground lg:hidden">
               {isAr ? "مركز الدراسة" : "Study Hub"}
             </h1>
           )}
@@ -493,10 +493,10 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
               }}
               title={isAr ? "مزامنة المكتبة" : "Sync Study Library"}
               aria-label={isAr ? "مزامنة المكتبة" : "Sync Study Library"}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:border-[#E5A93C]/60 hover:text-[#E5A93C] disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border-subtle bg-surface text-text-secondary transition-colors hover:border-accent-primary/60 hover:text-accent-primary disabled:cursor-not-allowed disabled:opacity-45"
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 ${syncingLibrary ? "animate-spin text-[#E5A93C]" : ""}`}
+                className={`h-3.5 w-3.5 ${syncingLibrary ? "animate-spin text-accent-primary" : ""}`}
               />
             </button>
           )}
@@ -506,9 +506,9 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
             onClick={() =>
               setImportModalState({ open: true, step: "guide", type: "study" })
             }
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#16181D] px-3 text-xs font-semibold text-[#F4F5F7] transition-colors hover:bg-[#1D2028]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface-elevated"
           >
-            <Sparkles className="h-3.5 w-3.5 text-[#E5A93C]" />
+            <Sparkles className="h-3.5 w-3.5 text-accent-primary" />
             <span>{isAr ? "دليل التحويل" : "AI Guide"}</span>
           </button>
 
@@ -516,14 +516,14 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
             <button
               type="button"
               onClick={() => setAddMenuOpen((v) => !v)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#E5A93C] px-3.5 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-accent-primary px-3.5 text-xs font-bold text-background transition-opacity hover:opacity-90"
             >
               <Plus className="h-4 w-4" />
               <span>{isAr ? "إضافة" : "Add"}</span>
             </button>
 
             {addMenuOpen && (
-              <div className="absolute end-0 top-11 z-40 w-52 overflow-hidden rounded-xl border border-[#262A33] bg-[#16181D] p-1 shadow-xl">
+              <div className="absolute end-0 top-11 z-40 w-52 overflow-hidden rounded-xl border border-border-subtle bg-surface p-1 shadow-xl">
                 <button
                   type="button"
                   onClick={() => {
@@ -534,9 +534,9 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                       type: "study",
                     });
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-[#F4F5F7] hover:bg-[#1D2028]"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-foreground hover:bg-surface-elevated"
                 >
-                  <FileJson className="h-4 w-4 text-[#E5A93C]" />
+                  <FileJson className="h-4 w-4 text-accent-primary" />
                   {isAr ? "استيراد ملف JSON" : "Import JSON"}
                 </button>
                 <button
@@ -549,9 +549,9 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                       value: "",
                     });
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-[#F4F5F7] hover:bg-[#1D2028]"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-foreground hover:bg-surface-elevated"
                 >
-                  <FolderPlus className="h-4 w-4 text-[#E5A93C]" />
+                  <FolderPlus className="h-4 w-4 text-accent-primary" />
                   {isAr ? "مجلد جديد" : "Create Folder"}
                 </button>
                 <button
@@ -564,9 +564,9 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                       type: "study",
                     });
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-[#F4F5F7] hover:bg-[#1D2028]"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-foreground hover:bg-surface-elevated"
                 >
-                  <Sparkles className="h-4 w-4 text-[#9CA3AF]" />
+                  <Sparkles className="h-4 w-4 text-text-secondary" />
                   {isAr ? "إنشاء بدليل التحويل" : "Create with AI Guide"}
                 </button>
               </div>
@@ -577,25 +577,25 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
 
       {/* 2. Compact Study Rewards Card + Prominent Today's Study Row (Root only) */}
       {!currentFolder && (
-        <section className="overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D]">
+        <section className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
           <div className="p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-[#F4F5F7]">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">
                   {isAr ? "مكافآت الدراسة" : "Study Rewards"}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setRewardInfoOpen(true)}
                   aria-label={isAr ? "قواعد المكافآت" : "Reward rules"}
-                  className="flex h-5 w-5 items-center justify-center rounded-full text-[#9CA3AF] transition-colors hover:bg-[#1D2028] hover:text-[#E5A93C]"
+                  className="flex h-5 w-5 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-surface-elevated hover:text-accent-primary"
                 >
                   <Info className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <span dir="ltr" className="font-mono text-xs font-bold text-[#F4F5F7]">
+              <span dir="ltr" className="font-mono text-xs font-bold text-foreground">
                 {dailySummary.studyBase} / {dailySummary.studyBaseCap}
-                <span className="ms-1 text-[10px] font-semibold text-[#9CA3AF]">
+                <span className="ms-1 text-xs font-semibold text-text-secondary">
                   FP
                 </span>
               </span>
@@ -626,22 +626,22 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                 const done = m.val >= m.cap;
                 return (
                   <div key={m.label}>
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-medium text-[#9CA3AF]">{m.label}</span>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-text-secondary">{m.label}</span>
                       <span
                         dir="ltr"
                         className={`font-mono font-bold ${
-                          done ? "text-[#4ADE80]" : "text-[#F4F5F7]"
+                          done ? "text-accent-positive" : "text-foreground"
                         }`}
                       >
                         {m.prefix}
                         {m.val} / {m.cap}
                       </span>
                     </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#262A33]">
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-border-subtle">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
-                          done ? "bg-[#4ADE80]" : "bg-[#E5A93C]"
+                          done ? "bg-accent-positive" : "bg-accent-primary"
                         }`}
                         style={{
                           width: `${Math.min(100, (m.val / Math.max(1, m.cap)) * 100)}%`,
@@ -655,12 +655,12 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
 
             {/* Mobile compact summary */}
             <div className="mt-3 sm:hidden">
-              <div className="h-1.5 overflow-hidden rounded-full bg-[#262A33]">
+              <div className="h-1.5 overflow-hidden rounded-full bg-border-subtle">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
                     dailySummary.studyBase >= dailySummary.studyBaseCap
-                      ? "bg-[#4ADE80]"
-                      : "bg-[#E5A93C]"
+                      ? "bg-accent-positive"
+                      : "bg-accent-primary"
                   }`}
                   style={{
                     width: `${Math.min(
@@ -670,22 +670,22 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                   }}
                 />
               </div>
-              <p className="mt-2 flex flex-wrap items-center justify-between gap-x-2 text-[11px] text-[#9CA3AF]">
+              <p className="mt-2 flex flex-wrap items-center justify-between gap-x-2 text-xs text-text-secondary">
                 <span>
                   {isAr ? "التخطيط" : "Planning"}{" "}
-                  <span dir="ltr" className="font-mono font-bold text-[#F4F5F7]">
+                  <span dir="ltr" className="font-mono font-bold text-foreground">
                     {dailySummary.studyPlanning}/{dailySummary.studyPlanningCap}
                   </span>
                 </span>
                 <span>
                   {isAr ? "الإنجاز" : "Completion"}{" "}
-                  <span dir="ltr" className="font-mono font-bold text-[#F4F5F7]">
+                  <span dir="ltr" className="font-mono font-bold text-foreground">
                     {dailySummary.studyCompletion}/{dailySummary.studyCompletionCap}
                   </span>
                 </span>
                 <span>
                   {isAr ? "إضافي" : "Bonus"}{" "}
-                  <span dir="ltr" className="font-mono font-bold text-[#E5A93C]">
+                  <span dir="ltr" className="font-mono font-bold text-accent-primary">
                     +{dailySummary.studyOver}/{dailySummary.studyOverCap}
                   </span>
                 </span>
@@ -697,17 +697,17 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
           <button
             type="button"
             onClick={() => setActiveSubView("today")}
-            className="flex w-full items-center justify-between gap-3 border-t border-[#262A33] bg-[#1D2028]/50 px-4 py-3 text-start transition-colors hover:bg-[#1D2028]"
+            className="flex w-full items-center justify-between gap-3 border-t border-border-subtle bg-surface-elevated/50 px-4 py-3 text-start transition-colors hover:bg-surface-elevated"
           >
             <span className="flex items-center gap-2.5">
               <CalendarCheck
                 className={`h-4 w-4 shrink-0 ${
                   todayFiles.length > 0 && todayCompletedCount >= todayFiles.length
-                    ? "text-[#4ADE80]"
-                    : "text-[#E5A93C]"
+                    ? "text-accent-positive"
+                    : "text-accent-primary"
                 }`}
               />
-              <span className="text-xs font-bold text-[#F4F5F7]">
+              <span className="text-xs font-bold text-foreground">
                 {todayFiles.length === 0
                   ? isAr
                     ? "خطط لمذاكرة اليوم"
@@ -724,7 +724,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
 
             <span className="flex items-center gap-2">
               {todayFiles.length === 0 ? (
-                <span className="text-[11px] text-[#6B7280]">
+                <span className="text-xs text-text-muted">
                   {isAr ? "لا توجد مواد بعد" : "No materials yet"}
                 </span>
               ) : (
@@ -732,14 +732,14 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                   dir="ltr"
                   className={`font-mono text-xs font-bold ${
                     todayCompletedCount >= todayFiles.length
-                      ? "text-[#4ADE80]"
-                      : "text-[#E5A93C]"
+                      ? "text-accent-positive"
+                      : "text-accent-primary"
                   }`}
                 >
                   {todayCompletedCount} / {todayFiles.length}
                 </span>
               )}
-              <RowChevron className="h-4 w-4 text-[#6B7280]" />
+              <RowChevron className="h-4 w-4 text-text-muted" />
             </span>
           </button>
         </section>
@@ -747,12 +747,12 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
 
       {/* 3. Non-Blocking "Continue from yesterday" Recovery Card */}
       {!currentFolder && yesterdayUnfinished.length > 0 && (
-        <section className="flex flex-col gap-3 rounded-2xl border border-[#E5A93C]/35 bg-[#16181D] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <section className="flex flex-col gap-3 rounded-2xl border border-accent-primary/35 bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <h3 className="text-xs font-bold text-[#F4F5F7]">
+            <h3 className="text-xs font-bold text-foreground">
               {isAr ? "متابعة مذاكرة الأمس" : "Continue from yesterday"}
             </h3>
-            <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+            <p className="mt-0.5 text-xs text-text-secondary">
               {isAr
                 ? `لديك ${yesterdayUnfinished.length} مواد غير مكتملة من الأمس.`
                 : `You have ${yesterdayUnfinished.length} unfinished material${
@@ -766,7 +766,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
               onClick={() =>
                 restoreYesterdayMaterials(yesterdayUnfinished.map((f) => f.id))
               }
-              className="rounded-lg bg-[#E5A93C] px-3 py-1.5 text-[11px] font-bold text-[#0E0F12]"
+              className="rounded-lg bg-accent-primary px-3 py-1.5 text-xs font-bold text-background"
             >
               {isAr ? "إضافة لليوم" : "Add to Today"}
             </button>
@@ -776,14 +776,14 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                 setSelectedRecoveryIds(yesterdayUnfinished.map((f) => f.id));
                 setRecoveryReviewOpen(true);
               }}
-              className="rounded-lg border border-[#262A33] bg-[#0E0F12] px-3 py-1.5 text-[11px] font-semibold text-[#F4F5F7] hover:bg-[#1D2028]"
+              className="rounded-lg border border-border-subtle bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-surface-elevated"
             >
               {isAr ? "مراجعة" : "Review"}
             </button>
             <button
               type="button"
               onClick={dismissYesterdayRecovery}
-              className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-[#6B7280] hover:text-[#F4F5F7]"
+              className="rounded-lg px-2 py-1.5 text-xs font-semibold text-text-muted hover:text-foreground"
             >
               {isAr ? "تجاهل" : "Dismiss"}
             </button>
@@ -796,20 +796,20 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
         <button
           type="button"
           onClick={() => openMaterial(resumeMaterial, false)}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#262A33] bg-[#16181D] p-4 text-start transition-colors hover:border-[#E5A93C]/50"
+          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-surface p-4 text-start transition-colors hover:border-accent-primary/50"
         >
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E5A93C]/30 bg-[#0E0F12] text-[#E5A93C]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent-primary/30 bg-background text-accent-primary">
               <Play className="h-4 w-4" fill="currentColor" />
             </div>
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#E5A93C]">
+              <p className="text-xs font-bold uppercase tracking-wider text-accent-primary">
                 {isAr ? "متابعة المذاكرة" : "Continue Studying"}
               </p>
-              <p dir="auto" className="truncate text-sm font-bold text-[#F4F5F7]">
+              <p dir="auto" className="truncate text-sm font-bold text-foreground">
                 {resumeMaterial.title}
               </p>
-              <p className="truncate text-[11px] text-[#9CA3AF]">
+              <p className="truncate text-xs text-text-secondary">
                 {resumeMaterial.type === "study"
                   ? isAr
                     ? `صفحة ${(resumeMaterial.lastPageIndex ?? 0) + 1} من ${getFileTotalCount(
@@ -835,7 +835,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
               </p>
             </div>
           </div>
-          <span className="shrink-0 rounded-lg border border-[#262A33] bg-[#0E0F12] px-3 py-1.5 text-xs font-bold text-[#F4F5F7]">
+          <span className="shrink-0 rounded-lg border border-border-subtle bg-background px-3 py-1.5 text-xs font-bold text-foreground">
             {resumeMaterial.type === "study"
               ? isAr
                 ? "استئناف"
@@ -850,7 +850,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
       {/* 5. Unified Library */}
       <section className="space-y-3 pt-1">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#F4F5F7]">
+          <h2 className="text-sm font-bold text-foreground">
             {currentFolder ? getFolderDisplayName(currentFolder, lang) : rootLabel}
           </h2>
           <button
@@ -862,25 +862,25 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                 value: "",
               })
             }
-            className="inline-flex items-center gap-1 rounded-lg border border-[#262A33] bg-[#16181D] px-2.5 py-1.5 text-[11px] font-semibold text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
+            className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs font-semibold text-text-secondary transition-colors hover:text-foreground"
           >
-            <FolderPlus className="h-3.5 w-3.5 text-[#E5A93C]" />
+            <FolderPlus className="h-3.5 w-3.5 text-accent-primary" />
             {isAr ? "مجلد جديد" : "New Folder"}
           </button>
         </div>
 
         {/* Empty Library Welcome State */}
         {!hasAnyLibraryItems && !currentFolder ? (
-          <div className="rounded-2xl border border-[#262A33] bg-[#16181D] px-5 py-10 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+          <div className="rounded-2xl border border-border-subtle bg-surface px-5 py-10 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border-subtle bg-background text-accent-primary">
               <BookOpen className="h-5 w-5" />
             </div>
-            <h3 className="mt-3 text-base font-bold text-[#F4F5F7]">
+            <h3 className="mt-3 text-base font-bold text-foreground">
               {isAr
                 ? "مكتبتك الدراسية تبدأ من هنا."
                 : "Your study library starts here."}
             </h3>
-            <p className="mx-auto mt-1 max-w-sm text-xs text-[#9CA3AF]">
+            <p className="mx-auto mt-1 max-w-sm text-xs text-text-secondary">
               {isAr
                 ? "نظّم محاضراتك وبنوك الأسئلة في مجلدات ذكية وتابع تقدمك طوال العام."
                 : "Organize lectures and question banks in smart folders and track progress all year."}
@@ -895,7 +895,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                     type: "study",
                   })
                 }
-                className="rounded-xl bg-[#E5A93C] px-4 py-2.5 text-xs font-bold text-[#0E0F12]"
+                className="rounded-xl bg-accent-primary px-4 py-2.5 text-xs font-bold text-background"
               >
                 {isAr ? "إنشاء من PDF" : "Create from PDF"}
               </button>
@@ -908,7 +908,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                     type: "study",
                   })
                 }
-                className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 py-2.5 text-xs font-semibold text-[#F4F5F7] hover:bg-[#1D2028]"
+                className="rounded-xl border border-border-subtle bg-background px-4 py-2.5 text-xs font-semibold text-foreground hover:bg-surface-elevated"
               >
                 {isAr ? "استيراد JSON" : "Import JSON"}
               </button>
@@ -916,7 +916,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
             <button
               type="button"
               onClick={() => loadSamplePack("both")}
-              className="mt-3 text-[11px] font-semibold text-[#6B7280] underline hover:text-[#9CA3AF]"
+              className="mt-3 text-xs font-semibold text-text-muted underline hover:text-text-secondary"
             >
               {isAr ? "تجربة مادة نموذجية" : "Try a sample material"}
             </button>
@@ -925,8 +925,8 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
           <>
             {/* Compact Search + Type Filter + Filter/Sort Menu */}
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <div className="flex flex-1 items-center gap-2 rounded-xl border border-[#262A33] bg-[#16181D] px-3 py-2">
-                <Search className="h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
+              <div className="flex flex-1 items-center gap-2 rounded-xl border border-border-subtle bg-surface px-3 py-2">
+                <Search className="h-3.5 w-3.5 shrink-0 text-text-muted" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -934,14 +934,14 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                   placeholder={
                     isAr ? "ابحث في المجلدات والمواد..." : "Search folders and materials..."
                   }
-                  className="min-w-0 flex-1 bg-transparent text-xs text-[#F4F5F7] placeholder:text-[#6B7280] focus:outline-none"
+                  className="min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-text-muted focus:outline-none"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery("")}
                     aria-label={isAr ? "مسح البحث" : "Clear search"}
-                    className="text-[#6B7280] hover:text-[#F4F5F7]"
+                    className="text-text-muted hover:text-foreground"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -949,7 +949,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
               </div>
 
               <div className="flex items-center justify-between gap-2">
-                <div className="flex rounded-xl border border-[#262A33] bg-[#16181D] p-0.5 text-[11px] font-semibold">
+                <div className="flex rounded-xl border border-border-subtle bg-surface p-0.5 text-xs font-semibold">
                   {(
                     [
                       { id: "all", label: isAr ? "الكل" : "All" },
@@ -963,8 +963,8 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                       onClick={() => setTypeFilter(tab.id)}
                       className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 transition-colors ${
                         typeFilter === tab.id
-                          ? "bg-[#E5A93C] font-bold text-[#0E0F12]"
-                          : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                          ? "bg-accent-primary font-bold text-background"
+                          : "text-text-secondary hover:text-foreground"
                       }`}
                     >
                       {tab.label}
@@ -979,17 +979,17 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                     aria-label={isAr ? "تصفية وترتيب" : "Filter and sort"}
                     className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
                       statusFilter !== "all" || sortOrder !== "recent"
-                        ? "border-[#E5A93C] bg-[#1D2028] text-[#E5A93C]"
-                        : "border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                        ? "border-accent-primary bg-surface-elevated text-accent-primary"
+                        : "border-border-subtle bg-surface text-text-secondary hover:text-foreground"
                     }`}
                   >
                     <SlidersHorizontal className="h-4 w-4" />
                   </button>
 
                   {filterMenuOpen && (
-                    <div className="absolute end-0 top-11 z-40 w-52 space-y-3 rounded-xl border border-[#262A33] bg-[#16181D] p-3 shadow-xl">
+                    <div className="absolute end-0 top-11 z-40 w-52 space-y-3 rounded-xl border border-border-subtle bg-surface p-3 shadow-xl">
                       <div className="space-y-1">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+                        <p className="text-xs font-bold uppercase tracking-wider text-text-muted">
                           {isAr ? "الحالة" : "Status"}
                         </p>
                         {(
@@ -1015,8 +1015,8 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                             onClick={() => setStatusFilter(opt.id)}
                             className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs ${
                               statusFilter === opt.id
-                                ? "bg-[#1D2028] font-bold text-[#E5A93C]"
-                                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                                ? "bg-surface-elevated font-bold text-accent-primary"
+                                : "text-text-secondary hover:text-foreground"
                             }`}
                           >
                             {opt.label}
@@ -1026,8 +1026,8 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                           </button>
                         ))}
                       </div>
-                      <div className="space-y-1 border-t border-[#262A33] pt-2">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+                      <div className="space-y-1 border-t border-border-subtle pt-2">
+                        <p className="text-xs font-bold uppercase tracking-wider text-text-muted">
                           {isAr ? "الترتيب" : "Sort"}
                         </p>
                         {(
@@ -1046,8 +1046,8 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                             onClick={() => setSortOrder(opt.id)}
                             className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs ${
                               sortOrder === opt.id
-                                ? "bg-[#1D2028] font-bold text-[#E5A93C]"
-                                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                                ? "bg-surface-elevated font-bold text-accent-primary"
+                                : "text-text-secondary hover:text-foreground"
                             }`}
                           >
                             {opt.label}
@@ -1075,7 +1075,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                   return (
                     <div
                       key={folder.id}
-                      className="relative flex flex-col justify-between rounded-xl border border-[#262A33] bg-[#16181D] p-3 transition-colors hover:border-[#E5A93C]/40"
+                      className="relative flex flex-col justify-between rounded-xl border border-border-subtle bg-surface p-3 transition-colors hover:border-accent-primary/40"
                     >
                       <div className="flex items-start justify-between gap-1">
                         <button
@@ -1084,7 +1084,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                             setSearchQuery("");
                             setCurrentFolderId(folder.id);
                           }}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-background text-accent-primary"
                           aria-label={name}
                         >
                           <Folder className="h-4 w-4" />
@@ -1096,7 +1096,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                             setOpenMenuId(isMenuOpen ? null : menuKey);
                           }}
                           aria-label={isAr ? "خيارات المجلد" : "Folder actions"}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg text-[#6B7280] hover:bg-[#1D2028] hover:text-[#F4F5F7]"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg text-text-muted hover:bg-surface-elevated hover:text-foreground"
                         >
                           <MoreVertical className="h-3.5 w-3.5" />
                         </button>
@@ -1110,10 +1110,10 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                         }}
                         className="mt-2.5 text-start"
                       >
-                        <p dir="auto" className="truncate text-xs font-bold text-[#F4F5F7]">
+                        <p dir="auto" className="truncate text-xs font-bold text-foreground">
                           {name}
                         </p>
-                        <p className="mt-0.5 truncate text-[10px] text-[#9CA3AF]">
+                        <p className="mt-0.5 truncate text-xs text-text-secondary">
                           {(st?.directSubfolders ?? 0) > 0
                             ? isAr
                               ? `${st!.directSubfolders} مجلد • ${st!.totalMaterials} مادة`
@@ -1135,17 +1135,17 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
 
                         {st && st.progressPct !== null && (
                           <div className="mt-2 flex items-center gap-2">
-                            <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#262A33]">
+                            <div className="h-1 flex-1 overflow-hidden rounded-full bg-border-subtle">
                               <div
                                 className={`h-full rounded-full ${
                                   st.progressPct >= 100
-                                    ? "bg-[#4ADE80]"
-                                    : "bg-[#E5A93C]"
+                                    ? "bg-accent-positive"
+                                    : "bg-accent-primary"
                                 }`}
                                 style={{ width: `${st.progressPct}%` }}
                               />
                             </div>
-                            <span className="font-mono text-[10px] text-[#9CA3AF]">
+                            <span className="font-mono text-xs text-text-secondary">
                               {st.progressPct}%
                             </span>
                           </div>
@@ -1156,7 +1156,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                       {isMenuOpen && (
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="absolute end-2 top-10 z-40 w-44 overflow-hidden rounded-xl border border-[#262A33] bg-[#16181D] p-1 shadow-xl"
+                          className="absolute end-2 top-10 z-40 w-44 overflow-hidden rounded-xl border border-border-subtle bg-surface p-1 shadow-xl"
                         >
                           <button
                             type="button"
@@ -1164,9 +1164,9 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                               setOpenMenuId(null);
                               setCurrentFolderId(folder.id);
                             }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-foreground hover:bg-surface-elevated"
                           >
-                            <Folder className="h-3.5 w-3.5 text-[#E5A93C]" />
+                            <Folder className="h-3.5 w-3.5 text-accent-primary" />
                             {isAr ? "فتح" : "Open"}
                           </button>
                           <button
@@ -1179,9 +1179,9 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                                 value: getFolderDisplayName(folder, lang),
                               });
                             }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-foreground hover:bg-surface-elevated"
                           >
-                            <Pencil className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                            <Pencil className="h-3.5 w-3.5 text-text-secondary" />
                             {isAr ? "إعادة تسمية" : "Rename"}
                           </button>
                           <button
@@ -1194,9 +1194,9 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                                 value: "",
                               });
                             }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-foreground hover:bg-surface-elevated"
                           >
-                            <FolderPlus className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                            <FolderPlus className="h-3.5 w-3.5 text-text-secondary" />
                             {isAr ? "مجلد فرعي" : "Create Subfolder"}
                           </button>
                           <button
@@ -1209,9 +1209,9 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                                 target: normalizeParentId(folder.parentId) ?? "root",
                               });
                             }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-foreground hover:bg-surface-elevated"
                           >
-                            <FolderInput className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                            <FolderInput className="h-3.5 w-3.5 text-text-secondary" />
                             {isAr ? "نقل" : "Move"}
                           </button>
                           <button
@@ -1220,7 +1220,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                               setOpenMenuId(null);
                               setDeleteFolderDialog(folder);
                             }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#EF4444] hover:bg-[#1D2028]"
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-danger hover:bg-surface-elevated"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             {isAr ? "حذف" : "Delete"}
@@ -1256,7 +1256,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                   return (
                     <div
                       key={file.id}
-                      className="relative flex items-center gap-2 rounded-xl border border-[#262A33] bg-[#16181D] px-3.5 py-3 transition-colors hover:border-[#E5A93C]/40"
+                      className="relative flex items-center gap-2 rounded-xl border border-border-subtle bg-surface px-3.5 py-3 transition-colors hover:border-accent-primary/40"
                     >
                       <button
                         type="button"
@@ -1264,10 +1264,10 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                         className="flex min-w-0 flex-1 items-center gap-3 text-start"
                       >
                         <div
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] ${
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-background ${
                             status === "completed"
-                              ? "text-[#4ADE80]"
-                              : "text-[#E5A93C]"
+                              ? "text-accent-positive"
+                              : "text-accent-primary"
                           }`}
                         >
                           {status === "completed" ? (
@@ -1282,22 +1282,22 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                           <div className="flex items-center gap-2">
                             <p
                               dir="auto"
-                              className="truncate text-sm font-bold text-[#F4F5F7]"
+                              className="truncate text-sm font-bold text-foreground"
                             >
                               {file.title}
                             </p>
                             {inToday && (
-                              <span className="shrink-0 rounded bg-[#E5A93C]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#E5A93C]">
+                              <span className="shrink-0 rounded bg-accent-primary/15 px-1.5 py-0.5 text-xs font-bold text-accent-primary">
                                 {isAr ? "اليوم" : "Today"}
                               </span>
                             )}
                             {file.sampleKey && (
-                              <span className="shrink-0 rounded border border-[#262A33] px-1.5 py-0.5 text-[9px] font-semibold text-[#6B7280]">
+                              <span className="shrink-0 rounded border border-border-subtle px-1.5 py-0.5 text-xs font-semibold text-text-muted">
                                 {isAr ? "تجريبي" : "Sample"}
                               </span>
                             )}
                           </div>
-                          <p className="mt-0.5 truncate text-[11px] text-[#9CA3AF]">
+                          <p className="mt-0.5 truncate text-xs text-text-secondary">
                             {isStudy
                               ? isAr
                                 ? `المحاضرات • صفحة ${done} / ${total}`
@@ -1316,15 +1316,15 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                               (typeFilter !== "all" || statusFilter !== "all"))) && (
                             <p
                               dir="auto"
-                              className="mt-0.5 truncate text-[10px] text-[#6B7280]"
+                              className="mt-0.5 truncate text-xs text-text-muted"
                             >
                               {parentPath}
                             </p>
                           )}
                           {total > 0 && status !== "completed" && (
-                            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#262A33]">
+                            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-border-subtle">
                               <div
-                                className="h-full rounded-full bg-[#E5A93C]"
+                                className="h-full rounded-full bg-accent-primary"
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
@@ -1339,7 +1339,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                           setOpenMenuId(isMenuOpen ? null : menuKey);
                         }}
                         aria-label={isAr ? "خيارات المادة" : "Material actions"}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#6B7280] hover:bg-[#1D2028] hover:text-[#F4F5F7]"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-muted hover:bg-surface-elevated hover:text-foreground"
                       >
                         <MoreVertical className="h-4 w-4" />
                       </button>
@@ -1347,14 +1347,14 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                       {isMenuOpen && (
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="absolute end-2 top-11 z-40 w-52 overflow-hidden rounded-xl border border-[#262A33] bg-[#16181D] p-1 shadow-xl"
+                          className="absolute end-2 top-11 z-40 w-52 overflow-hidden rounded-xl border border-border-subtle bg-surface p-1 shadow-xl"
                         >
                           <button
                             type="button"
                             onClick={() => openMaterial(file, false)}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-foreground hover:bg-surface-elevated"
                           >
-                            <Play className="h-3.5 w-3.5 text-[#E5A93C]" />
+                            <Play className="h-3.5 w-3.5 text-accent-primary" />
                             {isAr ? "فتح / استئناف" : "Open / Resume"}
                           </button>
                           <button
@@ -1378,9 +1378,9 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                                 }
                               }
                             }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-foreground hover:bg-surface-elevated"
                           >
-                            <Calendar className="h-3.5 w-3.5 text-[#E5A93C]" />
+                            <Calendar className="h-3.5 w-3.5 text-accent-primary" />
                             {inToday
                               ? isAr
                                 ? "إزالة من مذاكرة اليوم"
@@ -1395,9 +1395,9 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                               setOpenMenuId(null);
                               setRenameFileDialog({ file, value: file.title });
                             }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-foreground hover:bg-surface-elevated"
                           >
-                            <Pencil className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                            <Pencil className="h-3.5 w-3.5 text-text-secondary" />
                             {isAr ? "إعادة تسمية" : "Rename"}
                           </button>
                           <button
@@ -1410,17 +1410,17 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                                 target: normalizeParentId(file.folderId) ?? "root",
                               });
                             }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-foreground hover:bg-surface-elevated"
                           >
-                            <FolderInput className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                            <FolderInput className="h-3.5 w-3.5 text-text-secondary" />
                             {isAr ? "نقل إلى مجلد" : "Move to Folder"}
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleExport(file)}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#F4F5F7] hover:bg-[#1D2028]"
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-foreground hover:bg-surface-elevated"
                           >
-                            <Download className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                            <Download className="h-3.5 w-3.5 text-text-secondary" />
                             {isAr ? "تصدير JSON" : "Export JSON"}
                           </button>
                           <button
@@ -1429,7 +1429,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                               setOpenMenuId(null);
                               setResetFileDialog(file);
                             }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#9CA3AF] hover:bg-[#1D2028] hover:text-[#F4F5F7]"
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-text-secondary hover:bg-surface-elevated hover:text-foreground"
                           >
                             <RotateCcw className="h-3.5 w-3.5" />
                             {isAr ? "إعادة تعيين التقدم" : "Reset Progress"}
@@ -1440,7 +1440,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                               setOpenMenuId(null);
                               setDeleteFileDialog(file);
                             }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-[#EF4444] hover:bg-[#1D2028]"
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs text-danger hover:bg-surface-elevated"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             {isAr ? "حذف" : "Delete"}
@@ -1455,8 +1455,8 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
 
             {/* Empty Folder / No Filter Results */}
             {visibleFolders.length === 0 && visibleFiles.length === 0 && (
-              <div className="rounded-xl border border-[#262A33] bg-[#16181D] px-4 py-8 text-center">
-                <p className="text-xs font-semibold text-[#9CA3AF]">
+              <div className="rounded-xl border border-border-subtle bg-surface px-4 py-8 text-center">
+                <p className="text-xs font-semibold text-text-secondary">
                   {isSearching || typeFilter !== "all" || statusFilter !== "all"
                     ? isAr
                       ? "لا توجد نتائج مطابقة."
@@ -1486,29 +1486,29 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-background/92 p-4"
             role="dialog"
             aria-modal="true"
             onClick={(e) => {
               if (e.target === e.currentTarget) setRewardInfoOpen(false);
             }}
           >
-            <div className="w-full max-w-md space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
+            <div className="w-full max-w-md space-y-4 rounded-2xl border border-border-subtle bg-surface p-5">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[#F4F5F7]">
+                <h3 className="text-sm font-bold text-foreground">
                   {isAr ? "قواعد مكافآت الدراسة" : "Study Rewards Guide"}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setRewardInfoOpen(false)}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-border-subtle bg-background text-text-secondary"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <div className="space-y-2.5 text-xs leading-relaxed text-[#9CA3AF]">
-                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
-                  <p className="font-bold text-[#F4F5F7]">
+              <div className="space-y-2.5 text-xs leading-relaxed text-text-secondary">
+                <div className="rounded-xl border border-border-subtle bg-background p-3">
+                  <p className="font-bold text-foreground">
                     {isAr ? "التخطيط (حتى 20/يوم)" : "Planning (up to 20/day)"}
                   </p>
                   <p className="mt-0.5">
@@ -1517,8 +1517,8 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                       : "+10 when adding a normal material (1–20 pages or 1–40 MCQs) to Today's Study, +20 for large (21+ pages or 41+ MCQs). Library storage alone = 0."}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
-                  <p className="font-bold text-[#F4F5F7]">
+                <div className="rounded-xl border border-border-subtle bg-background p-3">
+                  <p className="font-bold text-foreground">
                     {isAr ? "الإنجاز (حتى 30/يوم)" : "Completion (up to 30/day)"}
                   </p>
                   <p className="mt-0.5">
@@ -1527,8 +1527,8 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                       : "+15 for completing a normal material, +30 for large. Study Notes or MCQs alone qualify."}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
-                  <p className="font-bold text-[#E5A93C]">
+                <div className="rounded-xl border border-border-subtle bg-background p-3">
+                  <p className="font-bold text-accent-primary">
                     {isAr
                       ? "مكافأة الاجتهاد (+10 مستقلة)"
                       : "Extra Effort Bonus (+10 independent)"}
@@ -1543,7 +1543,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
               <button
                 type="button"
                 onClick={() => setRewardInfoOpen(false)}
-                className="w-full rounded-xl bg-[#E5A93C] py-2 text-xs font-bold text-[#0E0F12]"
+                className="w-full rounded-xl bg-accent-primary py-2 text-xs font-bold text-background"
               >
                 {isAr ? "حسناً" : "Got it"}
               </button>
@@ -1557,22 +1557,22 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-[#0E0F12]/92 sm:items-center sm:p-4"
+            className="fixed inset-0 z-[100] flex items-end justify-center bg-background/92 sm:items-center sm:p-4"
             role="dialog"
             aria-modal="true"
             onClick={(e) => {
               if (e.target === e.currentTarget) setRecoveryReviewOpen(false);
             }}
           >
-            <div className="flex max-h-[82dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-[#262A33] bg-[#16181D] pb-[env(safe-area-inset-bottom)] sm:rounded-2xl sm:pb-0">
-              <div className="flex items-center justify-between border-b border-[#262A33] px-4 py-3">
-                <h3 className="text-sm font-bold text-[#F4F5F7]">
+            <div className="flex max-h-[82dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-border-subtle bg-surface pb-[env(safe-area-inset-bottom)] sm:rounded-2xl sm:pb-0">
+              <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
+                <h3 className="text-sm font-bold text-foreground">
                   {isAr ? "مواد الأمس غير المكتملة" : "Yesterday's Unfinished"}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setRecoveryReviewOpen(false)}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-background text-text-secondary"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1593,23 +1593,23 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                       }
                       className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-start ${
                         sel
-                          ? "border-[#E5A93C] bg-[#E5A93C]/10"
-                          : "border-[#262A33] bg-[#0E0F12]"
+                          ? "border-accent-primary bg-accent-primary/10"
+                          : "border-border-subtle bg-background"
                       }`}
                     >
                       <div className="min-w-0">
-                        <p dir="auto" className="truncate text-xs font-bold text-[#F4F5F7]">
+                        <p dir="auto" className="truncate text-xs font-bold text-foreground">
                           {f.title}
                         </p>
-                        <p className="text-[11px] text-[#9CA3AF]">
+                        <p className="text-xs text-text-secondary">
                           {getFileCompletedCount(f)} / {getFileTotalCount(f)}
                         </p>
                       </div>
                       <span
                         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
                           sel
-                            ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
-                            : "border-[#262A33] bg-[#16181D]"
+                            ? "border-accent-primary bg-accent-primary text-background"
+                            : "border-border-subtle bg-surface"
                         }`}
                       >
                         {sel && <Check className="h-3.5 w-3.5" />}
@@ -1617,20 +1617,20 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                     </button>
                   );
                 })}
-                <p className="pt-1 text-[10px] text-[#6B7280]">
+                <p className="pt-1 text-xs text-text-muted">
                   {isAr
                     ? "استعادة المواد تحتفظ بتقدمك ولا تعيد صرف نقاط التخطيط السابقة."
                     : "Restoring preserves saved progress and does not repeat Planning points."}
                 </p>
               </div>
-              <div className="flex items-center justify-end gap-2 border-t border-[#262A33] px-4 py-3">
+              <div className="flex items-center justify-end gap-2 border-t border-border-subtle px-4 py-3">
                 <button
                   type="button"
                   onClick={() => {
                     dismissYesterdayRecovery();
                     setRecoveryReviewOpen(false);
                   }}
-                  className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2 text-xs font-semibold text-[#9CA3AF]"
+                  className="rounded-xl border border-border-subtle bg-background px-3 py-2 text-xs font-semibold text-text-secondary"
                 >
                   {isAr ? "تجاهل" : "Dismiss"}
                 </button>
@@ -1641,7 +1641,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                     restoreYesterdayMaterials(selectedRecoveryIds);
                     setRecoveryReviewOpen(false);
                   }}
-                  className="rounded-xl bg-[#E5A93C] px-4 py-2 text-xs font-bold text-[#0E0F12] disabled:opacity-40"
+                  className="rounded-xl bg-accent-primary px-4 py-2 text-xs font-bold text-background disabled:opacity-40"
                 >
                   {isAr
                     ? `إضافة (${selectedRecoveryIds.length})`
@@ -1658,15 +1658,15 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-background/92 p-4"
             role="dialog"
             aria-modal="true"
             onClick={(e) => {
               if (e.target === e.currentTarget) setFolderDialog(null);
             }}
           >
-            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
-              <h3 className="text-sm font-bold text-[#F4F5F7]">
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border-subtle bg-surface p-5">
+              <h3 className="text-sm font-bold text-foreground">
                 {folderDialog.mode === "create"
                   ? isAr
                     ? "مجلد جديد"
@@ -1693,13 +1693,13 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                   }
                 }}
                 placeholder={isAr ? "اسم المجلد..." : "Folder name..."}
-                className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2.5 text-sm text-[#F4F5F7] placeholder:text-[#6B7280] focus:border-[#E5A93C] focus:outline-none"
+                className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setFolderDialog(null)}
-                  className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 py-2 text-xs font-semibold text-[#9CA3AF]"
+                  className="rounded-xl border border-border-subtle bg-background px-4 py-2 text-xs font-semibold text-text-secondary"
                 >
                   {isAr ? "إلغاء" : "Cancel"}
                 </button>
@@ -1714,7 +1714,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                     }
                     setFolderDialog(null);
                   }}
-                  className="rounded-xl bg-[#E5A93C] px-4 py-2 text-xs font-bold text-[#0E0F12] disabled:opacity-40"
+                  className="rounded-xl bg-accent-primary px-4 py-2 text-xs font-bold text-background disabled:opacity-40"
                 >
                   {folderDialog.mode === "create"
                     ? isAr
@@ -1735,15 +1735,15 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-background/92 p-4"
             role="dialog"
             aria-modal="true"
             onClick={(e) => {
               if (e.target === e.currentTarget) setRenameFileDialog(null);
             }}
           >
-            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
-              <h3 className="text-sm font-bold text-[#F4F5F7]">
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border-subtle bg-surface p-5">
+              <h3 className="text-sm font-bold text-foreground">
                 {isAr ? "إعادة تسمية المادة" : "Rename Material"}
               </h3>
               <input
@@ -1757,13 +1757,13 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                     value: e.target.value,
                   })
                 }
-                className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2.5 text-sm text-[#F4F5F7] focus:border-[#E5A93C] focus:outline-none"
+                className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2.5 text-sm text-foreground focus:border-accent-primary focus:outline-none"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setRenameFileDialog(null)}
-                  className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 py-2 text-xs font-semibold text-[#9CA3AF]"
+                  className="rounded-xl border border-border-subtle bg-background px-4 py-2 text-xs font-semibold text-text-secondary"
                 >
                   {isAr ? "إلغاء" : "Cancel"}
                 </button>
@@ -1774,7 +1774,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                     renameFile(renameFileDialog.file.id, renameFileDialog.value);
                     setRenameFileDialog(null);
                   }}
-                  className="rounded-xl bg-[#E5A93C] px-4 py-2 text-xs font-bold text-[#0E0F12] disabled:opacity-40"
+                  className="rounded-xl bg-accent-primary px-4 py-2 text-xs font-bold text-background disabled:opacity-40"
                 >
                   {isAr ? "حفظ" : "Save"}
                 </button>
@@ -1789,15 +1789,15 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-background/92 p-4"
             role="dialog"
             aria-modal="true"
             onClick={(e) => {
               if (e.target === e.currentTarget) setMoveDialog(null);
             }}
           >
-            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
-              <h3 className="text-sm font-bold text-[#F4F5F7]">
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border-subtle bg-surface p-5">
+              <h3 className="text-sm font-bold text-foreground">
                 {moveDialog.kind === "folder"
                   ? isAr
                     ? "نقل المجلد"
@@ -1811,7 +1811,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                 onChange={(e) =>
                   setMoveDialog({ ...moveDialog, target: e.target.value })
                 }
-                className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2.5 text-xs text-[#F4F5F7] focus:border-[#E5A93C] focus:outline-none"
+                className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2.5 text-xs text-foreground focus:border-accent-primary focus:outline-none"
               >
                 <option value="root">{rootLabel}</option>
                 {moveTargetOptions.map((opt) => (
@@ -1825,7 +1825,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                 <button
                   type="button"
                   onClick={() => setMoveDialog(null)}
-                  className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 py-2 text-xs font-semibold text-[#9CA3AF]"
+                  className="rounded-xl border border-border-subtle bg-background px-4 py-2 text-xs font-semibold text-text-secondary"
                 >
                   {isAr ? "إلغاء" : "Cancel"}
                 </button>
@@ -1843,7 +1843,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                     }
                     setMoveDialog(null);
                   }}
-                  className="rounded-xl bg-[#E5A93C] px-4 py-2 text-xs font-bold text-[#0E0F12]"
+                  className="rounded-xl bg-accent-primary px-4 py-2 text-xs font-bold text-background"
                 >
                   {isAr ? "نقل" : "Move"}
                 </button>
@@ -1858,20 +1858,20 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-background/92 p-4"
             role="dialog"
             aria-modal="true"
             onClick={(e) => {
               if (e.target === e.currentTarget) setDeleteFolderDialog(null);
             }}
           >
-            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
-              <h3 className="text-sm font-bold text-[#F4F5F7]">
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border-subtle bg-surface p-5">
+              <h3 className="text-sm font-bold text-foreground">
                 {isAr
                   ? `حذف "${getFolderDisplayName(deleteFolderDialog, lang)}"؟`
                   : `Delete "${getFolderDisplayName(deleteFolderDialog, lang)}"?`}
               </h3>
-              <p className="text-xs leading-relaxed text-[#9CA3AF]">
+              <p className="text-xs leading-relaxed text-text-secondary">
                 {(() => {
                   const st = treeStats.get(deleteFolderDialog.id);
                   const mat = st?.totalMaterials ?? 0;
@@ -1896,7 +1896,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                       deleteFolder(deleteFolderDialog.id, "move_to_parent");
                       setDeleteFolderDialog(null);
                     }}
-                    className="w-full rounded-xl bg-[#E5A93C] py-2.5 text-xs font-bold text-[#0E0F12]"
+                    className="w-full rounded-xl bg-accent-primary py-2.5 text-xs font-bold text-background"
                   >
                     {isAr
                       ? "حذف المجلد ونقل المحتويات للأب"
@@ -1909,14 +1909,14 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                     deleteFolder(deleteFolderDialog.id, "delete_all");
                     setDeleteFolderDialog(null);
                   }}
-                  className="w-full rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 py-2.5 text-xs font-bold text-[#EF4444]"
+                  className="w-full rounded-xl border border-danger/40 bg-danger/10 py-2.5 text-xs font-bold text-danger"
                 >
                   {isAr ? "حذف المجلد وكل محتوياته" : "Delete Folder & All Contents"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setDeleteFolderDialog(null)}
-                  className="w-full rounded-xl py-2 text-xs font-semibold text-[#9CA3AF]"
+                  className="w-full rounded-xl py-2 text-xs font-semibold text-text-secondary"
                 >
                   {isAr ? "إلغاء" : "Cancel"}
                 </button>
@@ -1931,25 +1931,25 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-background/92 p-4"
             role="dialog"
             aria-modal="true"
             onClick={(e) => {
               if (e.target === e.currentTarget) setDeleteFileDialog(null);
             }}
           >
-            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
-              <h3 className="text-sm font-bold text-[#F4F5F7]">
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border-subtle bg-surface p-5">
+              <h3 className="text-sm font-bold text-foreground">
                 {isAr ? "حذف المادة؟" : "Delete Material?"}
               </h3>
-              <p dir="auto" className="text-xs text-[#9CA3AF]">
+              <p dir="auto" className="text-xs text-text-secondary">
                 {deleteFileDialog.title}
               </p>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setDeleteFileDialog(null)}
-                  className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 py-2 text-xs font-semibold text-[#9CA3AF]"
+                  className="rounded-xl border border-border-subtle bg-background px-4 py-2 text-xs font-semibold text-text-secondary"
                 >
                   {isAr ? "إلغاء" : "Cancel"}
                 </button>
@@ -1959,7 +1959,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                     deleteFile(deleteFileDialog.id);
                     setDeleteFileDialog(null);
                   }}
-                  className="rounded-xl bg-[#EF4444] px-4 py-2 text-xs font-bold text-[#F4F5F7]"
+                  className="rounded-xl bg-danger px-4 py-2 text-xs font-bold text-foreground"
                 >
                   {isAr ? "حذف" : "Delete"}
                 </button>
@@ -1974,18 +1974,18 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/92 p-4"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-background/92 p-4"
             role="dialog"
             aria-modal="true"
             onClick={(e) => {
               if (e.target === e.currentTarget) setResetFileDialog(null);
             }}
           >
-            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
-              <h3 className="text-sm font-bold text-[#F4F5F7]">
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border-subtle bg-surface p-5">
+              <h3 className="text-sm font-bold text-foreground">
                 {isAr ? "إعادة تعيين التقدم؟" : "Reset Progress?"}
               </h3>
-              <p className="text-xs leading-relaxed text-[#9CA3AF]">
+              <p className="text-xs leading-relaxed text-text-secondary">
                 {isAr
                   ? "سيتم مسح الصفحات المكتملة أو الإجابات للبدء من جديد. نقاط التركيز المكتسبة سابقاً تبقى محفوظة ولا تتكرر."
                   : "Clears completed pages or answers so you can review fresh. Previously earned Focus Points stay safe and will not repeat."}
@@ -1994,7 +1994,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                 <button
                   type="button"
                   onClick={() => setResetFileDialog(null)}
-                  className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 py-2 text-xs font-semibold text-[#9CA3AF]"
+                  className="rounded-xl border border-border-subtle bg-background px-4 py-2 text-xs font-semibold text-text-secondary"
                 >
                   {isAr ? "إلغاء" : "Cancel"}
                 </button>
@@ -2004,7 +2004,7 @@ export function StudyHubView({ onFocusModeChange }: StudyHubViewProps) {
                     resetFileProgress(resetFileDialog.id);
                     setResetFileDialog(null);
                   }}
-                  className="rounded-xl bg-[#E5A93C] px-4 py-2 text-xs font-bold text-[#0E0F12]"
+                  className="rounded-xl bg-accent-primary px-4 py-2 text-xs font-bold text-background"
                 >
                   {isAr ? "إعادة تعيين" : "Reset"}
                 </button>

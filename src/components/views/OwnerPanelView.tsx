@@ -141,12 +141,12 @@ export function OwnerPanelView() {
   // Strict Owner-Only Access Gate
   if (!isOwner) {
     return (
-      <section className="mx-auto flex max-w-md flex-col items-center justify-center rounded-2xl border border-[#262A33] bg-[#16181D] p-10 text-center">
-        <ShieldAlert className="h-10 w-10 text-[#EF4444]" />
-        <h1 className="mt-3 text-xl font-extrabold text-[#F4F5F7]">
+      <section className="mx-auto flex max-w-md flex-col items-center justify-center rounded-2xl border border-border-subtle bg-surface p-10 text-center">
+        <ShieldAlert className="h-10 w-10 text-danger" />
+        <h1 className="mt-3 text-xl font-extrabold text-foreground">
           {t.ownerPanel.restrictedTitle}
         </h1>
-        <p className="mt-1 max-w-sm text-xs text-[#9CA3AF]">
+        <p className="mt-1 max-w-sm text-xs text-text-secondary">
           {t.ownerPanel.restrictedBody}
         </p>
       </section>
@@ -395,20 +395,20 @@ export function OwnerPanelView() {
           <button
             type="button"
             onClick={requestBackToHub}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#16181D] px-3 text-xs font-bold text-[#9CA3AF] hover:border-[#E5A93C]/50 hover:text-[#F4F5F7]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3 text-xs font-bold text-text-secondary hover:border-accent-primary/50 hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
             <span>{isAr ? "لوحة المالك" : "Owner Panel"}</span>
           </button>
-          <h1 className="truncate text-base font-extrabold text-[#F4F5F7]">
+          <h1 className="truncate text-base font-extrabold text-foreground">
             {subviewTitles[subview]}
           </h1>
         </div>
       ) : (
         <header className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Crown className="h-5 w-5 text-[#E5A93C]" />
-            <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7] sm:text-2xl">
+            <Crown className="h-5 w-5 text-accent-primary" />
+            <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
               {isAr ? "لوحة المالك" : "Owner Panel"}
             </h1>
           </div>
@@ -417,7 +417,7 @@ export function OwnerPanelView() {
             disabled={loading}
             onClick={() => void loadData()}
             aria-label={t.common.refresh}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:border-[#E5A93C]/60 hover:text-[#E5A93C] disabled:opacity-50"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-border-subtle bg-surface text-text-secondary hover:border-accent-primary/60 hover:text-accent-primary disabled:opacity-50"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -432,7 +432,7 @@ export function OwnerPanelView() {
       {!isOnline && (
         <div
           role="status"
-          className="flex items-center gap-2 rounded-xl border border-[#E5A93C]/40 bg-[#15171C] px-3.5 py-2.5 text-xs font-semibold text-[#E5A93C]"
+          className="flex items-center gap-2 rounded-xl border border-accent-primary/40 bg-surface px-3.5 py-2.5 text-xs font-semibold text-accent-primary"
         >
           <ShieldAlert className="h-4 w-4 shrink-0" />
           <span>
@@ -447,15 +447,15 @@ export function OwnerPanelView() {
       {subview === "hub" && (
         <div className="space-y-4">
           {/* Quick Status Card */}
-          <section className="overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D]">
+          <section className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
             <div className="flex items-center justify-between gap-3 px-4 py-3.5">
               <div className="flex items-center gap-2.5">
                 <span
                   className={`h-2.5 w-2.5 rounded-full ${
-                    storeIsOpen ? "bg-[#4ADE80]" : "bg-[#EF4444]"
+                    storeIsOpen ? "bg-accent-positive" : "bg-danger"
                   }`}
                 />
-                <span className="text-sm font-extrabold text-[#F4F5F7]">
+                <span className="text-sm font-extrabold text-foreground">
                   {storeIsOpen
                     ? isAr
                       ? "المتجر مفتوح"
@@ -469,10 +469,10 @@ export function OwnerPanelView() {
                 type="button"
                 disabled={togglingStore || !storeSettings || !isOnline}
                 onClick={() => void handleToggleStoreStatus()}
-                className={`h-8 rounded-full border px-3.5 font-mono text-[11px] font-extrabold transition-colors disabled:opacity-50 ${
+                className={`h-8 rounded-full border px-3.5 font-mono text-xs font-extrabold transition-colors disabled:opacity-50 ${
                   storeIsOpen
-                    ? "border-[#4ADE80]/45 bg-[#4ADE80]/10 text-[#4ADE80]"
-                    : "border-[#EF4444]/45 bg-[#EF4444]/10 text-[#EF4444]"
+                    ? "border-accent-positive/45 bg-accent-positive/10 text-accent-positive"
+                    : "border-danger/45 bg-danger/10 text-danger"
                 }`}
               >
                 {togglingStore ? "..." : storeIsOpen ? "ON" : "OFF"}
@@ -483,7 +483,7 @@ export function OwnerPanelView() {
               <button
                 type="button"
                 onClick={() => setSubview("orders")}
-                className="flex w-full items-center justify-between border-t border-[#262A33] bg-[#0E0F12]/60 px-4 py-2.5 text-xs font-bold text-[#E5A93C] transition-colors hover:bg-[#1D2028]"
+                className="flex w-full items-center justify-between border-t border-border-subtle bg-background/60 px-4 py-2.5 text-xs font-bold text-accent-primary transition-colors hover:bg-surface-elevated"
               >
                 <span>
                   {isAr
@@ -505,40 +505,40 @@ export function OwnerPanelView() {
                   setSubviewDirty(false);
                   setSubview(id);
                 }}
-                className="relative flex min-h-[112px] flex-col justify-between rounded-2xl border border-[#262A33] bg-[#16181D] p-4 text-start transition-colors hover:border-[#E5A93C]/65 hover:bg-[#1D2028]"
+                className="relative flex min-h-[112px] flex-col justify-between rounded-2xl border border-border-subtle bg-surface p-4 text-start transition-colors hover:border-accent-primary/65 hover:bg-surface-elevated"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-border-subtle bg-background text-accent-primary">
                     <Icon className="h-4 w-4" />
                   </span>
                   {badge !== null && (
-                    <span className="rounded-full bg-[#E5A93C] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#0E0F12]">
+                    <span className="rounded-full bg-accent-primary px-2 py-0.5 font-mono text-xs font-extrabold text-background">
                       {badge}
                     </span>
                   )}
                 </div>
                 <div className="mt-3">
-                  <h2 className="text-sm font-extrabold text-[#F4F5F7]">
+                  <h2 className="text-sm font-extrabold text-foreground">
                     {title}
                   </h2>
-                  <p className="mt-0.5 text-[11px] text-[#9CA3AF]">{sub}</p>
+                  <p className="mt-0.5 text-xs text-text-secondary">{sub}</p>
                 </div>
               </button>
             ))}
           </div>
 
           {/* Season Control Card */}
-          <section className="space-y-3 rounded-2xl border border-[#262A33] bg-[#16181D] p-4">
+          <section className="space-y-3 rounded-2xl border border-border-subtle bg-surface p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Trophy className="h-4 w-4 text-[#E5A93C]" />
-                <h2 className="text-sm font-extrabold text-[#F4F5F7]">
+                <Trophy className="h-4 w-4 text-accent-primary" />
+                <h2 className="text-sm font-extrabold text-foreground">
                   {isAr ? "إدارة الموسم" : "Season Control"}
                 </h2>
               </div>
               <span
                 dir="ltr"
-                className="rounded-full border border-[#262A33] bg-[#0E0F12] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#9CA3AF]"
+                className="rounded-full border border-border-subtle bg-background px-2.5 py-0.5 font-mono text-xs font-bold text-text-secondary"
               >
                 {currentSeasonId}
               </span>
@@ -549,7 +549,7 @@ export function OwnerPanelView() {
                 type="button"
                 disabled={currentSeasonAlreadyAwarded || loading || !isOnline}
                 onClick={() => setConfirmAction("awardTop3")}
-                className="h-10 rounded-xl bg-[#E5A93C] px-4 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-45"
+                className="h-10 rounded-xl bg-accent-primary px-4 text-xs font-extrabold text-background transition-opacity hover:opacity-90 disabled:opacity-45"
               >
                 {currentSeasonAlreadyAwarded
                   ? t.ownerPanel.awardedBadge(currentSeasonId)
@@ -561,7 +561,7 @@ export function OwnerPanelView() {
               <button
                 type="button"
                 onClick={() => setSubview("settlements")}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 text-xs font-bold text-[#F4F5F7] hover:border-[#E5A93C]/55"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-background px-4 text-xs font-bold text-foreground hover:border-accent-primary/55"
               >
                 <span>
                   {isAr ? "التسويات والسجل" : "Settlements & History"}
@@ -613,11 +613,11 @@ export function OwnerPanelView() {
 
       {subview === "settlements" && (
         <div className="space-y-4">
-          <section className="space-y-3 rounded-2xl border border-[#262A33] bg-[#16181D] p-4">
-            <h2 className="text-sm font-extrabold text-[#F4F5F7]">
+          <section className="space-y-3 rounded-2xl border border-border-subtle bg-surface p-4">
+            <h2 className="text-sm font-extrabold text-foreground">
               {isAr ? "تسوية المكافآت" : "Reward Settlements"}
             </h2>
-            <p dir="ltr" className="text-start font-mono text-[11px] text-[#9CA3AF]">
+            <p dir="ltr" className="text-start font-mono text-xs text-text-secondary">
               {currentSeasonId} · {currentMonthId}
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -625,7 +625,7 @@ export function OwnerPanelView() {
                 type="button"
                 disabled={!isOnline}
                 onClick={() => setConfirmAction("settleWeekly")}
-                className="h-10 rounded-xl border border-[#E5A93C]/50 bg-[#E5A93C]/10 px-4 text-xs font-bold text-[#E5A93C] hover:bg-[#E5A93C]/20 disabled:opacity-45"
+                className="h-10 rounded-xl border border-accent-primary/50 bg-accent-primary/10 px-4 text-xs font-bold text-accent-primary hover:bg-accent-primary/20 disabled:opacity-45"
               >
                 {t.leaderboard.settleWeeklyBtn}
               </button>
@@ -633,7 +633,7 @@ export function OwnerPanelView() {
                 type="button"
                 disabled={!isOnline}
                 onClick={() => setConfirmAction("settleMonthly")}
-                className="h-10 rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 text-xs font-bold text-[#F4F5F7] hover:border-[#E5A93C]/60 disabled:opacity-45"
+                className="h-10 rounded-xl border border-border-subtle bg-background px-4 text-xs font-bold text-foreground hover:border-accent-primary/60 disabled:opacity-45"
               >
                 {t.leaderboard.settleMonthlyBtn}
               </button>
@@ -641,8 +641,8 @@ export function OwnerPanelView() {
           </section>
 
           {(weeklySettlements.length > 0 || monthlySettlements.length > 0) && (
-            <section className="space-y-2.5 rounded-2xl border border-[#262A33] bg-[#16181D] p-4">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#9CA3AF]">
+            <section className="space-y-2.5 rounded-2xl border border-border-subtle bg-surface p-4">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-text-secondary">
                 {t.leaderboard.settlementHistoryTitle}
               </h3>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -651,12 +651,12 @@ export function OwnerPanelView() {
                   .map((s) => (
                     <div
                       key={`${s.board_type}-${s.period_id}`}
-                      className="flex items-center justify-between rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2 text-xs"
+                      className="flex items-center justify-between rounded-xl border border-border-subtle bg-background px-3 py-2 text-xs"
                     >
-                      <span dir="ltr" className="font-mono font-bold text-[#F4F5F7]">
+                      <span dir="ltr" className="font-mono font-bold text-foreground">
                         {s.period_id}
                       </span>
-                      <span className="font-mono text-[10px] font-bold text-[#4ADE80]">
+                      <span className="font-mono text-xs font-bold text-accent-positive">
                         {t.leaderboard.settledRewardsCount(s.rewarded_count)}
                       </span>
                     </div>
@@ -666,20 +666,20 @@ export function OwnerPanelView() {
           )}
 
           {awardedSeasons.length > 0 && (
-            <section className="space-y-2.5 rounded-2xl border border-[#262A33] bg-[#16181D] p-4">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#9CA3AF]">
+            <section className="space-y-2.5 rounded-2xl border border-border-subtle bg-surface p-4">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-text-secondary">
                 {t.ownerPanel.awardedHistoryTitle}
               </h3>
               <div className="grid gap-2 sm:grid-cols-2">
                 {awardedSeasons.map((s) => (
                   <div
                     key={s.season_id}
-                    className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2 text-xs"
+                    className="rounded-xl border border-border-subtle bg-background px-3 py-2 text-xs"
                   >
-                    <p dir="ltr" className="font-mono font-bold text-[#E5A93C]">
+                    <p dir="ltr" className="font-mono font-bold text-accent-primary">
                       {s.season_id}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+                    <p className="mt-0.5 text-xs text-text-secondary">
                       {s.winners.map((w) => `#${w.rank} ${w.username}`).join(" · ")}
                     </p>
                   </div>
@@ -695,17 +695,17 @@ export function OwnerPanelView() {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[105] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            className="safe-modal-pad fixed inset-0 z-[105] flex items-center justify-center bg-background/90 p-4"
             role="dialog"
             aria-modal="true"
             dir={dir}
             onClick={() => setConfirmAction(null)}
           >
             <div
-              className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl"
+              className="w-full max-w-sm space-y-4 rounded-2xl border border-border-subtle bg-surface p-5 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-base font-extrabold text-[#F4F5F7]">
+              <h3 className="text-base font-extrabold text-foreground">
                 {confirmAction === "awardTop3"
                   ? isAr
                     ? `تأكيد تتويج Top 3 (${currentSeasonId})`
@@ -718,7 +718,7 @@ export function OwnerPanelView() {
                   ? `تأكيد تسوية الشهر (${currentMonthId})`
                   : `Settle Monthly (${currentMonthId})`}
               </h3>
-              <p className="text-xs leading-relaxed text-[#9CA3AF]">
+              <p className="text-xs leading-relaxed text-text-secondary">
                 {isAr
                   ? "يرجى التأكد قبل تنفيذ هذا الإجراء الحساس على بيانات الموسم الحالية."
                   : "Please confirm before running this season operation on live period data."}
@@ -727,7 +727,7 @@ export function OwnerPanelView() {
                 <button
                   type="button"
                   onClick={() => setConfirmAction(null)}
-                  className="h-10 rounded-xl border border-[#262A33] bg-[#0E0F12] text-xs font-bold text-[#9CA3AF]"
+                  className="h-10 rounded-xl border border-border-subtle bg-background text-xs font-bold text-text-secondary"
                 >
                   {t.common.cancel}
                 </button>
@@ -735,7 +735,7 @@ export function OwnerPanelView() {
                   type="button"
                   disabled={actionBusy}
                   onClick={() => void executeSeasonAction()}
-                  className="h-10 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] disabled:opacity-50"
+                  className="h-10 rounded-xl bg-accent-primary text-xs font-extrabold text-background disabled:opacity-50"
                 >
                   {actionBusy ? "..." : t.common.confirm}
                 </button>
@@ -750,24 +750,24 @@ export function OwnerPanelView() {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[105] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            className="safe-modal-pad fixed inset-0 z-[105] flex items-center justify-center bg-background/90 p-4"
             role="dialog"
             aria-modal="true"
             dir={dir}
             onClick={() => setConfirmDiscardOpen(false)}
           >
             <div
-              className="w-full max-w-sm space-y-4 rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl"
+              className="w-full max-w-sm space-y-4 rounded-2xl border border-border-subtle bg-surface p-5 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-base font-extrabold text-[#F4F5F7]">
+              <h3 className="text-base font-extrabold text-foreground">
                 {isAr ? "تجاهل التغييرات غير المحفوظة؟" : "Discard unsaved changes?"}
               </h3>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setConfirmDiscardOpen(false)}
-                  className="h-10 rounded-xl border border-[#262A33] bg-[#0E0F12] text-xs font-bold text-[#9CA3AF]"
+                  className="h-10 rounded-xl border border-border-subtle bg-background text-xs font-bold text-text-secondary"
                 >
                   {isAr ? "البقاء" : "Stay"}
                 </button>
@@ -778,7 +778,7 @@ export function OwnerPanelView() {
                     setSubviewDirty(false);
                     setSubview("hub");
                   }}
-                  className="h-10 rounded-xl bg-[#EF4444] text-xs font-extrabold text-white"
+                  className="h-10 rounded-xl bg-danger text-xs font-extrabold text-white"
                 >
                   {isAr ? "تجاهل" : "Discard"}
                 </button>

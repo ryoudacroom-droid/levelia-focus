@@ -1,30 +1,33 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-background: #0E0F12;
-  --color-surface: #16181D;
-  --color-surface-elevated: #1D2028;
-  --color-border-subtle: #262A33;
-  --color-accent-primary: #E5A93C;
-  --color-accent-positive: #4ADE80;
-  --color-foreground: #F4F5F7;
-  --color-text-secondary: #9CA3AF;
-  --color-text-muted: #6B7280;
+  --color-exp: #A78BFA;
+  --color-danger: #FB7185;
+  --color-track: #232836;
+  --color-background: #0D0F14;
+  --color-surface: #181B23;
+  --color-surface-elevated: #202430;
+  --color-border-subtle: #262B38;
+  --color-accent-primary: #F5B942;
+  --color-accent-positive: #34D399;
+  --color-foreground: #F3F4F6;
+  --color-text-secondary: #A1A8B8;
+  --color-text-muted: #A1A8B8;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
 :root {
   color-scheme: dark;
-  --background: #0E0F12;
-  --surface: #16181D;
-  --surface-elevated: #1D2028;
-  --border-subtle: #262A33;
-  --accent-primary: #E5A93C;
-  --accent-positive: #4ADE80;
-  --foreground: #F4F5F7;
-  --text-secondary: #9CA3AF;
-  --text-muted: #6B7280;
+  --background: #0D0F14;
+  --surface: #181B23;
+  --surface-elevated: #202430;
+  --border-subtle: #262B38;
+  --accent-primary: #F5B942;
+  --accent-positive: #34D399;
+  --foreground: #F3F4F6;
+  --text-secondary: #A1A8B8;
+  --text-muted: #A1A8B8;
 }
 
 html[lang="ar"] {
@@ -32,9 +35,9 @@ html[lang="ar"] {
 }
 
 body {
-  background-color: #0E0F12;
+  background-color: var(--background);
   background-image: none;
-  color: #F4F5F7;
+  color: var(--foreground);
 }
 
 .safe-modal-pad {
@@ -51,13 +54,13 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #0E0F12;
+  background: #0D0F14;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #262A33;
+  background: #262B38;
   border-radius: 9999px;
-  border: 2px solid #0E0F12;
+  border: 2px solid #0D0F14;
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -100,8 +103,8 @@ body {
 }
 
 .rpg-panel {
-  background: #16181D;
-  border: 1px solid #262A33;
+  background: #181B23;
+  border: 1px solid #262B38;
 }
 
 /* Skip painting off-screen cards in long grids */
@@ -122,29 +125,23 @@ body {
 
 /* Exclusive Cosmetic Styles (static GPU-cached glows to avoid continuous repaints) */
 .aura-owner-pulse {
-  box-shadow:
-    0 0 24px -2px rgba(244, 63, 94, 0.65),
-    0 0 40px -6px rgba(251, 191, 36, 0.48);
+  box-shadow: none;
 }
 
 .aura-admin-pulse {
-  box-shadow:
-    0 0 24px -2px rgba(34, 211, 238, 0.65),
-    0 0 40px -6px rgba(56, 189, 248, 0.48);
+  box-shadow: none;
 }
 
 .text-aura-admin {
-  filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.65));
+  filter: none;
 }
 
 .aura-promoter-pulse {
-  box-shadow:
-    0 0 24px -2px rgba(232, 121, 249, 0.65),
-    0 0 40px -6px rgba(251, 191, 36, 0.48);
+  box-shadow: none;
 }
 
 .text-aura-promoter {
-  filter: drop-shadow(0 0 8px rgba(232, 121, 249, 0.65));
+  filter: none;
 }
 
 /* First Trial Exclusive Trio — Calm Frosted Platinum / Soft Pearl-Silver (NO glow/pulse) */
@@ -181,9 +178,7 @@ body {
 }
 
 .aura-prismatic-mythic {
-  box-shadow:
-    0 0 24px 0 rgba(56, 189, 248, 0.68),
-    0 0 40px -4px rgba(168, 85, 247, 0.62);
+  box-shadow: none;
 }
 
 .text-prismatic-mythic {
@@ -329,33 +324,25 @@ body {
 .evo-t3-common {
   background: linear-gradient(120deg, #1e293b 0%, #475569 42%, #94a3b8 78%, #334155 100%);
   border: 1px solid rgba(226, 232, 240, 0.85);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.48),
-    0 0 16px -3px rgba(203, 213, 225, 0.55);
+  box-shadow: none;
   color: #f8fafc;
 }
 .evo-t3-rare {
   background: linear-gradient(120deg, #082f49 0%, #0284c7 45%, #06b6d4 82%, #0c4a6e 100%);
   border: 1px solid rgba(125, 211, 252, 0.9);
-  box-shadow:
-    inset 0 1px 0 rgba(224, 242, 254, 0.55),
-    0 0 18px -3px rgba(56, 189, 248, 0.7);
+  box-shadow: none;
   color: #f0f9ff;
 }
 .evo-t3-epic {
   background: linear-gradient(120deg, #2e1065 0%, #7e22ce 44%, #c026d3 80%, #4c1d95 100%);
   border: 1px solid rgba(232, 121, 249, 0.9);
-  box-shadow:
-    inset 0 1px 0 rgba(250, 232, 255, 0.55),
-    0 0 18px -3px rgba(192, 132, 252, 0.75);
+  box-shadow: none;
   color: #faf5ff;
 }
 .evo-t3-legendary {
   background: linear-gradient(120deg, #451a03 0%, #b45309 42%, #f59e0b 80%, #78350f 100%);
   border: 1px solid rgba(254, 240, 138, 0.92);
-  box-shadow:
-    inset 0 1px 0 rgba(254, 249, 195, 0.62),
-    0 0 20px -3px rgba(251, 191, 36, 0.8);
+  box-shadow: none;
   color: #fefce8;
 }
 
@@ -363,37 +350,25 @@ body {
 .evo-t4-common {
   background: linear-gradient(120deg, #334155 0%, #64748b 38%, #e2e8f0 70%, #475569 100%);
   border: 1.5px solid #f1f5f9;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
-    0 0 18px -1px rgba(226, 232, 240, 0.65),
-    0 0 32px -6px rgba(148, 163, 184, 0.55);
+  box-shadow: none;
   color: #ffffff;
 }
 .evo-t4-rare {
   background: linear-gradient(120deg, #0c4a6e 0%, #0284c7 36%, #22d3ee 72%, #0369a1 100%);
   border: 1.5px solid #bae6fd;
-  box-shadow:
-    inset 0 0 0 1px rgba(224, 242, 254, 0.45),
-    0 0 18px -1px rgba(56, 189, 248, 0.78),
-    0 0 34px -6px rgba(6, 182, 212, 0.62);
+  box-shadow: none;
   color: #f0f9ff;
 }
 .evo-t4-epic {
   background: linear-gradient(120deg, #3b0764 0%, #9333ea 38%, #e879f9 74%, #6b21a8 100%);
   border: 1.5px solid #f5d0fe;
-  box-shadow:
-    inset 0 0 0 1px rgba(250, 232, 255, 0.45),
-    0 0 20px -1px rgba(168, 85, 247, 0.8),
-    0 0 36px -6px rgba(217, 70, 239, 0.65);
+  box-shadow: none;
   color: #fdf4ff;
 }
 .evo-t4-legendary {
   background: linear-gradient(120deg, #451a03 0%, #d97706 38%, #fde047 72%, #b45309 100%);
   border: 1.5px solid #fef08a;
-  box-shadow:
-    inset 0 0 0 1px rgba(254, 249, 195, 0.55),
-    0 0 22px -1px rgba(251, 191, 36, 0.85),
-    0 0 38px -6px rgba(245, 158, 11, 0.7);
+  box-shadow: none;
   color: #fffbeb;
 }
 
@@ -401,34 +376,22 @@ body {
 .evo-t5-common {
   background: linear-gradient(120deg, #1e293b 0%, #94a3b8 28%, #f8fafc 50%, #cbd5e1 72%, #334155 100%);
   border: 1.5px solid #f8fafc;
-  box-shadow:
-    inset 0 0 12px rgba(248, 250, 252, 0.52),
-    0 0 20px 1px rgba(248, 250, 252, 0.72),
-    0 0 38px -2px rgba(203, 213, 225, 0.6);
+  box-shadow: none;
 }
 .evo-t5-rare {
   background: linear-gradient(120deg, #082f49 0%, #06b6d4 28%, #bae6fd 50%, #38bdf8 72%, #0c4a6e 100%);
   border: 1.5px solid #bae6fd;
-  box-shadow:
-    inset 0 0 12px rgba(186, 230, 253, 0.55),
-    0 0 20px 1px rgba(56, 189, 248, 0.78),
-    0 0 40px -2px rgba(6, 182, 212, 0.66);
+  box-shadow: none;
 }
 .evo-t5-epic {
   background: linear-gradient(120deg, #2e1065 0%, #a855f7 28%, #e9d5ff 50%, #d946ef 72%, #4c1d95 100%);
   border: 1.5px solid #e9d5ff;
-  box-shadow:
-    inset 0 0 12px rgba(233, 213, 255, 0.55),
-    0 0 22px 1px rgba(168, 85, 247, 0.8),
-    0 0 40px -2px rgba(217, 70, 239, 0.68);
+  box-shadow: none;
 }
 .evo-t5-legendary {
   background: linear-gradient(120deg, #451a03 0%, #f59e0b 28%, #fef08a 50%, #fbbf24 72%, #78350f 100%);
   border: 1.5px solid #fef08a;
-  box-shadow:
-    inset 0 0 14px rgba(254, 240, 138, 0.62),
-    0 0 24px 2px rgba(251, 191, 36, 0.85),
-    0 0 44px -2px rgba(245, 158, 11, 0.72);
+  box-shadow: none;
 }
 
 .evo-text-v-common {
@@ -436,35 +399,32 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 6px rgba(248, 250, 252, 0.85));
+  filter: none;
 }
 .evo-text-v-rare {
   background-image: linear-gradient(90deg, #e0f2fe, #38bdf8, #ffffff, #06b6d4, #e0f2fe);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.9));
+  filter: none;
 }
 .evo-text-v-epic {
   background-image: linear-gradient(90deg, #f3e8ff, #d946ef, #ffffff, #a855f7, #f3e8ff);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 7px rgba(217, 70, 239, 0.9));
+  filter: none;
 }
 .evo-text-v-legendary {
   background-image: linear-gradient(90deg, #fef9c3, #fbbf24, #ffffff, #f59e0b, #fef9c3);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.95));
+  filter: none;
 }
 
 .aura-celestial-apex {
-  box-shadow:
-    inset 0 0 12px rgba(254, 249, 195, 0.5),
-    0 0 24px 1px rgba(251, 191, 36, 0.78),
-    0 0 44px -2px rgba(56, 189, 248, 0.65);
+  box-shadow: none;
 }
 
 .badge-celestial-apex {
@@ -477,10 +437,7 @@ body {
     #fef08a 100%
   );
   border: 1.5px solid #fef9c3;
-  box-shadow:
-    inset 0 0 12px rgba(254, 249, 195, 0.55),
-    0 0 22px 1px rgba(251, 191, 36, 0.8),
-    0 0 40px -2px rgba(56, 189, 248, 0.65);
+  box-shadow: none;
 }
 
 .text-celestial-apex {
@@ -496,7 +453,7 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.8));
+  filter: none;
 }
 
 /* ============================================================================
@@ -524,27 +481,19 @@ body {
 /* Tier II (10–24): Forged metallic border + subtle inner satin sheen */
 .evo-frame-t2-common {
   border: 2px solid #cbd5e1;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    inset 0 0 10px rgba(203, 213, 225, 0.16);
+  box-shadow: none;
 }
 .evo-frame-t2-rare {
   border: 2px solid #7dd3fc;
-  box-shadow:
-    inset 0 1px 0 rgba(224, 242, 254, 0.48),
-    inset 0 0 10px rgba(56, 189, 248, 0.22);
+  box-shadow: none;
 }
 .evo-frame-t2-epic {
   border: 2px solid #d8b4fe;
-  box-shadow:
-    inset 0 1px 0 rgba(243, 232, 255, 0.45),
-    inset 0 0 10px rgba(168, 85, 247, 0.25);
+  box-shadow: none;
 }
 .evo-frame-t2-legendary {
   border: 2px solid #fde047;
-  box-shadow:
-    inset 0 1px 0 rgba(254, 249, 195, 0.52),
-    inset 0 0 12px rgba(251, 191, 36, 0.28);
+  box-shadow: none;
 }
 
 /* Tier III (25–50): Multi-stop rarity gradient border ring + inner bevel + static outer glow */
@@ -555,9 +504,7 @@ body {
     linear-gradient(135deg, #f8fafc 0%, #94a3b8 45%, #475569 75%, #e2e8f0 100%);
   background-origin: border-box;
   background-clip: padding-box, border-box;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    0 0 18px -2px rgba(203, 213, 225, 0.62);
+  box-shadow: none;
 }
 .evo-frame-t3-rare {
   border: 2.5px solid transparent;
@@ -566,9 +513,7 @@ body {
     linear-gradient(135deg, #bae6fd 0%, #06b6d4 45%, #0284c7 75%, #7dd3fc 100%);
   background-origin: border-box;
   background-clip: padding-box, border-box;
-  box-shadow:
-    inset 0 1px 0 rgba(224, 242, 254, 0.5),
-    0 0 20px -2px rgba(56, 189, 248, 0.72);
+  box-shadow: none;
 }
 .evo-frame-t3-epic {
   border: 2.5px solid transparent;
@@ -577,9 +522,7 @@ body {
     linear-gradient(135deg, #f5d0fe 0%, #c026d3 45%, #7e22ce 75%, #d8b4fe 100%);
   background-origin: border-box;
   background-clip: padding-box, border-box;
-  box-shadow:
-    inset 0 1px 0 rgba(250, 232, 255, 0.5),
-    0 0 20px -2px rgba(168, 85, 247, 0.76);
+  box-shadow: none;
 }
 .evo-frame-t3-legendary {
   border: 2.5px solid transparent;
@@ -588,43 +531,25 @@ body {
     linear-gradient(135deg, #fef9c3 0%, #f59e0b 45%, #b45309 75%, #fde047 100%);
   background-origin: border-box;
   background-clip: padding-box, border-box;
-  box-shadow:
-    inset 0 1px 0 rgba(254, 249, 195, 0.58),
-    0 0 22px -2px rgba(251, 191, 36, 0.82);
+  box-shadow: none;
 }
 
 /* Tier IV (51–99): Double-ring prestige foil border + light-sweep shimmer + strong halo */
 .evo-frame-t4-common {
   border: 2.5px solid #f1f5f9;
-  box-shadow:
-    inset 0 0 0 2px rgba(226, 232, 240, 0.35),
-    0 0 0 2px rgba(148, 163, 184, 0.55),
-    0 0 22px 0 rgba(226, 232, 240, 0.72),
-    0 0 38px -4px rgba(148, 163, 184, 0.6);
+  box-shadow: none;
 }
 .evo-frame-t4-rare {
   border: 2.5px solid #bae6fd;
-  box-shadow:
-    inset 0 0 0 2px rgba(56, 189, 248, 0.42),
-    0 0 0 2px rgba(6, 182, 212, 0.65),
-    0 0 24px 0 rgba(56, 189, 248, 0.82),
-    0 0 40px -4px rgba(6, 182, 212, 0.65);
+  box-shadow: none;
 }
 .evo-frame-t4-epic {
   border: 2.5px solid #f5d0fe;
-  box-shadow:
-    inset 0 0 0 2px rgba(192, 132, 252, 0.45),
-    0 0 0 2px rgba(217, 70, 239, 0.65),
-    0 0 24px 0 rgba(168, 85, 247, 0.84),
-    0 0 42px -4px rgba(217, 70, 239, 0.68);
+  box-shadow: none;
 }
 .evo-frame-t4-legendary {
   border: 2.5px solid #fef08a;
-  box-shadow:
-    inset 0 0 0 2px rgba(251, 191, 36, 0.5),
-    0 0 0 2px rgba(245, 158, 11, 0.72),
-    0 0 26px 1px rgba(251, 191, 36, 0.88),
-    0 0 44px -4px rgba(245, 158, 11, 0.74);
+  box-shadow: none;
 }
 
 /* Tier V (100/100 MAX): Awakened Form — gradient border + static rich aura */
@@ -635,10 +560,7 @@ body {
     linear-gradient(120deg, #94a3b8, #f8fafc, #cbd5e1, #ffffff, #94a3b8);
   background-origin: border-box;
   background-clip: padding-box, border-box;
-  box-shadow:
-    inset 0 0 12px rgba(248, 250, 252, 0.5),
-    0 0 22px 1px rgba(248, 250, 252, 0.72),
-    0 0 40px -2px rgba(203, 213, 225, 0.6);
+  box-shadow: none;
 }
 .evo-frame-t5-rare {
   border: 2.5px solid transparent;
@@ -647,10 +569,7 @@ body {
     linear-gradient(120deg, #06b6d4, #bae6fd, #38bdf8, #ffffff, #06b6d4);
   background-origin: border-box;
   background-clip: padding-box, border-box;
-  box-shadow:
-    inset 0 0 12px rgba(186, 230, 253, 0.55),
-    0 0 22px 1px rgba(56, 189, 248, 0.8),
-    0 0 42px -2px rgba(6, 182, 212, 0.68);
+  box-shadow: none;
 }
 .evo-frame-t5-epic {
   border: 2.5px solid transparent;
@@ -659,10 +578,7 @@ body {
     linear-gradient(120deg, #a855f7, #e9d5ff, #d946ef, #ffffff, #a855f7);
   background-origin: border-box;
   background-clip: padding-box, border-box;
-  box-shadow:
-    inset 0 0 12px rgba(233, 213, 255, 0.55),
-    0 0 24px 1px rgba(168, 85, 247, 0.82),
-    0 0 44px -2px rgba(217, 70, 239, 0.7);
+  box-shadow: none;
 }
 .evo-frame-t5-legendary {
   border: 2.5px solid transparent;
@@ -671,10 +587,7 @@ body {
     linear-gradient(120deg, #f59e0b, #fef08a, #fbbf24, #ffffff, #f59e0b);
   background-origin: border-box;
   background-clip: padding-box, border-box;
-  box-shadow:
-    inset 0 0 14px rgba(254, 240, 138, 0.62),
-    0 0 26px 2px rgba(251, 191, 36, 0.86),
-    0 0 46px -2px rgba(245, 158, 11, 0.74);
+  box-shadow: none;
 }
 
 /* ============================================================================
@@ -713,28 +626,28 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 7px rgba(203, 213, 225, 0.52));
+  filter: none;
 }
 .evo-name-t3-rare {
   background-image: linear-gradient(90deg, #e0f2fe, #06b6d4, #38bdf8, #bae6fd);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.65));
+  filter: none;
 }
 .evo-name-t3-epic {
   background-image: linear-gradient(90deg, #faf5ff, #d946ef, #a855f7, #e9d5ff);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 8px rgba(192, 132, 252, 0.7));
+  filter: none;
 }
 .evo-name-t3-legendary {
   background-image: linear-gradient(90deg, #fefce8, #f59e0b, #fbbf24, #fef08a);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 9px rgba(251, 191, 36, 0.75));
+  filter: none;
 }
 
 /* Tier IV (51–99): Specular gradient + strong rarity halo (static) */
@@ -743,28 +656,28 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 9px rgba(226, 232, 240, 0.68));
+  filter: none;
 }
 .evo-name-t4-rare {
   background-image: linear-gradient(100deg, #0284c7 0%, #38bdf8 30%, #f0f9ff 50%, #22d3ee 70%, #0284c7 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.8));
+  filter: none;
 }
 .evo-name-t4-epic {
   background-image: linear-gradient(100deg, #7e22ce 0%, #c084fc 30%, #fdf4ff 50%, #e879f9 70%, #7e22ce 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 10px rgba(192, 132, 252, 0.82));
+  filter: none;
 }
 .evo-name-t4-legendary {
   background-image: linear-gradient(100deg, #b45309 0%, #fbbf24 30%, #fffbeb 50%, #fde047 70%, #b45309 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 11px rgba(251, 191, 36, 0.86));
+  filter: none;
 }
 
 /* Tier V (100/100 MAX): Awakened Form — luminous gradient + static rarity aura text-glow */
@@ -773,28 +686,28 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 8px rgba(248, 250, 252, 0.82));
+  filter: none;
 }
 .evo-name-t5-rare {
   background-image: linear-gradient(90deg, #06b6d4, #bae6fd, #ffffff, #38bdf8, #06b6d4);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 9px rgba(56, 189, 248, 0.88));
+  filter: none;
 }
 .evo-name-t5-epic {
   background-image: linear-gradient(90deg, #a855f7, #e9d5ff, #ffffff, #d946ef, #a855f7);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 9px rgba(217, 70, 239, 0.88));
+  filter: none;
 }
 .evo-name-t5-legendary {
   background-image: linear-gradient(90deg, #f59e0b, #fef08a, #ffffff, #fbbf24, #f59e0b);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.92));
+  filter: none;
 }
 
 /* ============================================================================
@@ -840,14 +753,28 @@ body {
 }
 
 .star2-burst {
-  box-shadow:
-    0 0 34px 2px rgba(56, 189, 248, 0.82),
-    0 0 64px -4px rgba(168, 85, 247, 0.68);
+  box-shadow: none;
 }
 
 .star3-jackpot-burst {
-  box-shadow:
-    0 0 42px 4px rgba(251, 191, 36, 0.9),
-    0 0 84px 0 rgba(217, 70, 239, 0.72),
-    inset 0 0 28px rgba(254, 240, 138, 0.2);
+  box-shadow: none;
 }
+
+button:is(.bg-danger,.bg-accent-primary,.bg-accent-positive) {color:var(--background);font-weight:700}
+button.bg-surface-elevated[aria-current=page]{color:var(--foreground);border-inline-start:3px solid var(--accent-primary)}
+.journey [data-tutorial-id]{outline:1px solid var(--accent-primary);outline-offset:5px;border-radius:.75rem}
+:focus-visible{outline: 2px solid var(--accent-primary)!important; outline-offset: 3px}
+html[lang=ar] .text-xs{font-size:.875rem}
+[role=progressbar]{background-color:#232836}
+.journey{margin:auto; width:min(92vw,26rem);max-height:92dvh;overflow:auto;background:var(--surface);color:var(--foreground);padding:1.25rem;border:1px solid var(--border-subtle);border-radius:1.25rem;font-size:1rem}
+.journey::backdrop{background:#0D0F14}
+.journey.wide{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:none;border-radius:0;padding-block:max(env(safe-area-inset-top),1rem) 6rem}
+.journey:not(.wide) :is(form,section),.journey[open]:not(.wide){display:grid;gap:1rem}
+.journey :is(h2,strong){font-size:1.125rem;font-weight:750}
+.journey:not(.wide) :is(button,input),.journey.wide>button{display:block;width:100%;min-height:44px;padding:.625rem .875rem;background:var(--surface-elevated);border:1px solid var(--border-subtle);border-radius:.75rem;font-size:.9375rem}
+.journey:not(.wide) input{background:var(--background);margin-block-start:.5rem}
+.journey:not(.wide) button.gold{background:var(--accent-primary);color:var(--background);font-weight:800}
+.journey button[aria-pressed=true]{border-color:var(--accent-primary);color:var(--accent-primary)}
+.journey button:disabled{opacity:.6}
+.journey [role=alert]{color:#FB7185}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

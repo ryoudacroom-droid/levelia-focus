@@ -9,13 +9,13 @@ const config: CapacitorConfig = {
     androidScheme: "https",
   },
   android: {
-    backgroundColor: "#0E0F12",
+    backgroundColor: "#0D0F14",
     allowMixedContent: false,
   },
   plugins: {
     StatusBar: {
       style: "DARK",
-      backgroundColor: "#0E0F12",
+      backgroundColor: "#0D0F14",
       overlaysWebView: false,
     },
   },

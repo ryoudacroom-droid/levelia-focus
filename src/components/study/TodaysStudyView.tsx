@@ -102,7 +102,7 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
     return (
       <div
         key={file.id}
-        className="flex items-center gap-2 rounded-xl border border-[#262A33] bg-[#16181D] px-3.5 py-3 transition-colors hover:border-[#E5A93C]/40"
+        className="flex items-center gap-2 rounded-xl border border-border-subtle bg-surface px-3.5 py-3 transition-colors hover:border-accent-primary/40"
       >
         <button
           type="button"
@@ -110,8 +110,8 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
           className="flex min-w-0 flex-1 items-center gap-3 text-start"
         >
           <div
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] ${
-              status === "completed" ? "text-[#4ADE80]" : "text-[#E5A93C]"
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-background ${
+              status === "completed" ? "text-accent-positive" : "text-accent-primary"
             }`}
           >
             {status === "completed" ? (
@@ -123,10 +123,10 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <p dir="auto" className="truncate text-sm font-bold text-[#F4F5F7]">
+            <p dir="auto" className="truncate text-sm font-bold text-foreground">
               {file.title}
             </p>
-            <p className="mt-0.5 truncate text-[11px] text-[#9CA3AF]">
+            <p className="mt-0.5 truncate text-xs text-text-secondary">
               {isStudy
                 ? isAr
                   ? `المحاضرات • ${done} / ${total} صفحة`
@@ -140,14 +140,14 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
                   : ` • Accuracy ${acc}%`
                 : ""}
             </p>
-            <p dir="auto" className="mt-0.5 truncate text-[10px] text-[#6B7280]">
+            <p dir="auto" className="mt-0.5 truncate text-xs text-text-muted">
               {path}
             </p>
             {total > 0 && (
-              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#262A33]">
+              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-border-subtle">
                 <div
                   className={`h-full rounded-full ${
-                    status === "completed" ? "bg-[#4ADE80]" : "bg-[#E5A93C]"
+                    status === "completed" ? "bg-accent-positive" : "bg-accent-primary"
                   }`}
                   style={{ width: `${pct}%` }}
                 />
@@ -167,7 +167,7 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
               ? "إزالة من اليوم (تبقى في المكتبة)"
               : "Remove from Today (stays in library)"
           }
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#6B7280] transition-colors hover:bg-[#1D2028] hover:text-[#EF4444]"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-elevated hover:text-danger"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
@@ -184,16 +184,16 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
             type="button"
             onClick={onBack}
             aria-label={isAr ? "رجوع للمكتبة" : "Back to library"}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#262A33] bg-[#16181D] text-[#F4F5F7] hover:bg-[#1D2028]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface text-foreground hover:bg-surface-elevated"
           >
             <BackIcon className="h-4 w-4" />
           </button>
           <div className="min-w-0">
-            <h1 className="flex items-center gap-2 text-lg font-extrabold text-[#F4F5F7]">
-              <CalendarCheck className="h-4 w-4 text-[#E5A93C]" />
+            <h1 className="flex items-center gap-2 text-lg font-extrabold text-foreground">
+              <CalendarCheck className="h-4 w-4 text-accent-primary" />
               {isAr ? "مذاكرة اليوم" : "Today's Study"}
             </h1>
-            <p className="text-xs text-[#9CA3AF]">
+            <p className="text-xs text-text-secondary">
               {totalCount > 0
                 ? isAr
                   ? `${completedCount} / ${totalCount} مكتملة`
@@ -211,7 +211,7 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
             setSearch("");
             setPickerOpen(true);
           }}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#E5A93C] px-3.5 py-2 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-accent-primary px-3.5 py-2 text-xs font-bold text-background transition-opacity hover:opacity-90"
         >
           <Plus className="h-4 w-4" />
           {isAr ? "إضافة مواد" : "Add Materials"}
@@ -220,10 +220,10 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
 
       {/* Progress Bar when populated */}
       {totalCount > 0 && (
-        <div className="h-1.5 overflow-hidden rounded-full bg-[#262A33]">
+        <div className="h-1.5 overflow-hidden rounded-full bg-border-subtle">
           <div
             className={`h-full rounded-full transition-all duration-300 ${
-              completedCount >= totalCount ? "bg-[#4ADE80]" : "bg-[#E5A93C]"
+              completedCount >= totalCount ? "bg-accent-positive" : "bg-accent-primary"
             }`}
             style={{ width: `${progressPct}%` }}
           />
@@ -232,12 +232,12 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
 
       {/* Groups */}
       {totalCount === 0 ? (
-        <div className="rounded-2xl border border-[#262A33] bg-[#16181D] p-8 text-center">
-          <CalendarCheck className="mx-auto h-7 w-7 text-[#6B7280]" />
-          <p className="mt-3 text-sm font-bold text-[#F4F5F7]">
+        <div className="rounded-2xl border border-border-subtle bg-surface p-8 text-center">
+          <CalendarCheck className="mx-auto h-7 w-7 text-text-muted" />
+          <p className="mt-3 text-sm font-bold text-foreground">
             {isAr ? "خطط لمذاكرة اليوم" : "Plan Today's Study"}
           </p>
-          <p className="mt-1 text-xs text-[#9CA3AF]">
+          <p className="mt-1 text-xs text-text-secondary">
             {isAr
               ? "اختر محاضرات أو بنوك أسئلة من مكتبتك دون تكرار الملفات."
               : "Add materials from your library without duplicating files."}
@@ -245,7 +245,7 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#E5A93C] px-4 py-2 text-xs font-bold text-[#0E0F12]"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-accent-primary px-4 py-2 text-xs font-bold text-background"
           >
             <Plus className="h-3.5 w-3.5" />
             {isAr ? "اختيار من المكتبة" : "Choose from Library"}
@@ -255,7 +255,7 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
         <div className="space-y-5">
           {groups.inProgress.length > 0 && (
             <section className="space-y-2">
-              <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#E5A93C]">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-accent-primary">
                 {isAr ? "قيد المذاكرة" : "In Progress"} ({groups.inProgress.length})
               </h2>
               <div className="space-y-2">
@@ -265,7 +265,7 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
           )}
           {groups.notStarted.length > 0 && (
             <section className="space-y-2">
-              <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-text-secondary">
                 {isAr ? "لم تبدأ بعد" : "Not Started"} ({groups.notStarted.length})
               </h2>
               <div className="space-y-2">
@@ -275,7 +275,7 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
           )}
           {groups.completed.length > 0 && (
             <section className="space-y-2">
-              <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#4ADE80]">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-accent-positive">
                 {isAr ? "مكتملة اليوم" : "Completed"} ({groups.completed.length})
               </h2>
               <div className="space-y-2">
@@ -289,41 +289,41 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
       {/* Multi-Select Library Picker Modal */}
       {pickerOpen && (
         <div
-          className="fixed inset-0 z-[100] flex items-end justify-center bg-[#0E0F12]/92 sm:items-center sm:p-4"
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-background/92 sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
             if (e.target === e.currentTarget) setPickerOpen(false);
           }}
         >
-          <div className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-[#262A33] bg-[#16181D] pb-[env(safe-area-inset-bottom)] sm:rounded-2xl sm:pb-0">
-            <div className="flex items-center justify-between border-b border-[#262A33] px-4 py-3">
-              <h3 className="text-sm font-bold text-[#F4F5F7]">
+          <div className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-border-subtle bg-surface pb-[env(safe-area-inset-bottom)] sm:rounded-2xl sm:pb-0">
+            <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
+              <h3 className="text-sm font-bold text-foreground">
                 {isAr ? "إضافة مواد من المكتبة" : "Add Materials from Library"}
               </h3>
               <button
                 type="button"
                 onClick={() => setPickerOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-background text-text-secondary"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="border-b border-[#262A33] p-3">
-              <div className="flex items-center gap-2 rounded-lg border border-[#262A33] bg-[#0E0F12] px-3 py-2">
-                <Search className="h-3.5 w-3.5 text-[#6B7280]" />
+            <div className="border-b border-border-subtle p-3">
+              <div className="flex items-center gap-2 rounded-lg border border-border-subtle bg-background px-3 py-2">
+                <Search className="h-3.5 w-3.5 text-text-muted" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={isAr ? "ابحث في مكتبتك..." : "Search library..."}
-                  className="min-w-0 flex-1 bg-transparent text-xs text-[#F4F5F7] placeholder:text-[#6B7280] focus:outline-none"
+                  className="min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-text-muted focus:outline-none"
                 />
               </div>
             </div>
             <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3">
               {availableFiles.length === 0 ? (
-                <p className="py-8 text-center text-xs text-[#6B7280]">
+                <p className="py-8 text-center text-xs text-text-muted">
                   {isAr
                     ? "لا توجد مواد أخرى متاحة للإضافة."
                     : "No other materials available to add."}
@@ -339,15 +339,15 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
                       onClick={() => toggleSelect(f.id)}
                       className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-start transition-colors ${
                         sel
-                          ? "border-[#E5A93C] bg-[#E5A93C]/10"
-                          : "border-[#262A33] bg-[#0E0F12] hover:bg-[#1D2028]"
+                          ? "border-accent-primary bg-accent-primary/10"
+                          : "border-border-subtle bg-background hover:bg-surface-elevated"
                       }`}
                     >
                       <div className="min-w-0">
-                        <p dir="auto" className="truncate text-xs font-bold text-[#F4F5F7]">
+                        <p dir="auto" className="truncate text-xs font-bold text-foreground">
                           {f.title}
                         </p>
-                        <p className="text-[11px] text-[#9CA3AF]">
+                        <p className="text-xs text-text-secondary">
                           {f.type === "study"
                             ? isAr
                               ? `محاضرات • ${total} صفحة`
@@ -360,8 +360,8 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
                       <span
                         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
                           sel
-                            ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
-                            : "border-[#262A33] bg-[#16181D]"
+                            ? "border-accent-primary bg-accent-primary text-background"
+                            : "border-border-subtle bg-surface"
                         }`}
                       >
                         {sel && <Check className="h-3.5 w-3.5" />}
@@ -371,11 +371,11 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
                 })
               )}
             </div>
-            <div className="flex items-center justify-end gap-2 border-t border-[#262A33] px-4 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-border-subtle px-4 py-3">
               <button
                 type="button"
                 onClick={() => setPickerOpen(false)}
-                className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 py-2 text-xs font-semibold text-[#9CA3AF]"
+                className="rounded-xl border border-border-subtle bg-background px-4 py-2 text-xs font-semibold text-text-secondary"
               >
                 {isAr ? "إلغاء" : "Cancel"}
               </button>
@@ -383,7 +383,7 @@ export function TodaysStudyView({ onBack, onOpenFile }: TodaysStudyViewProps) {
                 type="button"
                 disabled={selectedIds.length === 0}
                 onClick={handleAddSelected}
-                className="rounded-xl bg-[#E5A93C] px-4 py-2 text-xs font-bold text-[#0E0F12] disabled:opacity-40"
+                className="rounded-xl bg-accent-primary px-4 py-2 text-xs font-bold text-background disabled:opacity-40"
               >
                 {isAr
                   ? `إضافة (${selectedIds.length})`

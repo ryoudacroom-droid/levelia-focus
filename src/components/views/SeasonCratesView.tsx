@@ -177,8 +177,8 @@ const LockerItemCard = memo(function LockerItemCard({
     <div
       className={`flex flex-col justify-between rounded-xl border p-3 transition-colors sm:p-3.5 ${
         equipped
-          ? "border-[#E5A93C] bg-[#1D2028]"
-          : "border-[#262A33] bg-[#0E0F12] hover:border-[#3E4452]"
+          ? "border-accent-primary bg-surface-elevated"
+          : "border-border-subtle bg-background hover:border-[#3E4452]"
       }`}
     >
       <div>
@@ -187,12 +187,12 @@ const LockerItemCard = memo(function LockerItemCard({
           <div className="min-w-0">
             <p
               dir="ltr"
-              className="truncate text-start text-xs font-extrabold text-[#F4F5F7]"
+              className="truncate text-start text-xs font-extrabold text-foreground"
             >
               {item.name}
             </p>
             <span
-              className={`mt-1 inline-flex rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${rarityMeta.borderClass} ${rarityMeta.textClass}`}
+              className={`mt-1 inline-flex rounded-full border px-2 py-0.5 font-mono text-xs font-bold uppercase ${rarityMeta.borderClass} ${rarityMeta.textClass}`}
             >
               {rarityLabel}
             </span>
@@ -204,16 +204,16 @@ const LockerItemCard = memo(function LockerItemCard({
               onClick={() => onInspect(item.id)}
               aria-label={`${livePreviewAria} — ${item.name}`}
               title={livePreviewAria}
-              className="flex h-6 w-6 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+              className="flex h-6 w-6 items-center justify-center rounded-full border border-border-subtle bg-surface text-text-secondary transition-colors hover:border-accent-primary hover:text-accent-primary"
             >
               <Eye className="h-3 w-3" />
             </button>
             {equipped ? (
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#4ADE80]/20 text-[#4ADE80]">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-positive/20 text-accent-positive">
                 <Check className="h-3 w-3 stroke-[3]" />
               </span>
             ) : !owned ? (
-              <span className="flex h-5 w-5 items-center justify-center text-[#6B7280]">
+              <span className="flex h-5 w-5 items-center justify-center text-text-muted">
                 <Lock className="h-3 w-3" />
               </span>
             ) : null}
@@ -221,7 +221,7 @@ const LockerItemCard = memo(function LockerItemCard({
         </div>
 
         {/* Centerpiece Authentic Cosmetic Preview (only selected tier rendered) */}
-        <div className="mt-2.5 flex min-h-[76px] items-center justify-center rounded-xl border border-[#262A33] bg-[#16181D] px-3 py-3">
+        <div className="mt-2.5 flex min-h-[76px] items-center justify-center rounded-xl border border-border-subtle bg-surface px-3 py-3">
           {item.slot === "title" && (
             <TitleBadge
               item={item}
@@ -268,12 +268,12 @@ const LockerItemCard = memo(function LockerItemCard({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => setPreviewTier(tier)}
-                className={`inline-flex h-7 items-center justify-center gap-0.5 rounded-lg border font-mono text-[10px] font-bold transition-colors ${
+                className={`inline-flex h-7 items-center justify-center gap-0.5 rounded-lg border font-mono text-xs font-bold transition-colors ${
                   selected
-                    ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
+                    ? "border-accent-primary bg-accent-primary text-background"
                     : achieved
-                    ? "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80] hover:border-[#4ADE80]/60"
-                    : "border-[#262A33] bg-[#16181D] text-[#6B7280] hover:border-[#6B7280] hover:text-[#F4F5F7]"
+                    ? "border-accent-positive/35 bg-accent-positive/10 text-accent-positive hover:border-accent-positive/60"
+                    : "border-border-subtle bg-surface text-text-muted hover:border-text-muted hover:text-foreground"
                 }`}
               >
                 {!achieved && !selected && (
@@ -288,24 +288,24 @@ const LockerItemCard = memo(function LockerItemCard({
 
       {/* Compact Progression & Equipment Footer */}
       <div className="mt-2.5 space-y-2">
-        <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+        <div className="flex items-center justify-between gap-2 font-mono text-xs">
           <span
             className={
-              isPreviewingHigher ? "text-[#E5A93C]" : "text-[#9CA3AF]"
+              isPreviewingHigher ? "text-accent-primary" : "text-text-secondary"
             }
           >
             {isPreviewingHigher
               ? previewingTierLabel(EVO_ROMAN[previewTier])
               : `Tier ${EVO_ROMAN[actualTier]}`}
           </span>
-          <span dir="ltr" className="text-[#6B7280]">
+          <span dir="ltr" className="text-text-muted">
             {owned ? copiesCounterText : `0 / ${MAX_ITEM_STACK}`}
           </span>
         </div>
 
-        <div className="h-1 overflow-hidden rounded-full bg-[#262A33]">
+        <div className="h-1 overflow-hidden rounded-full bg-border-subtle">
           <div
-            className="h-full rounded-full bg-[#E5A93C]"
+            className="h-full rounded-full bg-accent-primary"
             style={{ width: `${owned ? evo.progressPct : 0}%` }}
           />
         </div>
@@ -314,10 +314,10 @@ const LockerItemCard = memo(function LockerItemCard({
           <button
             type="button"
             onClick={() => onToggleEquip(item.id, item.slot, equipped)}
-            className={`flex h-8 w-full items-center justify-center rounded-lg text-[11px] font-bold transition-colors ${
+            className={`flex h-8 w-full items-center justify-center rounded-lg text-xs font-bold transition-colors ${
               equipped
-                ? "border border-[#4ADE80]/40 bg-[#4ADE80]/15 text-[#4ADE80]"
-                : "bg-[#E5A93C] text-[#0E0F12] hover:opacity-90"
+                ? "border border-accent-positive/40 bg-accent-positive/15 text-accent-positive"
+                : "bg-accent-primary text-background hover:opacity-90"
             }`}
           >
             {equipped ? equippedLabel : equipLabel}
@@ -329,7 +329,7 @@ const LockerItemCard = memo(function LockerItemCard({
 });
 
 export interface SeasonsDeepLinkTarget {
-  section: "exclusive" | "titles" | "frames";
+  section: "exclusive" | "titles" | "frames" | "odds";
   nonce: number;
 }
 
@@ -533,7 +533,7 @@ export function SeasonCratesView({
   // Smart deep-link from Home
   useEffect(() => {
     if (!initialTarget) return;
-    handleOpenLocker(initialTarget.section);
+    if(initialTarget.section==="odds")setShowDropRates(true); else handleOpenLocker(initialTarget.section);
     onConsumeTarget?.();
   }, [initialTarget, handleOpenLocker, onConsumeTarget]);
 
@@ -768,11 +768,11 @@ export function SeasonCratesView({
   return (
     <div className="mx-auto max-w-4xl space-y-5 animate-float-in">
       {/* 1. Unified Season Overview Card */}
-      <section className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4 sm:p-5">
+      <section className="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
         {/* Row 1: Season Identity & Compact Redeem Code Trigger */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full border border-[#262A33] bg-[#0E0F12] px-2.5 py-1 text-xs font-extrabold text-[#F4F5F7]">
+            <span className="inline-flex items-center rounded-full border border-border-subtle bg-background px-2.5 py-1 text-xs font-extrabold text-foreground">
               {isAr
                 ? `الموسم #${state.season.number}`
                 : `Season #${state.season.number}`}
@@ -780,13 +780,13 @@ export function SeasonCratesView({
             {SEASON_EXP_MULTIPLIER > 1 && (
               <span
                 dir="ltr"
-                className="inline-flex items-center rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#E5A93C]"
+                className="inline-flex items-center rounded-full border border-accent-primary/40 bg-accent-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-accent-primary"
               >
                 {SEASON_EXP_MULTIPLIER}x EXP
               </span>
             )}
             {activeSubTier !== "none" && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#4ADE80]/35 bg-[#4ADE80]/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#4ADE80]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-accent-positive/35 bg-accent-positive/10 px-2 py-0.5 font-mono text-xs font-bold uppercase text-accent-positive">
                 {activeSubTier}
               </span>
             )}
@@ -798,22 +798,22 @@ export function SeasonCratesView({
               setRedeemFeedback(null);
               setShowRedeemModal(true);
             }}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#262A33] bg-[#0E0F12] px-3 text-[11px] font-bold text-[#F4F5F7] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-background px-3 text-xs font-bold text-foreground transition-colors hover:border-accent-primary hover:text-accent-primary"
           >
-            <Ticket className="h-3.5 w-3.5 text-[#E5A93C]" />
+            <Ticket className="h-3.5 w-3.5 text-accent-primary" />
             <span>{sc.redeemCodeShort}</span>
           </button>
         </div>
 
         {/* Row 2: Compact Live Countdown */}
-        <div className="mt-2.5 flex items-center gap-1.5 text-xs text-[#9CA3AF]">
-          <Clock className="h-3.5 w-3.5 shrink-0 text-[#E5A93C]" />
+        <div className="mt-2.5 flex items-center gap-1.5 text-xs text-text-secondary">
+          <Clock className="h-3.5 w-3.5 shrink-0 text-accent-primary" />
           <span>{sc.resetsInLabel}</span>
           <LiveCountdown
             kind="season"
             offsetMs={state.dev.simulatedDayOffset * DAY_MS}
             fallbackTimestamp={state.season.startTimestamp}
-            className="font-mono font-bold text-[#F4F5F7]"
+            className="font-mono font-bold text-foreground"
           />
         </div>
 
@@ -822,23 +822,23 @@ export function SeasonCratesView({
           <div className="flex items-baseline gap-1.5">
             <span
               dir="ltr"
-              className="font-mono text-xl font-extrabold text-[#F4F5F7]"
+              className="font-mono text-xl font-extrabold text-foreground"
             >
               Lv. {overviewLevel}
             </span>
-            <span dir="ltr" className="font-mono text-xs text-[#6B7280]">
+            <span dir="ltr" className="font-mono text-xs text-text-muted">
               / {overviewMaxLevel}
             </span>
           </div>
-          <span dir="ltr" className="font-mono text-xs font-semibold text-[#9CA3AF]">
+          <span dir="ltr" className="font-mono text-xs font-semibold text-text-secondary">
             {overviewExp} / {EXP_PER_LEVEL} EXP ({overviewExpPct}%)
           </span>
         </div>
 
         {/* Row 4: Slim Horizontal Progress Bar */}
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#262A33]">
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-border-subtle">
           <div
-            className="h-full rounded-full bg-[#E5A93C] transition-all duration-300"
+            className="h-full rounded-full bg-accent-primary transition-all duration-300"
             style={{ width: `${Math.max(overviewBarPct > 0 ? 2 : 0, overviewBarPct)}%` }}
           />
         </div>
@@ -847,7 +847,7 @@ export function SeasonCratesView({
         <div
           role="tablist"
           aria-label="Season Loops"
-          className="mt-4 grid grid-cols-2 gap-1 rounded-xl border border-[#262A33] bg-[#0E0F12] p-1"
+          className="mt-4 grid grid-cols-2 gap-1 rounded-xl border border-border-subtle bg-background p-1"
         >
           <button
             type="button"
@@ -856,8 +856,8 @@ export function SeasonCratesView({
             onClick={() => setSelectedLoop(1)}
             className={`h-9 rounded-lg text-xs font-bold transition-colors ${
               selectedLoop === 1
-                ? "bg-[#E5A93C] text-[#0E0F12]"
-                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                ? "bg-accent-primary text-background"
+                : "text-text-secondary hover:text-foreground"
             }`}
           >
             {sc.loop1Toggle}
@@ -869,8 +869,8 @@ export function SeasonCratesView({
             onClick={() => setSelectedLoop(2)}
             className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
               selectedLoop === 2
-                ? "bg-[#E5A93C] text-[#0E0F12]"
-                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                ? "bg-accent-primary text-background"
+                : "text-text-secondary hover:text-foreground"
             }`}
           >
             {!hasLoop2Pass && <Lock className="h-3.5 w-3.5" />}
@@ -882,7 +882,7 @@ export function SeasonCratesView({
       {/* 2. Season Pass Section Header + Compact Actions */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#E5A93C]">
+          <h2 className="text-xs font-extrabold uppercase tracking-[0.14em] text-accent-primary">
             {sc.seasonPassHeading}
           </h2>
 
@@ -892,7 +892,7 @@ export function SeasonCratesView({
                 <button
                   type="button"
                   onClick={handleOpenCratesBtn}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#E5A93C] px-3 text-[11px] font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-accent-primary px-3 text-xs font-extrabold text-background transition-opacity hover:opacity-90"
                 >
                   <Gift className="h-3.5 w-3.5" />
                   <span>{sc.openCratesCount(state.unopenedCrates.length)}</span>
@@ -901,22 +901,22 @@ export function SeasonCratesView({
                 {showCrateMenu && state.unopenedCrates.length > 1 && (
                   <div
                     role="menu"
-                    className="absolute end-0 top-10 z-40 w-44 rounded-xl border border-[#262A33] bg-[#16181D] p-1.5 shadow-xl"
+                    className="absolute end-0 top-10 z-40 w-44 rounded-xl border border-border-subtle bg-surface p-1.5 shadow-xl"
                   >
                     <button
                       type="button"
                       role="menuitem"
                       onClick={() => handleOpenSingle()}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-bold text-[#F4F5F7] transition-colors hover:bg-[#1D2028]"
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface-elevated"
                     >
-                      <PackageOpen className="h-3.5 w-3.5 text-[#E5A93C]" />
+                      <PackageOpen className="h-3.5 w-3.5 text-accent-primary" />
                       <span>{sc.openNext}</span>
                     </button>
                     <button
                       type="button"
                       role="menuitem"
                       onClick={handleOpenAll}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-bold text-[#E5A93C] transition-colors hover:bg-[#1D2028]"
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-bold text-accent-primary transition-colors hover:bg-surface-elevated"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       <span>{sc.openAll(state.unopenedCrates.length)}</span>
@@ -931,7 +931,7 @@ export function SeasonCratesView({
               onClick={() => setShowDropRates(true)}
               aria-label={sc.dropRatesModalTitle}
               title={sc.dropRatesModalTitle}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-surface text-text-secondary transition-colors hover:border-accent-primary hover:text-accent-primary"
             >
               <Info className="h-3.5 w-3.5" />
             </button>
@@ -940,15 +940,15 @@ export function SeasonCratesView({
 
         {/* Dismissible Bulk Open All Haul Summary */}
         {haulDrops && haulDrops.length > 0 && (
-          <div className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4">
+          <div className="rounded-2xl border border-border-subtle bg-surface p-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-[#F4F5F7]">
+              <h3 className="text-sm font-bold text-foreground">
                 {sc.haulTitle(haulDrops.length)}
               </h3>
               <button
                 type="button"
                 onClick={() => setHaulDrops(null)}
-                className="rounded-lg p-1 text-[#9CA3AF] hover:bg-[#1D2028] hover:text-[#F4F5F7]"
+                className="rounded-lg p-1 text-text-secondary hover:bg-surface-elevated hover:text-foreground"
                 aria-label={t.common.close}
               >
                 <X className="h-4 w-4" />
@@ -969,7 +969,7 @@ export function SeasonCratesView({
                 return (
                   <div
                     key={drop.crate.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-2.5"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-border-subtle bg-background p-2.5"
                   >
                     <div className="min-w-0">
                       <p
@@ -980,7 +980,7 @@ export function SeasonCratesView({
                       </p>
                       <p
                         dir="ltr"
-                        className="text-start text-[10px] text-[#9CA3AF]"
+                        className="text-start text-xs text-text-secondary"
                       >
                         {parts.join(" · ")}
                       </p>
@@ -989,10 +989,10 @@ export function SeasonCratesView({
                       type="button"
                       onClick={() => equipCosmetic(drop.item.id, drop.item.slot)}
                       disabled={equipped || drop.allocations.length === 0}
-                      className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold transition-colors ${
+                      className={`shrink-0 rounded-lg px-2 py-1 text-xs font-bold transition-colors ${
                         equipped
-                          ? "bg-[#4ADE80]/15 text-[#4ADE80]"
-                          : "bg-[#E5A93C] text-[#0E0F12] disabled:opacity-40"
+                          ? "bg-accent-positive/15 text-accent-positive"
+                          : "bg-accent-primary text-background disabled:opacity-40"
                       }`}
                     >
                       {equipped ? sc.equippedShort : sc.equip}
@@ -1016,17 +1016,17 @@ export function SeasonCratesView({
             onGoToTreasury={goToTreasury}
           />
         ) : !hasLoop2Pass ? (
-          <div className="flex flex-col items-center rounded-2xl border border-[#262A33] bg-[#16181D] px-5 py-8 text-center">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+          <div className="flex flex-col items-center rounded-2xl border border-border-subtle bg-surface px-5 py-8 text-center">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full border border-border-subtle bg-background text-accent-primary">
               <Lock className="h-5 w-5" />
             </span>
-            <p className="mt-3 max-w-md text-sm font-medium leading-relaxed text-[#F4F5F7]">
+            <p className="mt-3 max-w-md text-sm font-medium leading-relaxed text-foreground">
               {sc.loop2LockedMsg}
             </p>
             <button
               type="button"
               onClick={goToTreasury}
-              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl bg-[#E5A93C] px-5 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl bg-accent-primary px-5 text-xs font-extrabold text-background transition-opacity hover:opacity-90"
             >
               {sc.goToTreasuryBtn}
             </button>
@@ -1034,7 +1034,7 @@ export function SeasonCratesView({
         ) : (
           <div className="space-y-2.5">
             {!loop1Completed && (
-              <p className="rounded-xl border border-[#262A33] bg-[#16181D] px-3.5 py-2 text-xs text-[#9CA3AF]">
+              <p className="rounded-xl border border-border-subtle bg-surface px-3.5 py-2 text-xs text-text-secondary">
                 {sc.loop2CompleteLoop1First}
               </p>
             )}
@@ -1054,7 +1054,7 @@ export function SeasonCratesView({
       {/* 4. Polished 2×2 Wardrobe & Packs Locker */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#9CA3AF]">
+          <h2 className="text-xs font-extrabold uppercase tracking-[0.14em] text-text-secondary">
             {sc.wardrobeAndPacksTitle}
           </h2>
           <button
@@ -1062,7 +1062,7 @@ export function SeasonCratesView({
             onClick={() => setShowEvolutionGuide(true)}
             aria-label={sc.evolutionGuideTitle}
             title={sc.evolutionGuideTitle}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-surface text-text-secondary transition-colors hover:border-accent-primary hover:text-accent-primary"
           >
             <Info className="h-3.5 w-3.5" />
           </button>
@@ -1077,32 +1077,32 @@ export function SeasonCratesView({
                 key={key}
                 type="button"
                 onClick={() => handleOpenLocker(key)}
-                className="group relative flex flex-col justify-between rounded-2xl border border-[#262A33] bg-[#16181D] p-3.5 text-start transition-colors hover:border-[#E5A93C]/55 hover:bg-[#1D2028] sm:p-4"
+                className="group relative flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface p-3.5 text-start transition-colors hover:border-accent-primary/55 hover:bg-surface-elevated sm:p-4"
               >
                 {hasUnseen && (
                   <span
-                    className="absolute end-3 top-3 h-2 w-2 rounded-full bg-[#EF4444]"
+                    className="absolute end-3 top-3 h-2 w-2 rounded-full bg-danger"
                     aria-label={t.common.newBadge}
                   />
                 )}
 
                 <div className="flex w-full items-center justify-between gap-2">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-background text-accent-primary">
                     <Icon className="h-4.5 w-4.5" />
                   </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-[#6B7280] transition-colors group-hover:text-[#F4F5F7] rtl:rotate-180" />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-colors group-hover:text-foreground rtl:rotate-180" />
                 </div>
 
                 <div className="mt-3 w-full">
-                  <p className="truncate text-sm font-extrabold text-[#F4F5F7]">
+                  <p className="truncate text-sm font-extrabold text-foreground">
                     {label}
                   </p>
-                  <p className="mt-0.5 text-[11px] font-medium text-[#9CA3AF]">
+                  <p className="mt-0.5 text-xs font-medium text-text-secondary">
                     {sc.unlockedFraction(owned, total)}
                   </p>
-                  <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#262A33]">
+                  <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border-subtle">
                     <div
-                      className="h-full rounded-full bg-[#E5A93C] transition-all duration-300"
+                      className="h-full rounded-full bg-accent-primary transition-all duration-300"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -1118,7 +1118,7 @@ export function SeasonCratesView({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[90] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            className="safe-modal-pad fixed inset-0 z-[90] flex items-center justify-center bg-background/90 p-4"
             role="dialog"
             aria-modal="true"
             aria-label={sc.redeemCodeShort}
@@ -1126,17 +1126,17 @@ export function SeasonCratesView({
               if (e.target === e.currentTarget) setShowRedeemModal(false);
             }}
           >
-            <div className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl">
+            <div className="w-full max-w-md rounded-2xl border border-border-subtle bg-surface p-5 shadow-2xl">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-background text-accent-primary">
                     <Ticket className="h-4.5 w-4.5" />
                   </span>
                   <div>
-                    <h2 className="text-sm font-extrabold text-[#F4F5F7]">
+                    <h2 className="text-sm font-extrabold text-foreground">
                       {sc.redeemCodeShort}
                     </h2>
-                    <p className="text-[11px] text-[#9CA3AF]">
+                    <p className="text-xs text-text-secondary">
                       {t.redeemCode.subtitle}
                     </p>
                   </div>
@@ -1145,7 +1145,7 @@ export function SeasonCratesView({
                   type="button"
                   onClick={() => setShowRedeemModal(false)}
                   aria-label={t.common.close}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1167,15 +1167,15 @@ export function SeasonCratesView({
                     if (redeemFeedback) setRedeemFeedback(null);
                   }}
                   placeholder={t.redeemCode.placeholder}
-                  className="h-11 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 font-mono text-sm font-bold uppercase text-[#F4F5F7] placeholder:font-sans placeholder:font-normal placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+                  className="h-11 w-full rounded-xl border border-border-subtle bg-background px-3.5 font-mono text-sm font-bold uppercase text-foreground placeholder:font-sans placeholder:font-normal placeholder:text-text-muted outline-none focus:border-accent-primary"
                 />
 
                 {redeemFeedback && (
                   <div
                     className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
                       redeemFeedback.ok
-                        ? "border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]"
-                        : "border-[#EF4444]/40 bg-[#EF4444]/10 text-rose-200"
+                        ? "border-accent-positive/40 bg-accent-positive/10 text-accent-positive"
+                        : "border-danger/40 bg-danger/10 text-rose-200"
                     }`}
                   >
                     <p className="font-semibold">{redeemFeedback.message}</p>
@@ -1186,7 +1186,7 @@ export function SeasonCratesView({
                           setShowRedeemModal(false);
                           openInbox();
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#4ADE80] px-2.5 py-1 text-[11px] font-extrabold text-[#0E0F12]"
+                        className="inline-flex items-center gap-1 rounded-lg bg-accent-positive px-2.5 py-1 text-xs font-extrabold text-background"
                       >
                         <Mail className="h-3 w-3" />
                         {t.redeemCode.openInboxBtn}
@@ -1196,7 +1196,7 @@ export function SeasonCratesView({
                 )}
 
                 {!isOnline && (
-                  <p className="rounded-xl border border-[#E5A93C]/40 bg-[#0E0F12] px-3 py-2 text-xs font-semibold text-[#E5A93C]">
+                  <p className="rounded-xl border border-accent-primary/40 bg-background px-3 py-2 text-xs font-semibold text-accent-primary">
                     {isAr
                       ? "اتصل بالإنترنت لإتمام عمليات الشراء أو استلام المكافآت."
                       : "Connect to the internet to complete purchases or claim rewards."}
@@ -1207,7 +1207,7 @@ export function SeasonCratesView({
                   <button
                     type="button"
                     onClick={() => setShowRedeemModal(false)}
-                    className="h-10 rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 text-xs font-semibold text-[#9CA3AF] hover:text-[#F4F5F7]"
+                    className="h-10 rounded-xl border border-border-subtle bg-background px-4 text-xs font-semibold text-text-secondary hover:text-foreground"
                   >
                     {t.common.cancel}
                   </button>
@@ -1218,7 +1218,7 @@ export function SeasonCratesView({
                       !isOnline ||
                       (mode === "authenticated" && !promoInput.trim())
                     }
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] px-5 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-accent-primary px-5 text-xs font-extrabold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {redeeming ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1238,7 +1238,7 @@ export function SeasonCratesView({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[90] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            className="safe-modal-pad fixed inset-0 z-[90] flex items-center justify-center bg-background/90 p-4"
             role="dialog"
             aria-modal="true"
             aria-label={sc.dropRatesModalTitle}
@@ -1246,47 +1246,47 @@ export function SeasonCratesView({
               if (e.target === e.currentTarget) setShowDropRates(false);
             }}
           >
-            <div className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl">
-              <div className="flex items-center justify-between gap-2 border-b border-[#262A33] pb-3">
-                <h2 className="text-base font-extrabold text-[#F4F5F7]">
+            <div className="w-full max-w-md rounded-2xl border border-border-subtle bg-surface p-5 shadow-2xl">
+              <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-3">
+                <h2 className="text-base font-extrabold text-foreground">
                   {sc.dropRatesModalTitle}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setShowDropRates(false)}
                   aria-label={t.common.close}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              <div className="mt-4 space-y-2.5 font-mono text-[11px]">
+              <div className="mt-4 space-y-2.5 font-mono text-xs">
                 <div
                   dir="ltr"
-                  className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3 text-start text-[#F4F5F7]"
+                  className="rounded-xl border border-border-subtle bg-background p-3 text-start text-foreground"
                 >
                   {sc.star1OddsLine}
                 </div>
                 <div
                   dir="ltr"
-                  className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3 text-start text-[#F4F5F7]"
+                  className="rounded-xl border border-border-subtle bg-background p-3 text-start text-foreground"
                 >
                   {sc.star2OddsLine}
                 </div>
                 <div
                   dir="ltr"
-                  className="rounded-xl border border-[#E5A93C]/50 bg-[#0E0F12] p-3 text-start text-[#E5A93C]"
+                  className="rounded-xl border border-accent-primary/50 bg-background p-3 text-start text-accent-primary"
                 >
                   {sc.star3OddsLine}
                 </div>
               </div>
 
-              <p className="mt-3 text-[11px] leading-relaxed text-[#9CA3AF]">
+              <p className="mt-3 text-xs leading-relaxed text-text-secondary">
                 {sc.antiMaxOddsNote}
               </p>
 
-              <p className="mt-3 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2 text-[11px] text-[#9CA3AF]">
+              <p className="mt-3 rounded-xl border border-border-subtle bg-background px-3 py-2 text-xs text-text-secondary">
                 {isAr
                   ? "الصناديق تُمنح عند كل مستوى موسمي. Loop 2 متاح لمشتركي المميز (Lv. 1–50) والأسطوري (Lv. 1–100)."
                   : "Crates drop at every Season Level. Loop 2 is available for Premium (Lv. 1–50) and Legendary (Lv. 1–100) pass subscribers."}
@@ -1301,7 +1301,7 @@ export function SeasonCratesView({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[80] flex items-end justify-center bg-[#0E0F12]/90 sm:items-center sm:p-4"
+            className="safe-modal-pad fixed inset-0 z-[80] flex items-end justify-center bg-background/90 sm:items-center sm:p-4"
             role="dialog"
             aria-modal="true"
             aria-label={activeLockerMeta?.label ?? sc.wardrobeAndPacksTitle}
@@ -1309,20 +1309,20 @@ export function SeasonCratesView({
               if (e.target === e.currentTarget) setOpenLocker(null);
             }}
           >
-            <div className="flex max-h-[86dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-[#262A33] bg-[#16181D] sm:rounded-2xl">
-              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#262A33] px-4 py-3.5 sm:px-5">
+            <div className="flex max-h-[86dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-border-subtle bg-surface sm:rounded-2xl">
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle px-4 py-3.5 sm:px-5">
                 <div className="flex items-center gap-2.5">
                   {activeLockerMeta && (
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-background text-accent-primary">
                       <activeLockerMeta.Icon className="h-4 w-4" />
                     </span>
                   )}
                   <div>
-                    <h2 className="text-sm font-extrabold text-[#F4F5F7] sm:text-base">
+                    <h2 className="text-sm font-extrabold text-foreground sm:text-base">
                       {activeLockerMeta?.label}
                     </h2>
                     {activeLockerMeta && (
-                      <p dir="ltr" className="font-mono text-[10px] text-[#9CA3AF]">
+                      <p dir="ltr" className="font-mono text-xs text-text-secondary">
                         {activeLockerMeta.owned} / {activeLockerMeta.total}
                       </p>
                     )}
@@ -1333,7 +1333,7 @@ export function SeasonCratesView({
                   type="button"
                   onClick={() => setOpenLocker(null)}
                   aria-label={t.common.close}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1379,21 +1379,21 @@ export function SeasonCratesView({
                           key={trio.group}
                           className={`flex flex-col justify-between rounded-xl border p-4 ${
                             unlocked
-                              ? "border-[#E5A93C]/50 bg-[#0E0F12]"
-                              : "border-[#262A33] bg-[#0E0F12]"
+                              ? "border-accent-primary/50 bg-background"
+                              : "border-border-subtle bg-background"
                           }`}
                         >
                           <div>
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex items-center gap-2">
-                                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#262A33] bg-[#16181D] text-[#E5A93C]">
+                                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-surface text-accent-primary">
                                   <TrioIcon className="h-4 w-4" />
                                 </span>
                                 <div>
-                                  <h3 className="text-xs font-extrabold text-[#F4F5F7]">
+                                  <h3 className="text-xs font-extrabold text-foreground">
                                     {trio.name}
                                   </h3>
-                                  <p className="text-[10px] text-[#9CA3AF]">
+                                  <p className="text-xs text-text-secondary">
                                     {trioCopy.tagline}
                                   </p>
                                 </div>
@@ -1402,16 +1402,16 @@ export function SeasonCratesView({
                                 <button
                                   type="button"
                                   onClick={() => setInspectedItemId(trio.titleId)}
-                                  className="rounded-full border border-[#262A33] bg-[#16181D] p-1 text-[#9CA3AF] hover:text-[#F4F5F7]"
+                                  className="rounded-full border border-border-subtle bg-surface p-1 text-text-secondary hover:text-foreground"
                                   aria-label={`${t.cosmeticInspector.inspectBtn} — ${trio.name}`}
                                 >
                                   <Eye className="h-3 w-3" />
                                 </button>
                                 <span
-                                  className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                                  className={`rounded-full px-2 py-0.5 font-mono text-xs font-bold uppercase ${
                                     unlocked
-                                      ? "bg-[#4ADE80]/15 text-[#4ADE80]"
-                                      : "bg-[#1D2028] text-[#6B7280]"
+                                      ? "bg-accent-positive/15 text-accent-positive"
+                                      : "bg-surface-elevated text-text-muted"
                                   }`}
                                 >
                                   {unlocked ? t.common.unlocked : t.common.locked}
@@ -1419,19 +1419,19 @@ export function SeasonCratesView({
                               </div>
                             </div>
 
-                            <div className="mt-3 flex items-center gap-3 rounded-lg border border-[#262A33] bg-[#16181D] p-2.5">
+                            <div className="mt-3 flex items-center gap-3 rounded-lg border border-border-subtle bg-surface p-2.5">
                               <div
-                                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0E0F12] ${
+                                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-background ${
                                   frameItem?.ringClass ??
-                                  "border border-[#262A33]"
+                                  "border border-border-subtle"
                                 }`}
                               >
-                                <User className="h-5 w-5 text-[#F4F5F7]" />
+                                <User className="h-5 w-5 text-foreground" />
                               </div>
                               <div className="min-w-0">
                                 <p
                                   className={`truncate text-sm font-extrabold ${
-                                    colorItem?.previewClass ?? "text-[#F4F5F7]"
+                                    colorItem?.previewClass ?? "text-foreground"
                                   }`}
                                 >
                                   {state.profile.username}
@@ -1445,9 +1445,9 @@ export function SeasonCratesView({
                             </div>
 
                             {isTop3 && (
-                              <div className="mt-2.5 space-y-1.5 rounded-lg border border-[#262A33] bg-[#16181D] p-2.5">
-                                <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
-                                  <span className="font-semibold text-[#E5A93C]">
+                              <div className="mt-2.5 space-y-1.5 rounded-lg border border-border-subtle bg-surface p-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                                  <span className="font-semibold text-accent-primary">
                                     {accountBadges.top3Finishes > 0
                                       ? sc.yourTier(
                                           userTop3Tier.tierLabel,
@@ -1458,7 +1458,7 @@ export function SeasonCratesView({
                                         )}
                                   </span>
                                   {accountBadges.top3Finishes >= 101 && (
-                                    <span dir="ltr" className="font-mono text-[#E5A93C]">
+                                    <span dir="ltr" className="font-mono text-accent-primary">
                                       {formatTop3CountLabel(
                                         accountBadges.top3Finishes
                                       )}{" "}
@@ -1477,10 +1477,10 @@ export function SeasonCratesView({
                                         onClick={() =>
                                           setTop3PreviewCount(pt.sampleCount)
                                         }
-                                        className={`rounded border px-1 py-1 font-mono text-[8px] font-bold ${
+                                        className={`rounded border px-1 py-1 font-mono text-xs font-bold ${
                                           selected
-                                            ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
-                                            : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
+                                            ? "border-accent-primary bg-accent-primary text-background"
+                                            : "border-border-subtle bg-background text-text-secondary"
                                         }`}
                                       >
                                         {pt.label}
@@ -1491,7 +1491,7 @@ export function SeasonCratesView({
                               </div>
                             )}
 
-                            <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-[10px]">
+                            <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-xs">
                               {[
                                 {
                                   label: sc.slotTitle,
@@ -1521,16 +1521,16 @@ export function SeasonCratesView({
                                   }
                                   className={`rounded-lg border px-2 py-1.5 text-start ${
                                     unlocked && on
-                                      ? "border-[#4ADE80]/50 bg-[#4ADE80]/10 text-[#4ADE80]"
-                                      : "border-[#262A33] bg-[#16181D] text-[#9CA3AF]"
+                                      ? "border-accent-positive/50 bg-accent-positive/10 text-accent-positive"
+                                      : "border-border-subtle bg-surface text-text-secondary"
                                   }`}
                                 >
-                                  <p className="font-mono text-[8px] uppercase opacity-75">
+                                  <p className="font-mono text-xs uppercase opacity-75">
                                     {label} {on ? "✓" : ""}
                                   </p>
                                   <p
                                     dir="ltr"
-                                    className="mt-0.5 truncate font-semibold text-[#F4F5F7]"
+                                    className="mt-0.5 truncate font-semibold text-foreground"
                                   >
                                     {item?.name ?? "—"}
                                   </p>
@@ -1553,8 +1553,8 @@ export function SeasonCratesView({
                                 }
                                 className={`h-9 w-full rounded-xl text-xs font-extrabold transition-colors ${
                                   fullTrioOn
-                                    ? "border border-[#4ADE80]/40 bg-[#4ADE80]/15 text-[#4ADE80]"
-                                    : "bg-[#E5A93C] text-[#0E0F12] hover:opacity-90"
+                                    ? "border border-accent-positive/40 bg-accent-positive/15 text-accent-positive"
+                                    : "bg-accent-primary text-background hover:opacity-90"
                                 }`}
                               >
                                 {fullTrioOn
@@ -1562,11 +1562,11 @@ export function SeasonCratesView({
                                   : sc.equipFullTrio}
                               </button>
                             ) : (
-                              <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[#262A33] bg-[#16181D] px-2.5 py-2 text-center text-[10px] font-semibold text-[#9CA3AF]">
-                                <Lock className="h-3 w-3 shrink-0 text-[#E5A93C]" />
+                              <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-2.5 py-2 text-center text-xs font-semibold text-text-secondary">
+                                <Lock className="h-3 w-3 shrink-0 text-accent-primary" />
                                 <span>{trioCopy.unlockCondition}</span>
                                 {isFirstTrial && !firstTrialOpen && (
-                                  <span className="rounded-full bg-[#1D2028] px-1.5 py-0.5 font-mono text-[9px] text-rose-400">
+                                  <span className="rounded-full bg-surface-elevated px-1.5 py-0.5 font-mono text-xs text-danger">
                                     {sc.eventClosed}
                                   </span>
                                 )}
@@ -1620,7 +1620,7 @@ export function SeasonCratesView({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[95] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            className="safe-modal-pad fixed inset-0 z-[95] flex items-center justify-center bg-background/90 p-4"
             role="dialog"
             aria-modal="true"
             aria-label={sc.evolutionGuideTitle}
@@ -1628,13 +1628,13 @@ export function SeasonCratesView({
               if (e.target === e.currentTarget) setShowEvolutionGuide(false);
             }}
           >
-            <div className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl">
-              <div className="flex items-start justify-between gap-3 border-b border-[#262A33] pb-3">
+            <div className="w-full max-w-md rounded-2xl border border-border-subtle bg-surface p-5 shadow-2xl">
+              <div className="flex items-start justify-between gap-3 border-b border-border-subtle pb-3">
                 <div>
-                  <h2 className="text-base font-extrabold text-[#F4F5F7]">
+                  <h2 className="text-base font-extrabold text-foreground">
                     {sc.evolutionGuideTitle}
                   </h2>
-                  <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+                  <p className="mt-0.5 text-xs text-text-secondary">
                     {sc.evolutionGuideSubtitle}
                   </p>
                 </div>
@@ -1642,14 +1642,14 @@ export function SeasonCratesView({
                   type="button"
                   onClick={() => setShowEvolutionGuide(false)}
                   aria-label={t.common.close}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
               {/* Compact Tier I–V Roadmap (authoritative thresholds from rpg-engine.ts) */}
-              <div className="mt-4 divide-y divide-[#262A33] overflow-hidden rounded-xl border border-[#262A33] bg-[#0E0F12]">
+              <div className="mt-4 divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-background">
                 {[
                   {
                     tier: "I",
@@ -1678,27 +1678,27 @@ export function SeasonCratesView({
                   >
                     <span
                       dir="ltr"
-                      className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-bold ${
+                      className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold ${
                         idx === 4
-                          ? "bg-[#E5A93C] text-[#0E0F12]"
-                          : "bg-[#1D2028] text-[#E5A93C]"
+                          ? "bg-accent-primary text-background"
+                          : "bg-surface-elevated text-accent-primary"
                       }`}
                     >
                       Tier {row.tier}
                     </span>
-                    <span className="shrink-0 font-mono text-xs font-bold text-[#F4F5F7]">
+                    <span className="shrink-0 font-mono text-xs font-bold text-foreground">
                       {row.req}
                     </span>
                   </div>
                 ))}
               </div>
 
-              <div className="mt-3 rounded-xl border border-[#E5A93C]/35 bg-[#E5A93C]/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#E5A93C]">
+              <div className="mt-3 rounded-xl border border-accent-primary/35 bg-accent-primary/10 px-3.5 py-2.5 text-xs leading-relaxed text-accent-primary">
                 {sc.evolutionPreviewNote}
               </div>
 
-              <div className="mt-3 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 py-2.5 text-[11px] leading-relaxed text-[#9CA3AF]">
-                <p className="font-bold text-[#F4F5F7]">
+              <div className="mt-3 rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-xs leading-relaxed text-text-secondary">
+                <p className="font-bold text-foreground">
                   {sc.evolutionExceptionsTitle}
                 </p>
                 <p className="mt-1">{sc.evolutionExceptionsBody}</p>

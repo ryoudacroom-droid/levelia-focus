@@ -184,21 +184,21 @@ export function StoreAvatarsSection({
   return (
     <section className="space-y-4">
       {/* Compact Balance Bar + Get Focus Points */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#262A33] bg-[#16181D] px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border-subtle bg-surface px-3.5 py-2.5">
         <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#E5A93C]/35 bg-[#E5A93C]/10 text-[#E5A93C]">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-accent-primary/35 bg-accent-primary/10 text-accent-primary">
             <Coins className="h-3.5 w-3.5" />
           </span>
           <div className="leading-tight">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">
+            <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">
               {isAr ? "نقاط التركيز" : "Focus Points"}
             </p>
             <p
               dir="ltr"
-              className="font-mono text-sm font-extrabold text-[#F4F5F7]"
+              className="font-mono text-sm font-extrabold text-foreground"
             >
               {focusPoints.toLocaleString()}{" "}
-              <span className="text-[11px] font-semibold text-[#9CA3AF]">
+              <span className="text-xs font-semibold text-text-secondary">
                 {isAr ? "نقطة" : "pts"}
               </span>
             </p>
@@ -208,7 +208,7 @@ export function StoreAvatarsSection({
         <button
           type="button"
           onClick={onGetFocusPoints}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#E5A93C] px-3 text-[11px] font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent-primary px-3 text-xs font-extrabold text-background transition-opacity hover:opacity-90"
         >
           <Sparkles className="h-3 w-3" />
           <span>{isAr ? "احصل على نقاط التركيز" : "Get Focus Points"}</span>
@@ -219,7 +219,7 @@ export function StoreAvatarsSection({
       <div
         role="tablist"
         aria-label={isAr ? "أقسام الشخصيات" : "Avatar categories"}
-        className="grid grid-cols-3 gap-1 rounded-xl border border-[#262A33] bg-[#16181D] p-1"
+        className="grid grid-cols-3 gap-1 rounded-xl border border-border-subtle bg-surface p-1"
       >
         {categories.map((cat) => {
           const active = category === cat.id;
@@ -232,8 +232,8 @@ export function StoreAvatarsSection({
               onClick={() => setCategory(cat.id)}
               className={`h-9 rounded-lg text-xs font-bold transition-colors ${
                 active
-                  ? "bg-[#E5A93C] text-[#0E0F12]"
-                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  ? "bg-accent-primary text-background"
+                  : "text-text-secondary hover:text-foreground"
               }`}
             >
               {cat.label}
@@ -266,15 +266,15 @@ export function StoreAvatarsSection({
                 setSelectedId(item.id);
                 setConfirmUnlock(false);
               }}
-              className={`group flex flex-col overflow-hidden rounded-2xl border bg-[#16181D] text-start transition-colors hover:bg-[#1D2028] ${
+              className={`group flex flex-col overflow-hidden rounded-2xl border bg-surface text-start transition-colors hover:bg-surface-elevated ${
                 isEquipped
-                  ? "border-[#E5A93C]"
+                  ? "border-accent-primary"
                   : isOwned
-                  ? "border-[#262A33] hover:border-[#4ADE80]/60"
-                  : "border-[#262A33] hover:border-[#E5A93C]/60"
+                  ? "border-border-subtle hover:border-accent-positive/60"
+                  : "border-border-subtle hover:border-accent-primary/60"
               }`}
             >
-              <div className="relative aspect-square w-full overflow-hidden bg-[#0E0F12]">
+              <div className="relative aspect-square w-full overflow-hidden bg-background">
                 {!thumbFailed ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -307,30 +307,30 @@ export function StoreAvatarsSection({
                 )}
 
                 {isEquipped && (
-                  <span className="absolute start-2 top-2 inline-flex items-center gap-0.5 rounded-full bg-[#E5A93C] px-2 py-0.5 text-[9px] font-extrabold text-[#0E0F12]">
+                  <span className="absolute start-2 top-2 inline-flex items-center gap-0.5 rounded-full bg-accent-primary px-2 py-0.5 text-xs font-extrabold text-background">
                     {isAr ? "مُجهّزة" : "Equipped"}
                   </span>
                 )}
                 {isAdminOnly && (
-                  <span className="absolute end-2 top-2 inline-flex items-center gap-0.5 rounded-full border border-[#EF4444]/50 bg-[#0E0F12]/90 px-2 py-0.5 text-[9px] font-bold text-[#EF4444]">
+                  <span className="absolute end-2 top-2 inline-flex items-center gap-0.5 rounded-full border border-danger/50 bg-background/90 px-2 py-0.5 text-xs font-bold text-danger">
                     <ShieldAlert className="h-2.5 w-2.5" />
                     {isAr ? "إدارة" : "Admin"}
                   </span>
                 )}
                 {!isOwned && !isAdminOnly && (
-                  <span className="absolute end-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12]/90 text-[#9CA3AF]">
+                  <span className="absolute end-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border-subtle bg-background/90 text-text-secondary">
                     <Lock className="h-3 w-3" />
                   </span>
                 )}
               </div>
 
               <div className="flex flex-1 flex-col justify-between gap-1.5 p-3">
-                <h3 className="truncate text-xs font-extrabold text-[#F4F5F7] sm:text-[13px]">
+                <h3 className="truncate text-xs font-extrabold text-foreground sm:text-[13px]">
                   {name}
                 </h3>
 
                 {isOwned ? (
-                  <p className="inline-flex items-center gap-1 text-[11px] font-bold text-[#4ADE80]">
+                  <p className="inline-flex items-center gap-1 text-xs font-bold text-accent-positive">
                     <Check className="h-3.5 w-3.5 shrink-0" />
                     <span>
                       {isStarter
@@ -343,13 +343,13 @@ export function StoreAvatarsSection({
                     </span>
                   </p>
                 ) : isAdminOnly ? (
-                  <p className="text-[11px] font-semibold text-[#9CA3AF]">
+                  <p className="text-xs font-semibold text-text-secondary">
                     {isAr ? "حصري للإدارة" : "Admin Exclusive"}
                   </p>
                 ) : (
                   <p
                     dir="ltr"
-                    className="inline-flex items-center gap-1 font-mono text-[11px] font-extrabold text-[#E5A93C]"
+                    className="inline-flex items-center gap-1 font-mono text-xs font-extrabold text-accent-primary"
                   >
                     <Coins className="h-3 w-3 shrink-0" />
                     <span>
@@ -403,7 +403,7 @@ export function StoreAvatarsSection({
 
             return (
               <div
-                className="safe-modal-pad fixed inset-0 z-[100] flex items-end justify-center bg-[#0E0F12]/90 sm:items-center sm:p-4"
+                className="safe-modal-pad fixed inset-0 z-[100] flex items-end justify-center bg-background/90 sm:items-center sm:p-4"
                 role="dialog"
                 aria-modal="true"
                 aria-label={name}
@@ -411,16 +411,16 @@ export function StoreAvatarsSection({
                 onClick={closeSheet}
               >
                 <div
-                  className="animate-float-in flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-[#262A33] bg-[#16181D] shadow-2xl sm:rounded-2xl"
+                  className="animate-float-in flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-border-subtle bg-surface shadow-2xl sm:rounded-2xl"
                   onClick={(e) => e.stopPropagation()}
                 >
                   {/* Header */}
-                  <div className="flex items-center justify-between border-b border-[#262A33] px-4 py-3">
+                  <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
                     <div className="min-w-0">
-                      <h2 className="truncate text-base font-extrabold text-[#F4F5F7]">
+                      <h2 className="truncate text-base font-extrabold text-foreground">
                         {name}
                       </h2>
-                      <p className="truncate text-[11px] text-[#9CA3AF]">
+                      <p className="truncate text-xs text-text-secondary">
                         {roleDesc}
                       </p>
                     </div>
@@ -428,7 +428,7 @@ export function StoreAvatarsSection({
                       type="button"
                       onClick={closeSheet}
                       aria-label={t.common.close}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary hover:text-foreground"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -436,10 +436,10 @@ export function StoreAvatarsSection({
 
                   {/* Single Shared Live 3D Stage */}
                   <div
-                    className="relative h-64 w-full shrink-0 border-b border-[#262A33] sm:h-72"
+                    className="relative h-64 w-full shrink-0 border-b border-border-subtle sm:h-72"
                     style={{
                       background:
-                        "radial-gradient(ellipse 65% 55% at 50% 42%, rgba(229,169,60,0.08) 0%, #111318 65%, #0E0F12 100%)",
+                        "radial-gradient(ellipse 65% 55% at 50% 42%, rgba(229,169,60,0.08) 0%, #111318 65%, #0D0F14 100%)",
                     }}
                   >
                     <Avatar3DViewer
@@ -448,7 +448,7 @@ export function StoreAvatarsSection({
                       lowPowerMode={Boolean(state.avatar?.lowPowerMode)}
                     />
                     {selectedItem.lockRotation && (
-                      <span className="absolute start-3 top-3 rounded-full border border-[#262A33] bg-[#0E0F12]/90 px-2.5 py-0.5 text-[10px] font-bold text-[#9CA3AF]">
+                      <span className="absolute start-3 top-3 rounded-full border border-border-subtle bg-background/90 px-2.5 py-0.5 text-xs font-bold text-text-secondary">
                         {isAr ? "عرض أمامي" : "Front View"}
                       </span>
                     )}
@@ -456,15 +456,15 @@ export function StoreAvatarsSection({
 
                   {/* Price & Action Area */}
                   <div className="space-y-3 p-4">
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 py-2.5 text-xs">
-                      <span className="text-[#9CA3AF]">
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-xs">
+                      <span className="text-text-secondary">
                         {isAr ? "رصيدك الحالي" : "Your Balance"}
                       </span>
                       <span
                         dir="ltr"
-                        className="inline-flex items-center gap-1 font-mono font-extrabold text-[#F4F5F7]"
+                        className="inline-flex items-center gap-1 font-mono font-extrabold text-foreground"
                       >
-                        <Coins className="h-3.5 w-3.5 text-[#E5A93C]" />
+                        <Coins className="h-3.5 w-3.5 text-accent-primary" />
                         {focusPoints.toLocaleString()} {isAr ? "نقطة" : "pts"}
                       </span>
                     </div>
@@ -474,7 +474,7 @@ export function StoreAvatarsSection({
                         <button
                           type="button"
                           disabled
-                          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[#E5A93C]/40 bg-[#E5A93C]/10 text-xs font-extrabold text-[#E5A93C]"
+                          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-accent-primary/40 bg-accent-primary/10 text-xs font-extrabold text-accent-primary"
                         >
                           <Check className="h-4 w-4" />
                           {isAr ? "مُجهّزة حالياً" : "Equipped"}
@@ -482,7 +482,7 @@ export function StoreAvatarsSection({
                       ) : (
                         <div className="space-y-2">
                           {isBlockedByCooldown && (
-                            <p className="text-center text-[11px] font-medium text-[#E5A93C]">
+                            <p className="text-center text-xs font-medium text-accent-primary">
                               {isAr
                                 ? `مقفل لمدة ${formatAvatarCooldown(equipElig.remainingMs, true)} — يمكنك تجهيز ${lockedLabel} أو أي شخصية من نقاط التركيز`
                                 : `Locked for ${formatAvatarCooldown(equipElig.remainingMs, false)} — You can still equip ${lockedLabel} or any Focus Points avatar`}
@@ -492,7 +492,7 @@ export function StoreAvatarsSection({
                             type="button"
                             disabled={!canEquip}
                             onClick={() => handleEquip(selectedItem)}
-                            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-50"
+                            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90 disabled:opacity-50"
                           >
                             {canEquip
                               ? isAr
@@ -505,21 +505,21 @@ export function StoreAvatarsSection({
                         </div>
                       )
                     ) : isAdminOnly ? (
-                      <div className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 py-2.5 text-center text-xs font-bold text-[#EF4444]">
+                      <div className="rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-center text-xs font-bold text-danger">
                         {isAr
                           ? "شخصية حصرية للإدارة حالياً"
                           : "Restricted to Admins & Owners"}
                       </div>
                     ) : cost <= 0 ? (
-                      <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 py-2.5 text-center text-xs font-semibold text-[#9CA3AF]">
+                      <div className="rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-center text-xs font-semibold text-text-secondary">
                         {isAr
                           ? "السعر غير مهيّأ حالياً"
                           : "Points price is not currently configured."}
                       </div>
                     ) : canAfford ? (
                       confirmUnlock ? (
-                        <div className="space-y-2.5 rounded-xl border border-[#E5A93C]/45 bg-[#0E0F12] p-3">
-                          <p className="text-center text-xs text-[#F4F5F7]">
+                        <div className="space-y-2.5 rounded-xl border border-accent-primary/45 bg-background p-3">
+                          <p className="text-center text-xs text-foreground">
                             {isAr
                               ? `تأكيد فتح ${name} مقابل ${cost.toLocaleString()} نقطة تركيز؟`
                               : `Unlock ${name} for ${cost.toLocaleString()} Focus Points?`}
@@ -528,7 +528,7 @@ export function StoreAvatarsSection({
                             <button
                               type="button"
                               onClick={() => setConfirmUnlock(false)}
-                              className="h-10 rounded-xl border border-[#262A33] bg-[#16181D] text-xs font-bold text-[#9CA3AF] hover:text-[#F4F5F7]"
+                              className="h-10 rounded-xl border border-border-subtle bg-surface text-xs font-bold text-text-secondary hover:text-foreground"
                             >
                               {t.common.cancel}
                             </button>
@@ -538,7 +538,7 @@ export function StoreAvatarsSection({
                               onClick={() =>
                                 handleConfirmUnlock(selectedItem, cost)
                               }
-                              className="h-10 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-60"
+                              className="h-10 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90 disabled:opacity-60"
                             >
                               {t.common.confirm}
                             </button>
@@ -548,7 +548,7 @@ export function StoreAvatarsSection({
                         <button
                           type="button"
                           onClick={() => setConfirmUnlock(true)}
-                          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+                          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90"
                         >
                           <Coins className="h-4 w-4" />
                           <span dir="ltr">
@@ -560,7 +560,7 @@ export function StoreAvatarsSection({
                       )
                     ) : (
                       <div className="space-y-2">
-                        <p className="text-center text-[11px] font-semibold text-[#9CA3AF]">
+                        <p className="text-center text-xs font-semibold text-text-secondary">
                           {isAr
                             ? `ينقصك ${missingPoints.toLocaleString()} نقطة تركيز لفتح هذه الشخصية`
                             : `You need ${missingPoints.toLocaleString()} more Focus Points to unlock`}
@@ -571,7 +571,7 @@ export function StoreAvatarsSection({
                             closeSheet();
                             onGetFocusPoints();
                           }}
-                          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+                          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90"
                         >
                           <Sparkles className="h-4 w-4" />
                           {isAr ? "احصل على نقاط التركيز" : "Get Focus Points"}

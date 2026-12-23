@@ -1,4 +1,5 @@
 "use client";
+import {initialJourney} from "@/lib/journey";
 
 import {
   createContext,
@@ -48,7 +49,7 @@ import { toRoman } from "@/lib/rarity";
 import {
   ensureStorageSchemaVersion,
   equipAvatarOnServer,
-  getActiveStorageOwner,
+  getActiveStorageOwner, getGameStorageKey, STORAGE_KEY, GUEST_MODE_KEY,
   loadOrCreateInitialState,
   localStorageAdapter,
   updateProfileDisplayName,
@@ -230,11 +231,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
   // Hydrate from namespaced localStorage on client mount (after schema version check)
   useEffect(() => {
     queueMicrotask(() => {
+      const legacy = [STORAGE_KEY, GUEST_MODE_KEY, "levelia_focus_onboarding_seen",getGameStorageKey("guest")].some(k=>localStorage.getItem(k)!==null);
       ensureStorageSchemaVersion();
       const now = Date.now();
       const owner = getActiveStorageOwner();
       const loaded = loadOrCreateInitialState(now, owner === "guest" ? null : owner);
       const { state: synced, seasonReset } = syncSeasonAndStreaks(loaded, now);
+      if(owner==="guest" && !synced.journey) synced.journey = initialJourney(legacy,synced.general.level);
       setState(synced);
       setRealNow(now);
       setIsHydrated(true);
@@ -255,7 +258,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (mode === "loading") return;
     const owner = mode === "authenticated" && user ? user.id : "guest";
     // Never write guest defaults over an authenticated owner bucket
-    localStorageAdapter.save(state, owner);
+    if(getActiveStorageOwner()===owner) localStorageAdapter.save(state, owner);
   }, [state, isHydrated, mode, user]);
 
   // 60-second rollover check (plus immediate check on tab re-entry)
@@ -382,6 +385,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     (cloudState: GameState, uid?: string | null): GameState => {
       const now = Date.now();
       const { state: synced } = syncSeasonAndStreaks(cloudState, now);
+      if(synced.general.level>1&&!synced.journey?.dashboardTutorialCompleted)synced.journey={...synced.journey,dashboardTutorialCompleted:true};
       const targetUid = uid ?? currentUidRef.current ?? "guest";
       stateRef.current = synced;
       localStorageAdapter.save(synced, targetUid);
@@ -414,8 +418,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const resetToGuestState = useCallback((): GameState => {
     const now = Date.now();
-    const clean = createInitialGameState(now);
-    clean.profile.username = "Guest";
+    const clean = localStorageAdapter.load("guest") ?? createInitialGameState(now);
     stateRef.current = clean;
     setActiveTaskId(null);
     setState(clean);

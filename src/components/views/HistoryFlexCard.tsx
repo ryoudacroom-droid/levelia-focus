@@ -43,11 +43,11 @@ function getExportNameColorHex(
   rarity: string | undefined,
   exclusive: boolean | undefined
 ): string {
-  if (exclusive) return "#E5A93C";
+  if (exclusive) return "#F5B942";
   if (rarity === "legendary") return "#F5C451";
   if (rarity === "epic") return "#C084FC";
   if (rarity === "rare") return "#38BDF8";
-  return "#F4F5F7";
+  return "#F3F4F6";
 }
 
 export function HistoryFlexCard() {
@@ -191,15 +191,15 @@ export function HistoryFlexCard() {
   return (
     <div className="mx-auto w-full max-w-md space-y-4">
       {/* Shareable Portrait Flex Card (Matte Carbon & Warm Amber) */}
-      <article className="relative overflow-hidden rounded-3xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl">
+      <article className="relative overflow-hidden rounded-3xl border border-border-subtle bg-surface p-5 shadow-2xl">
         {/* Subtle top warm amber hairline */}
         <div
-          className="absolute inset-x-10 top-0 h-[3px] rounded-b-full bg-[#E5A93C]"
+          className="absolute inset-x-10 top-0 h-[3px] rounded-b-full bg-accent-primary"
           aria-hidden="true"
         />
 
         {/* A. Brand Strip */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#262A33] pb-3.5 pt-1">
+        <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-3.5 pt-1">
           <div className="flex items-center gap-2" dir="ltr">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -208,18 +208,18 @@ export function HistoryFlexCard() {
               className="h-7 w-auto shrink-0"
             />
             <span className="flex flex-col leading-none">
-              <span className="text-sm font-extrabold tracking-tight text-[#F4F5F7]">
+              <span className="text-sm font-extrabold tracking-tight text-foreground">
                 Levelia
               </span>
-              <span className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#E5A93C]">
+              <span className="text-xs font-bold uppercase tracking-[0.18em] text-accent-primary">
                 FOCUS
               </span>
             </span>
           </div>
 
-          <span className="rounded-full border border-[#262A33] bg-[#0E0F12] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#9CA3AF]">
+          <span className="rounded-full border border-border-subtle bg-background px-2.5 py-1 font-mono text-xs font-semibold text-text-secondary">
             {h.allTimeStatsTag}
-            <span className="mx-1 text-[#6B7280]">·</span>
+            <span className="mx-1 text-text-muted">·</span>
             <span dir="ltr">{exportDateStr}</span>
           </span>
         </div>
@@ -250,18 +250,18 @@ export function HistoryFlexCard() {
           <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
             <span
               dir="ltr"
-              className="rounded-full border border-[#262A33] bg-[#0E0F12] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#F4F5F7]"
+              className="rounded-full border border-border-subtle bg-background px-2.5 py-0.5 font-mono text-xs font-bold text-foreground"
             >
               Lv. {state.general.level}
             </span>
             {state.general.boost > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#E5A93C]/45 bg-[#E5A93C]/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#E5A93C]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-accent-primary/45 bg-accent-primary/10 px-2.5 py-0.5 font-mono text-xs font-bold text-accent-primary">
                 <Crown className="h-3 w-3" />
                 {t.common.boost} {toRoman(state.general.boost)}
               </span>
             )}
             {currentPomoStreak > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#4ADE80]/40 bg-[#4ADE80]/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#4ADE80]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-accent-positive/40 bg-accent-positive/10 px-2.5 py-0.5 font-mono text-xs font-bold text-accent-positive">
                 <Flame className="h-3 w-3" />
                 <span dir="ltr">{currentPomoStreak}d</span>
               </span>
@@ -271,78 +271,78 @@ export function HistoryFlexCard() {
 
         {/* C. Core Achievement Stats (2×2 Grid) */}
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-2xl border border-[#262A33] bg-[#0E0F12] p-3.5 text-center">
-            <p className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#9CA3AF]">
-              <Sparkles className="h-3 w-3 text-[#E5A93C]" />
+          <div className="rounded-2xl border border-border-subtle bg-background p-3.5 text-center">
+            <p className="flex items-center justify-center gap-1 text-xs font-bold uppercase tracking-wider text-text-secondary">
+              <Sparkles className="h-3 w-3 text-accent-primary" />
               {h.allTimeExp}
             </p>
             <p
               dir="ltr"
-              className="mt-1 font-mono text-2xl font-extrabold text-[#E5A93C]"
+              className="mt-1 font-mono text-2xl font-extrabold text-accent-primary"
             >
               {state.general.allTimeExp.toLocaleString()}
             </p>
-            <p dir="ltr" className="mt-0.5 font-mono text-[10px] text-[#6B7280]">
+            <p dir="ltr" className="mt-0.5 font-mono text-xs text-text-muted">
               {state.general.boost > 0
                 ? `${t.common.boost} ${state.general.boost} · Lv. ${state.general.level}`
                 : `Lv. ${state.general.level}`}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#262A33] bg-[#0E0F12] p-3.5 text-center">
-            <p className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#9CA3AF]">
-              <Clock className="h-3 w-3 text-[#F4F5F7]" />
+          <div className="rounded-2xl border border-border-subtle bg-background p-3.5 text-center">
+            <p className="flex items-center justify-center gap-1 text-xs font-bold uppercase tracking-wider text-text-secondary">
+              <Clock className="h-3 w-3 text-foreground" />
               {h.focusedTime}
             </p>
             <p
               dir="ltr"
-              className="mt-1 font-mono text-2xl font-extrabold text-[#F4F5F7]"
+              className="mt-1 font-mono text-2xl font-extrabold text-foreground"
             >
               {formatDuration(totals.totalMinutes)}
             </p>
-            <p className="mt-0.5 text-[10px] text-[#6B7280]">
+            <p className="mt-0.5 text-xs text-text-muted">
               {h.sessionsLogged(totals.totalSessions)}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#262A33] bg-[#0E0F12] p-3.5 text-center">
-            <p className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#9CA3AF]">
-              <CalendarDays className="h-3 w-3 text-[#4ADE80]" />
+          <div className="rounded-2xl border border-border-subtle bg-background p-3.5 text-center">
+            <p className="flex items-center justify-center gap-1 text-xs font-bold uppercase tracking-wider text-text-secondary">
+              <CalendarDays className="h-3 w-3 text-accent-positive" />
               {h.activeDays}
             </p>
             <p
               dir="ltr"
-              className="mt-1 font-mono text-2xl font-extrabold text-[#4ADE80]"
+              className="mt-1 font-mono text-2xl font-extrabold text-accent-positive"
             >
               {totals.activeDays}
             </p>
-            <p className="mt-0.5 text-[10px] text-[#6B7280]">
+            <p className="mt-0.5 text-xs text-text-muted">
               {h.bestPomo(state.streaks.pomodoro.best)}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#262A33] bg-[#0E0F12] p-3.5 text-center">
-            <p className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#9CA3AF]">
-              <Star className="h-3 w-3 fill-[#E5A93C] text-[#E5A93C]" />
+          <div className="rounded-2xl border border-border-subtle bg-background p-3.5 text-center">
+            <p className="flex items-center justify-center gap-1 text-xs font-bold uppercase tracking-wider text-text-secondary">
+              <Star className="h-3 w-3 fill-accent-primary text-accent-primary" />
               {h.totalStars}
             </p>
             <p
               dir="ltr"
-              className="mt-1 font-mono text-2xl font-extrabold text-[#E5A93C]"
+              className="mt-1 font-mono text-2xl font-extrabold text-accent-primary"
             >
               {totals.totalStars}
             </p>
-            <p className="mt-0.5 text-[10px] text-[#6B7280]">
+            <p className="mt-0.5 text-xs text-text-muted">
               {h.bestStars(state.streaks.studyHub.best)}
             </p>
           </div>
         </div>
 
         {/* D. Last 14 Days Activity Heatmap (2 rows × 7 days) */}
-        <div className="mt-3 rounded-2xl border border-[#262A33] bg-[#0E0F12] p-3.5">
-          <div className="mb-2.5 flex items-center justify-between gap-2 text-[10px]">
-            <span className="font-bold text-[#F4F5F7]">{h.last14Days}</span>
-            <span className="font-mono text-[#6B7280]">
+        <div className="mt-3 rounded-2xl border border-border-subtle bg-background p-3.5">
+          <div className="mb-2.5 flex items-center justify-between gap-2 text-xs">
+            <span className="font-bold text-foreground">{h.last14Days}</span>
+            <span className="font-mono text-text-muted">
               {h.dailyCapLabel(DAILY_GENERAL_EXP_CAP)}
             </span>
           </div>
@@ -350,29 +350,29 @@ export function HistoryFlexCard() {
           <div className="grid grid-cols-7 gap-1.5" dir="ltr">
             {recentStrip.map((day) => {
               let tileClass =
-                "border-[#262A33] bg-[#1D2028] text-[#6B7280]";
+                "border-border-subtle bg-surface-elevated text-text-muted";
               if (day.capped) {
                 tileClass =
-                  "border-[#E5A93C] bg-[#4A3410] text-[#E5A93C]";
+                  "border-accent-primary bg-[#4A3410] text-accent-primary";
               } else if (day.exp >= 50) {
                 tileClass =
-                  "border-[#E5A93C]/55 bg-[#2B2214] text-[#E5A93C]";
+                  "border-accent-primary/55 bg-[#2B2214] text-accent-primary";
               } else if (day.exp > 0) {
                 tileClass =
-                  "border-[#4ADE80]/45 bg-[#16241B] text-[#4ADE80]";
+                  "border-accent-positive/45 bg-[#16241B] text-accent-positive";
               }
               return (
                 <div
                   key={day.dateKey}
                   title={`${day.dateKey}: ${day.exp}/${DAILY_GENERAL_EXP_CAP} Gen EXP`}
                   className={`flex flex-col items-center justify-center rounded-lg border py-1.5 text-center ${tileClass} ${
-                    day.isToday ? "ring-1 ring-[#E5A93C]" : ""
+                    day.isToday ? "ring-1 ring-accent-primary" : ""
                   }`}
                 >
-                  <span className="font-mono text-[10px] font-bold leading-tight">
+                  <span className="font-mono text-xs font-bold leading-tight">
                     {day.exp}
                   </span>
-                  <span className="mt-0.5 font-mono text-[7px] text-[#9CA3AF]">
+                  <span className="mt-0.5 font-mono text-[7px] text-text-secondary">
                     {day.shortLabel}
                   </span>
                 </div>
@@ -388,7 +388,7 @@ export function HistoryFlexCard() {
           type="button"
           disabled={exporting}
           onClick={() => void handleDownloadCard()}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90 disabled:opacity-60"
         >
           {exporting ? (
             <>
@@ -407,8 +407,8 @@ export function HistoryFlexCard() {
           <p
             className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
               exportFeedback.ok
-                ? "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]"
-                : "border-[#EF4444]/40 bg-[#EF4444]/10 text-rose-200"
+                ? "border-accent-positive/35 bg-accent-positive/10 text-accent-positive"
+                : "border-danger/40 bg-danger/10 text-rose-200"
             }`}
           >
             {exportFeedback.ok && <Check className="h-3.5 w-3.5" />}
@@ -420,7 +420,7 @@ export function HistoryFlexCard() {
           type="button"
           onClick={() => setShowDailyLog((v) => !v)}
           aria-expanded={showDailyLog}
-          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#262A33] bg-[#16181D] text-xs font-bold text-[#F4F5F7] transition-colors hover:border-[#E5A93C]/60 hover:text-[#E5A93C]"
+          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface text-xs font-bold text-foreground transition-colors hover:border-accent-primary/60 hover:text-accent-primary"
         >
           {showDailyLog ? (
             <ChevronUp className="h-4 w-4" />
@@ -433,16 +433,16 @@ export function HistoryFlexCard() {
 
       {/* Expandable Daily Log Ledger (Outside exported PNG) */}
       {showDailyLog && (
-        <section className="overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D]">
-          <div className="border-b border-[#262A33] px-4 py-3">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#9CA3AF]">
+        <section className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
+          <div className="border-b border-border-subtle px-4 py-3">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-text-secondary">
               {h.dailyLog}
             </h3>
           </div>
 
-          <div className="divide-y divide-[#262A33]">
+          <div className="divide-y divide-border-subtle">
             {sortedLogs.length === 0 ? (
-              <p className="px-4 py-6 text-center text-xs text-[#6B7280]">
+              <p className="px-4 py-6 text-center text-xs text-text-muted">
                 —
               </p>
             ) : (
@@ -458,17 +458,17 @@ export function HistoryFlexCard() {
                       <div className="flex items-center gap-2">
                         <span
                           dir="ltr"
-                          className="font-mono text-xs font-bold text-[#F4F5F7]"
+                          className="font-mono text-xs font-bold text-foreground"
                         >
                           {log.date}
                         </span>
                         {isToday && (
-                          <span className="rounded bg-[#E5A93C]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#E5A93C]">
+                          <span className="rounded bg-accent-primary/15 px-1.5 py-0.5 font-mono text-xs font-bold uppercase text-accent-primary">
                             {t.common.today}
                           </span>
                         )}
                       </div>
-                      <span className="font-mono text-[10px] text-[#9CA3AF]">
+                      <span className="font-mono text-xs text-text-secondary">
                         {h.dayFocusMeta(
                           log.focusedMinutes,
                           log.pomodoroSessions
@@ -479,22 +479,22 @@ export function HistoryFlexCard() {
                     <div>
                       <div
                         dir="ltr"
-                        className="flex items-baseline justify-between font-mono text-[11px]"
+                        className="flex items-baseline justify-between font-mono text-xs"
                       >
-                        <span className="font-semibold text-[#F4F5F7]">
+                        <span className="font-semibold text-foreground">
                           {log.generalExpEarned} / {DAILY_GENERAL_EXP_CAP} Gen
                           EXP
                         </span>
-                        <span className="text-[10px] text-[#E5A93C]">
+                        <span className="text-xs text-accent-primary">
                           +{log.seasonExpEarned} SZN
                         </span>
                       </div>
-                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#262A33]">
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-border-subtle">
                         <div
                           className={`h-full rounded-full ${
                             log.generalExpEarned >= DAILY_GENERAL_EXP_CAP
-                              ? "bg-[#4ADE80]"
-                              : "bg-[#E5A93C]"
+                              ? "bg-accent-positive"
+                              : "bg-accent-primary"
                           }`}
                           style={{ width: `${capPct}%` }}
                         />
@@ -503,10 +503,10 @@ export function HistoryFlexCard() {
 
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${
                           log.pomodoroStreakDone
-                            ? "border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]"
-                            : "border-[#262A33] bg-[#0E0F12] text-[#6B7280]"
+                            ? "border-accent-positive/40 bg-accent-positive/10 text-accent-positive"
+                            : "border-border-subtle bg-background text-text-muted"
                         }`}
                       >
                         <Flame className="h-2.5 w-2.5" />
@@ -514,10 +514,10 @@ export function HistoryFlexCard() {
                       </span>
 
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${
                           log.tasksStreakDone
-                            ? "border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]"
-                            : "border-[#262A33] bg-[#0E0F12] text-[#6B7280]"
+                            ? "border-accent-positive/40 bg-accent-positive/10 text-accent-positive"
+                            : "border-border-subtle bg-background text-text-muted"
                         }`}
                       >
                         <CheckCircle2 className="h-2.5 w-2.5" />
@@ -526,16 +526,16 @@ export function HistoryFlexCard() {
 
                       <span
                         dir="ltr"
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-xs font-semibold ${
                           log.studyStars > 0
-                            ? "border-[#E5A93C]/45 bg-[#E5A93C]/10 text-[#E5A93C]"
-                            : "border-[#262A33] bg-[#0E0F12] text-[#6B7280]"
+                            ? "border-accent-primary/45 bg-accent-primary/10 text-accent-primary"
+                            : "border-border-subtle bg-background text-text-muted"
                         }`}
                       >
                         <Star
                           className={`h-2.5 w-2.5 ${
                             log.studyStars > 0
-                              ? "fill-[#E5A93C] text-[#E5A93C]"
+                              ? "fill-accent-primary text-accent-primary"
                               : ""
                           }`}
                         />

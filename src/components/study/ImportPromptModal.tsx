@@ -375,7 +375,7 @@ export function ImportPromptModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-end justify-center bg-[#0E0F12]/92 sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-background/92 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={isAr ? "إنشاء مادة دراسية" : "Create Study Material"}
@@ -383,11 +383,11 @@ export function ImportPromptModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border border-[#262A33] bg-[#16181D] pb-[env(safe-area-inset-bottom)] sm:rounded-2xl sm:pb-0">
+      <div className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border border-border-subtle bg-surface pb-[env(safe-area-inset-bottom)] sm:rounded-2xl sm:pb-0">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#262A33] px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle px-5 py-3.5">
           <div className="min-w-0">
-            <h2 className="truncate text-base font-bold text-[#F4F5F7]">
+            <h2 className="truncate text-base font-bold text-foreground">
               {step === "import"
                 ? isAr
                   ? "استيراد مادة"
@@ -398,14 +398,14 @@ export function ImportPromptModal({
             </h2>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex rounded-lg border border-[#262A33] bg-[#0E0F12] p-0.5 text-[11px] font-semibold">
+            <div className="flex rounded-lg border border-border-subtle bg-background p-0.5 text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setStep("guide")}
                 className={`rounded-md px-2.5 py-1 transition-colors ${
                   step === "guide"
-                    ? "bg-[#E5A93C] text-[#0E0F12]"
-                    : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                    ? "bg-accent-primary text-background"
+                    : "text-text-secondary hover:text-foreground"
                 }`}
               >
                 {isAr ? "دليل التحويل" : "AI Guide"}
@@ -415,8 +415,8 @@ export function ImportPromptModal({
                 onClick={() => setStep("import")}
                 className={`rounded-md px-2.5 py-1 transition-colors ${
                   step === "import"
-                    ? "bg-[#E5A93C] text-[#0E0F12]"
-                    : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                    ? "bg-accent-primary text-background"
+                    : "text-text-secondary hover:text-foreground"
                 }`}
               >
                 {isAr ? "استيراد JSON" : "Import JSON"}
@@ -426,7 +426,7 @@ export function ImportPromptModal({
               type="button"
               onClick={onClose}
               aria-label={isAr ? "إغلاق" : "Close"}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-background text-text-secondary transition-colors hover:text-foreground"
             >
               <X className="h-4 w-4" />
             </button>
@@ -438,7 +438,7 @@ export function ImportPromptModal({
           {step === "guide" && (
             <div className="space-y-4">
               {/* Pack Type Switcher */}
-              <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#262A33] bg-[#0E0F12] p-1">
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-border-subtle bg-background p-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -447,8 +447,8 @@ export function ImportPromptModal({
                   }}
                   className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition-colors ${
                     packType === "study"
-                      ? "bg-[#E5A93C] text-[#0E0F12]"
-                      : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                      ? "bg-accent-primary text-background"
+                      : "text-text-secondary hover:text-foreground"
                   }`}
                 >
                   <BookOpen className="h-3.5 w-3.5" />
@@ -462,8 +462,8 @@ export function ImportPromptModal({
                   }}
                   className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition-colors ${
                     packType === "mcq"
-                      ? "bg-[#E5A93C] text-[#0E0F12]"
-                      : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                      ? "bg-accent-primary text-background"
+                      : "text-text-secondary hover:text-foreground"
                   }`}
                 >
                   <ListChecks className="h-3.5 w-3.5" />
@@ -472,17 +472,17 @@ export function ImportPromptModal({
               </div>
 
               {/* Step 1 Card */}
-              <div className="space-y-3 rounded-xl border border-[#262A33] bg-[#0E0F12] p-4">
+              <div className="space-y-3 rounded-xl border border-border-subtle bg-background p-4">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#E5A93C] font-mono text-[11px] font-extrabold text-[#0E0F12]">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-primary font-mono text-xs font-extrabold text-background">
                     1
                   </span>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#F4F5F7]">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
                     {isAr ? "حوّل ملف PDF" : "Convert Your PDF"}
                   </h3>
                 </div>
 
-                <p className="text-xs leading-relaxed text-[#F4F5F7]">
+                <p className="text-xs leading-relaxed text-foreground">
                   {packType === "study"
                     ? isAr
                       ? "حافظ على محاضرتك كاملة بتنسيق نظيف ومعلومات أصلية ووسائل تذكّر مساعدة."
@@ -492,7 +492,7 @@ export function ImportPromptModal({
                       : "Convert your existing question bank while preserving its original questions, options, answers, and explanations."}
                 </p>
 
-                <p className="text-[11px] leading-relaxed text-[#9CA3AF]">
+                <p className="text-xs leading-relaxed text-text-secondary">
                   {isAr
                     ? "أرفق ملف PDF في Gemini أو أي مساعد ذكاء اصطناعي متوافق، ثم الصق البرومبت أدناه. (البرومبت والمحتوى الناتج بالإنجليزية للحفاظ على الدقة العلمية)."
                     : "Attach your PDF to Gemini or another compatible AI assistant, then paste the prompt below."}
@@ -502,7 +502,7 @@ export function ImportPromptModal({
                   <button
                     type="button"
                     onClick={handleCopyPrompt}
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#E5A93C] px-4 py-2.5 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90"
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-primary px-4 py-2.5 text-xs font-bold text-background transition-opacity hover:opacity-90"
                   >
                     {copiedPrompt ? (
                       <>
@@ -519,7 +519,7 @@ export function ImportPromptModal({
                   <button
                     type="button"
                     onClick={() => setPreviewExpanded((p) => !p)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#262A33] bg-[#16181D] px-3 py-2.5 text-xs font-semibold text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3 py-2.5 text-xs font-semibold text-text-secondary transition-colors hover:text-foreground"
                   >
                     {isAr ? "معاينة البرومبت" : "Preview Prompt"}
                     {previewExpanded ? (
@@ -533,7 +533,7 @@ export function ImportPromptModal({
                 {previewExpanded && (
                   <pre
                     dir="ltr"
-                    className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[#262A33] bg-[#16181D] p-3 font-mono text-[10px] leading-relaxed text-[#9CA3AF]"
+                    className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-lg border border-border-subtle bg-surface p-3 font-mono text-xs leading-relaxed text-text-secondary"
                   >
                     {activePrompt}
                   </pre>
@@ -544,17 +544,17 @@ export function ImportPromptModal({
               <button
                 type="button"
                 onClick={() => setStep("import")}
-                className="flex w-full items-center justify-between rounded-xl border border-[#262A33] bg-[#1D2028] px-4 py-3 text-start transition-colors hover:border-[#E5A93C]/50"
+                className="flex w-full items-center justify-between rounded-xl border border-border-subtle bg-surface-elevated px-4 py-3 text-start transition-colors hover:border-accent-primary/50"
               >
                 <span className="flex items-center gap-2.5">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] font-mono text-[11px] font-bold text-[#E5A93C]">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full border border-border-subtle bg-background font-mono text-xs font-bold text-accent-primary">
                     2
                   </span>
-                  <span className="text-xs font-bold text-[#F4F5F7]">
+                  <span className="text-xs font-bold text-foreground">
                     {isAr ? "استورد ملف JSON الناتج" : "Import Your JSON"}
                   </span>
                 </span>
-                <FileJson className="h-4 w-4 text-[#E5A93C]" />
+                <FileJson className="h-4 w-4 text-accent-primary" />
               </button>
             </div>
           )}
@@ -586,12 +586,12 @@ export function ImportPromptModal({
                 }}
                 className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-5 text-center transition-colors ${
                   isDragging
-                    ? "border-[#E5A93C] bg-[#1D2028]"
-                    : "border-[#262A33] bg-[#0E0F12] hover:border-[#E5A93C]/60"
+                    ? "border-accent-primary bg-surface-elevated"
+                    : "border-border-subtle bg-background hover:border-accent-primary/60"
                 }`}
               >
-                <Upload className="h-5 w-5 text-[#E5A93C]" />
-                <p className="text-xs font-semibold text-[#F4F5F7]">
+                <Upload className="h-5 w-5 text-accent-primary" />
+                <p className="text-xs font-semibold text-foreground">
                   {uploadedName
                     ? uploadedName
                     : batchFiles.length > 0
@@ -602,7 +602,7 @@ export function ImportPromptModal({
                         ? "ارفع ملف JSON أو اسحبه هنا"
                         : "Upload or drop .json file(s) here"}
                 </p>
-                <p className="text-[11px] text-[#6B7280]">
+                <p className="text-xs text-text-muted">
                   {isAr
                     ? "يدعم اختيار ملف واحد أو عدة ملفات معاً"
                     : "Supports single or multiple .json files"}
@@ -625,8 +625,8 @@ export function ImportPromptModal({
               {/* Paste Raw JSON */}
               {batchFiles.length === 0 && (
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-semibold text-[#9CA3AF]">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-text-secondary">
                       {isAr ? "أو الصق كود JSON مباشرة" : "Or paste raw JSON"}
                     </span>
                     <div className="flex items-center gap-2">
@@ -635,7 +635,7 @@ export function ImportPromptModal({
                           <button
                             type="button"
                             onClick={handlePasteFromClipboard}
-                            className="inline-flex items-center gap-1 font-semibold text-[#E5A93C] hover:underline"
+                            className="inline-flex items-center gap-1 font-semibold text-accent-primary hover:underline"
                           >
                             <ClipboardPaste className="h-3 w-3" />
                             {isAr ? "لصق" : "Paste"}
@@ -648,7 +648,7 @@ export function ImportPromptModal({
                             setRawJson("");
                             setUploadedName(null);
                           }}
-                          className="font-semibold text-[#6B7280] hover:text-[#F4F5F7]"
+                          className="font-semibold text-text-muted hover:text-foreground"
                         >
                           {isAr ? "مسح" : "Clear"}
                         </button>
@@ -664,16 +664,16 @@ export function ImportPromptModal({
                     }}
                     rows={4}
                     placeholder='{"type": "study", "title": "...", "pages": [...]}'
-                    className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 py-2 font-mono text-xs text-[#F4F5F7] placeholder:text-[#6B7280] focus:border-[#E5A93C] focus:outline-none"
+                    className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2 font-mono text-xs text-foreground placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
                   />
                 </div>
               )}
 
               {/* Multi-file preview list */}
               {batchFiles.length > 0 && (
-                <div className="space-y-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
+                <div className="space-y-2 rounded-xl border border-border-subtle bg-background p-3">
                   <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-bold text-[#F4F5F7]">
+                    <p className="text-xs font-bold text-foreground">
                       {isAr ? "نتيجة فحص الملفات" : "File Validation Summary"}
                     </p>
                     <button
@@ -682,7 +682,7 @@ export function ImportPromptModal({
                         setBatchFiles([]);
                         setBatchStatus([]);
                       }}
-                      className="text-[11px] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                      className="text-xs text-text-secondary hover:text-foreground"
                     >
                       {isAr ? "مسح الكل" : "Clear all"}
                     </button>
@@ -695,15 +695,15 @@ export function ImportPromptModal({
                       return (
                         <div
                           key={entry.id}
-                          className="flex items-start justify-between gap-2 rounded-lg border border-[#262A33] bg-[#16181D] px-2.5 py-2 text-[11px]"
+                          className="flex items-start justify-between gap-2 rounded-lg border border-border-subtle bg-surface px-2.5 py-2 text-xs"
                         >
                           <div className="min-w-0">
-                            <p dir="auto" className="truncate font-semibold text-[#F4F5F7]">
+                            <p dir="auto" className="truncate font-semibold text-foreground">
                               {entry.result.ok ? entry.result.data.title : entry.fileName}
                             </p>
                             <p
                               className={
-                                entry.result.ok ? "text-[#4ADE80]" : "text-[#EF4444]"
+                                entry.result.ok ? "text-accent-positive" : "text-danger"
                               }
                             >
                               {status
@@ -723,9 +723,9 @@ export function ImportPromptModal({
                             </p>
                           </div>
                           {entry.result.ok ? (
-                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#4ADE80]" />
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-accent-positive" />
                           ) : (
-                            <AlertTriangle className="h-4 w-4 shrink-0 text-[#EF4444]" />
+                            <AlertTriangle className="h-4 w-4 shrink-0 text-danger" />
                           )}
                         </div>
                       );
@@ -736,13 +736,13 @@ export function ImportPromptModal({
 
               {/* Single-file Validation Preview / Error */}
               {singleValidation && !singleValidation.ok && (
-                <div className="rounded-xl border border-[#EF4444]/40 bg-[#0E0F12] p-3 text-xs">
-                  <p className="flex items-center gap-2 font-bold text-[#EF4444]">
+                <div className="rounded-xl border border-danger/40 bg-background p-3 text-xs">
+                  <p className="flex items-center gap-2 font-bold text-danger">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
                     {getFriendlyValidationError(singleValidation.errorCode, isAr)}
                   </p>
                   {singleValidation.errors[0] && (
-                    <p dir="ltr" className="mt-1.5 font-mono text-[10px] text-[#9CA3AF]">
+                    <p dir="ltr" className="mt-1.5 font-mono text-xs text-text-secondary">
                       {singleValidation.errors[0]}
                     </p>
                   )}
@@ -750,13 +750,13 @@ export function ImportPromptModal({
               )}
 
               {validPreviewPack && batchFiles.length === 0 && (
-                <div className="rounded-xl border border-[#4ADE80]/40 bg-[#0E0F12] p-3.5 text-xs">
+                <div className="rounded-xl border border-accent-positive/40 bg-background p-3.5 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p dir="auto" className="truncate font-bold text-[#F4F5F7]">
+                      <p dir="auto" className="truncate font-bold text-foreground">
                         {validPreviewPack.data.title}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+                      <p className="mt-0.5 text-xs text-text-secondary">
                         {validPreviewPack.data.type === "study"
                           ? isAr
                             ? `محاضرات • ${validPreviewPack.data.pages.length} صفحة`
@@ -766,10 +766,10 @@ export function ImportPromptModal({
                             : `Question Bank • ${validPreviewPack.data.questions.length} questions`}
                       </p>
                     </div>
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#4ADE80]" />
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-accent-positive" />
                   </div>
                   {existingHashes.has(validPreviewPack.hash) && (
-                    <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[#E5A93C]">
+                    <p className="mt-2 flex items-center gap-1.5 text-xs text-accent-primary">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                       {isAr
                         ? "هذه المادة موجودة بالفعل في مكتبتك (لن تتكرر المكافآت)."
@@ -780,19 +780,19 @@ export function ImportPromptModal({
               )}
 
               {/* Destination Folder Selector */}
-              <div className="space-y-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5">
+              <div className="space-y-2 rounded-xl border border-border-subtle bg-background p-3.5">
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="study-import-folder"
-                    className="flex items-center gap-1.5 text-xs font-semibold text-[#F4F5F7]"
+                    className="flex items-center gap-1.5 text-xs font-semibold text-foreground"
                   >
-                    <Folder className="h-3.5 w-3.5 text-[#E5A93C]" />
+                    <Folder className="h-3.5 w-3.5 text-accent-primary" />
                     {isAr ? "مجلد الحفظ" : "Destination"}
                   </label>
                   <button
                     type="button"
                     onClick={() => setCreatingFolder((v) => !v)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E5A93C] hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-accent-primary hover:underline"
                   >
                     <FolderPlus className="h-3.5 w-3.5" />
                     {isAr ? "مجلد جديد" : "New Folder"}
@@ -803,7 +803,7 @@ export function ImportPromptModal({
                   id="study-import-folder"
                   value={destination}
                   onChange={(e) => setDestination(e.target.value)}
-                  className="w-full rounded-lg border border-[#262A33] bg-[#16181D] px-3 py-2 text-xs text-[#F4F5F7] focus:border-[#E5A93C] focus:outline-none"
+                  className="w-full rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs text-foreground focus:border-accent-primary focus:outline-none"
                 >
                   <option value="smart-date">
                     {smartLabel} ({isAr ? "تلقائي" : "Auto"})
@@ -829,19 +829,19 @@ export function ImportPromptModal({
                         if (e.key === "Enter") handleCreateInlineFolder();
                       }}
                       placeholder={isAr ? "اسم المجلد..." : "Folder name..."}
-                      className="min-w-0 flex-1 rounded-lg border border-[#262A33] bg-[#16181D] px-3 py-1.5 text-xs text-[#F4F5F7] placeholder:text-[#6B7280] focus:border-[#E5A93C] focus:outline-none"
+                      className="min-w-0 flex-1 rounded-lg border border-border-subtle bg-surface px-3 py-1.5 text-xs text-foreground placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={handleCreateInlineFolder}
-                      className="rounded-lg bg-[#E5A93C] px-3 py-1.5 text-xs font-bold text-[#0E0F12]"
+                      className="rounded-lg bg-accent-primary px-3 py-1.5 text-xs font-bold text-background"
                     >
                       {isAr ? "إنشاء" : "Create"}
                     </button>
                   </div>
                 )}
 
-                <p className="text-[10px] text-[#6B7280]">
+                <p className="text-xs text-text-muted">
                   {destination === "smart-date"
                     ? isAr
                       ? `سيتم إنشاء "${destinationDisplayLabel}" فقط عند نجاح الاستيراد.`
@@ -853,20 +853,20 @@ export function ImportPromptModal({
               </div>
 
               {/* Add to Today's Study Checkbox + Live Projected Planning FP */}
-              <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5">
+              <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-border-subtle bg-background p-3.5">
                 <span className="flex items-start gap-2.5">
                   <input
                     type="checkbox"
                     checked={addToToday}
                     onChange={(e) => setAddToToday(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-[#E5A93C]"
+                    className="mt-0.5 h-4 w-4 accent-accent-primary"
                   />
                   <span>
-                    <span className="flex items-center gap-1.5 text-xs font-bold text-[#F4F5F7]">
-                      <Calendar className="h-3.5 w-3.5 text-[#E5A93C]" />
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                      <Calendar className="h-3.5 w-3.5 text-accent-primary" />
                       {isAr ? "إضافة إلى مذاكرة اليوم" : "Add to Today's Study"}
                     </span>
-                    <span className="mt-0.5 block text-[11px] text-[#9CA3AF]">
+                    <span className="mt-0.5 block text-xs text-text-secondary">
                       {!addToToday
                         ? isAr
                           ? "تُحفظ في المكتبة فقط (0 نقاط تخطيط اليوم)"
@@ -900,7 +900,7 @@ export function ImportPromptModal({
                 {addToToday && rewardProjection && rewardProjection.projectedPoints > 0 && (
                   <span
                     dir="ltr"
-                    className="shrink-0 rounded-full bg-[#E5A93C]/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#E5A93C]"
+                    className="shrink-0 rounded-full bg-accent-primary/15 px-2.5 py-0.5 font-mono text-xs font-bold text-accent-primary"
                   >
                     +{rewardProjection.projectedPoints} FP
                   </span>
@@ -911,11 +911,11 @@ export function ImportPromptModal({
         </div>
 
         {/* Sticky Footer */}
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#262A33] bg-[#16181D] px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border-subtle bg-surface px-5 py-3.5">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 py-2 text-xs font-semibold text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
+            className="rounded-xl border border-border-subtle bg-background px-4 py-2 text-xs font-semibold text-text-secondary transition-colors hover:text-foreground"
           >
             {isAr ? "إلغاء" : "Cancel"}
           </button>
@@ -924,7 +924,7 @@ export function ImportPromptModal({
               type="button"
               disabled={!canImport}
               onClick={handleImport}
-              className="rounded-xl bg-[#E5A93C] px-5 py-2 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-xl bg-accent-primary px-5 py-2 text-xs font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {isAr ? "استيراد المادة" : "Import Material"}
             </button>
@@ -932,7 +932,7 @@ export function ImportPromptModal({
             <button
               type="button"
               onClick={() => setStep("import")}
-              className="rounded-xl bg-[#E5A93C] px-5 py-2 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90"
+              className="rounded-xl bg-accent-primary px-5 py-2 text-xs font-bold text-background transition-opacity hover:opacity-90"
             >
               {isAr ? "التالي: استيراد JSON" : "Next: Import JSON"}
             </button>

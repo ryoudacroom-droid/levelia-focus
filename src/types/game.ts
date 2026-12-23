@@ -193,6 +193,17 @@ export interface GameState {
     username: string;
     createdAt: number;
   };
+  journey?: {
+    wizard?: number; name?: string; starter?: string; goal?: number;
+    dashboard?: "hello" | "task" | "demo" | "save";
+    taskId?: string; dashboardTutorialCompleted?: boolean;
+    study?: number; studyHubTutorialCompleted?: boolean;
+    studyHubTutorialRewardClaimed?: boolean;
+    claim?: "pending" | "failed" | "confirmed";
+    recoveryEmailRewardClaimed?: boolean;
+    paused?: "study" | "dashboard";
+    events?: string[];
+  };
   general: {
     level: number;
     exp: number;

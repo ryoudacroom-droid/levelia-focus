@@ -244,7 +244,7 @@ export function AvatarPickerModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-5"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3  sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label={av.modalTitle}
@@ -259,12 +259,12 @@ export function AvatarPickerModal({
             <h2 className="truncate text-base font-extrabold text-slate-100 sm:text-lg">
               {av.modalTitle}
             </h2>
-            <p className="mt-0.5 truncate text-[11px] text-slate-400">
+            <p className="mt-0.5 truncate text-xs text-slate-400">
               {av.modalSubtitle}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[11px] font-bold text-amber-200">
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 font-mono text-xs font-bold text-amber-200">
               <Coins className="h-3.5 w-3.5" />
               {focusPoints.toLocaleString()} {isAr ? "نقطة" : "pts"}
             </span>
@@ -283,7 +283,7 @@ export function AvatarPickerModal({
         <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:h-full lg:grid-cols-[360px_1fr] lg:overflow-hidden">
           {/* Left Column: 3D Showcase + Info + Primary Action */}
           <div className="flex flex-col gap-3 border-b border-slate-800/80 p-4 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:border-b-0 lg:border-e">
-            <div className="flex shrink-0 items-center justify-between gap-2 text-[10px]">
+            <div className="flex shrink-0 items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/10 px-2.5 py-0.5 font-semibold text-sky-200">
                 <Sparkles className="h-3 w-3" />
                 {activeAuraMeta
@@ -313,13 +313,13 @@ export function AvatarPickerModal({
                   {isAr ? previewItem.nameAr : previewItem.nameEn}
                 </p>
                 {previewIsAdminOnly && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/50 bg-gradient-to-r from-amber-500/20 to-rose-500/25 px-2 py-0.5 text-[9px] font-bold text-amber-200">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/50 bg-gradient-to-r from-amber-500/20 to-rose-500/25 px-2 py-0.5 text-xs font-bold text-amber-200">
                     <ShieldAlert className="h-2.5 w-2.5" />
                     {isAr ? "حصري للإدارة" : "Admin Exclusive"}
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-[11px] text-slate-400">
+              <p className="mt-1 text-xs text-slate-400">
                 {activeTab === "auras" && activeAuraMeta
                   ? isAr
                     ? activeAuraMeta.descAr
@@ -333,7 +333,7 @@ export function AvatarPickerModal({
             {/* Cooldown Status */}
             <div className="flex shrink-0 items-center justify-center">
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${
                   cooldown.isFirstPick
                     ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-200"
                     : cooldown.canSwitch
@@ -406,7 +406,7 @@ export function AvatarPickerModal({
                     key={tab.key}
                     type="button"
                     onClick={() => setActiveTab(tab.key)}
-                    className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                       activeTab === tab.key
                         ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
                         : "text-slate-400 hover:text-slate-200"
@@ -430,7 +430,7 @@ export function AvatarPickerModal({
                       key={f.key}
                       type="button"
                       onClick={() => setFilter(f.key)}
-                      className={`rounded-lg px-2 py-1 text-[10px] font-semibold transition ${
+                      className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${
                         filter === f.key
                           ? "bg-sky-500/20 text-sky-200"
                           : "text-slate-400 hover:text-slate-200"
@@ -489,17 +489,17 @@ export function AvatarPickerModal({
                               {isAr ? item.nameAr : item.nameEn}
                             </p>
                             {isEquipped ? (
-                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
+                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-xs font-bold text-emerald-300">
                                 <Check className="h-2.5 w-2.5" />
                                 {av.selectedBadge}
                               </span>
                             ) : itemAdminOnly ? (
-                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-rose-400/45 bg-gradient-to-r from-amber-500/20 to-rose-500/25 px-1.5 py-0.5 text-[9px] font-bold text-amber-200">
+                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-rose-400/45 bg-gradient-to-r from-amber-500/20 to-rose-500/25 px-1.5 py-0.5 text-xs font-bold text-amber-200">
                                 <ShieldAlert className="h-2.5 w-2.5" />
                                 {isAr ? "حصري للإدارة" : "Admin Only"}
                               </span>
                             ) : !itemUnlocked ? (
-                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-200 ring-1 ring-amber-400/35">
+                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 font-mono text-xs font-bold text-amber-200 ring-1 ring-amber-400/35">
                                 <Lock className="h-2.5 w-2.5" />
                                 {cost > 0
                                   ? `${cost.toLocaleString()} ${isAr ? "نقطة" : "pts"}`
@@ -507,7 +507,7 @@ export function AvatarPickerModal({
                               </span>
                             ) : null}
                           </div>
-                          <p className="mt-0.5 truncate text-[10px] text-slate-400">
+                          <p className="mt-0.5 truncate text-xs text-slate-400">
                             {isAr ? item.roleAr : item.roleEn}
                           </p>
                         </div>
@@ -519,7 +519,7 @@ export function AvatarPickerModal({
 
               {activeTab === "auras" && (
                 <div className="space-y-2.5">
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-xs text-slate-400">
                     {isAr
                       ? "عاين جميع هالات Boost 1 إلى 10 بحرية! الهالات تُفتح حصرياً بالوصول لمستوى Boost المقابل ولا تُباع في المتجر."
                       : "Preview all 10 luxury Boost auras freely! Auras unlock strictly through Character Boost progression and are never sold."}
@@ -552,7 +552,7 @@ export function AvatarPickerModal({
                               Boost {aura.tier} · {isAr ? aura.nameAr : aura.nameEn}
                             </span>
                             <span
-                              className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${
                                 isActive
                                   ? "bg-emerald-500/20 text-emerald-300"
                                   : isUnlocked
@@ -573,7 +573,7 @@ export function AvatarPickerModal({
                                 : `Boost ${aura.tier}`}
                             </span>
                           </div>
-                          <p className="mt-1 text-[10px] text-slate-400">
+                          <p className="mt-1 text-xs text-slate-400">
                             {isAr ? aura.descAr : aura.descEn}
                           </p>
                         </button>
@@ -585,7 +585,7 @@ export function AvatarPickerModal({
                         <Lock className="h-3.5 w-3.5" />
                         {isAr ? "قريباً · Boost 11+" : "Coming Soon · Boost 11+"}
                       </span>
-                      <p className="mt-1 text-[10px] text-amber-200/70">
+                      <p className="mt-1 text-xs text-amber-200/70">
                         {isAr
                           ? "هالات أسطورية جديدة قيد التصميم لتحديثات قادمة."
                           : "New celestial prestige auras are coming in a future update."}
@@ -621,11 +621,11 @@ export function AvatarPickerModal({
                             <p className="truncate text-xs font-extrabold text-slate-100">
                               {isAr ? ach.titleAr : ach.titleEn}
                             </p>
-                            <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+                            <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-xs font-bold text-amber-200">
                               +{ach.points} {isAr ? "نقطة" : "pts"}
                             </span>
                           </div>
-                          <p className="mt-0.5 text-[10px] text-slate-400">
+                          <p className="mt-0.5 text-xs text-slate-400">
                             {isAr ? ach.descAr : ach.descEn}
                           </p>
                           <div className="mt-1.5 flex items-center gap-2">
@@ -635,13 +635,13 @@ export function AvatarPickerModal({
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
-                            <span dir="ltr" className="font-mono text-[10px] text-slate-400">
+                            <span dir="ltr" className="font-mono text-xs text-slate-400">
                               {Math.min(current, ach.target)} / {ach.target}
                             </span>
                           </div>
                         </div>
                         {claimed ? (
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1.5 text-[10px] font-bold text-emerald-300">
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1.5 text-xs font-bold text-emerald-300">
                             <Check className="h-3 w-3" />
                             {isAr ? "تم الاستلام" : "Claimed"}
                           </span>
@@ -655,7 +655,7 @@ export function AvatarPickerModal({
                                 isAr ? ach.titleAr : ach.titleEn
                               )
                             }
-                            className="rounded-lg bg-gradient-to-r from-amber-300 to-orange-400 px-3 py-1.5 text-[11px] font-extrabold text-slate-950 transition hover:from-amber-200 hover:to-orange-300 disabled:cursor-not-allowed disabled:opacity-35"
+                            className="rounded-lg bg-gradient-to-r from-amber-300 to-orange-400 px-3 py-1.5 text-xs font-extrabold text-slate-950 transition hover:from-amber-200 hover:to-orange-300 disabled:cursor-not-allowed disabled:opacity-35"
                           >
                             {isAr ? "استلام" : "Claim"}
                           </button>

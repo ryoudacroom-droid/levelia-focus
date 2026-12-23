@@ -224,7 +224,7 @@ export const CharacterCard = memo(function CharacterCard({
   return (
     <section className="space-y-4">
       {/* 1. Compact Profile Bar (above 3D Hero Stage) */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#262A33] bg-[#16181D] px-3.5 py-2.5 sm:px-4">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-surface px-3.5 py-2.5 sm:px-4">
         <div className="flex min-w-0 items-center gap-3">
           {/* Smart deep-link Avatar Frame */}
           <button
@@ -267,13 +267,13 @@ export const CharacterCard = memo(function CharacterCard({
                   onKeyDown={(e) => {
                     if (e.key === "Escape") setIsEditing(false);
                   }}
-                  className="w-36 rounded-lg border border-[#E5A93C] bg-[#0E0F12] px-2 py-0.5 text-sm font-bold text-[#F4F5F7] outline-none sm:w-44"
+                  className="w-36 rounded-lg border border-accent-primary bg-background px-2 py-0.5 text-sm font-bold text-foreground outline-none sm:w-44"
                   aria-label={t.character.editUsernameAria}
                 />
                 <button
                   type="submit"
                   aria-label={t.character.saveUsernameAria}
-                  className="rounded-lg bg-[#E5A93C] p-1 text-[#0E0F12]"
+                  className="rounded-lg bg-accent-primary p-1 text-background"
                 >
                   <Check className="h-3.5 w-3.5" />
                 </button>
@@ -281,7 +281,7 @@ export const CharacterCard = memo(function CharacterCard({
                   type="button"
                   onClick={() => setIsEditing(false)}
                   aria-label={t.character.cancelEditAria}
-                  className="rounded-lg bg-[#1D2028] p-1 text-[#9CA3AF]"
+                  className="rounded-lg bg-surface-elevated p-1 text-text-secondary"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -302,7 +302,7 @@ export const CharacterCard = memo(function CharacterCard({
                 >
                   {state.profile.username}
                 </h1>
-                <Pencil className="h-3 w-3 shrink-0 text-[#6B7280] opacity-70 transition-colors group-hover:text-[#E5A93C] group-hover:opacity-100" />
+                <Pencil className="h-3 w-3 shrink-0 text-text-muted opacity-70 transition-colors group-hover:text-accent-primary group-hover:opacity-100" />
               </button>
             )}
 
@@ -326,11 +326,11 @@ export const CharacterCard = memo(function CharacterCard({
         {/* Right: Daily Stars Pill + Owner-only Crown Button */}
         <div className="flex shrink-0 items-center gap-2">
           <div
-            className="inline-flex h-8 items-center gap-1 rounded-full border border-[#262A33] bg-[#0E0F12] px-2.5 font-mono text-xs font-bold text-[#F4F5F7]"
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-border-subtle bg-background px-2.5 font-mono text-xs font-bold text-foreground"
             aria-label={t.character.starMeterAria(starStatus.combinedStars)}
             dir="ltr"
           >
-            <Star className="h-3.5 w-3.5 fill-[#E5A93C] text-[#E5A93C]" />
+            <Star className="h-3.5 w-3.5 fill-accent-primary text-accent-primary" />
             <span>{starStatus.combinedStars}/5★</span>
           </div>
 
@@ -340,7 +340,7 @@ export const CharacterCard = memo(function CharacterCard({
               onClick={onOpenOwnerPanel}
               title={t.nav.ownerPanel}
               aria-label={t.nav.ownerPanel}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E5A93C]/40 bg-[#1D2028] text-[#E5A93C] transition-colors hover:border-[#E5A93C] hover:bg-[#E5A93C]/15"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-accent-primary/40 bg-surface-elevated text-accent-primary transition-colors hover:border-accent-primary hover:bg-accent-primary/15"
             >
               <Crown className="h-4 w-4" />
             </button>
@@ -353,7 +353,7 @@ export const CharacterCard = memo(function CharacterCard({
         {/* Flow placeholder so layout doesn't jump while drawer elevates the stage */}
         {isDrawerOpen && (
           <div
-            className="mx-auto h-72 w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] sm:h-80"
+            className="mx-auto h-72 w-full max-w-md rounded-2xl border border-border-subtle bg-surface sm:h-80"
             aria-hidden="true"
           />
         )}
@@ -363,7 +363,7 @@ export const CharacterCard = memo(function CharacterCard({
           typeof document !== "undefined" &&
           createPortal(
             <div
-              className="fixed inset-0 z-[85] bg-[#0E0F12]/90"
+              className="fixed inset-0 z-[85] bg-background/90"
               onClick={closeDrawer}
               aria-hidden="true"
             />,
@@ -375,8 +375,8 @@ export const CharacterCard = memo(function CharacterCard({
           onPointerUp={handleStagePointerUp}
           className={
             isDrawerOpen
-              ? "fixed inset-x-0 top-0 z-[90] mx-auto flex h-[44dvh] w-full max-w-2xl flex-col bg-[#111318]"
-              : "relative mx-auto h-72 w-full max-w-md cursor-pointer overflow-hidden rounded-2xl border border-[#262A33] bg-[#111318] [contain:layout_style_paint] sm:h-80"
+              ? "fixed inset-x-0 top-0 z-[90] mx-auto flex h-[44dvh] w-full max-w-2xl flex-col bg-background"
+              : "relative mx-auto h-72 w-full max-w-md cursor-pointer overflow-hidden rounded-2xl border border-border-subtle bg-background [contain:layout_style_paint] sm:h-80"
           }
           style={{
             backgroundImage:
@@ -396,10 +396,10 @@ export const CharacterCard = memo(function CharacterCard({
           {isDrawerOpen && (
             <div className="flex shrink-0 items-center justify-between px-4 pb-1 pt-[max(0.75rem,env(safe-area-inset-top))]">
               <div className="min-w-0">
-                <p className="truncate text-sm font-extrabold text-[#F4F5F7]">
+                <p className="truncate text-sm font-extrabold text-foreground">
                   {isAr ? previewAvatar.nameAr : previewAvatar.nameEn}
                 </p>
-                <p className="truncate text-[11px] text-[#9CA3AF]">
+                <p className="truncate text-xs text-text-secondary">
                   {isAr ? previewAvatar.roleAr : previewAvatar.roleEn}
                 </p>
               </div>
@@ -407,7 +407,7 @@ export const CharacterCard = memo(function CharacterCard({
                 type="button"
                 onClick={closeDrawer}
                 aria-label={t.common.close}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:bg-[#1D2028] hover:text-[#F4F5F7]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-surface text-text-secondary hover:bg-surface-elevated hover:text-foreground"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -431,9 +431,9 @@ export const CharacterCard = memo(function CharacterCard({
               <button
                 type="button"
                 onClick={handleAuraClick}
-                className="absolute start-3 top-3 inline-flex items-center gap-1 rounded-full border border-[#262A33] bg-[#0E0F12]/90 px-2.5 py-1 text-[11px] font-semibold text-[#F4F5F7] transition-colors hover:border-[#E5A93C]/60"
+                className="absolute start-3 top-3 inline-flex items-center gap-1 rounded-full border border-border-subtle bg-background/90 px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:border-accent-primary/60"
               >
-                <Sparkles className="h-3 w-3 text-[#E5A93C]" />
+                <Sparkles className="h-3 w-3 text-accent-primary" />
                 <span>
                   {state.general.boost > 0
                     ? `${t.common.boost} ${toRoman(state.general.boost)}`
@@ -442,7 +442,7 @@ export const CharacterCard = memo(function CharacterCard({
                     : "Aura"}
                 </span>
                 {state.general.boost <= 0 && (
-                  <Lock className="h-3 w-3 text-[#6B7280]" />
+                  <Lock className="h-3 w-3 text-text-muted" />
                 )}
               </button>
 
@@ -452,10 +452,10 @@ export const CharacterCard = memo(function CharacterCard({
                 onClick={toggleAvatarLowPower}
                 aria-label={lowPowerMode ? t.avatar.resume3d : t.avatar.pause3d}
                 title={lowPowerMode ? t.avatar.resume3d : t.avatar.pause3d}
-                className="absolute end-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12]/90 text-[#9CA3AF] transition-colors hover:border-[#6B7280] hover:text-[#F4F5F7]"
+                className="absolute end-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background/90 text-text-secondary transition-colors hover:border-text-muted hover:text-foreground"
               >
                 {lowPowerMode ? (
-                  <Play className="h-3.5 w-3.5 text-[#E5A93C]" />
+                  <Play className="h-3.5 w-3.5 text-accent-primary" />
                 ) : (
                   <Pause className="h-3.5 w-3.5" />
                 )}
@@ -463,15 +463,15 @@ export const CharacterCard = memo(function CharacterCard({
 
               {/* Bottom name + clear Avatars button */}
               <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between gap-2">
-                <div className="min-w-0 rounded-xl border border-[#262A33] bg-[#0E0F12]/90 px-2.5 py-1">
-                  <p className="truncate text-xs font-bold text-[#F4F5F7]">
+                <div className="min-w-0 rounded-xl border border-border-subtle bg-background/90 px-2.5 py-1">
+                  <p className="truncate text-xs font-bold text-foreground">
                     {isAr ? selectedAvatar.nameAr : selectedAvatar.nameEn}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={openDrawer}
-                  className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#262A33] bg-[#16181D] px-3 py-1.5 text-[11px] font-bold text-[#E5A93C] transition-colors hover:border-[#E5A93C] hover:bg-[#1D2028]"
+                  className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-xs font-bold text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface-elevated"
                 >
                   <UserRound className="h-3.5 w-3.5" />
                   <span>{isAr ? "الشخصيات" : "Avatars"}</span>
@@ -483,56 +483,56 @@ export const CharacterCard = memo(function CharacterCard({
       </div>
 
       {/* 3. Compact Progress HUD (Single Matte Card) */}
-      <div className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4">
+      <div className="rounded-2xl border border-border-subtle bg-surface p-4">
         <div className="grid gap-3.5 sm:grid-cols-3">
           {/* Daily General EXP */}
           <div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-semibold text-[#9CA3AF]">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-text-secondary">
                 {t.character.dailyExpCap}
               </span>
               <span
                 dir="ltr"
                 className={`font-mono font-bold ${
-                  isDailyCapped ? "text-[#4ADE80]" : "text-[#F4F5F7]"
+                  isDailyCapped ? "text-accent-positive" : "text-foreground"
                 }`}
               >
                 {todayLog.generalExpEarned}/{DAILY_GENERAL_EXP_CAP}
               </span>
             </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#262A33]">
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-track">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
-                  isDailyCapped ? "bg-[#4ADE80]" : "bg-[#E5A93C]"
+                  isDailyCapped ? "bg-accent-positive" : "bg-accent-primary"
                 }`}
                 style={{ width: `${dailyPct}%` }}
               />
             </div>
-            <p className="mt-1 font-mono text-[10px] text-[#6B7280]" dir="ltr">
+            <p className="mt-1 font-mono text-xs text-text-muted" dir="ltr">
               {todayLog.seasonExpEarned}/200 SZN
             </p>
           </div>
 
           {/* General Level */}
           <div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="inline-flex items-center gap-1 font-semibold text-[#9CA3AF]">
-                <Shield className="h-3 w-3 text-[#E5A93C]" />
+            <div className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1 font-semibold text-text-secondary">
+                <Shield className="h-3 w-3 text-accent-primary" />
                 <span dir="ltr">
                   Lv. {state.general.level}/{MAX_LEVEL}
                 </span>
               </span>
-              <span dir="ltr" className="font-mono font-bold text-[#F4F5F7]">
+              <span dir="ltr" className="font-mono font-bold text-foreground">
                 {state.general.exp}/{EXP_PER_LEVEL}
               </span>
             </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#262A33]">
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-track">
               <div
-                className="h-full rounded-full bg-[#E5A93C] transition-all duration-300"
+                className="h-full rounded-full bg-exp transition-all duration-300"
                 style={{ width: `${generalPct}%` }}
               />
             </div>
-            <p className="mt-1 text-[10px] text-[#6B7280]">
+            <p className="mt-1 text-xs text-text-muted">
               {state.general.boost > 0
                 ? `${t.common.boost} ${toRoman(state.general.boost)}`
                 : t.character.generalLevel}
@@ -541,24 +541,24 @@ export const CharacterCard = memo(function CharacterCard({
 
           {/* Weekly Season Level */}
           <div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="inline-flex items-center gap-1 font-semibold text-[#9CA3AF]">
-                <Zap className="h-3 w-3 text-[#4ADE80]" />
+            <div className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1 font-semibold text-text-secondary">
+                <Zap className="h-3 w-3 text-accent-positive" />
                 <span dir="ltr">
                   SZN #{state.season.number} · Lv.{state.season.level}
                 </span>
               </span>
-              <span dir="ltr" className="font-mono font-bold text-[#F4F5F7]">
+              <span dir="ltr" className="font-mono font-bold text-foreground">
                 {state.season.exp}/{EXP_PER_LEVEL}
               </span>
             </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#262A33]">
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-track">
               <div
-                className="h-full rounded-full bg-[#4ADE80] transition-all duration-300"
+                className="h-full rounded-full bg-exp transition-all duration-300"
                 style={{ width: `${seasonPct}%` }}
               />
             </div>
-            <div className="mt-1 flex items-center gap-1 font-mono text-[10px] text-[#6B7280]">
+            <div className="mt-1 flex items-center gap-1 font-mono text-xs text-text-muted">
               <Clock className="h-2.5 w-2.5 shrink-0" />
               <LiveCountdown
                 kind="season"
@@ -571,18 +571,18 @@ export const CharacterCard = memo(function CharacterCard({
         </div>
 
         {/* Inline Streak Strip */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[#262A33] pt-3">
+        <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
           {streaks.map(({ id, label, current, doneToday, Icon }) => (
             <div
               key={id}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
                 doneToday
-                  ? "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]"
-                  : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
+                  ? "border-accent-positive/35 bg-accent-positive/10 text-accent-positive"
+                  : "border-border-subtle bg-background text-text-secondary"
               }`}
             >
               <Icon className="h-3 w-3" />
-              <span className="font-mono font-bold text-[#F4F5F7]">
+              <span className="font-mono font-bold text-foreground">
                 {current}
               </span>
               <span>{label}</span>

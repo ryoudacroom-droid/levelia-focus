@@ -96,8 +96,8 @@ interface BoardRow {
 function getRankVisualStyle(rank: number) {
   if (rank === 1) {
     return {
-      border: "border-[#E5A93C]",
-      badgeCls: "border-[#E5A93C]/60 bg-[#E5A93C]/15 text-[#E5A93C]",
+      border: "border-accent-primary",
+      badgeCls: "border-accent-primary/60 bg-accent-primary/15 text-accent-primary",
       heightCls: "pt-4 pb-3.5 sm:pt-5 sm:pb-4",
       orderCls: "order-2",
       Icon: Crown,
@@ -105,8 +105,8 @@ function getRankVisualStyle(rank: number) {
   }
   if (rank === 2) {
     return {
-      border: "border-[#9CA3AF]/55",
-      badgeCls: "border-[#9CA3AF]/45 bg-[#1D2028] text-[#F4F5F7]",
+      border: "border-text-secondary/55",
+      badgeCls: "border-text-secondary/45 bg-surface-elevated text-foreground",
       heightCls: "pt-3 pb-3 sm:pt-4 sm:pb-3.5",
       orderCls: "order-1",
       Icon: Medal,
@@ -115,15 +115,15 @@ function getRankVisualStyle(rank: number) {
   if (rank === 3) {
     return {
       border: "border-[#B47A4A]/55",
-      badgeCls: "border-[#B47A4A]/45 bg-[#1D2028] text-[#D7A274]",
+      badgeCls: "border-[#B47A4A]/45 bg-surface-elevated text-[#D7A274]",
       heightCls: "pt-3 pb-3 sm:pt-4 sm:pb-3.5",
       orderCls: "order-3",
       Icon: Medal,
     };
   }
   return {
-    border: "border-[#262A33]",
-    badgeCls: "border-[#262A33] bg-[#1D2028] text-[#9CA3AF]",
+    border: "border-border-subtle",
+    badgeCls: "border-border-subtle bg-surface-elevated text-text-secondary",
     heightCls: "pt-3 pb-3",
     orderCls: "order-3",
     Icon: Trophy,
@@ -513,11 +513,11 @@ export function LeaderboardView({
       <header className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7] sm:text-2xl">
+            <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
               {lb.ranksHeading}
             </h1>
             {isShowingLive && (
-              <span className="inline-flex shrink-0 items-center rounded-full border border-[#4ADE80]/35 bg-[#4ADE80]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#4ADE80]">
+              <span className="inline-flex shrink-0 items-center rounded-full border border-accent-positive/35 bg-accent-positive/10 px-2 py-0.5 font-mono text-xs font-bold text-accent-positive">
                 {liveData?.period_id ?? currentPeriodId}
               </span>
             )}
@@ -531,7 +531,7 @@ export function LeaderboardView({
                 disabled={liveLoading}
                 aria-label={t.common.refresh}
                 title={t.common.refresh}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C] disabled:opacity-50"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-border-subtle bg-surface text-text-secondary transition-colors hover:border-accent-primary hover:text-accent-primary disabled:opacity-50"
               >
                 {liveLoading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -545,35 +545,35 @@ export function LeaderboardView({
               onClick={() => setShowGuideModal(true)}
               aria-label={lb.guideTitle}
               title={lb.guideTitle}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-subtle bg-surface text-text-secondary transition-colors hover:border-accent-primary hover:text-accent-primary"
             >
               <Info className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={() => setShowHistoryModal(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#262A33] bg-[#16181D] px-3 text-xs font-bold text-[#F4F5F7] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 text-xs font-bold text-foreground transition-colors hover:border-accent-primary hover:text-accent-primary"
             >
-              <History className="h-3.5 w-3.5 text-[#E5A93C]" />
+              <History className="h-3.5 w-3.5 text-accent-primary" />
               <span>{t.nav.streakHistoryShort}</span>
             </button>
           </div>
         </div>
 
         {resetCountdown ? (
-          <p className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-[#9CA3AF]">
-            <Clock className="h-3.5 w-3.5 shrink-0 text-[#E5A93C]" />
+          <p className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-text-secondary">
+            <Clock className="h-3.5 w-3.5 shrink-0 text-accent-primary" />
             <span>{lb.periodResetIn}</span>
             <LiveCountdown
               kind={tab === "weekly_season" ? "season" : "month"}
               offsetMs={state.dev.simulatedDayOffset * DAY_MS}
               fallbackTimestamp={clockNow}
-              className="font-mono font-bold text-[#F4F5F7]"
+              className="font-mono font-bold text-foreground"
             />
           </p>
         ) : (
-          <p className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-[#9CA3AF]">
-            <Calendar className="h-3.5 w-3.5 shrink-0 text-[#E5A93C]" />
+          <p className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-text-secondary">
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-accent-primary" />
             <span>{currentPeriodId}</span>
           </p>
         )}
@@ -583,17 +583,17 @@ export function LeaderboardView({
       {!isOnline ? (
         <section
           role="status"
-          className="flex flex-col items-center justify-center rounded-2xl border border-[#262A33] bg-[#15171C] px-6 py-12 text-center"
+          className="flex flex-col items-center justify-center rounded-2xl border border-border-subtle bg-surface px-6 py-12 text-center"
         >
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-background text-accent-primary">
             <CloudOff className="h-6 w-6" />
           </span>
-          <h2 className="mt-4 text-base font-extrabold text-[#F4F5F7]">
+          <h2 className="mt-4 text-base font-extrabold text-foreground">
             {isAr
               ? "التصنيف غير متاح بدون إنترنت"
               : "Leaderboard Unavailable Offline"}
           </h2>
-          <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#9CA3AF]">
+          <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-text-secondary">
             {isAr
               ? "أعد الاتصال بالإنترنت لعرض الترتيب المباشر."
               : "Reconnect to the internet to view live rankings."}
@@ -603,9 +603,9 @@ export function LeaderboardView({
         <>
       {/* Subtle Guest / Demo Inline Strip */}
       {!isShowingLive && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#262A33] bg-[#16181D] px-3.5 py-2 text-xs text-[#9CA3AF]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle bg-surface px-3.5 py-2 text-xs text-text-secondary">
           <span className="inline-flex items-center gap-2">
-            <CloudOff className="h-3.5 w-3.5 shrink-0 text-[#E5A93C]" />
+            <CloudOff className="h-3.5 w-3.5 shrink-0 text-accent-primary" />
             <span>
               {liveError ? lb.demoOfflinePrefix : lb.sampleInlineNotice}
             </span>
@@ -614,7 +614,7 @@ export function LeaderboardView({
             <button
               type="button"
               onClick={() => openAuthModal("signin")}
-              className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#E5A93C] px-2.5 text-[11px] font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+              className="inline-flex h-7 items-center gap-1 rounded-lg bg-accent-primary px-2.5 text-xs font-extrabold text-background transition-opacity hover:opacity-90"
             >
               <LogIn className="h-3 w-3 rtl:rotate-180" />
               <span>{lb.signIn}</span>
@@ -627,7 +627,7 @@ export function LeaderboardView({
       <div
         role="tablist"
         aria-label={lb.ranksHeading}
-        className="grid grid-cols-3 gap-1 rounded-xl border border-[#262A33] bg-[#16181D] p-1"
+        className="grid grid-cols-3 gap-1 rounded-xl border border-border-subtle bg-surface p-1"
       >
         {(
           [
@@ -644,10 +644,10 @@ export function LeaderboardView({
               role="tab"
               aria-selected={active}
               onClick={() => setTab(id)}
-              className={`inline-flex min-h-[2.5rem] items-center justify-center gap-1.5 rounded-lg px-1.5 py-1 text-center text-[11px] font-bold leading-tight transition-colors sm:h-9 sm:min-h-0 sm:px-2 sm:py-0 sm:text-xs ${
+              className={`inline-flex min-h-[2.5rem] items-center justify-center gap-1.5 rounded-lg px-1.5 py-1 text-center text-xs font-bold leading-tight transition-colors sm:h-9 sm:min-h-0 sm:px-2 sm:py-0 sm:text-xs ${
                 active
-                  ? "bg-[#E5A93C] text-[#0E0F12]"
-                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  ? "bg-accent-primary text-background"
+                  : "text-text-secondary hover:text-foreground"
               }`}
             >
               <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
@@ -659,12 +659,12 @@ export function LeaderboardView({
 
       {/* Loading / Empty State */}
       {liveLoading && rows.length === 0 ? (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#262A33] bg-[#16181D] py-14 text-sm text-[#9CA3AF]">
-          <Loader2 className="h-5 w-5 animate-spin text-[#E5A93C]" />
+        <div className="flex items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface py-14 text-sm text-text-secondary">
+          <Loader2 className="h-5 w-5 animate-spin text-accent-primary" />
           {lb.loadingLive}
         </div>
       ) : rows.length === 0 ? (
-        <div className="rounded-2xl border border-[#262A33] bg-[#16181D] py-12 text-center text-sm text-[#9CA3AF]">
+        <div className="rounded-2xl border border-border-subtle bg-surface py-12 text-center text-sm text-text-secondary">
           {lb.emptySeason}
         </div>
       ) : (
@@ -713,22 +713,22 @@ export function LeaderboardView({
                   <div
                     key={row.id}
                     ref={row.isUser ? userEntryRef : undefined}
-                    className={`${orderClass} relative flex flex-col items-center rounded-2xl border bg-[#16181D] px-1.5 text-center transition-colors sm:px-3 ${
+                    className={`${orderClass} relative flex flex-col items-center rounded-2xl border bg-surface px-1.5 text-center transition-colors sm:px-3 ${
                       isElevatedWinner
-                        ? "border-[#E5A93C] pb-4 pt-4 sm:pb-5 sm:pt-5"
+                        ? "border-accent-primary pb-4 pt-4 sm:pb-5 sm:pt-5"
                         : `${visual.border} ${visual.heightCls}`
-                    } ${row.isUser ? "ring-1 ring-[#E5A93C]/70" : ""}`}
+                    } ${row.isUser ? "ring-1 ring-accent-primary/70" : ""}`}
                   >
                     {/* Actual Authoritative Rank Badge */}
                     <div className="mb-2 flex items-center gap-1">
                       <span
                         dir="ltr"
-                        className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-extrabold ${visual.badgeCls}`}
+                        className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 font-mono text-xs font-extrabold ${visual.badgeCls}`}
                       >
                         <RankIcon className="h-3 w-3" />#{row.rank}
                       </span>
                       {isTied && (
-                        <span className="hidden rounded-full bg-[#1D2028] px-1.5 py-0.5 text-[8px] font-bold uppercase text-[#9CA3AF] sm:inline">
+                        <span className="hidden rounded-full bg-surface-elevated px-1.5 py-0.5 text-xs font-bold uppercase text-text-secondary sm:inline">
                           {lb.tiedBadge}
                         </span>
                       )}
@@ -759,7 +759,7 @@ export function LeaderboardView({
                           item={titleItem}
                           count={row.titleCount}
                           size="sm"
-                          className="max-w-full px-1.5 text-[9.5px] sm:px-2 sm:text-[10px]"
+                          className="max-w-full px-1.5 text-[9.5px] sm:px-2 sm:text-xs"
                         />
                       </div>
                     )}
@@ -768,7 +768,7 @@ export function LeaderboardView({
                     <p
                       dir="ltr"
                       className={`mt-2 font-mono text-xs font-extrabold sm:text-sm ${
-                        isElevatedWinner ? "text-[#E5A93C]" : "text-[#F4F5F7]"
+                        isElevatedWinner ? "text-accent-primary" : "text-foreground"
                       }`}
                     >
                       {row.score.toLocaleString()} EXP
@@ -777,19 +777,19 @@ export function LeaderboardView({
                     {/* Compact Meta */}
                     <p
                       dir="ltr"
-                      className="mt-0.5 flex items-center justify-center gap-1.5 font-mono text-[9px] text-[#6B7280] sm:text-[10px]"
+                      className="mt-0.5 flex items-center justify-center gap-1.5 font-mono text-xs text-text-muted sm:text-xs"
                     >
                       <span>
                         Lv.{tab === "weekly_season" ? row.seasonLevel : row.generalLevel}
                       </span>
                       {row.boost > 0 && (
-                        <span className="text-[#E5A93C]">
+                        <span className="text-accent-primary">
                           B{toRoman(row.boost)}
                         </span>
                       )}
                       {!isShowingLive && (row.pomodoroStreak ?? 0) > 0 && (
-                        <span className="hidden items-center gap-0.5 text-[#9CA3AF] sm:inline-flex">
-                          <Flame className="h-2.5 w-2.5 text-[#E5A93C]" />
+                        <span className="hidden items-center gap-0.5 text-text-secondary sm:inline-flex">
+                          <Flame className="h-2.5 w-2.5 text-accent-primary" />
                           {row.pomodoroStreak}d
                         </span>
                       )}
@@ -802,10 +802,10 @@ export function LeaderboardView({
 
           {/* 4. Compact Personal Reward Status (Weekly Season & Monthly General) */}
           {tab !== "yearly_general" && (
-            <section className="rounded-2xl border border-[#262A33] bg-[#16181D] px-4 py-3.5">
+            <section className="rounded-2xl border border-border-subtle bg-surface px-4 py-3.5">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#E5A93C]">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-accent-primary">
                     <Gift className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">
                       {tab === "weekly_season"
@@ -813,14 +813,14 @@ export function LeaderboardView({
                         : lb.rewardStatusMonthlyTitle}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-sm font-extrabold leading-snug text-[#F4F5F7]">
+                  <p className="mt-0.5 text-sm font-extrabold leading-snug text-foreground">
                     {qualifiedBracket
                       ? isAr
                         ? qualifiedBracket.labelAr
                         : qualifiedBracket.labelEn
                       : lb.notQualifiedYet}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+                  <p className="mt-0.5 text-xs text-text-secondary">
                     {nextHint
                       ? lb.nextBracketHint(
                           nextHint.target.rankRangeLabel,
@@ -830,9 +830,9 @@ export function LeaderboardView({
                       : lb.highestBracketReached}
                   </p>
                   {nextProgressPct !== null && (
-                    <div className="mt-2 h-1.5 max-w-xs overflow-hidden rounded-full bg-[#262A33]">
+                    <div className="mt-2 h-1.5 max-w-xs overflow-hidden rounded-full bg-border-subtle">
                       <div
-                        className="h-full rounded-full bg-[#E5A93C] transition-all duration-300"
+                        className="h-full rounded-full bg-accent-primary transition-all duration-300"
                         style={{ width: `${nextProgressPct}%` }}
                       />
                     </div>
@@ -842,7 +842,7 @@ export function LeaderboardView({
                 <button
                   type="button"
                   onClick={() => setShowRewardsModal(true)}
-                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3 text-xs font-bold text-[#F4F5F7] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-border-subtle bg-background px-3 text-xs font-bold text-foreground transition-colors hover:border-accent-primary hover:text-accent-primary"
                 >
                   <span>{lb.rewardsShortBtn}</span>
                   <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
@@ -853,8 +853,8 @@ export function LeaderboardView({
 
           {/* 5. Remaining Ranked Players (compact scannable list with real ranks) */}
           {remainingRows.length > 0 && (
-            <section className="overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D]">
-              <div className="divide-y divide-[#262A33]">
+            <section className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
+              <div className="divide-y divide-border-subtle">
                 {remainingRows.map((row) => {
                   const titleItem = resolveCatalogItem(
                     row.titleId,
@@ -877,8 +877,8 @@ export function LeaderboardView({
                       ref={row.isUser ? userEntryRef : undefined}
                       className={`flex items-center justify-between gap-2.5 px-3.5 py-3 transition-colors sm:px-4 ${
                         row.isUser
-                          ? "bg-[#1D2028] ring-1 ring-inset ring-[#E5A93C]/55"
-                          : "hover:bg-[#1D2028]/50"
+                          ? "bg-surface-elevated ring-1 ring-inset ring-accent-primary/55"
+                          : "hover:bg-surface-elevated/50"
                       }`}
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
@@ -888,16 +888,16 @@ export function LeaderboardView({
                             dir="ltr"
                             className={`font-mono text-xs font-extrabold sm:text-sm ${
                               row.rank === 1
-                                ? "text-[#E5A93C]"
+                                ? "text-accent-primary"
                                 : isTop3Rank
-                                ? "text-[#F4F5F7]"
-                                : "text-[#9CA3AF]"
+                                ? "text-foreground"
+                                : "text-text-secondary"
                             }`}
                           >
                             #{row.rank}
                           </span>
                           {isTied && (
-                            <span className="text-[8px] font-bold uppercase text-[#6B7280]">
+                            <span className="text-xs font-bold uppercase text-text-muted">
                               {lb.tiedBadge}
                             </span>
                           )}
@@ -923,12 +923,12 @@ export function LeaderboardView({
                               {row.username}
                             </span>
                             {row.isUser && (
-                              <span className="rounded bg-[#E5A93C] px-1.5 py-px font-mono text-[9px] font-extrabold uppercase text-[#0E0F12]">
+                              <span className="rounded bg-accent-primary px-1.5 py-px font-mono text-xs font-extrabold uppercase text-background">
                                 {t.common.you}
                               </span>
                             )}
                             {row.role === "owner" && (
-                              <Crown className="h-3 w-3 shrink-0 text-[#E5A93C]" />
+                              <Crown className="h-3 w-3 shrink-0 text-accent-primary" />
                             )}
                             {row.role === "admin" && (
                               <ShieldCheck className="h-3 w-3 shrink-0 text-cyan-300" />
@@ -939,14 +939,14 @@ export function LeaderboardView({
                             {row.top3Finishes > 0 && (
                               <span
                                 dir="ltr"
-                                className="inline-flex items-center gap-0.5 rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-1.5 py-px font-mono text-[9px] font-bold text-[#E5A93C]"
+                                className="inline-flex items-center gap-0.5 rounded-full border border-accent-primary/40 bg-accent-primary/10 px-1.5 py-px font-mono text-xs font-bold text-accent-primary"
                               >
                                 <Trophy className="h-2.5 w-2.5" />×
                                 {formatTop3CountLabel(row.top3Finishes)}
                               </span>
                             )}
                             {row.boost > 0 && (
-                              <span className="hidden rounded bg-[#1D2028] px-1.5 py-px font-mono text-[9px] font-bold text-[#E5A93C] sm:inline">
+                              <span className="hidden rounded bg-surface-elevated px-1.5 py-px font-mono text-xs font-bold text-accent-primary sm:inline">
                                 {t.common.boost} {toRoman(row.boost)}
                               </span>
                             )}
@@ -967,19 +967,19 @@ export function LeaderboardView({
                       {!isShowingLive && (
                         <span
                           dir="ltr"
-                          className="hidden shrink-0 items-center gap-1 font-mono text-xs text-[#9CA3AF] sm:inline-flex"
+                          className="hidden shrink-0 items-center gap-1 font-mono text-xs text-text-secondary sm:inline-flex"
                         >
-                          <Flame className="h-3.5 w-3.5 text-[#E5A93C]" />
+                          <Flame className="h-3.5 w-3.5 text-accent-primary" />
                           {row.pomodoroStreak ?? 0}d
                         </span>
                       )}
 
                       {/* Right Score & Level */}
                       <div className="shrink-0 text-end" dir="ltr">
-                        <p className="font-mono text-xs font-extrabold text-[#F4F5F7] sm:text-sm">
+                        <p className="font-mono text-xs font-extrabold text-foreground sm:text-sm">
                           {row.score.toLocaleString()} EXP
                         </p>
-                        <p className="font-mono text-[10px] text-[#6B7280]">
+                        <p className="font-mono text-xs text-text-muted">
                           Lv.{" "}
                           {tab === "weekly_season"
                             ? row.seasonLevel
@@ -1004,27 +1004,27 @@ export function LeaderboardView({
             type="button"
             onClick={scrollToMyRank}
             aria-label={lb.scrollToMyRankAria}
-            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#E5A93C] bg-[#16181D] px-4 py-2.5 shadow-xl transition-colors hover:bg-[#1D2028]"
+            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-accent-primary bg-surface px-4 py-2.5 shadow-xl transition-colors hover:bg-surface-elevated"
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <span
                 dir="ltr"
-                className="rounded-lg bg-[#E5A93C] px-2 py-1 font-mono text-xs font-extrabold text-[#0E0F12]"
+                className="rounded-lg bg-accent-primary px-2 py-1 font-mono text-xs font-extrabold text-background"
               >
                 #{userStanding.rank}
               </span>
               <div className="min-w-0 text-start">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+                <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">
                   {lb.yourRank}
                 </p>
-                <p dir="ltr" className="truncate text-xs font-extrabold text-[#F4F5F7]">
+                <p dir="ltr" className="truncate text-xs font-extrabold text-foreground">
                   {state.profile.username}
                 </p>
               </div>
             </div>
             <span
               dir="ltr"
-              className="shrink-0 font-mono text-xs font-extrabold text-[#E5A93C]"
+              className="shrink-0 font-mono text-xs font-extrabold text-accent-primary"
             >
               {userStanding.score.toLocaleString()} EXP
             </span>
@@ -1037,7 +1037,7 @@ export function LeaderboardView({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[90] flex items-end justify-center bg-[#0E0F12]/90 sm:items-center sm:p-4"
+            className="safe-modal-pad fixed inset-0 z-[90] flex items-end justify-center bg-background/90 sm:items-center sm:p-4"
             role="dialog"
             aria-modal="true"
             aria-label={lb.viewRewardsBtn}
@@ -1046,15 +1046,15 @@ export function LeaderboardView({
               if (e.target === e.currentTarget) setShowRewardsModal(false);
             }}
           >
-            <div className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-[#262A33] bg-[#16181D] sm:rounded-2xl">
-              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#262A33] px-5 py-4">
+            <div className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-border-subtle bg-surface sm:rounded-2xl">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-5 py-4">
                 <div>
-                  <h2 className="text-base font-extrabold text-[#F4F5F7]">
+                  <h2 className="text-base font-extrabold text-foreground">
                     {tab === "weekly_season"
                       ? lb.rewardStatusWeeklyTitle
                       : lb.rewardStatusMonthlyTitle}
                   </h2>
-                  <p className="text-[11px] text-[#9CA3AF]">
+                  <p className="text-xs text-text-secondary">
                     {tab === "weekly_season"
                       ? lb.weeklySeason
                       : lb.monthlyGeneral}
@@ -1064,7 +1064,7 @@ export function LeaderboardView({
                   type="button"
                   onClick={() => setShowRewardsModal(false)}
                   aria-label={t.common.close}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1078,37 +1078,37 @@ export function LeaderboardView({
                       key={b.id}
                       className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
                         isCurrent
-                          ? "border-[#4ADE80]/55 bg-[#4ADE80]/10"
-                          : "border-[#262A33] bg-[#0E0F12]"
+                          ? "border-accent-positive/55 bg-accent-positive/10"
+                          : "border-border-subtle bg-background"
                       }`}
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             dir="ltr"
-                            className="font-mono text-xs font-extrabold text-[#F4F5F7]"
+                            className="font-mono text-xs font-extrabold text-foreground"
                           >
                             {b.rankRangeLabel}
                           </span>
                           {isCurrent && (
-                            <span className="inline-flex items-center gap-0.5 rounded bg-[#4ADE80] px-1.5 py-px text-[9px] font-extrabold text-[#0E0F12]">
+                            <span className="inline-flex items-center gap-0.5 rounded bg-accent-positive px-1.5 py-px text-xs font-extrabold text-background">
                               <Sparkles className="h-2.5 w-2.5" />
                               {lb.qualifiedBadge}
                             </span>
                           )}
                         </div>
-                        <p dir="ltr" className="mt-0.5 font-mono text-[10px] text-[#9CA3AF]">
+                        <p dir="ltr" className="mt-0.5 font-mono text-xs text-text-secondary">
                           ≥ {b.minExp} EXP
                         </p>
                       </div>
-                      <span className="shrink-0 text-end text-xs font-bold text-[#E5A93C]">
+                      <span className="shrink-0 text-end text-xs font-bold text-accent-primary">
                         {isAr ? b.labelAr : b.labelEn}
                       </span>
                     </div>
                   );
                 })}
 
-                <p className="rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 py-2.5 text-[11px] leading-relaxed text-[#9CA3AF]">
+                <p className="rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-xs leading-relaxed text-text-secondary">
                   {tab === "weekly_season"
                     ? lb.top3SharedNoteWeekly
                     : lb.top3SharedNoteMonthly}
@@ -1124,7 +1124,7 @@ export function LeaderboardView({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[90] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            className="safe-modal-pad fixed inset-0 z-[90] flex items-center justify-center bg-background/90 p-4"
             role="dialog"
             aria-modal="true"
             aria-label={lb.guideTitle}
@@ -1133,22 +1133,22 @@ export function LeaderboardView({
               if (e.target === e.currentTarget) setShowGuideModal(false);
             }}
           >
-            <div className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl">
-              <div className="flex items-center justify-between border-b border-[#262A33] pb-3">
-                <h2 className="text-base font-extrabold text-[#F4F5F7]">
+            <div className="w-full max-w-md rounded-2xl border border-border-subtle bg-surface p-5 shadow-2xl">
+              <div className="flex items-center justify-between border-b border-border-subtle pb-3">
+                <h2 className="text-base font-extrabold text-foreground">
                   {lb.guideTitle}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setShowGuideModal(false)}
                   aria-label={t.common.close}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              <div className="mt-3.5 divide-y divide-[#262A33] rounded-xl border border-[#262A33] bg-[#0E0F12]">
+              <div className="mt-3.5 divide-y divide-border-subtle rounded-xl border border-border-subtle bg-background">
                 {[
                   { label: lb.guideRankingLabel, body: lb.guideRankingBody },
                   { label: lb.guideTiesLabel, body: lb.guideTiesBody },
@@ -1169,8 +1169,8 @@ export function LeaderboardView({
                   { label: lb.guideTop3Label, body: lb.guideTop3Body(tab) },
                 ].map((item) => (
                   <div key={item.label} className="px-3.5 py-2.5 text-xs">
-                    <p className="font-bold text-[#E5A93C]">{item.label}</p>
-                    <p className="mt-0.5 leading-relaxed text-[#9CA3AF]">
+                    <p className="font-bold text-accent-primary">{item.label}</p>
+                    <p className="mt-0.5 leading-relaxed text-text-secondary">
                       {item.body}
                     </p>
                   </div>
@@ -1199,14 +1199,14 @@ export function LeaderboardView({
             <div className="mx-auto max-w-md space-y-3">
               {/* Close button OUTSIDE the shareable card */}
               <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#9CA3AF]">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-text-secondary">
                   {t.history.title}
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowHistoryModal(false)}
                   aria-label={t.common.close}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-[#262A33] bg-[#16181D] text-[#F4F5F7] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-border-subtle bg-surface text-foreground transition-colors hover:border-accent-primary hover:text-accent-primary"
                 >
                   <X className="h-4 w-4" />
                 </button>

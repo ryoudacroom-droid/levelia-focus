@@ -14,7 +14,11 @@ import {
   X,
 } from "lucide-react";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
-import { translateAuthError } from "@/lib/i18n";
+import { hasMeaningfulLocalProgress } from "@/lib/storage";
+import { useGameStore } from "@/store/useGameStore";
+import { useStudyHub } from "@/store/useStudyHubStore";
+import { supabase } from "@/lib/supabase";
+import { journeyCopy, translateAuthError } from "@/lib/i18n";
 import { useAuth } from "@/store/useAuthStore";
 import { useLanguage } from "@/store/useLanguageStore";
 
@@ -41,9 +45,19 @@ export function AuthModal() {
     }
   }
 
+  const { state } = useGameStore(),
+    { hubState } = useStudyHub();
+  const c = journeyCopy[lang];
+  const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+  useEffect(() => {
+    if (cooldown < 1) return;
+    const id = setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => clearTimeout(id);
+  }, [cooldown]);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -60,14 +74,28 @@ export function AuthModal() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (
+      tab === "signin" &&
+      hasMeaningfulLocalProgress(state, hubState) &&
+      !window.confirm(c.conflict)
+    )
+      return;
     setSubmitting(true);
     try {
       const result =
         tab === "signin"
           ? await signIn(username, password)
-          : await signUp(username, password);
+          : await signUp(username, password, email);
       if (!result.ok) {
-        setError(translateAuthError(result.error ?? t.auth.authFailed, lang));
+        if (result.error === c.verify) {
+          setPassword("");
+          setCooldown(60);
+        }
+        setError(
+          result.error === c.verify
+            ? c.verify
+            : translateAuthError(result.error ?? t.auth.authFailed, lang),
+        );
       } else {
         setPassword("");
       }
@@ -78,13 +106,13 @@ export function AuthModal() {
 
   return createPortal(
     <div
-      className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-[#0E0F12]/90 sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-background/90 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Levelia Focus Account"
+      aria-label={c.settings}
       dir={dir}
     >
-      <div className="animate-float-in relative flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D] shadow-2xl">
+      <div className="animate-float-in relative flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-2xl">
         {/* Header */}
         <div className="flex items-start justify-between px-6 pb-4 pt-6">
           <div className="flex items-center gap-3">
@@ -95,14 +123,14 @@ export function AuthModal() {
               className="h-9 w-auto shrink-0"
             />
             <div>
-              <h2 className="text-base font-extrabold tracking-tight text-[#F4F5F7]">
+              <h2 className="text-base font-extrabold tracking-tight text-foreground">
                 Levelia{" "}
-                <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#E5A93C]">
+                <span className="text-xs font-bold uppercase tracking-[0.16em] text-accent-primary">
                   FOCUS
                 </span>
               </h2>
-              <p className="mt-0.5 flex items-center gap-1 text-xs text-[#9CA3AF]">
-                <Cloud className="h-3.5 w-3.5 text-[#E5A93C]" />
+              <p className="mt-0.5 flex items-center gap-1 text-xs text-text-secondary">
+                <Cloud className="h-3.5 w-3.5 text-accent-primary" />
                 {t.auth.cloudSubtitle}
               </p>
             </div>
@@ -112,14 +140,14 @@ export function AuthModal() {
             type="button"
             onClick={closeAuthModal}
             aria-label={t.auth.closeAria}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary transition-colors hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Mode Tabs */}
-        <div className="mx-6 grid grid-cols-2 gap-1 rounded-xl border border-[#262A33] bg-[#0E0F12] p-1">
+        <div className="mx-6 grid grid-cols-2 gap-1 rounded-xl border border-border-subtle bg-background p-1">
           <button
             type="button"
             onClick={() => {
@@ -128,8 +156,8 @@ export function AuthModal() {
             }}
             className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-colors ${
               tab === "signin"
-                ? "bg-[#E5A93C] text-[#0E0F12]"
-                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                ? "bg-accent-primary text-background"
+                : "text-text-secondary hover:text-foreground"
             }`}
           >
             <LogIn className="h-3.5 w-3.5 rtl:rotate-180" />
@@ -143,8 +171,8 @@ export function AuthModal() {
             }}
             className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-colors ${
               tab === "signup"
-                ? "bg-[#E5A93C] text-[#0E0F12]"
-                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                ? "bg-accent-primary text-background"
+                : "text-text-secondary hover:text-foreground"
             }`}
           >
             <UserPlus className="h-3.5 w-3.5" />
@@ -155,7 +183,7 @@ export function AuthModal() {
         {/* Form Body */}
         <div className="flex-1 overflow-y-auto px-6 pb-6 pt-5">
           {!isSupabaseConfigured ? (
-            <div className="rounded-xl border border-[#E5A93C]/40 bg-[#E5A93C]/10 p-4 text-xs text-[#E5A93C]">
+            <div className="rounded-xl border border-accent-primary/40 bg-accent-primary/10 p-4 text-xs text-accent-primary">
               <p className="font-bold">{t.auth.envMissingTitle}</p>
               <p className="mt-1 opacity-85">{t.auth.envMissingBody}</p>
             </div>
@@ -164,18 +192,18 @@ export function AuthModal() {
               <div>
                 <label
                   htmlFor="auth-username"
-                  className="mb-1.5 block text-xs font-semibold text-[#F4F5F7]"
+                  className="mb-1.5 block text-xs font-semibold text-foreground"
                 >
-                  {t.auth.username}
+                  {tab === "signin" ? c.identifier : t.auth.username}
                 </label>
                 <div className="relative">
-                  <User className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
+                  <User className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
                   <input
                     id="auth-username"
                     type="text"
                     autoComplete="username"
                     required
-                    maxLength={20}
+                    maxLength={tab === "signin" ? 254 : 20}
                     dir="ltr"
                     value={username}
                     onChange={(e) => {
@@ -183,23 +211,51 @@ export function AuthModal() {
                       setError(null);
                     }}
                     placeholder={t.auth.usernamePlaceholder}
-                    className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] py-2.5 pe-3 ps-9 text-start text-sm text-[#F4F5F7] placeholder:text-[#6B7280] outline-none transition-colors focus:border-[#E5A93C]"
+                    className="w-full rounded-xl border border-border-subtle bg-background py-2.5 pe-3 ps-9 text-start text-sm text-foreground placeholder:text-text-muted outline-none transition-colors focus:border-accent-primary"
                   />
                 </div>
-                <p className="mt-1 text-[10px] text-[#6B7280]">
-                  {t.auth.usernameHint}
+                <p className="mt-1 text-xs text-text-muted">
+                  {tab === "signup" ? t.auth.usernameHint : ""}
                 </p>
               </div>
 
               <div>
+                {tab === "signup" && (
+                  <label>
+                    {c.email}
+                    <input
+                      type="email"
+                      dir="ltr"
+                      className="block w-full rounded-xl bg-background p-3"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                    <small>{c.bonus}</small>
+                  </label>
+                )}
+                {tab === "signin" && (
+                  <button
+                    type="button"
+                    className="mb-3 text-sm text-accent-primary"
+                    onClick={() => {
+                      setError(c.neutral);
+                      void supabase?.functions.invoke("account", {
+                        body: { action: "reset", identifier: username },
+                      });
+                    }}
+                  >
+                    {c.forgot}
+                  </button>
+                )}
                 <label
                   htmlFor="auth-password"
-                  className="mb-1.5 block text-xs font-semibold text-[#F4F5F7]"
+                  className="mb-1.5 block text-xs font-semibold text-foreground"
                 >
                   {t.auth.password}
                 </label>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
+                  <Lock className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
                   <input
                     id="auth-password"
                     type="password"
@@ -215,13 +271,13 @@ export function AuthModal() {
                       setError(null);
                     }}
                     placeholder={t.auth.passwordPlaceholder}
-                    className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] py-2.5 pe-3 ps-9 text-start text-sm text-[#F4F5F7] placeholder:text-[#6B7280] outline-none transition-colors focus:border-[#E5A93C]"
+                    className="w-full rounded-xl border border-border-subtle bg-background py-2.5 pe-3 ps-9 text-start text-sm text-foreground placeholder:text-text-muted outline-none transition-colors focus:border-accent-primary"
                   />
                 </div>
               </div>
 
               {!isOnline && (
-                <div className="flex items-start gap-2 rounded-xl border border-[#E5A93C]/40 bg-[#0E0F12] p-3 text-xs text-[#E5A93C]">
+                <div className="flex items-start gap-2 rounded-xl border border-accent-primary/40 bg-background p-3 text-xs text-accent-primary">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span className="leading-relaxed">
                     {translateAuthError("OFFLINE_AUTH_REQUIRED", lang)}
@@ -229,9 +285,26 @@ export function AuthModal() {
                 </div>
               )}
 
+              {tab === "signup" && error === c.verify && (
+                <button
+                  type="button"
+                  className="text-accent-primary"
+                  disabled={cooldown > 0}
+                  onClick={async () => {
+                    setCooldown(60);
+                    const result = await supabase?.auth.resend({
+                      type: "signup",
+                      email: email.trim(),
+                    });
+                    if (result?.error) setError(c.failed);
+                  }}
+                >
+                  {c.resend} {cooldown || ""}
+                </button>
+              )}
               {error && (
-                <div className="flex items-start gap-2 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-3 text-xs text-rose-200">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
+                <div className="flex items-start gap-2 rounded-xl border border-danger/40 bg-danger/10 p-3 text-xs text-rose-200">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
                   <span className="leading-relaxed">{error}</span>
                 </div>
               )}
@@ -239,12 +312,14 @@ export function AuthModal() {
               <button
                 type="submit"
                 disabled={submitting || !isOnline}
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#E5A93C] text-sm font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent-primary text-sm font-extrabold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    {tab === "signin" ? t.auth.signingIn : t.auth.creatingAccount}
+                    {tab === "signin"
+                      ? t.auth.signingIn
+                      : t.auth.creatingAccount}
                   </>
                 ) : tab === "signin" ? (
                   <>
@@ -262,22 +337,22 @@ export function AuthModal() {
           )}
 
           {/* Divider + Guest Option */}
-          <div className="my-4 flex items-center gap-3 text-[10px] uppercase tracking-widest text-[#6B7280]">
-            <span className="h-px flex-1 bg-[#262A33]" />
+          <div className="my-4 flex items-center gap-3 text-xs uppercase tracking-widest text-text-muted">
+            <span className="h-px flex-1 bg-border-subtle" />
             {t.common.or}
-            <span className="h-px flex-1 bg-[#262A33]" />
+            <span className="h-px flex-1 bg-border-subtle" />
           </div>
 
           <button
             type="button"
             onClick={continueAsGuest}
-            className="h-10 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] text-xs font-semibold text-[#9CA3AF] transition-colors hover:border-[#6B7280] hover:text-[#F4F5F7]"
+            className="h-10 w-full rounded-xl border border-border-subtle bg-background text-xs font-semibold text-text-secondary transition-colors hover:border-text-muted hover:text-foreground"
           >
             {t.auth.continueGuest}
           </button>
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

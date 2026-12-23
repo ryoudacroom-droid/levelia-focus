@@ -68,69 +68,69 @@ const PRIORITY_STYLES: Record<TaskPriority, PriorityStyle> = {
     key: "do",
     quadrant: "Q1",
     pillIdle:
-      "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:border-rose-400/60 hover:text-rose-300",
+      "border-border-subtle bg-background text-text-secondary hover:border-rose-400/60 hover:text-rose-300",
     pillActive:
       "border-rose-400/70 bg-rose-500/15 text-rose-300",
     badge:
       "border-rose-500/35 bg-rose-500/10 text-rose-300 hover:border-rose-400/70",
     cardBorder: "border-rose-500/30",
-    cardBg: "bg-[#0E0F12]",
+    cardBg: "bg-background",
     headerAccent: "text-rose-300",
     dot: "bg-rose-400",
     countBadge: "border-rose-500/30 bg-rose-500/10 text-rose-300",
     quickAddBtn:
-      "border-[#262A33] bg-[#16181D] text-rose-300 hover:border-rose-400/60",
+      "border-border-subtle bg-surface text-rose-300 hover:border-rose-400/60",
   },
   schedule: {
     key: "schedule",
     quadrant: "Q2",
     pillIdle:
-      "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:border-[#E5A93C]/60 hover:text-[#E5A93C]",
+      "border-border-subtle bg-background text-text-secondary hover:border-accent-primary/60 hover:text-accent-primary",
     pillActive:
-      "border-[#E5A93C]/70 bg-[#E5A93C]/15 text-[#E5A93C]",
+      "border-accent-primary/70 bg-accent-primary/15 text-accent-primary",
     badge:
-      "border-[#E5A93C]/35 bg-[#E5A93C]/10 text-[#E5A93C] hover:border-[#E5A93C]/70",
-    cardBorder: "border-[#E5A93C]/30",
-    cardBg: "bg-[#0E0F12]",
-    headerAccent: "text-[#E5A93C]",
-    dot: "bg-[#E5A93C]",
-    countBadge: "border-[#E5A93C]/30 bg-[#E5A93C]/10 text-[#E5A93C]",
+      "border-accent-primary/35 bg-accent-primary/10 text-accent-primary hover:border-accent-primary/70",
+    cardBorder: "border-accent-primary/30",
+    cardBg: "bg-background",
+    headerAccent: "text-accent-primary",
+    dot: "bg-accent-primary",
+    countBadge: "border-accent-primary/30 bg-accent-primary/10 text-accent-primary",
     quickAddBtn:
-      "border-[#262A33] bg-[#16181D] text-[#E5A93C] hover:border-[#E5A93C]/60",
+      "border-border-subtle bg-surface text-accent-primary hover:border-accent-primary/60",
   },
   delegate: {
     key: "delegate",
     quadrant: "Q3",
     pillIdle:
-      "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:border-[#4ADE80]/60 hover:text-[#4ADE80]",
+      "border-border-subtle bg-background text-text-secondary hover:border-accent-positive/60 hover:text-accent-positive",
     pillActive:
-      "border-[#4ADE80]/70 bg-[#4ADE80]/15 text-[#4ADE80]",
+      "border-accent-positive/70 bg-accent-positive/15 text-accent-positive",
     badge:
-      "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80] hover:border-[#4ADE80]/70",
-    cardBorder: "border-[#4ADE80]/30",
-    cardBg: "bg-[#0E0F12]",
-    headerAccent: "text-[#4ADE80]",
-    dot: "bg-[#4ADE80]",
-    countBadge: "border-[#4ADE80]/30 bg-[#4ADE80]/10 text-[#4ADE80]",
+      "border-accent-positive/35 bg-accent-positive/10 text-accent-positive hover:border-accent-positive/70",
+    cardBorder: "border-accent-positive/30",
+    cardBg: "bg-background",
+    headerAccent: "text-accent-positive",
+    dot: "bg-accent-positive",
+    countBadge: "border-accent-positive/30 bg-accent-positive/10 text-accent-positive",
     quickAddBtn:
-      "border-[#262A33] bg-[#16181D] text-[#4ADE80] hover:border-[#4ADE80]/60",
+      "border-border-subtle bg-surface text-accent-positive hover:border-accent-positive/60",
   },
   eliminate: {
     key: "eliminate",
     quadrant: "Q4",
     pillIdle:
-      "border-[#262A33] bg-[#0E0F12] text-[#6B7280] hover:border-[#6B7280] hover:text-[#9CA3AF]",
+      "border-border-subtle bg-background text-text-muted hover:border-text-muted hover:text-text-secondary",
     pillActive:
-      "border-[#6B7280] bg-[#1D2028] text-[#F4F5F7]",
+      "border-text-muted bg-surface-elevated text-foreground",
     badge:
-      "border-[#262A33] bg-[#1D2028] text-[#9CA3AF] hover:border-[#6B7280]",
-    cardBorder: "border-[#262A33]",
-    cardBg: "bg-[#0E0F12]",
-    headerAccent: "text-[#9CA3AF]",
-    dot: "bg-[#6B7280]",
-    countBadge: "border-[#262A33] bg-[#1D2028] text-[#9CA3AF]",
+      "border-border-subtle bg-surface-elevated text-text-secondary hover:border-text-muted",
+    cardBorder: "border-border-subtle",
+    cardBg: "bg-background",
+    headerAccent: "text-text-secondary",
+    dot: "bg-text-muted",
+    countBadge: "border-border-subtle bg-surface-elevated text-text-secondary",
     quickAddBtn:
-      "border-[#262A33] bg-[#16181D] text-[#9CA3AF] hover:border-[#6B7280]",
+      "border-border-subtle bg-surface text-text-secondary hover:border-text-muted",
   },
 };
 
@@ -154,7 +154,7 @@ function getStatusBadge(
   if (status === "early") {
     return {
       label: labels.early,
-      cls: "border-[#E5A93C]/40 bg-[#E5A93C]/10 text-[#E5A93C]",
+      cls: "border-accent-primary/40 bg-accent-primary/10 text-accent-primary",
     };
   }
   if (status === "overtime") {
@@ -165,7 +165,7 @@ function getStatusBadge(
   }
   return {
     label: labels.onTarget,
-    cls: "border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]",
+    cls: "border-accent-positive/40 bg-accent-positive/10 text-accent-positive",
   };
 }
 
@@ -204,10 +204,10 @@ function TaskItemRow({
         compact ? "px-2.5 py-2" : "px-3 py-2.5"
       } ${
         task.completed
-          ? "border-[#4ADE80]/25 bg-[#4ADE80]/5"
+          ? "border-accent-positive/25 bg-accent-positive/5"
           : isLinked
-          ? "border-[#E5A93C] bg-[#1D2028]"
-          : "border-[#262A33] bg-[#0E0F12] hover:border-[#6B7280]"
+          ? "border-accent-primary bg-surface-elevated"
+          : "border-border-subtle bg-background hover:border-text-muted"
       }`}
     >
       <button
@@ -216,8 +216,8 @@ function TaskItemRow({
         aria-label={task.title}
         className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
           task.completed
-            ? "border-[#4ADE80] bg-[#4ADE80] text-[#0E0F12]"
-            : "border-[#6B7280] bg-[#16181D] text-transparent hover:border-[#E5A93C]"
+            ? "border-accent-positive bg-accent-positive text-background"
+            : "border-text-muted bg-surface text-transparent hover:border-accent-primary"
         }`}
       >
         <Check className="h-3.5 w-3.5 stroke-[3]" />
@@ -228,7 +228,7 @@ function TaskItemRow({
           type="button"
           onClick={onToggle}
           className={`w-full break-words text-start text-sm font-medium transition-colors ${
-            task.completed ? "text-[#6B7280] line-through" : "text-[#F4F5F7]"
+            task.completed ? "text-text-muted line-through" : "text-foreground"
           }`}
         >
           {task.title}
@@ -250,7 +250,7 @@ function TaskItemRow({
               nextCopy.label,
               nextCopy.hashtag
             )}`}
-            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold transition ${style.badge}`}
+            className={`rounded-full border px-2 py-0.5 font-mono text-xs font-bold transition ${style.badge}`}
           >
             <span dir="ltr" className="inline-block">
               {copy.hashtag}
@@ -260,20 +260,20 @@ function TaskItemRow({
           {task.completed ? (
             <>
               <span
-                className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${badge.cls}`}
+                className={`rounded-full border px-2 py-0.5 font-mono text-xs font-bold ${badge.cls}`}
               >
                 {badge.label}
               </span>
-              <span className="font-mono text-[10px] text-[#9CA3AF]">
+              <span className="font-mono text-xs text-text-secondary">
                 {t.tasks.doneIn(done, est)}
               </span>
             </>
           ) : (
             <span
-              className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+              className={`rounded-md border px-1.5 py-0.5 font-mono text-xs font-semibold ${
                 isOvertime
-                  ? "border-[#E5A93C]/40 bg-[#E5A93C]/10 text-[#E5A93C]"
-                  : "border-[#262A33] bg-[#16181D] text-[#9CA3AF]"
+                  ? "border-accent-primary/40 bg-accent-primary/10 text-accent-primary"
+                  : "border-border-subtle bg-surface text-text-secondary"
               }`}
             >
               {t.tasks.sessionCount(done, est, isOvertime)}
@@ -288,10 +288,10 @@ function TaskItemRow({
             type="button"
             onClick={onLinkToggle}
             title={isLinked ? t.tasks.linkedTitle : t.tasks.linkTitle}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition-colors ${
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-bold transition-colors ${
               isLinked
-                ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
-                : "border-[#262A33] bg-[#16181D] text-[#E5A93C] hover:border-[#E5A93C]/70"
+                ? "border-accent-primary bg-accent-primary text-background"
+                : "border-border-subtle bg-surface text-accent-primary hover:border-accent-primary/70"
             }`}
           >
             <Play className="h-2.5 w-2.5 fill-current" />
@@ -303,7 +303,7 @@ function TaskItemRow({
           type="button"
           onClick={onDelete}
           aria-label={t.common.delete}
-          className="rounded-lg p-1.5 text-[#6B7280] transition-colors hover:bg-rose-500/15 hover:text-rose-300"
+          className="rounded-lg p-1.5 text-text-muted transition-colors hover:bg-rose-500/15 hover:text-rose-300"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
@@ -313,12 +313,13 @@ function TaskItemRow({
 }
 
 interface DailyTasksProps {
+  linkTask?:(id:string|null)=>void;
   todoView?: TodoViewMode;
   onTodoViewChange?: (view: TodoViewMode) => void;
 }
 
 export const DailyTasks = memo(function DailyTasks({
-  todoView: controlledView,
+  linkTask, todoView: controlledView,
   onTodoViewChange,
 }: DailyTasksProps = {}) {
   const {
@@ -460,19 +461,19 @@ export const DailyTasks = memo(function DailyTasks({
   };
 
   return (
-    <section className="flex h-full flex-col rounded-2xl border border-[#262A33] bg-[#16181D] p-4 sm:p-5">
+    <section className="flex h-full flex-col rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
       {/* Compact Header */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-extrabold text-[#F4F5F7] sm:text-base">
+          <h2 className="text-sm font-extrabold text-foreground sm:text-base">
             {isAr ? "المهام اليومية" : "Daily Tasks"}
           </h2>
           <span
             dir="ltr"
-            className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ${
+            className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-xs font-bold ${
               todayLog.tasksStreakDone
-                ? "border border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]"
-                : "border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]"
+                ? "border border-accent-positive/40 bg-accent-positive/10 text-accent-positive"
+                : "border border-border-subtle bg-background text-text-secondary"
             }`}
           >
             {completedCount}/{totalCount}
@@ -482,7 +483,7 @@ export const DailyTasks = memo(function DailyTasks({
             onClick={() => setShowInfoModal(true)}
             title={isAr ? "قواعد المهام والنجوم" : "Task & Star rules"}
             aria-label={isAr ? "معلومات المهام اليومية" : "Daily Tasks info"}
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] transition-colors hover:border-[#E5A93C] hover:text-[#E5A93C]"
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary transition-colors hover:border-accent-primary hover:text-accent-primary"
           >
             <Info className="h-3.5 w-3.5" />
           </button>
@@ -492,16 +493,16 @@ export const DailyTasks = memo(function DailyTasks({
         <div
           role="group"
           aria-label={t.tasks.title}
-          className="inline-flex items-center rounded-xl border border-[#262A33] bg-[#0E0F12] p-0.5"
+          className="inline-flex items-center rounded-xl border border-border-subtle bg-background p-0.5"
         >
           <button
             type="button"
             onClick={() => setTodoView("list")}
             aria-pressed={!showArchive && todoView === "list"}
-            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
               !showArchive && todoView === "list"
-                ? "bg-[#E5A93C] text-[#0E0F12]"
-                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                ? "bg-accent-primary text-background"
+                : "text-text-secondary hover:text-foreground"
             }`}
           >
             <List className="h-3 w-3" />
@@ -511,10 +512,10 @@ export const DailyTasks = memo(function DailyTasks({
             type="button"
             onClick={() => setTodoView("matrix")}
             aria-pressed={!showArchive && todoView === "matrix"}
-            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
               !showArchive && todoView === "matrix"
-                ? "bg-[#E5A93C] text-[#0E0F12]"
-                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                ? "bg-accent-primary text-background"
+                : "text-text-secondary hover:text-foreground"
             }`}
           >
             <LayoutGrid className="h-3 w-3" />
@@ -524,10 +525,10 @@ export const DailyTasks = memo(function DailyTasks({
             type="button"
             onClick={() => setShowArchive(true)}
             aria-pressed={showArchive}
-            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
               showArchive
-                ? "bg-[#E5A93C] text-[#0E0F12]"
-                : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                ? "bg-accent-primary text-background"
+                : "text-text-secondary hover:text-foreground"
             }`}
           >
             <Archive className="h-3 w-3" />
@@ -537,10 +538,10 @@ export const DailyTasks = memo(function DailyTasks({
       </div>
 
       {/* Compact Thin Progress Bar */}
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#262A33]">
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-border-subtle">
         <div
           className={`h-full rounded-full transition-all duration-300 ${
-            todayLog.tasksStreakDone ? "bg-[#4ADE80]" : "bg-[#E5A93C]"
+            todayLog.tasksStreakDone ? "bg-accent-positive" : "bg-accent-primary"
           }`}
           style={{ width: `${progressPct}%` }}
         />
@@ -550,12 +551,12 @@ export const DailyTasks = memo(function DailyTasks({
       {showArchive ? (
         <div className="mt-4 flex-1 space-y-3 overflow-y-auto pe-1">
           {archivedDays.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] px-4 py-10 text-center">
-              <Archive className="h-8 w-8 text-[#6B7280]" />
-              <p className="mt-2 text-sm font-medium text-[#9CA3AF]">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border-subtle bg-background px-4 py-10 text-center">
+              <Archive className="h-8 w-8 text-text-muted" />
+              <p className="mt-2 text-sm font-medium text-text-secondary">
                 {t.tasks.archiveEmptyTitle}
               </p>
-              <p className="mt-1 text-xs text-[#6B7280]">
+              <p className="mt-1 text-xs text-text-muted">
                 {t.tasks.archiveEmptyBody}
               </p>
             </div>
@@ -563,19 +564,19 @@ export const DailyTasks = memo(function DailyTasks({
             archivedDays.map((day) => (
               <div
                 key={day.dateKey}
-                className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3.5"
+                className="rounded-xl border border-border-subtle bg-background p-3.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-[#F4F5F7]">
+                    <span className="text-xs font-bold text-foreground">
                       {formatArchiveDate(day.dateKey)}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#262A33] bg-[#16181D] px-2 py-0.5 text-[10px] font-medium text-[#9CA3AF]">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface px-2 py-0.5 text-xs font-medium text-text-secondary">
                       <Lock className="h-2.5 w-2.5" />
                       {t.tasks.archiveReadOnly}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 font-mono text-[10px]">
+                  <div className="flex items-center gap-1.5 font-mono text-xs">
                     <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-300">
                       {t.tasks.archiveCompletedBadge(day.done, day.total)}
                     </span>
@@ -598,7 +599,7 @@ export const DailyTasks = memo(function DailyTasks({
                     return (
                       <li
                         key={task.id}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-[#262A33] bg-[#16181D] px-2.5 py-2 text-xs"
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border-subtle bg-surface px-2.5 py-2 text-xs"
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           {task.completed ? (
@@ -609,8 +610,8 @@ export const DailyTasks = memo(function DailyTasks({
                           <span
                             className={`truncate ${
                               task.completed
-                                ? "text-[#6B7280] line-through"
-                                : "text-[#F4F5F7]"
+                                ? "text-text-muted line-through"
+                                : "text-foreground"
                             }`}
                           >
                             {task.title}
@@ -618,7 +619,7 @@ export const DailyTasks = memo(function DailyTasks({
                         </div>
                         <span
                           dir="ltr"
-                          className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold ${pStyle.badge}`}
+                          className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-xs font-bold ${pStyle.badge}`}
                         >
                           {pCopy.hashtag}
                         </span>
@@ -635,13 +636,13 @@ export const DailyTasks = memo(function DailyTasks({
           {/* Optional Carry Over Yesterday's Unfinished Tasks Banner */}
           {eligibleCarryOver.length > 0 &&
             dismissedCarryOverDate !== todayKey && (
-              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#E5A93C]/35 bg-[#E5A93C]/10 px-3 py-2 text-xs text-[#E5A93C]">
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-accent-primary/35 bg-accent-primary/10 px-3 py-2 text-xs text-accent-primary">
                 <button
                   type="button"
                   onClick={() => {
                     carryOverYesterdayTasks();
                   }}
-                  className="inline-flex min-w-0 flex-1 items-center gap-2 text-start font-semibold text-[#E5A93C] transition-opacity hover:opacity-85"
+                  className="inline-flex min-w-0 flex-1 items-center gap-2 text-start font-semibold text-accent-primary transition-opacity hover:opacity-85"
                 >
                   <History className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">
@@ -653,7 +654,7 @@ export const DailyTasks = memo(function DailyTasks({
                   onClick={() => setDismissedCarryOverDate(todayKey)}
                   aria-label={t.tasks.dismissCarryOver}
                   title={t.tasks.dismissCarryOver}
-                  className="shrink-0 rounded-md p-1 text-[#E5A93C]/80 transition-colors hover:bg-[#E5A93C]/15"
+                  className="shrink-0 rounded-md p-1 text-accent-primary/80 transition-colors hover:bg-accent-primary/15"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -670,7 +671,7 @@ export const DailyTasks = memo(function DailyTasks({
             onFocus={() => setShowAddOptions(true)}
             onChange={(e) => setInput(e.target.value)}
             placeholder={isAr ? "أضف مهمة يومية..." : "Add a daily task..."}
-            className="min-w-0 flex-1 rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 py-2.5 text-sm text-[#F4F5F7] placeholder:text-[#6B7280] outline-none transition-colors focus:border-[#E5A93C]"
+            className="min-w-0 flex-1 rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-text-muted outline-none transition-colors focus:border-accent-primary"
           />
           <button
             type="button"
@@ -680,8 +681,8 @@ export const DailyTasks = memo(function DailyTasks({
             title={isAr ? "الأولوية والجلسات" : "Priority & sessions"}
             className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border transition-colors ${
               showAddOptions
-                ? "border-[#E5A93C] bg-[#1D2028] text-[#E5A93C]"
-                : "border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                ? "border-accent-primary bg-surface-elevated text-accent-primary"
+                : "border-border-subtle bg-background text-text-secondary hover:text-foreground"
             }`}
           >
             <SlidersHorizontal className="h-4 w-4" />
@@ -690,14 +691,14 @@ export const DailyTasks = memo(function DailyTasks({
             type="submit"
             disabled={!input.trim()}
             aria-label={t.tasks.add}
-            className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl bg-[#E5A93C] text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl bg-accent-primary text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
           </button>
         </div>
 
         {(showAddOptions || input.trim().length > 0) && (
-          <div className="space-y-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-2.5">
+          <div className="space-y-2 rounded-xl border border-border-subtle bg-background p-2.5">
             {/* Quadrant Selector Pills */}
             <div className="flex flex-wrap items-center gap-1.5">
               {PRIORITY_ORDER.map((key) => {
@@ -715,7 +716,7 @@ export const DailyTasks = memo(function DailyTasks({
                         ? `${style.quadrant}: ${copy.subtitle} — ${t.tasks.ifFreeRuleShort}`
                         : `${style.quadrant}: ${copy.subtitle}`
                     }
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold transition-colors ${
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-xs font-bold transition-colors ${
                       active ? style.pillActive : style.pillIdle
                     }`}
                   >
@@ -729,14 +730,14 @@ export const DailyTasks = memo(function DailyTasks({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] font-medium text-[#9CA3AF]">
+              <span className="text-xs font-medium text-text-secondary">
                 {t.tasks.estimatedLabel}
               </span>
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[11px] text-[#E5A93C]">
+                <span className="font-mono text-xs text-accent-primary">
                   {t.tasks.sessionsValue(estimatedSessions, estimatedSessions * 25)}
                 </span>
-                <div className="inline-flex items-center rounded-lg border border-[#262A33] bg-[#16181D] p-0.5">
+                <div className="inline-flex items-center rounded-lg border border-border-subtle bg-surface p-0.5">
                   <button
                     type="button"
                     disabled={estimatedSessions <= 1}
@@ -744,11 +745,11 @@ export const DailyTasks = memo(function DailyTasks({
                       setEstimatedSessions((n) => Math.max(1, n - 1))
                     }
                     aria-label="-"
-                    className="rounded p-1 text-[#9CA3AF] hover:bg-[#1D2028] disabled:opacity-35"
+                    className="rounded p-1 text-text-secondary hover:bg-surface-elevated disabled:opacity-35"
                   >
                     <Minus className="h-3 w-3" />
                   </button>
-                  <span className="min-w-6 text-center font-mono text-xs font-bold text-[#F4F5F7]">
+                  <span className="min-w-6 text-center font-mono text-xs font-bold text-foreground">
                     {estimatedSessions}
                   </span>
                   <button
@@ -758,7 +759,7 @@ export const DailyTasks = memo(function DailyTasks({
                       setEstimatedSessions((n) => Math.min(20, n + 1))
                     }
                     aria-label="+"
-                    className="rounded p-1 text-[#9CA3AF] hover:bg-[#1D2028] disabled:opacity-35"
+                    className="rounded p-1 text-text-secondary hover:bg-surface-elevated disabled:opacity-35"
                   >
                     <Plus className="h-3 w-3" />
                   </button>
@@ -773,11 +774,11 @@ export const DailyTasks = memo(function DailyTasks({
       {todoView === "list" ? (
         <div className="mt-3.5 flex-1 space-y-2 overflow-y-auto pe-1">
           {todayTasks.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] px-4 py-7 text-center">
-              <p className="text-sm font-semibold text-[#9CA3AF]">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border-subtle bg-background px-4 py-7 text-center">
+              <p className="text-sm font-semibold text-text-secondary">
                 {isAr ? "لا توجد مهام مخططة بعد." : "Nothing planned yet."}
               </p>
-              <p className="mt-1 text-xs text-[#6B7280]">
+              <p className="mt-1 text-xs text-text-muted">
                 {isAr ? "أضف أول مهمة لك." : "Add your first task."}
               </p>
             </div>
@@ -791,7 +792,7 @@ export const DailyTasks = memo(function DailyTasks({
                   task={task}
                   isLinked={isLinked}
                   onToggle={() => toggleTask(task.id)}
-                  onLinkToggle={() => setActiveTaskId(isLinked ? null : task.id)}
+                  onLinkToggle={() => (linkTask??setActiveTaskId)(isLinked ? null : task.id)}
                   onCyclePriority={() =>
                     updateTaskPriority(
                       task.id,
@@ -831,16 +832,16 @@ export const DailyTasks = memo(function DailyTasks({
                       </h3>
                       <span
                         dir="ltr"
-                        className={`rounded-full border px-1.5 py-0.5 font-mono text-[9px] font-bold ${style.countBadge}`}
+                        className={`rounded-full border px-1.5 py-0.5 font-mono text-xs font-bold ${style.countBadge}`}
                       >
                         {copy.hashtag}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+                    <p className="mt-0.5 text-xs text-text-secondary">
                       {copy.subtitle}
                     </p>
                     {key === "eliminate" && (
-                      <p className="mt-0.5 text-[10px] font-medium text-[#6B7280]">
+                      <p className="mt-0.5 text-xs font-medium text-text-muted">
                         {t.tasks.ifFreeRuleShort}
                       </p>
                     )}
@@ -848,7 +849,7 @@ export const DailyTasks = memo(function DailyTasks({
 
                   <div className="flex shrink-0 items-center gap-1.5">
                     <span
-                      className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${style.countBadge}`}
+                      className={`rounded-full border px-2 py-0.5 font-mono text-xs font-bold ${style.countBadge}`}
                     >
                       {quadrantTasks.length}
                     </span>
@@ -872,7 +873,7 @@ export const DailyTasks = memo(function DailyTasks({
                 {isAddingHere && (
                   <form
                     onSubmit={(e) => handleQuickAddSubmit(e, key)}
-                    className="mt-2.5 space-y-1.5 rounded-xl border border-[#262A33] bg-[#0E0F12] p-2"
+                    className="mt-2.5 space-y-1.5 rounded-xl border border-border-subtle bg-background p-2"
                   >
                     <div className="flex gap-1.5">
                       <input
@@ -882,19 +883,19 @@ export const DailyTasks = memo(function DailyTasks({
                         maxLength={120}
                         onChange={(e) => setQuickAddInput(e.target.value)}
                         placeholder={t.tasks.addToPlaceholder(copy.label)}
-                        className="min-w-0 flex-1 rounded-lg border border-[#262A33] bg-[#16181D] px-2.5 py-1.5 text-xs text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+                        className="min-w-0 flex-1 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs text-foreground placeholder:text-text-muted outline-none focus:border-accent-primary"
                       />
                       <button
                         type="submit"
                         disabled={!quickAddInput.trim()}
-                        className="shrink-0 rounded-lg bg-[#E5A93C] px-2.5 py-1.5 text-xs font-bold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-40"
+                        className="shrink-0 rounded-lg bg-accent-primary px-2.5 py-1.5 text-xs font-bold text-background transition-opacity hover:opacity-90 disabled:opacity-40"
                       >
                         {t.tasks.add}
                       </button>
                     </div>
-                    <div className="flex items-center justify-between text-[10px] text-[#9CA3AF]">
+                    <div className="flex items-center justify-between text-xs text-text-secondary">
                       <span>{t.tasks.sessionsShort}</span>
-                      <div className="inline-flex items-center rounded-md border border-[#262A33] bg-[#16181D] p-0.5">
+                      <div className="inline-flex items-center rounded-md border border-border-subtle bg-surface p-0.5">
                         <button
                           type="button"
                           disabled={quickAddSessions <= 1}
@@ -902,11 +903,11 @@ export const DailyTasks = memo(function DailyTasks({
                             setQuickAddSessions((n) => Math.max(1, n - 1))
                           }
                           aria-label="-"
-                          className="rounded p-0.5 text-[#9CA3AF] hover:bg-slate-800 disabled:opacity-35"
+                          className="rounded p-0.5 text-text-secondary hover:bg-slate-800 disabled:opacity-35"
                         >
                           <Minus className="h-2.5 w-2.5" />
                         </button>
-                        <span className="min-w-5 text-center font-mono text-[10px] font-bold text-[#F4F5F7]">
+                        <span className="min-w-5 text-center font-mono text-xs font-bold text-foreground">
                           {quickAddSessions}
                         </span>
                         <button
@@ -916,7 +917,7 @@ export const DailyTasks = memo(function DailyTasks({
                             setQuickAddSessions((n) => Math.min(20, n + 1))
                           }
                           aria-label="+"
-                          className="rounded p-0.5 text-[#9CA3AF] hover:bg-slate-800 disabled:opacity-35"
+                          className="rounded p-0.5 text-text-secondary hover:bg-slate-800 disabled:opacity-35"
                         >
                           <Plus className="h-2.5 w-2.5" />
                         </button>
@@ -928,7 +929,7 @@ export const DailyTasks = memo(function DailyTasks({
                 {/* Quadrant Tasks */}
                 <div className="mt-2.5 flex-1 space-y-2">
                   {quadrantTasks.length === 0 ? (
-                    <div className="flex h-full min-h-[76px] items-center justify-center rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] px-3 py-4 text-center text-[11px] text-[#6B7280]">
+                    <div className="flex h-full min-h-[76px] items-center justify-center rounded-xl border border-dashed border-border-subtle bg-background px-3 py-4 text-center text-xs text-text-muted">
                       {t.tasks.emptyQuadrant(style.quadrant)}
                     </div>
                   ) : (
@@ -944,7 +945,7 @@ export const DailyTasks = memo(function DailyTasks({
                           compact
                           onToggle={() => toggleTask(task.id)}
                           onLinkToggle={() =>
-                            setActiveTaskId(isLinked ? null : task.id)
+                            (linkTask??setActiveTaskId)(isLinked ? null : task.id)
                           }
                           onCyclePriority={() =>
                             updateTaskPriority(
@@ -971,7 +972,7 @@ export const DailyTasks = memo(function DailyTasks({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-background/90 p-4"
             role="dialog"
             aria-modal="true"
             aria-label={isAr ? "قواعد المهام اليومية" : "Daily Tasks Rules"}
@@ -979,23 +980,23 @@ export const DailyTasks = memo(function DailyTasks({
               if (e.target === e.currentTarget) setShowInfoModal(false);
             }}
           >
-            <div className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5">
-              <div className="flex items-center justify-between border-b border-[#262A33] pb-3">
-                <h3 className="text-sm font-extrabold text-[#F4F5F7]">
+            <div className="w-full max-w-md rounded-2xl border border-border-subtle bg-surface p-5">
+              <div className="flex items-center justify-between border-b border-border-subtle pb-3">
+                <h3 className="text-sm font-extrabold text-foreground">
                   {t.tasks.title}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowInfoModal(false)}
                   aria-label={t.common.close}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <div className="mt-4 space-y-2.5 text-xs leading-relaxed text-[#9CA3AF]">
-                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
-                  <p className="font-bold text-[#4ADE80]">{t.tasks.subtitle}</p>
+              <div className="mt-4 space-y-2.5 text-xs leading-relaxed text-text-secondary">
+                <div className="rounded-xl border border-border-subtle bg-background p-3">
+                  <p className="font-bold text-accent-positive">{t.tasks.subtitle}</p>
                   <p className="mt-1">
                     {todayLog.tasksStreakDone
                       ? t.tasks.streakLocked
@@ -1004,8 +1005,8 @@ export const DailyTasks = memo(function DailyTasks({
                       : t.tasks.leftForStreak(totalCount - completedCount)}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
-                  <p className="font-bold text-[#E5A93C]">
+                <div className="rounded-xl border border-border-subtle bg-background p-3">
+                  <p className="font-bold text-accent-primary">
                     {isAr ? "نجوم اليوم (0–5★)" : "Daily Stars (0–5★)"}
                   </p>
                   <p className="mt-1">
@@ -1018,17 +1019,17 @@ export const DailyTasks = memo(function DailyTasks({
                       : renderTextWithLtrHashtags(t.tasks.emptyHint)}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
-                  <p className="mb-1.5 font-bold text-[#F4F5F7]">
+                <div className="rounded-xl border border-border-subtle bg-background p-3">
+                  <p className="mb-1.5 font-bold text-foreground">
                     {isAr ? "وسوم الأولوية" : "Priority Tags"}
                   </p>
-                  <div className="space-y-1 text-[11px]">
+                  <div className="space-y-1 text-xs">
                     {PRIORITY_ORDER.map((k) => (
                       <p key={k} className="flex items-center justify-between gap-2">
-                        <span dir="ltr" className="font-mono font-bold text-[#F4F5F7]">
+                        <span dir="ltr" className="font-mono font-bold text-foreground">
                           {t.tasks.quadrants[k].hashtag}
                         </span>
-                        <span className="text-end text-[#9CA3AF]">
+                        <span className="text-end text-text-secondary">
                           {t.tasks.quadrants[k].subtitle}
                         </span>
                       </p>

@@ -1,0 +1,26 @@
+"use client";
+import { useState } from "react";
+import { getAvatarById } from "@/lib/avatars";
+import { useLanguage } from "@/store/useLanguageStore";
+export function Portrait({ id }: { id?: string | null }) {
+  const item = getAvatarById(id),
+    { isAr } = useLanguage();
+  const [failed, setFailed] = useState("");
+  const name = isAr ? item.nameAr : item.nameEn;
+  return failed === item.id ? (
+    <span
+      role="img"
+      aria-label={name}
+      className="grid h-full place-items-center text-accent-primary"
+    >
+      Levelia
+    </span>
+  ) : (
+    <img
+      className="h-full w-full object-contain"
+      alt={name}
+      src={"/thumbnails/" + item.id + ".webp"}
+      onError={() => setFailed(item.id)}
+    />
+  );
+}

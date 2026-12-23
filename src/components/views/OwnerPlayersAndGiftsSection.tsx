@@ -97,35 +97,35 @@ export function OwnerPlayersAndGiftsSection({
             setSelectedPlayerId(null);
             onDirtyChange?.(false);
           }}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#262A33] bg-[#16181D] px-3 text-xs font-bold text-[#9CA3AF] hover:border-[#E5A93C]/50 hover:text-[#F4F5F7]"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-3 text-xs font-bold text-text-secondary hover:border-accent-primary/50 hover:text-foreground"
         >
           <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
           <span>{isAr ? "قائمة اللاعبين" : "All Players"}</span>
         </button>
 
         {/* 1. Player Overview */}
-        <section className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4 space-y-3">
+        <section className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#262A33] bg-[#0E0F12] text-[#E5A93C]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-background text-accent-primary">
               <User className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
-                <h2 className="truncate text-base font-extrabold text-[#F4F5F7]">
+                <h2 className="truncate text-base font-extrabold text-foreground">
                   {selectedPlayer.username}
                 </h2>
                 {selectedPlayer.role !== "user" && (
-                  <span className="rounded-full border border-[#E5A93C]/45 bg-[#E5A93C]/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-[#E5A93C]">
+                  <span className="rounded-full border border-accent-primary/45 bg-accent-primary/10 px-2 py-0.5 font-mono text-xs font-bold uppercase text-accent-primary">
                     {selectedPlayer.role}
                   </span>
                 )}
                 {selectedPlayer.is_promoter && (
-                  <span className="rounded-full border border-[#262A33] bg-[#0E0F12] px-2 py-0.5 font-mono text-[9px] font-bold text-[#9CA3AF]">
+                  <span className="rounded-full border border-border-subtle bg-background px-2 py-0.5 font-mono text-xs font-bold text-text-secondary">
                     {t.common.promoter}
                   </span>
                 )}
               </div>
-              <p dir="ltr" className="text-start font-mono text-[11px] text-[#9CA3AF]">
+              <p dir="ltr" className="text-start font-mono text-xs text-text-secondary">
                 Lv.{selectedPlayer.general_level} · Boost {selectedPlayer.boost_count} · SZN Lv.{selectedPlayer.season_level}
               </p>
             </div>
@@ -134,7 +134,7 @@ export function OwnerPlayersAndGiftsSection({
           <button
             type="button"
             onClick={() => setShowTechDetails((v) => !v)}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#6B7280] hover:text-[#9CA3AF]"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-text-muted hover:text-text-secondary"
           >
             {showTechDetails ? (
               <ChevronUp className="h-3 w-3" />
@@ -146,7 +146,7 @@ export function OwnerPlayersAndGiftsSection({
           {showTechDetails && (
             <p
               dir="ltr"
-              className="rounded-lg border border-[#262A33] bg-[#0E0F12] px-3 py-2 font-mono text-[10px] text-[#9CA3AF]"
+              className="rounded-lg border border-border-subtle bg-background px-3 py-2 font-mono text-xs text-text-secondary"
             >
               Gen EXP: {selectedPlayer.general_exp}/10 · reset_nonce:{" "}
               {selectedPlayer.reset_nonce}
@@ -155,8 +155,8 @@ export function OwnerPlayersAndGiftsSection({
         </section>
 
         {/* 2. Roles & Special Access */}
-        <section className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4 space-y-3">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#9CA3AF]">
+        <section className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-3">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-text-secondary">
             {isAr ? "الأدوار والصلاحيات" : "Roles & Special Access"}
           </h3>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -173,8 +173,8 @@ export function OwnerPlayersAndGiftsSection({
               }
               className={`flex h-10 items-center justify-center gap-1.5 rounded-xl border text-xs font-bold transition-colors disabled:opacity-45 ${
                 isAdmin
-                  ? "border-[#E5A93C] bg-[#E5A93C]/15 text-[#E5A93C]"
-                  : "border-[#262A33] bg-[#0E0F12] text-[#F4F5F7] hover:border-[#E5A93C]/60"
+                  ? "border-accent-primary bg-accent-primary/15 text-accent-primary"
+                  : "border-border-subtle bg-background text-foreground hover:border-accent-primary/60"
               }`}
             >
               <ShieldCheck className="h-4 w-4" />
@@ -195,8 +195,8 @@ export function OwnerPlayersAndGiftsSection({
               }
               className={`flex h-10 items-center justify-center gap-1.5 rounded-xl border text-xs font-bold transition-colors disabled:opacity-45 ${
                 selectedPlayer.is_promoter
-                  ? "border-[#E5A93C] bg-[#E5A93C]/15 text-[#E5A93C]"
-                  : "border-[#262A33] bg-[#0E0F12] text-[#F4F5F7] hover:border-[#E5A93C]/60"
+                  ? "border-accent-primary bg-accent-primary/15 text-accent-primary"
+                  : "border-border-subtle bg-background text-foreground hover:border-accent-primary/60"
               }`}
             >
               <Megaphone className="h-4 w-4" />
@@ -208,8 +208,8 @@ export function OwnerPlayersAndGiftsSection({
         </section>
 
         {/* 3. Special Rewards (First Trial + Top 3 Stepper) */}
-        <section className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4 space-y-3">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#9CA3AF]">
+        <section className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-3">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-text-secondary">
             {isAr ? "المكافآت الخاصة" : "Special Rewards"}
           </h3>
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -227,8 +227,8 @@ export function OwnerPlayersAndGiftsSection({
               }
               className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition-colors disabled:opacity-45 ${
                 selectedPlayer.is_first_trial
-                  ? "border-[#4ADE80]/45 bg-[#4ADE80]/10 text-[#4ADE80]"
-                  : "border-[#262A33] bg-[#0E0F12] text-[#F4F5F7]"
+                  ? "border-accent-positive/45 bg-accent-positive/10 text-accent-positive"
+                  : "border-border-subtle bg-background text-foreground"
               }`}
             >
               <Award className="h-4 w-4" />
@@ -237,8 +237,8 @@ export function OwnerPlayersAndGiftsSection({
                 : t.ownerPanel.firstTrialOff}
             </button>
 
-            <div className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] px-2.5">
-              <Trophy className="h-4 w-4 text-[#E5A93C]" />
+            <div className="inline-flex h-10 items-center gap-2 rounded-xl border border-border-subtle bg-background px-2.5">
+              <Trophy className="h-4 w-4 text-accent-primary" />
               <button
                 type="button"
                 disabled={isBusy || selectedPlayer.top3_finishes <= 0}
@@ -251,13 +251,13 @@ export function OwnerPlayersAndGiftsSection({
                   )
                 }
                 aria-label="Decrease Top 3"
-                className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#16181D] text-[#F4F5F7] disabled:opacity-35"
+                className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface text-foreground disabled:opacity-35"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
               <span
                 dir="ltr"
-                className="min-w-10 text-center font-mono text-xs font-extrabold text-[#E5A93C]"
+                className="min-w-10 text-center font-mono text-xs font-extrabold text-accent-primary"
               >
                 {formatTop3CountLabel(selectedPlayer.top3_finishes)}
               </span>
@@ -273,7 +273,7 @@ export function OwnerPlayersAndGiftsSection({
                   )
                 }
                 aria-label="Increase Top 3"
-                className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#16181D] text-[#F4F5F7] disabled:opacity-35"
+                className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface text-foreground disabled:opacity-35"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
@@ -282,8 +282,8 @@ export function OwnerPlayersAndGiftsSection({
         </section>
 
         {/* 4. Send Direct Gift (Dynamic Reward Builder) */}
-        <section className="rounded-2xl border border-[#262A33] bg-[#16181D] p-4 space-y-3">
-          <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#E5A93C]">
+        <section className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-3">
+          <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-accent-primary">
             <Gift className="h-3.5 w-3.5" />
             <span>
               {isAr
@@ -299,11 +299,11 @@ export function OwnerPlayersAndGiftsSection({
         </section>
 
         {/* 5. Separated Advanced Administration (Force Reset) */}
-        <section className="rounded-2xl border border-[#EF4444]/40 bg-[#16181D] p-4 space-y-2.5">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#EF4444]">
+        <section className="rounded-2xl border border-danger/40 bg-surface p-4 space-y-2.5">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-danger">
             {isAr ? "إدارة متقدمة" : "Advanced Administration"}
           </h3>
-          <p className="text-[11px] text-[#9CA3AF]">
+          <p className="text-xs text-text-secondary">
             {isSelfOwner
               ? isAr
                 ? "إعادة ضبط تقدمك إلى Lv. 1 مع الاحتفاظ بدور المالك."
@@ -316,7 +316,7 @@ export function OwnerPlayersAndGiftsSection({
             type="button"
             disabled={isBusy}
             onClick={() => setConfirmResetRow(selectedPlayer)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#EF4444]/50 bg-[#EF4444]/10 px-4 text-xs font-bold text-[#EF4444] hover:bg-[#EF4444]/20 disabled:opacity-45"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-danger/50 bg-danger/10 px-4 text-xs font-bold text-danger hover:bg-danger/20 disabled:opacity-45"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             {t.ownerPanel.forceReset}
@@ -327,20 +327,20 @@ export function OwnerPlayersAndGiftsSection({
           typeof document !== "undefined" &&
           createPortal(
             <div
-              className="safe-modal-pad fixed inset-0 z-[105] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+              className="safe-modal-pad fixed inset-0 z-[105] flex items-center justify-center bg-background/90 p-4"
               role="dialog"
               aria-modal="true"
               dir={dir}
               onClick={() => setConfirmResetRow(null)}
             >
               <div
-                className="w-full max-w-sm space-y-4 rounded-2xl border border-[#EF4444]/50 bg-[#16181D] p-5 shadow-2xl"
+                className="w-full max-w-sm space-y-4 rounded-2xl border border-danger/50 bg-surface p-5 shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
               >
-                <h3 className="text-base font-extrabold text-[#EF4444]">
+                <h3 className="text-base font-extrabold text-danger">
                   {isAr ? "تأكيد إعادة الضبط الكاملة" : "Confirm Force Reset"}
                 </h3>
-                <p className="text-xs leading-relaxed text-[#9CA3AF]">
+                <p className="text-xs leading-relaxed text-text-secondary">
                   {isAr
                     ? `سيتم إعادة ضبط حساب ${confirmResetRow.username} إلى Lv. 1 و0 EXP. لا يمكن التراجع عن هذا الإجراء.`
                     : `This will reset ${confirmResetRow.username} to Lv. 1 / 0 EXP. This cannot be undone.`}
@@ -349,7 +349,7 @@ export function OwnerPlayersAndGiftsSection({
                   <button
                     type="button"
                     onClick={() => setConfirmResetRow(null)}
-                    className="h-10 rounded-xl border border-[#262A33] bg-[#0E0F12] text-xs font-bold text-[#9CA3AF]"
+                    className="h-10 rounded-xl border border-border-subtle bg-background text-xs font-bold text-text-secondary"
                   >
                     {t.common.cancel}
                   </button>
@@ -361,7 +361,7 @@ export function OwnerPlayersAndGiftsSection({
                       setConfirmResetRow(null);
                       onForceReset(target);
                     }}
-                    className="h-10 rounded-xl bg-[#EF4444] text-xs font-extrabold text-white disabled:opacity-50"
+                    className="h-10 rounded-xl bg-danger text-xs font-extrabold text-white disabled:opacity-50"
                   >
                     {t.ownerPanel.forceReset}
                   </button>
@@ -377,15 +377,15 @@ export function OwnerPlayersAndGiftsSection({
   return (
     <div className="space-y-4">
       {/* Compact First Trial Registration Gift Card */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#262A33] bg-[#16181D] p-4">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-surface p-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <Award className="h-4 w-4 shrink-0 text-[#E5A93C]" />
-            <h2 className="text-sm font-extrabold text-[#F4F5F7]">
+            <Award className="h-4 w-4 shrink-0 text-accent-primary" />
+            <h2 className="text-sm font-extrabold text-foreground">
               {isAr ? "هدية التسجيل (First Trial)" : "First Trial Registration Gift"}
             </h2>
           </div>
-          <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+          <p className="mt-0.5 text-xs text-text-secondary">
             {firstTrialOpen
               ? isAr
                 ? "مفعّلة للحسابات المسجّلة حديثاً."
@@ -399,10 +399,10 @@ export function OwnerPlayersAndGiftsSection({
           type="button"
           disabled={togglingFirstTrial || loading}
           onClick={onToggleFirstTrialGlobal}
-          className={`h-9 shrink-0 rounded-xl border px-3.5 font-mono text-[11px] font-extrabold transition-colors disabled:opacity-50 ${
+          className={`h-9 shrink-0 rounded-xl border px-3.5 font-mono text-xs font-extrabold transition-colors disabled:opacity-50 ${
             firstTrialOpen
-              ? "border-[#4ADE80]/45 bg-[#4ADE80]/10 text-[#4ADE80]"
-              : "border-[#EF4444]/45 bg-[#EF4444]/10 text-[#EF4444]"
+              ? "border-accent-positive/45 bg-accent-positive/10 text-accent-positive"
+              : "border-danger/45 bg-danger/10 text-danger"
           }`}
         >
           {togglingFirstTrial
@@ -418,81 +418,81 @@ export function OwnerPlayersAndGiftsSection({
       </section>
 
       {/* Searchable Player Roster */}
-      <section className="overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D]">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#262A33] p-3.5">
+      <section className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border-subtle p-3.5">
           <div className="relative w-full sm:max-w-xs">
-            <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t.ownerPanel.searchPlaceholder}
-              className="h-9 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] ps-8 pe-3 text-xs text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+              className="h-9 w-full rounded-xl border border-border-subtle bg-background ps-8 pe-3 text-xs text-foreground placeholder:text-text-muted outline-none focus:border-accent-primary"
             />
           </div>
-          <span className="font-mono text-[11px] text-[#9CA3AF]">
+          <span className="font-mono text-xs text-text-secondary">
             {t.ownerPanel.registeredUsers(filteredProfiles.length)}
           </span>
         </div>
 
         {error && (
-          <div className="m-3 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-xs text-[#EF4444]">
+          <div className="m-3 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
             {error}
           </div>
         )}
 
         {loading && profiles.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-xs text-[#9CA3AF]">
-            <Loader2 className="h-4 w-4 animate-spin text-[#E5A93C]" />
+          <div className="flex items-center justify-center gap-2 py-12 text-xs text-text-secondary">
+            <Loader2 className="h-4 w-4 animate-spin text-accent-primary" />
             {t.ownerPanel.loadingPlayers}
           </div>
         ) : filteredProfiles.length === 0 ? (
-          <p className="py-10 text-center text-xs text-[#6B7280]">
+          <p className="py-10 text-center text-xs text-text-muted">
             {isAr ? "لا يوجد لاعبون مطابقون." : "No matching players."}
           </p>
         ) : (
-          <div className="divide-y divide-[#262A33]">
+          <div className="divide-y divide-border-subtle">
             {filteredProfiles.map((row) => (
               <button
                 key={row.id}
                 type="button"
                 onClick={() => setSelectedPlayerId(row.id)}
-                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#1D2028]"
+                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-surface-elevated"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF]">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-background text-text-secondary">
                     <User className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate text-sm font-extrabold text-[#F4F5F7]">
+                      <span className="truncate text-sm font-extrabold text-foreground">
                         {row.username}
                       </span>
                       {row.role === "owner" && (
-                        <span className="rounded-full border border-[#E5A93C]/50 bg-[#E5A93C]/10 px-1.5 py-px font-mono text-[9px] font-bold uppercase text-[#E5A93C]">
+                        <span className="rounded-full border border-accent-primary/50 bg-accent-primary/10 px-1.5 py-px font-mono text-xs font-bold uppercase text-accent-primary">
                           {t.common.owner}
                         </span>
                       )}
                       {row.role === "admin" && (
-                        <span className="rounded-full border border-[#262A33] bg-[#0E0F12] px-1.5 py-px font-mono text-[9px] font-bold uppercase text-[#E5A93C]">
+                        <span className="rounded-full border border-border-subtle bg-background px-1.5 py-px font-mono text-xs font-bold uppercase text-accent-primary">
                           {t.common.admin}
                         </span>
                       )}
                       {row.is_promoter && (
-                        <span className="rounded-full border border-[#262A33] bg-[#0E0F12] px-1.5 py-px font-mono text-[9px] font-bold text-[#9CA3AF]">
+                        <span className="rounded-full border border-border-subtle bg-background px-1.5 py-px font-mono text-xs font-bold text-text-secondary">
                           {t.common.promoter}
                         </span>
                       )}
                     </div>
                     <p
                       dir="ltr"
-                      className="text-start font-mono text-[10px] text-[#6B7280]"
+                      className="text-start font-mono text-xs text-text-muted"
                     >
                       Lv.{row.general_level} · Top 3: {row.top3_finishes}
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[#6B7280] rtl:rotate-180" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-text-muted rtl:rotate-180" />
               </button>
             ))}
           </div>

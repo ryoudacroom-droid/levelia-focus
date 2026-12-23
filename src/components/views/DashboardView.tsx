@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ClipboardList, Timer, Users } from "lucide-react";
+import { useGameStore } from "@/store/useGameStore";
 import { CharacterCard } from "@/components/dashboard/CharacterCard";
 import {
   DailyTasks,
@@ -21,24 +22,30 @@ type HomeSectionTab = "focus" | "tasks";
 type FocusSubTab = "solo" | "group";
 
 interface DashboardViewProps {
+  onBusy?: (busy: boolean) => void;
+  onHistory?: () => void;
   onOpenSeasons?: (section: "exclusive" | "titles" | "frames") => void;
   onOpenStore?: (section: "treasury") => void;
   onOpenOwnerPanel?: () => void;
 }
 
 export function DashboardView({
+  onBusy,
+  onHistory,
   onOpenSeasons,
   onOpenStore,
   onOpenOwnerPanel,
 }: DashboardViewProps = {}) {
-  const { isAr } = useLanguage();
+  const { isAr, t } = useLanguage();
+  const { setActiveTaskId, todayLog, state } = useGameStore();
   const [todoView, setTodoView] = useState<TodoViewMode>("list");
   const [activeTab, setActiveTab] = useState<HomeSectionTab>("focus");
   const [focusSubTab, setFocusSubTab] = useState<FocusSubTab>("solo");
+  const [joined, setJoined] = useState(false);
   const [isGroupRunning, setIsGroupRunning] = useState(false);
   const [pendingJoinCode, setPendingJoinCode] = useState<string | null>(null);
   const [timerStatus, setTimerStatus] = useState<TimerStatusSnapshot | null>(
-    null
+    null,
   );
 
   // Detect ?joinGroup=<CODE> invite link (or saved pending code after sign-in)
@@ -62,7 +69,9 @@ export function DashboardView({
             return;
           }
         }
-        const savedPending = window.sessionStorage.getItem(PENDING_JOIN_GROUP_KEY);
+        const savedPending = window.sessionStorage.getItem(
+          PENDING_JOIN_GROUP_KEY,
+        );
         if (savedPending) {
           const clean = normalizeRoomCode(savedPending);
           if (clean.length === 6) {
@@ -111,22 +120,19 @@ export function DashboardView({
   }, []);
 
   const isMatrix = activeTab === "tasks" && todoView === "matrix";
-  const isSoloRunning = Boolean(timerStatus?.isRunning);
+  const isSoloRunning = Boolean(timerStatus?.locked);
+  useEffect(() => {
+    onBusy?.(isSoloRunning || isGroupRunning);
+  }, [isSoloRunning, isGroupRunning, onBusy]);
   const isFocusWide = activeTab === "focus" && focusSubTab === "group";
 
   return (
     <div className="space-y-4 animate-float-in">
-      <CharacterCard
-        onOpenSeasons={onOpenSeasons}
-        onOpenStore={onOpenStore}
-        onOpenOwnerPanel={onOpenOwnerPanel}
-      />
-
       {/* Centered Segmented Switcher: Focus Timer | Daily Tasks */}
       <div
         role="tablist"
         aria-label={isAr ? "قسم التركيز والمهام" : "Focus and Tasks"}
-        className="mx-auto grid w-full max-w-md grid-cols-2 gap-1 rounded-xl border border-[#262A33] bg-[#16181D] p-1"
+        className="mx-auto grid w-full max-w-md grid-cols-2 gap-1 rounded-xl border border-border-subtle bg-surface p-1"
       >
         <button
           type="button"
@@ -135,8 +141,8 @@ export function DashboardView({
           onClick={() => setActiveTab("focus")}
           className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg text-xs font-bold transition-colors ${
             activeTab === "focus"
-              ? "bg-[#E5A93C] text-[#0E0F12]"
-              : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+              ? "bg-accent-primary text-background"
+              : "text-text-secondary hover:text-foreground"
           }`}
         >
           <Timer className="h-3.5 w-3.5 shrink-0" />
@@ -146,10 +152,10 @@ export function DashboardView({
           {activeTab !== "focus" && timerStatus?.isRunning && (
             <span
               dir="ltr"
-              className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+              className={`rounded-full px-1.5 py-0.5 font-mono text-xs font-bold ${
                 timerStatus.mode === "break"
-                  ? "bg-[#4ADE80]/15 text-[#4ADE80]"
-                  : "bg-[#E5A93C]/15 text-[#E5A93C]"
+                  ? "bg-accent-positive/15 text-accent-positive"
+                  : "bg-accent-primary/15 text-accent-primary"
               }`}
             >
               {timerStatus.formatted}
@@ -164,8 +170,8 @@ export function DashboardView({
           onClick={() => setActiveTab("tasks")}
           className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg text-xs font-bold transition-colors ${
             activeTab === "tasks"
-              ? "bg-[#E5A93C] text-[#0E0F12]"
-              : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+              ? "bg-accent-primary text-background"
+              : "text-text-secondary hover:text-foreground"
           }`}
         >
           <ClipboardList className="h-3.5 w-3.5 shrink-0" />
@@ -193,18 +199,18 @@ export function DashboardView({
           <div
             role="tablist"
             aria-label={isAr ? "نوع جلسة التركيز" : "Focus mode"}
-            className="mx-auto grid w-full max-w-sm grid-cols-2 gap-1 rounded-xl border border-[#262A33] bg-[#15171C] p-1"
+            className="mx-auto grid w-full max-w-sm grid-cols-2 gap-1 rounded-xl border border-border-subtle bg-surface p-1"
           >
             <button
               type="button"
               role="tab"
               aria-selected={focusSubTab === "solo"}
-              disabled={isGroupRunning}
+              disabled={isGroupRunning || joined}
               onClick={() => setFocusSubTab("solo")}
               className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                 focusSubTab === "solo"
-                  ? "bg-[#E5A93C] text-[#0E0F12]"
-                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  ? "bg-accent-primary text-background"
+                  : "text-text-secondary hover:text-foreground"
               }`}
             >
               <Timer className="h-3.5 w-3.5 shrink-0" />
@@ -221,8 +227,8 @@ export function DashboardView({
               onClick={() => setFocusSubTab("group")}
               className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                 focusSubTab === "group"
-                  ? "bg-[#E5A93C] text-[#0E0F12]"
-                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  ? "bg-accent-primary text-background"
+                  : "text-text-secondary hover:text-foreground"
               }`}
             >
               <Users className="h-3.5 w-3.5 shrink-0" />
@@ -231,10 +237,10 @@ export function DashboardView({
               </span>
               <span
                 dir="ltr"
-                className={`rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                className={`rounded-full px-1.5 py-0.5 font-mono text-xs font-bold ${
                   focusSubTab === "group"
-                    ? "bg-[#0E0F12]/15 text-[#0E0F12]"
-                    : "bg-[#262A33] text-[#9CA3AF]"
+                    ? "bg-background/15 text-background"
+                    : "bg-border-subtle text-text-secondary"
                 }`}
               >
                 2–20
@@ -246,9 +252,13 @@ export function DashboardView({
             <PomodoroTimer onTimerStatusChange={setTimerStatus} />
           </div>
 
-          {(focusSubTab === "group" || isGroupRunning || Boolean(pendingJoinCode)) && (
+          {(focusSubTab === "group" ||
+            joined ||
+            isGroupRunning ||
+            Boolean(pendingJoinCode)) && (
             <div className={focusSubTab === "group" ? "block" : "hidden"}>
               <StudyGroupView
+                onJoined={setJoined}
                 embedded
                 pendingJoinCode={pendingJoinCode}
                 onPendingJoinConsumed={handlePendingJoinConsumed}
@@ -262,11 +272,35 @@ export function DashboardView({
           className={activeTab === "tasks" ? "block" : "hidden"}
         >
           <DailyTasks
+            linkTask={(id) => {
+              if (isSoloRunning || isGroupRunning || joined) return;
+              setActiveTaskId(id);
+              if (id) {
+                setActiveTab("focus");
+                setFocusSubTab("solo");
+              }
+            }}
             todoView={todoView}
             onTodoViewChange={handleTodoViewChange}
           />
         </div>
       </div>
+      <div className="flex justify-between text-sm">
+        <button
+          className="rounded-xl bg-surface-elevated p-3"
+          onClick={onHistory}
+        >
+          {t.nav.streakHistory}
+        </button>
+        <bdi className="p-3 text-accent-positive">
+          {todayLog.pomodoroSessions} / {state.journey?.goal ?? 4}
+        </bdi>
+      </div>
+      <CharacterCard
+        onOpenSeasons={onOpenSeasons}
+        onOpenStore={onOpenStore}
+        onOpenOwnerPanel={onOpenOwnerPanel}
+      />
     </div>
   );
 }

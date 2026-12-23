@@ -405,16 +405,16 @@ export function TopUpView({
       {/* Compact Store Header */}
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          <h1 className="text-xl font-extrabold tracking-tight text-[#F4F5F7] sm:text-2xl">
+          <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
             {isAr ? "المتجر" : "Store"}
           </h1>
           {activeTier !== "none" && (
-            <span className="hidden rounded-full border border-[#4ADE80]/35 bg-[#4ADE80]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#4ADE80] sm:inline-flex">
+            <span className="hidden rounded-full border border-accent-positive/35 bg-accent-positive/10 px-2 py-0.5 font-mono text-xs font-bold text-accent-positive sm:inline-flex">
               {tp.activeSubLabel(activeTier, daysLeft)}
             </span>
           )}
           {pausedPasses.length > 0 && (
-            <span className="hidden rounded-full border border-[#262A33] bg-[#16181D] px-2 py-0.5 text-[10px] font-semibold text-[#9CA3AF] sm:inline-flex">
+            <span className="hidden rounded-full border border-border-subtle bg-surface px-2 py-0.5 text-xs font-semibold text-text-secondary sm:inline-flex">
               {isAr ? "متوقفة مؤقتاً: " : "Paused: "}
               {pausedPasses
                 .map((p) => {
@@ -434,7 +434,7 @@ export function TopUpView({
           <div
             role="tablist"
             aria-label={isAr ? "العملة" : "Currency"}
-            className="inline-flex shrink-0 rounded-xl border border-[#262A33] bg-[#16181D] p-1"
+            className="inline-flex shrink-0 rounded-xl border border-border-subtle bg-surface p-1"
           >
             {(["EGP", "USD"] as StoreCurrency[]).map((c) => (
               <button
@@ -443,10 +443,10 @@ export function TopUpView({
                 role="tab"
                 aria-selected={currency === c}
                 onClick={() => setCurrency(c)}
-                className={`rounded-lg px-2.5 py-1 font-mono text-[11px] font-bold transition-colors ${
+                className={`rounded-lg px-2.5 py-1 font-mono text-xs font-bold transition-colors ${
                   currency === c
-                    ? "bg-[#E5A93C] text-[#0E0F12]"
-                    : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                    ? "bg-accent-primary text-background"
+                    : "text-text-secondary hover:text-foreground"
                 }`}
               >
                 {c}
@@ -460,7 +460,7 @@ export function TopUpView({
       <div
         role="tablist"
         aria-label={isAr ? "أقسام المتجر" : "Store sections"}
-        className="grid grid-cols-2 gap-1 rounded-xl border border-[#262A33] bg-[#16181D] p-1"
+        className="grid grid-cols-2 gap-1 rounded-xl border border-border-subtle bg-surface p-1"
       >
         <button
           type="button"
@@ -469,8 +469,8 @@ export function TopUpView({
           onClick={() => setStoreTab("avatars")}
           className={`h-10 rounded-lg text-xs font-extrabold transition-colors ${
             storeTab === "avatars"
-              ? "bg-[#E5A93C] text-[#0E0F12]"
-              : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+              ? "bg-accent-primary text-background"
+              : "text-text-secondary hover:text-foreground"
           }`}
         >
           {isAr ? "الشخصيات" : "Avatars"}
@@ -482,8 +482,8 @@ export function TopUpView({
           onClick={() => setStoreTab("treasury")}
           className={`h-10 rounded-lg text-xs font-extrabold transition-colors ${
             storeTab === "treasury"
-              ? "bg-[#E5A93C] text-[#0E0F12]"
-              : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+              ? "bg-accent-primary text-background"
+              : "text-text-secondary hover:text-foreground"
           }`}
         >
           {isAr ? "الخزينة" : "The Treasury"}
@@ -492,7 +492,7 @@ export function TopUpView({
 
       {/* Compact Store Paused Notice */}
       {!loading && !settings.is_store_open && (
-        <div className="flex items-center gap-2 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 py-2.5 text-xs font-bold text-[#EF4444]">
+        <div className="flex items-center gap-2 rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-xs font-bold text-danger">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{isAr ? "المتجر متوقف مؤقتًا." : "Store temporarily paused."}</span>
         </div>
@@ -528,19 +528,19 @@ export function TopUpView({
 
       {/* My Orders (authenticated users only — matte cards) */}
       {mode === "authenticated" && storeTab === "treasury" && (
-        <section className="overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D]">
-          <div className="border-b border-[#262A33] px-4 py-3">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#9CA3AF]">
+        <section className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
+          <div className="border-b border-border-subtle px-4 py-3">
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-text-secondary">
               {tp.myOrdersTitle}
             </h2>
           </div>
 
           {myOrders.length === 0 ? (
-            <p className="py-8 text-center text-xs text-[#6B7280]">
+            <p className="py-8 text-center text-xs text-text-muted">
               {tp.noOrdersYet}
             </p>
           ) : (
-            <div className="divide-y divide-[#262A33]">
+            <div className="divide-y divide-border-subtle">
               {myOrders.map((o) => {
                 const pkgMeta = getTopUpPackage(o.package_id);
                 return (
@@ -550,7 +550,7 @@ export function TopUpView({
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-extrabold text-[#F4F5F7]">
+                        <span className="text-xs font-extrabold text-foreground">
                           {pkgMeta
                             ? isAr
                               ? pkgMeta.nameAr
@@ -561,12 +561,12 @@ export function TopUpView({
                             : ""}
                         </span>
                         <span
-                          className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${
+                          className={`rounded-full border px-2 py-0.5 font-mono text-xs font-bold ${
                             o.status === "approved"
-                              ? "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]"
+                              ? "border-accent-positive/35 bg-accent-positive/10 text-accent-positive"
                               : o.status === "rejected"
-                              ? "border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444]"
-                              : "border-[#E5A93C]/45 bg-[#E5A93C]/10 text-[#E5A93C]"
+                              ? "border-danger/40 bg-danger/10 text-danger"
+                              : "border-accent-primary/45 bg-accent-primary/10 text-accent-primary"
                           }`}
                         >
                           {o.status === "approved"
@@ -578,13 +578,13 @@ export function TopUpView({
                       </div>
                       <p
                         dir="ltr"
-                        className="mt-1 text-start font-mono text-[10px] text-[#9CA3AF]"
+                        className="mt-1 text-start font-mono text-xs text-text-secondary"
                       >
                         {o.amount} {o.currency} · {o.instapay_ref} ·{" "}
                         {new Date(o.created_at).toLocaleString()}
                       </p>
                       {o.status === "rejected" && o.rejection_reason && (
-                        <p className="mt-1 text-[11px] text-[#EF4444]">
+                        <p className="mt-1 text-xs text-danger">
                           {tp.rejectedReasonPrefix} {o.rejection_reason}
                         </p>
                       )}
@@ -594,7 +594,7 @@ export function TopUpView({
                       <button
                         type="button"
                         onClick={openInbox}
-                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[#E5A93C] px-3 text-[11px] font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-accent-primary px-3 text-xs font-extrabold text-background transition-opacity hover:opacity-90"
                       >
                         <Mail className="h-3.5 w-3.5" />
                         {tp.openInboxBtn}
@@ -613,7 +613,7 @@ export function TopUpView({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-background/90 p-4"
             role="dialog"
             aria-modal="true"
             aria-label={isAr ? "تفاصيل باقات البرستيج" : "Prestige Pass Details"}
@@ -621,25 +621,25 @@ export function TopUpView({
             onClick={() => setShowPassInfo(false)}
           >
             <div
-              className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl"
+              className="w-full max-w-md rounded-2xl border border-border-subtle bg-surface p-5 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between border-b border-[#262A33] pb-3">
-                <h2 className="text-base font-extrabold text-[#F4F5F7]">
+              <div className="flex items-center justify-between border-b border-border-subtle pb-3">
+                <h2 className="text-base font-extrabold text-foreground">
                   {isAr ? "قواعد باقات البرستيج" : "Prestige Pass Rules"}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setShowPassInfo(false)}
                   aria-label={t.common.close}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <div className="mt-3.5 space-y-2.5 text-xs leading-relaxed text-[#9CA3AF]">
-                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
-                  <p className="font-bold text-[#E5A93C]">
+              <div className="mt-3.5 space-y-2.5 text-xs leading-relaxed text-text-secondary">
+                <div className="rounded-xl border border-border-subtle bg-background p-3">
+                  <p className="font-bold text-accent-primary">
                     {isAr ? "مضاعفة الخبرة وحدود الترتيب" : "2× EXP & Leaderboard Caps"}
                   </p>
                   <p className="mt-1">
@@ -648,8 +648,8 @@ export function TopUpView({
                       : "Passes double eligible EXP speed while keeping competitive leaderboard daily caps fair for everyone (100 General EXP / 200 Season EXP)."}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
-                  <p className="font-bold text-[#E5A93C]">
+                <div className="rounded-xl border border-border-subtle bg-background p-3">
+                  <p className="font-bold text-accent-primary">
                     {isAr ? "قواعد Loop 2" : "Loop 2 Access Rules"}
                   </p>
                   <p className="mt-1">
@@ -658,8 +658,8 @@ export function TopUpView({
                       : "Loop 2 unlocks only after completing Loop 1 (Lv. 100). Standard has no Loop 2 access; Premium unlocks Lv. 1–50; Legendary unlocks full Lv. 1–100."}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3">
-                  <p className="font-bold text-[#E5A93C]">
+                <div className="rounded-xl border border-border-subtle bg-background p-3">
+                  <p className="font-bold text-accent-primary">
                     {isAr ? "الترقية وقفل الباقات" : "Tier Locking & Upgrades"}
                   </p>
                   <p className="mt-1">
@@ -679,7 +679,7 @@ export function TopUpView({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-background/90 p-4"
             role="dialog"
             aria-modal="true"
             aria-label={isAr ? "الدفع والاستلام" : "Payment & Delivery"}
@@ -687,27 +687,27 @@ export function TopUpView({
             onClick={() => setShowPaymentInfo(false)}
           >
             <div
-              className="w-full max-w-md rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl"
+              className="w-full max-w-md rounded-2xl border border-border-subtle bg-surface p-5 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between border-b border-[#262A33] pb-3">
-                <h2 className="flex items-center gap-2 text-base font-extrabold text-[#F4F5F7]">
-                  <Clock className="h-4 w-4 text-[#E5A93C]" />
+              <div className="flex items-center justify-between border-b border-border-subtle pb-3">
+                <h2 className="flex items-center gap-2 text-base font-extrabold text-foreground">
+                  <Clock className="h-4 w-4 text-accent-primary" />
                   {tp.trustBannerTitle}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setShowPaymentInfo(false)}
                   aria-label={t.common.close}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <p className="mt-3.5 text-xs leading-relaxed text-[#9CA3AF]">
+              <p className="mt-3.5 text-xs leading-relaxed text-text-secondary">
                 {tp.trustBannerBody}
               </p>
-              <div className="mt-3 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3 text-xs text-[#9CA3AF]">
+              <div className="mt-3 rounded-xl border border-border-subtle bg-background p-3 text-xs text-text-secondary">
                 {isAr
                   ? "بعد مراجعة التحويل والموافقة، تصل المكافأة تلقائياً إلى صندوق الوارد لاستلامها."
                   : "Once your InstaPay transfer is approved, your reward is delivered straight to your Rewards Inbox to claim."}
@@ -722,7 +722,7 @@ export function TopUpView({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-[#0E0F12]/90 p-4"
+            className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-background/90 p-4"
             role="dialog"
             aria-modal="true"
             aria-label={isAr ? "استرداد كود" : "Redeem Code"}
@@ -732,18 +732,18 @@ export function TopUpView({
             <form
               onSubmit={(e) => void handleRedeem(e)}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm rounded-2xl border border-[#262A33] bg-[#16181D] p-5 shadow-2xl"
+              className="w-full max-w-sm rounded-2xl border border-border-subtle bg-surface p-5 shadow-2xl"
             >
-              <div className="flex items-center justify-between border-b border-[#262A33] pb-3">
-                <h2 className="flex items-center gap-2 text-base font-extrabold text-[#F4F5F7]">
-                  <Ticket className="h-4 w-4 text-[#E5A93C]" />
+              <div className="flex items-center justify-between border-b border-border-subtle pb-3">
+                <h2 className="flex items-center gap-2 text-base font-extrabold text-foreground">
+                  <Ticket className="h-4 w-4 text-accent-primary" />
                   {isAr ? "استرداد كود" : "Redeem Code"}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setShowRedeemModal(false)}
                   aria-label={t.common.close}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -754,14 +754,14 @@ export function TopUpView({
                 value={promoInput}
                 onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
                 placeholder={isAr ? "أدخل الكود..." : "ENTER CODE"}
-                className="mt-4 h-11 w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 font-mono text-sm font-bold uppercase text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+                className="mt-4 h-11 w-full rounded-xl border border-border-subtle bg-background px-3.5 font-mono text-sm font-bold uppercase text-foreground placeholder:text-text-muted outline-none focus:border-accent-primary"
               />
               {promoFeedback && (
                 <p
                   className={`mt-2.5 flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
                     promoFeedback.ok
-                      ? "border-[#4ADE80]/35 bg-[#4ADE80]/10 text-[#4ADE80]"
-                      : "border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444]"
+                      ? "border-accent-positive/35 bg-accent-positive/10 text-accent-positive"
+                      : "border-danger/40 bg-danger/10 text-danger"
                   }`}
                 >
                   {promoFeedback.ok && <Check className="h-3.5 w-3.5 shrink-0" />}
@@ -769,7 +769,7 @@ export function TopUpView({
                 </p>
               )}
               {!isOnline && (
-                <p className="mt-3 rounded-xl border border-[#E5A93C]/40 bg-[#0E0F12] px-3 py-2 text-xs font-semibold text-[#E5A93C]">
+                <p className="mt-3 rounded-xl border border-accent-primary/40 bg-background px-3 py-2 text-xs font-semibold text-accent-primary">
                   {isAr
                     ? "اتصل بالإنترنت لإتمام عمليات الشراء أو استلام المكافآت."
                     : "Connect to the internet to complete purchases or claim rewards."}
@@ -778,7 +778,7 @@ export function TopUpView({
               <button
                 type="submit"
                 disabled={promoBusy || !promoInput.trim() || !isOnline}
-                className="mt-4 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="mt-4 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 {promoBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {isAr ? "تفعيل الكود" : "Redeem"}
@@ -788,12 +788,12 @@ export function TopUpView({
           document.body
         )}
 
-      {/* Portaled Matte Carbon InstaPay Checkout Modal (ZERO backdrop-blur) */}
+      {/* Portaled Matte Carbon InstaPay Checkout Modal (ZERO ) */}
       {selectedPkg &&
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-[#0E0F12]/90 sm:p-4"
+            className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-background/90 sm:p-4"
             role="dialog"
             aria-modal="true"
             dir={dir}
@@ -802,14 +802,14 @@ export function TopUpView({
             <form
               onSubmit={(e) => void handleSubmitOrder(e)}
               onClick={(e) => e.stopPropagation()}
-              className="animate-float-in flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D] shadow-2xl"
+              className="animate-float-in flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-2xl"
             >
-              <div className="flex items-center justify-between border-b border-[#262A33] px-5 py-4">
+              <div className="flex items-center justify-between border-b border-border-subtle px-5 py-4">
                 <div>
-                  <h3 className="text-base font-extrabold text-[#F4F5F7]">
+                  <h3 className="text-base font-extrabold text-foreground">
                     {tp.checkoutTitle}
                   </h3>
-                  <p className="text-xs text-[#E5A93C]">
+                  <p className="text-xs text-accent-primary">
                     {isAr ? selectedPkg.nameAr : selectedPkg.nameEn}
                     {selectedPkg.kind === "points"
                       ? ` (${(
@@ -825,7 +825,7 @@ export function TopUpView({
                           <span dir="ltr" className="font-mono font-bold">
                             {formatAmount(ev.finalPrice)}
                             {ev.creditedAmount > 0 && (
-                              <span className="ml-1.5 text-[10px] font-normal text-[#9CA3AF] line-through">
+                              <span className="ml-1.5 text-xs font-normal text-text-secondary line-through">
                                 {formatAmount(ev.originalPrice)}
                               </span>
                             )}
@@ -844,14 +844,14 @@ export function TopUpView({
                   type="button"
                   onClick={() => setSelectedPkg(null)}
                   aria-label={t.common.close}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
               <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-                <p className="text-xs leading-relaxed text-[#9CA3AF]">
+                <p className="text-xs leading-relaxed text-text-secondary">
                   {tp.instapayStep1}
                 </p>
 
@@ -860,19 +860,19 @@ export function TopUpView({
                     href={settings.instapay_link}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-2 rounded-xl border border-[#4ADE80]/40 bg-[#4ADE80]/10 px-4 py-2.5 text-xs font-extrabold text-[#4ADE80] transition-opacity hover:opacity-90"
+                    className="flex items-center justify-center gap-2 rounded-xl border border-accent-positive/40 bg-accent-positive/10 px-4 py-2.5 text-xs font-extrabold text-accent-positive transition-opacity hover:opacity-90"
                   >
                     <ExternalLink className="h-4 w-4" />
                     {tp.openInstapayBtn}
                   </a>
                 ) : (
-                  <p className="rounded-xl border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-3 py-2 text-xs text-[#E5A93C]">
+                  <p className="rounded-xl border border-accent-primary/40 bg-accent-primary/10 px-3 py-2 text-xs text-accent-primary">
                     {tp.instapayNotSet}
                   </p>
                 )}
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-[#F4F5F7]">
+                  <label className="mb-1.5 block text-xs font-semibold text-foreground">
                     {tp.instapayRefLabel}
                   </label>
                   <input
@@ -881,15 +881,15 @@ export function TopUpView({
                     value={instapayRef}
                     onChange={(e) => setInstapayRef(e.target.value)}
                     placeholder={tp.instapayRefPlaceholder}
-                    className="w-full rounded-xl border border-[#262A33] bg-[#0E0F12] px-3.5 py-2.5 text-xs text-[#F4F5F7] placeholder:text-[#6B7280] outline-none focus:border-[#E5A93C]"
+                    className="w-full rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-xs text-foreground placeholder:text-text-muted outline-none focus:border-accent-primary"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-[#F4F5F7]">
+                  <label className="mb-1.5 block text-xs font-semibold text-foreground">
                     {tp.receiptLabel}
                   </label>
-                  <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] p-4 text-center transition-colors hover:border-[#E5A93C]/60">
+                  <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-subtle bg-background p-4 text-center transition-colors hover:border-accent-primary/60">
                     <input
                       type="file"
                       accept="image/*"
@@ -905,8 +905,8 @@ export function TopUpView({
                       />
                     ) : (
                       <>
-                        <ImagePlus className="h-6 w-6 text-[#9CA3AF]" />
-                        <span className="text-xs text-[#9CA3AF]">
+                        <ImagePlus className="h-6 w-6 text-text-secondary" />
+                        <span className="text-xs text-text-secondary">
                           {tp.receiptHint}
                         </span>
                       </>
@@ -915,29 +915,29 @@ export function TopUpView({
                 </div>
 
                 {checkoutError && (
-                  <p className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-xs font-semibold text-[#EF4444]">
+                  <p className="rounded-xl border border-danger/40 bg-danger/10 px-3 py-2 text-xs font-semibold text-danger">
                     {checkoutError}
                   </p>
                 )}
 
-                <div className="flex items-start gap-2 rounded-xl border border-[#262A33] bg-[#0E0F12] p-3 text-[11px] text-[#9CA3AF]">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#4ADE80]" />
+                <div className="flex items-start gap-2 rounded-xl border border-border-subtle bg-background p-3 text-xs text-text-secondary">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent-positive" />
                   <span>{tp.trustBannerTitle}</span>
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-[#262A33] px-5 py-3.5">
+              <div className="flex items-center justify-end gap-2 border-t border-border-subtle px-5 py-3.5">
                 <button
                   type="button"
                   onClick={() => setSelectedPkg(null)}
-                  className="h-10 rounded-xl border border-[#262A33] bg-[#0E0F12] px-4 text-xs font-bold text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="h-10 rounded-xl border border-border-subtle bg-background px-4 text-xs font-bold text-text-secondary hover:text-foreground"
                 >
                   {t.common.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting || !isOnline}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#E5A93C] px-5 text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:opacity-50"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-accent-primary px-5 text-xs font-extrabold text-background transition-opacity hover:opacity-90 disabled:opacity-50"
                 >
                   {submitting ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

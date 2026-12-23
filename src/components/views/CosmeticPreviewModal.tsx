@@ -144,7 +144,7 @@ export function CosmeticPreviewModal({
 
   return createPortal(
     <div
-      className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-[#0E0F12]/90 sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-background/90 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={t.seasonCrates.liveProfilePreviewAria}
@@ -152,28 +152,28 @@ export function CosmeticPreviewModal({
       onClick={onClose}
     >
       <div
-        className="animate-float-in relative flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#262A33] bg-[#16181D] shadow-2xl"
+        className="animate-float-in relative flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#262A33] px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-border-subtle px-5 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#262A33] bg-[#0E0F12] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#E5A93C]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-background px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-accent-primary">
                 <Eye className="h-3 w-3" />
                 {t.seasonCrates.liveProfilePreviewAria}
               </span>
-              <span className="rounded-full border border-[#262A33] bg-[#0E0F12] px-2 py-0.5 text-[10px] font-semibold text-[#9CA3AF]">
+              <span className="rounded-full border border-border-subtle bg-background px-2 py-0.5 text-xs font-semibold text-text-secondary">
                 {slotLabel}
               </span>
               {item.exclusive ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#E5A93C]/45 bg-[#E5A93C]/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#E5A93C]">
+                <span className="inline-flex items-center gap-1 rounded-full border border-accent-primary/45 bg-accent-primary/10 px-2 py-0.5 font-mono text-xs font-bold uppercase text-accent-primary">
                   <Crown className="h-2.5 w-2.5" />
                   Exclusive
                 </span>
               ) : (
                 <span
-                  className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                  className={`rounded-full px-2 py-0.5 font-mono text-xs font-bold uppercase ${
                     RARITY_CONFIG[item.rarity].badgeClass
                   }`}
                 >
@@ -183,18 +183,18 @@ export function CosmeticPreviewModal({
             </div>
             <h2
               dir="ltr"
-              className="mt-2 truncate text-start text-lg font-extrabold text-[#F4F5F7]"
+              className="mt-2 truncate text-start text-lg font-extrabold text-foreground"
             >
               {resolvedInspected.name}
             </h2>
-            <p className="mt-0.5 text-xs text-[#9CA3AF]">{item.description}</p>
+            <p className="mt-0.5 text-xs text-text-secondary">{item.description}</p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
             aria-label={t.common.close}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary transition-colors hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
@@ -203,24 +203,24 @@ export function CosmeticPreviewModal({
         {/* Body */}
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {/* Live Profile Preview Stage (Matte Carbon) */}
-          <div className="rounded-2xl border border-[#262A33] bg-[#0E0F12] p-4 sm:p-5">
+          <div className="rounded-2xl border border-border-subtle bg-background p-4 sm:p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-text-muted">
                 {ci.previewStageLabel}
               </span>
 
               {isSelectedTierLocked ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#262A33] bg-[#16181D] px-2.5 py-0.5 text-[10px] font-bold text-[#9CA3AF]">
-                  <Lock className="h-3 w-3 text-[#E5A93C]" />
+                <span className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface px-2.5 py-0.5 text-xs font-bold text-text-secondary">
+                  <Lock className="h-3 w-3 text-accent-primary" />
                   {ci.statusPreviewLocked}
                 </span>
               ) : isEquipped ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#4ADE80]/40 bg-[#4ADE80]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#4ADE80]">
+                <span className="inline-flex items-center gap-1 rounded-full border border-accent-positive/40 bg-accent-positive/10 px-2.5 py-0.5 text-xs font-bold text-accent-positive">
                   <Check className="h-3 w-3" />
                   {ci.statusEquipped}
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#E5A93C]">
+                <span className="inline-flex items-center gap-1 rounded-full border border-accent-primary/40 bg-accent-primary/10 px-2.5 py-0.5 text-xs font-bold text-accent-primary">
                   <Sparkles className="h-3 w-3" />
                   {ci.statusUnlocked}
                 </span>
@@ -228,7 +228,7 @@ export function CosmeticPreviewModal({
             </div>
 
             <div
-              className={`flex flex-col items-center justify-center gap-4 rounded-xl border border-[#262A33] bg-[#16181D] px-4 py-6 sm:flex-row sm:justify-start ${boostAura.cardAuraClass}`}
+              className={`flex flex-col items-center justify-center gap-4 rounded-xl border border-border-subtle bg-surface px-4 py-6 sm:flex-row sm:justify-start ${boostAura.cardAuraClass}`}
             >
               <AvatarFrame
                 item={previewFrame}
@@ -281,7 +281,7 @@ export function CosmeticPreviewModal({
                   </div>
                 )}
                 {isMultiTier && (
-                  <p className="mt-2 font-mono text-[10px] text-[#9CA3AF]">
+                  <p className="mt-2 font-mono text-xs text-text-secondary">
                     {t.seasonCrates.tierLabel(selectedTier)}
                     {selectedTier === 5 ? " • MAX" : ""}
                   </p>
@@ -292,14 +292,14 @@ export function CosmeticPreviewModal({
 
           {/* Compact Tier Preview Switcher (only for evolving items) */}
           {isMultiTier && (
-            <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-4">
+            <div className="rounded-xl border border-border-subtle bg-background p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+                <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">
                   {ci.previewTierHeading}
                 </span>
                 <span
                   dir="ltr"
-                  className="font-mono text-[11px] font-semibold text-[#E5A93C]"
+                  className="font-mono text-xs font-semibold text-accent-primary"
                 >
                   {isCrateCosmetic
                     ? ci.yourCopies(copyCount, MAX_ITEM_STACK)
@@ -319,10 +319,10 @@ export function CosmeticPreviewModal({
                       aria-pressed={selected}
                       className={`inline-flex h-9 items-center justify-center gap-1 rounded-xl border font-mono text-xs font-extrabold transition-colors ${
                         selected
-                          ? "border-[#E5A93C] bg-[#E5A93C] text-[#0E0F12]"
+                          ? "border-accent-primary bg-accent-primary text-background"
                           : reached
-                          ? "border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80] hover:border-[#4ADE80]/70"
-                          : "border-[#262A33] bg-[#16181D] text-[#6B7280] hover:border-[#6B7280] hover:text-[#F4F5F7]"
+                          ? "border-accent-positive/40 bg-accent-positive/10 text-accent-positive hover:border-accent-positive/70"
+                          : "border-border-subtle bg-surface text-text-muted hover:border-text-muted hover:text-foreground"
                       }`}
                     >
                       {reached ? (
@@ -336,10 +336,10 @@ export function CosmeticPreviewModal({
                 })}
               </div>
 
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#262A33]">
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-border-subtle">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
-                    actualEarnedTier === 5 ? "bg-[#4ADE80]" : "bg-[#E5A93C]"
+                    actualEarnedTier === 5 ? "bg-accent-positive" : "bg-accent-primary"
                   }`}
                   style={{
                     width: `${
@@ -350,7 +350,7 @@ export function CosmeticPreviewModal({
               </div>
 
               {isUnlocked && isSelectedTierLocked && actualEarnedTier >= 1 && (
-                <p className="mt-2 text-[11px] text-[#E5A93C]">
+                <p className="mt-2 text-xs text-accent-primary">
                   {ci.equipsAtActualTier(
                     TIER_ROMAN[actualEarnedTier as EvolutionTier]
                   )}
@@ -361,17 +361,17 @@ export function CosmeticPreviewModal({
 
           {/* Item-Specific Unlock Condition (only for single-tier / exclusive items) */}
           {!isMultiTier && (
-            <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-4 text-xs">
-              <p className="font-bold text-[#F4F5F7]">
+            <div className="rounded-xl border border-border-subtle bg-background p-4 text-xs">
+              <p className="font-bold text-foreground">
                 {item.exclusive ? ci.exclusiveSourceTitle : ci.crateSourceTitle}
               </p>
-              <p className="mt-1 leading-relaxed text-[#9CA3AF]">
+              <p className="mt-1 leading-relaxed text-text-secondary">
                 {item.exclusive && item.exclusiveGroup
                   ? t.seasonCrates.trios[item.exclusiveGroup].unlockCondition
                   : ci.crateSourceDesc}
               </p>
               {isFirstTrial && !firstTrialOpen && !isUnlocked && (
-                <span className="mt-2 inline-flex rounded-full border border-[#EF4444]/40 bg-[#EF4444]/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-rose-300">
+                <span className="mt-2 inline-flex rounded-full border border-danger/40 bg-danger/10 px-2.5 py-0.5 font-mono text-xs font-bold uppercase text-rose-300">
                   {t.seasonCrates.eventClosed}
                 </span>
               )}
@@ -380,11 +380,11 @@ export function CosmeticPreviewModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#262A33] bg-[#0E0F12] px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle bg-background px-5 py-3.5">
           <button
             type="button"
             onClick={onClose}
-            className="h-9 rounded-xl border border-[#262A33] bg-[#16181D] px-4 text-xs font-semibold text-[#9CA3AF] transition-colors hover:text-[#F4F5F7]"
+            className="h-9 rounded-xl border border-border-subtle bg-surface px-4 text-xs font-semibold text-text-secondary transition-colors hover:text-foreground"
           >
             {t.common.close}
           </button>
@@ -395,8 +395,8 @@ export function CosmeticPreviewModal({
               onClick={() => onEquip(isEquipped ? null : item.id)}
               className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-5 text-xs font-extrabold transition-colors ${
                 isEquipped
-                  ? "border border-[#4ADE80]/40 bg-[#4ADE80]/15 text-[#4ADE80]"
-                  : "bg-[#E5A93C] text-[#0E0F12] hover:opacity-90"
+                  ? "border border-accent-positive/40 bg-accent-positive/15 text-accent-positive"
+                  : "bg-accent-primary text-background hover:opacity-90"
               }`}
             >
               {isEquipped ? (
@@ -412,9 +412,9 @@ export function CosmeticPreviewModal({
             <button
               type="button"
               disabled
-              className="inline-flex h-9 cursor-not-allowed items-center gap-1.5 rounded-xl border border-[#262A33] bg-[#1D2028] px-4 text-xs font-semibold text-[#9CA3AF]"
+              className="inline-flex h-9 cursor-not-allowed items-center gap-1.5 rounded-xl border border-border-subtle bg-surface-elevated px-4 text-xs font-semibold text-text-secondary"
             >
-              <Lock className="h-3.5 w-3.5 text-[#E5A93C]" />
+              <Lock className="h-3.5 w-3.5 text-accent-primary" />
               {item.exclusive && item.exclusiveGroup
                 ? t.seasonCrates.trios[item.exclusiveGroup].unlockCondition
                 : ci.lockedOpenCratesBtn}

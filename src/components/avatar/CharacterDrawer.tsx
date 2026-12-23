@@ -242,7 +242,7 @@ export function CharacterDrawer({
 
   return createPortal(
     <div
-      className="fixed inset-x-0 bottom-0 z-[95] mx-auto flex h-[56dvh] w-full max-w-2xl flex-col rounded-t-2xl border-x border-t border-[#262A33] bg-[#16181D] shadow-2xl"
+      className="fixed inset-x-0 bottom-0 z-[95] mx-auto flex h-[56dvh] w-full max-w-2xl flex-col rounded-t-2xl border-x border-t border-border-subtle bg-surface shadow-2xl"
       role="dialog"
       aria-modal="true"
       aria-label={isAr ? "تخصيص الشخصية" : "Character Drawer"}
@@ -250,30 +250,30 @@ export function CharacterDrawer({
       {/* Grabber + Header */}
       <div className="shrink-0 px-4 pb-2.5 pt-2">
         <div
-          className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[#262A33]"
+          className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-border-subtle"
           aria-hidden="true"
         />
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-extrabold text-[#F4F5F7]">
+            <h2 className="truncate text-sm font-extrabold text-foreground">
               {isAr ? "تبديل الشخصية" : "Characters"}
             </h2>
-            <p className="truncate text-[11px] text-[#6B7280]">
+            <p className="truncate text-xs text-text-muted">
               {isAr
                 ? "اضغط على أي شخصية للمعاينة الحية"
                 : "Tap any avatar to preview live above"}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#262A33] bg-[#0E0F12] px-2.5 py-1 font-mono text-[11px] font-bold text-[#F4F5F7]">
-              <Coins className="h-3 w-3 text-[#E5A93C]" />
+            <span className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-background px-2.5 py-1 font-mono text-xs font-bold text-foreground">
+              <Coins className="h-3 w-3 text-accent-primary" />
               <span dir="ltr">{focusPoints.toLocaleString()}</span>
             </span>
             <button
               type="button"
               onClick={onClose}
               aria-label={t.common.close}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262A33] bg-[#0E0F12] text-[#9CA3AF] transition-colors hover:bg-[#1D2028] hover:text-[#F4F5F7]"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary transition-colors hover:bg-surface-elevated hover:text-foreground"
             >
               <X className="h-4 w-4" />
             </button>
@@ -284,7 +284,7 @@ export function CharacterDrawer({
         <div
           role="tablist"
           aria-label="Avatar categories"
-          className="mt-3 grid grid-cols-4 gap-1 rounded-xl border border-[#262A33] bg-[#0E0F12] p-1"
+          className="mt-3 grid grid-cols-4 gap-1 rounded-xl border border-border-subtle bg-background p-1"
         >
           {tabs.map((tab) => {
             const active = category === tab.key;
@@ -297,8 +297,8 @@ export function CharacterDrawer({
                 onClick={() => setCategory(tab.key)}
                 className={`rounded-lg py-1.5 text-xs font-bold transition-colors ${
                   active
-                    ? "bg-[#E5A93C] text-[#0E0F12]"
-                    : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                    ? "bg-accent-primary text-background"
+                    : "text-text-secondary hover:text-foreground"
                 }`}
               >
                 {tab.label}
@@ -311,7 +311,7 @@ export function CharacterDrawer({
       {/* 3-Column Scrollable Grid */}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 pt-1">
         {visibleAvatars.length === 0 ? (
-          <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-[#262A33] bg-[#0E0F12] p-6 text-center text-xs text-[#6B7280]">
+          <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-border-subtle bg-background p-6 text-center text-xs text-text-muted">
             {isAr
               ? "لا توجد شخصيات في هذا القسم حالياً"
               : "No characters in this category yet."}
@@ -343,16 +343,16 @@ export function CharacterDrawer({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectPreview(item.id)}
-                  className={`group flex flex-col overflow-hidden rounded-xl border bg-[#1D2028] text-start transition-colors ${
+                  className={`group flex flex-col overflow-hidden rounded-xl border bg-surface-elevated text-start transition-colors ${
                     isEquipped
-                      ? "border-[#E5A93C]"
+                      ? "border-accent-primary"
                       : isPreviewing
-                      ? "border-[#F4F5F7]/60"
-                      : "border-[#262A33] hover:border-[#6B7280]"
+                      ? "border-foreground/60"
+                      : "border-border-subtle hover:border-text-muted"
                   }`}
                 >
                   {/* Square Preview */}
-                  <div className="relative aspect-square w-full overflow-hidden bg-[#0E0F12]">
+                  <div className="relative aspect-square w-full overflow-hidden bg-background">
                     {!thumbFailed ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -370,7 +370,7 @@ export function CharacterDrawer({
                       <div
                         className="flex h-full w-full flex-col items-center justify-center p-2"
                         style={{
-                          background: `linear-gradient(160deg, ${item.palette.cloak}38 0%, #0E0F12 100%)`,
+                          background: `linear-gradient(160deg, ${item.palette.cloak}38 0%, #0D0F14 100%)`,
                         }}
                       >
                         <div
@@ -391,23 +391,23 @@ export function CharacterDrawer({
                     {/* Top-right status badge */}
                     {isEquipped ? (
                       <span
-                        className="absolute end-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#E5A93C] text-[#0E0F12]"
+                        className="absolute end-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent-primary text-background"
                         aria-label="Equipped"
                       >
                         <Check className="h-3 w-3 stroke-[3]" />
                       </span>
                     ) : itemAdminOnly ? (
-                      <span className="absolute end-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full border border-[#262A33] bg-[#0E0F12]/90 px-1.5 py-0.5 text-[9px] font-bold text-[#E5A93C]">
+                      <span className="absolute end-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full border border-border-subtle bg-background/90 px-1.5 py-0.5 text-xs font-bold text-accent-primary">
                         <ShieldAlert className="h-2.5 w-2.5" />
                       </span>
                     ) : !itemUnlocked ? (
-                      <span className="absolute end-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full border border-[#262A33] bg-[#0E0F12]/90 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#9CA3AF]">
-                        <Lock className="h-2.5 w-2.5 text-[#E5A93C]" />
+                      <span className="absolute end-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full border border-border-subtle bg-background/90 px-1.5 py-0.5 font-mono text-xs font-bold text-text-secondary">
+                        <Lock className="h-2.5 w-2.5 text-accent-primary" />
                         {cost > 0 ? cost.toLocaleString() : ""}
                       </span>
                     ) : itemCooldownBlocked ? (
                       <span
-                        className="absolute end-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full border border-[#262A33] bg-[#0E0F12]/90 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#E5A93C]"
+                        className="absolute end-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full border border-border-subtle bg-background/90 px-1.5 py-0.5 font-mono text-xs font-bold text-accent-primary"
                         aria-label="Cooldown locked"
                       >
                         <Clock className="h-2.5 w-2.5" />
@@ -418,8 +418,8 @@ export function CharacterDrawer({
                   {/* Name Footer */}
                   <div className="px-2 py-1.5">
                     <p
-                      className={`truncate text-[11px] font-bold ${
-                        isEquipped ? "text-[#E5A93C]" : "text-[#F4F5F7]"
+                      className={`truncate text-xs font-bold ${
+                        isEquipped ? "text-accent-primary" : "text-foreground"
                       }`}
                     >
                       {name}
@@ -433,9 +433,9 @@ export function CharacterDrawer({
       </div>
 
       {/* Sticky Bottom Action Bar */}
-      <div className="shrink-0 border-t border-[#262A33] bg-[#16181D] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+      <div className="shrink-0 border-t border-border-subtle bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
         {isBlockedByCooldown && (
-          <p className="mb-2 flex items-center justify-center gap-1.5 text-center text-[11px] font-medium leading-snug text-[#E5A93C]">
+          <p className="mb-2 flex items-center justify-center gap-1.5 text-center text-xs font-medium leading-snug text-accent-primary">
             <Clock className="h-3.5 w-3.5 shrink-0" />
             <span>
               {isAr
@@ -449,7 +449,7 @@ export function CharacterDrawer({
           <button
             type="button"
             disabled
-            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[#262A33] bg-[#1D2028] text-xs font-bold text-[#6B7280]"
+            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface-elevated text-xs font-bold text-text-muted"
           >
             <ShieldAlert className="h-4 w-4" />
             {isAr ? "حصرية للإدارة فقط" : "Admin / Owner Only"}
@@ -458,9 +458,9 @@ export function CharacterDrawer({
           <button
             type="button"
             disabled
-            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[#262A33] bg-[#1D2028] text-xs font-bold text-[#6B7280]"
+            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface-elevated text-xs font-bold text-text-muted"
           >
-            <Check className="h-4 w-4 text-[#E5A93C]" />
+            <Check className="h-4 w-4 text-accent-primary" />
             {isAr ? "مُفعّلة حالياً" : "Equipped"}
           </button>
         ) : previewUnlocked ? (
@@ -468,7 +468,7 @@ export function CharacterDrawer({
             type="button"
             disabled={!canEquip}
             onClick={handleEquip}
-            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {isBlockedByCooldown
               ? isAr
@@ -482,7 +482,7 @@ export function CharacterDrawer({
           <button
             type="button"
             onClick={handleUnlock}
-            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#E5A93C] text-xs font-extrabold text-[#0E0F12] transition-opacity hover:opacity-90"
+            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90"
           >
             <Coins className="h-3.5 w-3.5" />
             {isAr
@@ -496,7 +496,7 @@ export function CharacterDrawer({
               onClose();
               onNavigateToTreasury();
             }}
-            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[#E5A93C]/60 bg-[#1D2028] text-xs font-extrabold text-[#E5A93C] transition-colors hover:bg-[#E5A93C]/10"
+            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-accent-primary/60 bg-surface-elevated text-xs font-extrabold text-accent-primary transition-colors hover:bg-accent-primary/10"
           >
             <Coins className="h-3.5 w-3.5" />
             {isAr ? "احصل على نقاط تركيز" : "Get Focus Points"}
