@@ -385,7 +385,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     (cloudState: GameState, uid?: string | null): GameState => {
       const now = Date.now();
       const { state: synced } = syncSeasonAndStreaks(cloudState, now);
-      if(synced.general.level>1&&!synced.journey?.dashboardTutorialCompleted)synced.journey={...synced.journey,dashboardTutorialCompleted:true};
+      if(synced.general.level>1&&!synced.journey?.tour&&!synced.journey?.dashboardTutorialCompleted)synced.journey={...synced.journey,dashboardTutorialCompleted:true};
       const targetUid = uid ?? currentUidRef.current ?? "guest";
       stateRef.current = synced;
       localStorageAdapter.save(synced, targetUid);

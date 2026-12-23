@@ -61,6 +61,7 @@ import type { NavView } from "@/types/game";
 export const ANDROID_APK_DOWNLOAD_URL =
   "https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk";
 
+import {TourContext,useLiveTour,Coach} from "./guide/LiveTour";
 export function AppShell() {
   const [activeView, setActiveView] = useState<NavView>("dashboard");
   const [guideModalMode, setGuideModalMode] =
@@ -211,22 +212,11 @@ export function AppShell() {
     !isAuthModalOpen &&
     guideModalMode === "closed" &&
     !settings;
-  const guide =
-    canGuide &&
-    (replay ||
-      (hub
-        ? !j?.studyHubTutorialRewardClaimed && j?.paused !== "study"
-        : activeView === "dashboard" &&
-          !user &&
-          (j?.wizard ||
-            j?.dashboard === "save" ||
-            (j?.dashboard &&
-              !j.dashboardTutorialCompleted &&
-              state.general.level === 1 &&
-              j.paused !== "dashboard"))));
+  const tour=useLiveTour(canGuide&&activeView==="dashboard",replay&&!hub,()=>setReplay(false));
+  const guide=canGuide&&hub&&(replay||(!j?.studyHubTutorialRewardClaimed&&j?.paused!=="study"));
   const prompt =
     canGuide &&
-    !guide &&
+    !guide && !tour.step &&
     user &&
     (!user.email_confirmed_at || user.email?.endsWith("@leveliafocus.app")) &&
     dismissed !== reminderKey &&
@@ -344,7 +334,7 @@ export function AppShell() {
       {/* Focus Points pill */}
       <button
         type="button"
-        onClick={() => setIsPointsModalOpen(true)}
+        data-tutorial-id="fp" onClick={() => setIsPointsModalOpen(true)}
         aria-label={`Focus Points: ${focusPoints.toLocaleString()}`}
         className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 font-mono text-xs font-bold text-foreground transition-colors hover:bg-surface-elevated"
       >
@@ -355,7 +345,7 @@ export function AppShell() {
       {/* Inbox / Rewards Notification Bell */}
       <button
         type="button"
-        onClick={openInbox}
+        data-tutorial-id="inbox" onClick={openInbox}
         aria-label={t.inbox.headerAria}
         title={t.inbox.headerBtn}
         className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border-subtle bg-surface text-text-secondary transition-colors hover:bg-surface-elevated hover:text-foreground"
@@ -376,7 +366,7 @@ export function AppShell() {
           onClick={() => setIsProfileMenuOpen((v) => !v)}
           aria-expanded={isProfileMenuOpen}
           aria-haspopup="menu"
-          aria-label={c.settings}
+          data-tutorial-id="account" aria-label={c.settings}
           className={`flex h-9 w-9 items-center justify-center rounded-full border bg-surface text-foreground transition-colors hover:bg-surface-elevated ${
             isProfileMenuOpen ? "border-accent-primary" : "border-border-subtle"
           }`}
@@ -484,7 +474,7 @@ export function AppShell() {
                 className="block p-2 text-sm"
                 onClick={() => {
                   setIsProfileMenuOpen(false);
-                  if (j?.paused === (hub ? "study" : "dashboard"))
+                  if (hub && j?.paused === "study")
                     hydrateFromCloud(
                       { ...state, journey: { ...j, paused: undefined } },
                       user?.id ?? "guest",
@@ -493,7 +483,7 @@ export function AppShell() {
                 }}
               >
                 ?{" "}
-                {j?.paused === (hub ? "study" : "dashboard")
+                {hub && j?.paused === "study"
                   ? c.resume
                   : c.replay}
               </button>
@@ -563,7 +553,7 @@ export function AppShell() {
   );
 
   return (
-    <div className="min-h-screen bg-background text-foreground lg:flex">
+    <TourContext.Provider value={tour}><div className="min-h-screen bg-background text-foreground lg:flex">
       {/* Desktop Sidebar (Matte Carbon & Warm Amber) */}
       {!isInStudyFocus && (
         <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-e lg:border-border-subtle lg:bg-background">
@@ -580,7 +570,7 @@ export function AppShell() {
                   key={id}
                   type="button"
                   onClick={() => setActiveView(id)}
-                  aria-current={active ? "page" : undefined}
+                  data-tutorial-id={id} aria-current={active ? "page" : undefined}
                   className={`group flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
                     active
                       ? "border border-accent-primary/35 bg-surface-elevated text-accent-primary"
@@ -775,7 +765,7 @@ export function AppShell() {
                 key={id}
                 type="button"
                 onClick={() => setActiveView(id)}
-                aria-current={active ? "page" : undefined}
+                data-tutorial-id={id} aria-current={active ? "page" : undefined}
                 className={`relative flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-semibold transition-colors ${
                   active
                     ? "text-accent-primary"
@@ -839,8 +829,9 @@ export function AppShell() {
           close={() => setReplay(false)}
         />
       )}
-      {canGuide && !guide && !prompt && <UpdatePromptModal />}
+      {canGuide && !guide && !prompt && !tour.step && <UpdatePromptModal />}
+<Coach/>
       <ToastStack />
-    </div>
+    </div></TourContext.Provider>
   );
 }

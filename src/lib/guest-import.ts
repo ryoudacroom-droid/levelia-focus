@@ -22,7 +22,7 @@ export async function snapshotGuest() {
   if (
     !game ||
     !hub ||
-    game.journey?.wizard ||
+    game.journey?.wizard || game.journey?.tour==="intro" ||
     localStorage.getItem("levelia_imported_" + game.profile.createdAt)
   )
     return;

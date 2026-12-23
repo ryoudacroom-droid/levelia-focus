@@ -13,7 +13,7 @@ export type Journey = NonNullable<GameState["journey"]>;
 export function initialJourney(existing: boolean, level: number): Journey {
   return existing || level > 1
     ? { dashboardTutorialCompleted: level > 1 }
-    : { wizard: 1 };
+    : { tour: "intro" };
 }
 export function guideTask(
   s: GameState,
@@ -21,22 +21,21 @@ export function guideTask(
   id: string,
   now: number,
 ): GameState {
-  if (s.journey?.dashboard !== "task" || !title.trim() || s.journey.taskId)
-    return s;
+  if (s.journey?.tour !== "add" || !title.trim() || s.journey.taskId) return s;
   const date = formatDateKey(getEffectiveNow(s, now));
   const task = {
     id,
     title: title.trim().slice(0, 120),
     createdAt: now,
     completed: false,
-    estimatedSessions: 1,
+    estimatedSessions: s.journey.estimate ?? 1,
     completedSessions: 0,
-    priority: "do" as const,
+    priority: s.journey.priority ?? ("do" as const),
   };
   return syncTodoStarsForToday(
     {
       ...s,
-      journey: { ...s.journey, taskId: id, dashboard: "demo" },
+      journey: { ...s.journey, taskId: id, tour: "list" },
       tasksByDate: {
         ...s.tasksByDate,
         [date]: [...(s.tasksByDate[date] ?? []), task],
@@ -50,7 +49,7 @@ export function finishDemo(s: GameState, now: number): GameState {
   const j = s.journey,
     g = s.general;
   if (
-    j?.dashboard !== "demo" ||
+    j?.tour !== "award" ||
     !j.taskId ||
     j.dashboardTutorialCompleted ||
     g.level !== 1 ||
@@ -88,8 +87,9 @@ export function finishDemo(s: GameState, now: number): GameState {
     },
     journey: {
       ...j,
-      dashboard: "save",
-      dashboardTutorialCompleted: true,
+      dashboard: undefined,
+      tour: "wonLevel",
+      dashboardTutorialCompleted: false,
       events: [...(j.events ?? []), "dashboard.v1"],
     },
   };

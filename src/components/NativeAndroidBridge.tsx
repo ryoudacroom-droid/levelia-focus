@@ -33,6 +33,7 @@ export function NativeAndroidBridge() {
         return;
       }
 
+      if(!window.dispatchEvent(new Event("tour-back",{cancelable:true})))return;
       if (canGoBack || window.history.length > 1) {
         window.history.back();
         return;

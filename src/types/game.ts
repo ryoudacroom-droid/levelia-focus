@@ -194,7 +194,7 @@ export interface GameState {
     createdAt: number;
   };
   journey?: {
-    wizard?: number; name?: string; starter?: string; goal?: number;
+    tour?:string; draft?:string; priority?:TaskPriority; estimate?:number; wizard?: number; name?: string; starter?: string; goal?: number;
     dashboard?: "hello" | "task" | "demo" | "save";
     taskId?: string; dashboardTutorialCompleted?: boolean;
     study?: number; studyHubTutorialCompleted?: boolean;

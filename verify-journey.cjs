@@ -29,16 +29,24 @@ const {
 const { AVATAR_CATALOG, isFreeAvatar } = require("./src/lib/avatars.ts");
 const now = Date.UTC(2026, 11, 23, 11),
   day = formatDateKey(now);
-assert.equal(initialJourney(false, 1).wizard, 1);
+assert.equal(initialJourney(false, 1).tour, "intro");
 assert.equal(initialJourney(true, 1).wizard, undefined);
+assert.equal(initialJourney(true, 1).tour, undefined);
 assert.equal(initialJourney(true, 2).dashboardTutorialCompleted, true);
 const s = createInitialGameState(now);
 s.general.exp = 3;
 s.general.allTimeExp = 3;
-s.journey = { dashboard: "task" };
+s.journey = { tour: "add", priority: "schedule", estimate: 3 };
 const created = guideTask(s, " read ", "test", now);
 assert.equal(guideTask(created, "again", "duplicate", now), created);
-const win = finishDemo(JSON.parse(JSON.stringify(created)), now);
+assert.equal(created.tasksByDate[day][0].estimatedSessions, 3);
+assert.equal(created.tasksByDate[day][0].priority, "schedule");
+assert.equal(finishDemo(created, now), created);
+const afterDemo = JSON.parse(JSON.stringify(created));
+afterDemo.journey.tour = "award";
+const advanced = { ...afterDemo, general: { ...afterDemo.general, level: 3 } };
+assert.equal(finishDemo(advanced, now), advanced);
+const win = finishDemo(afterDemo, now);
 assert.equal(win.general.level, 2);
 assert.equal(win.general.allTimeExp, 10);
 assert.equal(win.focusPoints, 1);
@@ -49,6 +57,13 @@ assert.equal(win.tasksByDate[day][0].completed, false);
 assert.deepEqual(win.season, s.season);
 assert.deepEqual(win.focusSessions, s.focusSessions);
 assert.equal(finishDemo(win, now), win);
+assert.equal(win.journey.dashboardTutorialCompleted, false);
+assert.equal(win.journey.tour, "wonLevel");
+assert.equal(
+  finishDemo({ ...win, journey: { ...win.journey, tour: "award" } }, now)
+    .focusPoints,
+  1,
+);
 const real = completePomodoroSession(win, 25, now + 1500000, "test");
 assert.equal(real.streakAwarded, false);
 assert.equal(real.state.dailyHistory[day].pomodoroSessions, 1);

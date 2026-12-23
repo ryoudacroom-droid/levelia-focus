@@ -1,4 +1,5 @@
 "use client";
+import {useTour} from "../guide/LiveTour";
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -93,6 +94,15 @@ interface PomodoroTimerProps {
 export const PomodoroTimer = memo(function PomodoroTimer({
   onTimerStatusChange,
 }: PomodoroTimerProps = {}) {
+  const tour=useTour();
+  const [seconds,tick]=useState(5),[running,run]=useState(false);
+  useEffect(()=>{
+   if(tour.step!=="pause"){run(false);tick(5);return}
+   if(!running)return;
+   const end=Date.now()+seconds*1000;
+   const handle=setInterval(()=>{const left=Math.max(0,(end-Date.now())/1000);tick(left);if(!left){clearInterval(handle);run(false);tour.go("award")}},100);
+   return()=>clearInterval(handle)
+  },[tour.step,running]);
   const { user, accountBadges } = useAuth();
   const {
     state,
@@ -821,7 +831,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
   const previewStudyExp = Math.floor(focusMinutes / 10);
   const previewRemainder = focusMinutes % 10;
 
-  const progress =
+  const progress =tour.demo?1-seconds/5:
     totalSeconds > 0
       ? Math.min(1, Math.max(0, 1 - remainingSeconds / totalSeconds))
       : 0;
@@ -837,7 +847,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         <div className="inline-flex rounded-xl border border-border-subtle bg-background p-0.5">
           <button
             type="button"
-            onClick={() => switchMode("focus")}
+            data-tutorial-id="focus" onClick={() => switchMode("focus")}
             className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
               mode === "focus"
                 ? "bg-accent-primary text-background"
@@ -848,7 +858,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
           </button>
           <button
             type="button"
-            onClick={() => switchMode("rest")}
+            data-tutorial-id="rest" onClick={() => switchMode("rest")}
             className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
               mode === "rest"
                 ? "bg-accent-positive text-background"
@@ -863,7 +873,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
           {/* Quick Mute/Unmute */}
           <button
             type="button"
-            onClick={() => setSoundEnabled((v) => !v)}
+            data-tutorial-id="mute" onClick={() => setSoundEnabled((v) => !v)}
             title={soundEnabled ? t.pomodoro.muteChime : t.pomodoro.enableChime}
             aria-label={soundEnabled ? t.pomodoro.muteChime : t.pomodoro.enableChime}
             className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary transition-colors hover:border-text-muted hover:text-foreground"
@@ -878,7 +888,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
           {/* Timer Settings (Audio Preview + Auto-Start Chaining) */}
           <button
             type="button"
-            onClick={() => setShowSettingsModal(true)}
+            data-tutorial-id="settings" onClick={() => setShowSettingsModal(true)}
             title={isAr ? "إعدادات المؤقت والصوت" : "Timer & Sound Settings"}
             aria-label={isAr ? "إعدادات المؤقت والصوت" : "Timer settings"}
             className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary transition-colors hover:border-accent-primary hover:text-accent-primary"
@@ -981,7 +991,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
             aria-checked={deepFocusConfig.enabled}
             aria-label={isAr ? "تفعيل التركيز العميق" : "Toggle Deep Focus"}
             disabled={hasActiveFocusSession}
-            onClick={() => handleToggleDeepFocus(!deepFocusConfig.enabled)}
+            data-tutorial-id="deep" onClick={() => handleToggleDeepFocus(!deepFocusConfig.enabled)}
             className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
               deepFocusConfig.enabled
                 ? "border-accent-primary bg-accent-primary"
@@ -1004,7 +1014,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         {notifPerm === "default" && (
           <button
             type="button"
-            onClick={() => void handleRequestNotifications()}
+            data-tutorial-id="notifications" onClick={() => void handleRequestNotifications()}
             className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs font-bold text-text-secondary transition-colors hover:border-accent-primary/50 hover:text-accent-primary"
           >
             <Bell className="h-3 w-3" />
@@ -1050,7 +1060,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
 
       {/* Centered Circular Timer + Compact Side Rail */}
       <div className="my-2 flex flex-col items-center justify-center gap-2 sm:my-5 sm:flex-row sm:gap-6">
-        <div className="relative flex h-44 w-44 shrink-0 items-center justify-center sm:h-60 sm:w-60">
+        <div data-tutorial-id="timer" className="relative flex h-44 w-44 shrink-0 items-center justify-center sm:h-60 sm:w-60">
           <svg
             className="h-full w-full -rotate-90"
             viewBox="0 0 240 240"
@@ -1102,7 +1112,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
               dir="ltr"
               className="mt-2 font-mono text-4xl sm:text-5xl font-bold tracking-tight text-foreground"
             >
-              {formatTimer(remainingSeconds)}
+              {formatTimer(tour.demo?seconds:remainingSeconds)}
             </span>
             {isSessionLocked && (
               <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-text-muted">
@@ -1115,7 +1125,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
 
         {/* Side Progress Rail */}
         <div className="flex w-full items-center justify-center gap-3 rounded-xl border border-border-subtle bg-background px-3 py-2.5 sm:w-24 sm:flex-col sm:gap-3 sm:py-3">
-          <div className="flex items-center gap-1.5 sm:flex-col sm:gap-1 sm:text-center">
+          <div data-tutorial-id="streak" className="flex items-center gap-1.5 sm:flex-col sm:gap-1 sm:text-center">
             <Flame
               className={`h-4 w-4 ${
                 todayLog.pomodoroStreakDone ? "text-accent-positive" : "text-accent-primary"
@@ -1140,7 +1150,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
           <div className="flex items-center gap-2 sm:flex-col sm:gap-1.5 sm:text-center">
             <div
               className="flex flex-row gap-0.5 sm:flex-col-reverse"
-              aria-label={t.pomodoro.bankedCounter(state.bankedMinutes)}
+              data-tutorial-id="bank" aria-label={t.pomodoro.bankedCounter(state.bankedMinutes)}
             >
               {Array.from({ length: 10 }, (_, idx) => {
                 const filled = idx < state.bankedMinutes;
@@ -1164,7 +1174,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
 
           <div className="h-6 w-px bg-border-subtle sm:h-px sm:w-full" aria-hidden="true" />
 
-          <div className="flex items-center gap-1 sm:flex-col sm:gap-0.5 sm:text-center">
+          <div data-tutorial-id="minutes" className="flex items-center gap-1 sm:flex-col sm:gap-0.5 sm:text-center">
             <span dir="ltr" className="font-mono text-xs font-bold text-foreground">
               {todayLog.focusedMinutes}m
             </span>
@@ -1175,16 +1185,17 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         </div>
       </div>
 
+      {tour.demo&&<p className="text-center text-sm text-accent-primary">{tour.c.demo}</p>}
       {/* Primary Timer Actions */}
       <div className="flex flex-wrap items-center justify-center gap-2.5">
         <button
           type="button"
-          onClick={handleStartPause}
+          data-tutorial-id="start" onClick={()=>{if(!tour.demo)return handleStartPause();if(tour.step==="start")tour.go("pause");run(!running)}}
           className={`inline-flex h-11 min-w-36 items-center justify-center gap-2 rounded-xl px-6 text-sm font-extrabold text-background transition-opacity hover:opacity-90 active:scale-[0.98] ${
             mode === "focus" ? "bg-accent-primary" : "bg-accent-positive"
           }`}
         >
-          {isRunning ? (
+          {(tour.demo?running:isRunning) ? (
             <>
               <Pause className="h-4 w-4 fill-current" />
               {t.pomodoro.pause}
@@ -1205,7 +1216,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
 
         <button
           type="button"
-          onClick={handleReset}
+          data-tutorial-id="reset" onClick={handleReset}
           className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-border-subtle bg-surface-elevated px-4 text-sm font-semibold text-foreground transition-colors hover:border-text-muted"
         >
           <RotateCcw className="h-4 w-4" />
@@ -1222,7 +1233,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
               key={preset}
               type="button"
               disabled={isSessionLocked}
-              onClick={() => applyDuration(mode, preset)}
+              data-tutorial-id={preset===presets[0]?"preset":undefined} onClick={() => applyDuration(mode, preset)}
               className={`h-8 rounded-lg border px-3 font-mono text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                 active
                   ? mode === "focus"
@@ -1237,7 +1248,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         })}
         <button
           type="button"
-          onClick={() => setShowCustomDuration((v) => !v)}
+          data-tutorial-id="custom" onClick={() => setShowCustomDuration((v) => !v)}
           aria-expanded={showCustomDuration}
           className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
             showCustomDuration
