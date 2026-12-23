@@ -1,16 +1,16 @@
 {
-  "latestVersion": "1.2.1",
+  "latestVersion": "1.2.2",
   "minSupportedVersion": "1.1.0",
   "forceUpdate": false,
   "downloadUrl": "https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk",
   "releaseNotesEn": [
-    "Display name renames now sync immediately to the Leaderboard, Profile Menu, and Study Group.",
-    "Study Group: added shareable invite links (?joinGroup=CODE), exact Solo Focus duration presets & custom slider (10–120m), per-member task linking, and stay-in-room after completion.",
-    "Persistent Android release signing so future APK updates install smoothly without signature conflicts."
+    "Fixed Study Group sessions not counting when completing rounds while staying in the same room (race-free completed state + background wake credit).",
+    "General Level-Up rewards: earn +1 FP for every General Level gained (Lv 2–100), repeating every cycle reset.",
+    "Character Boost rewards: earn +10 FP on unlocking Character Boost and +10 FP on each Boost level-up."
   ],
   "releaseNotesAr": [
-    "مزامنة فورية للاسم المعروض في الترتيب وقائمة الحساب ومجموعة المذاكرة.",
-    "مجموعة المذاكرة: رابط دعوة قابل للمشاركة، نفس مدة التركيز الفردي المخصصة (10–120 دقيقة)، ربط كل عضو بمهمة يومية، والبقاء في نفس الغرفة بعد انتهاء الجلسة.",
-    "توقيع دائم لتطبيق الأندرويد حتى تتثبت التحديثات القادمة مباشرة بدون تعارض."
+    "إصلاح احتساب جلسات مجموعة المذاكرة عند إنهاء الجولة مع البقاء في نفس الغرفة (مع احتساب تلقائي عند العودة من الخلفية).",
+    "مكافآت المستوى العام: +1 نقطة تركيز لكل مستوى جديد (Lv 2 إلى 100)، وتتكرر في كل دورة جديدة.",
+    "مكافآت تعزيز الشخصية: +10 نقاط تركيز عند فتح Character Boost وعند كل ترقية لاحقة له."
   ]
 }

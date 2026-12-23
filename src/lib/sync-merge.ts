@@ -857,6 +857,51 @@ export function mergeGameStates(
     secondary.season.highestRewardedSeasonLevel
   );
 
+  // Monotonic progression FP watermarks (General Level-Up +1 FP & Character Boost +10 FP)
+  const hasRewardedLevelPair =
+    primary.general.rewardedGeneralLevelCycle !== undefined ||
+    secondary.general.rewardedGeneralLevelCycle !== undefined ||
+    primary.general.rewardedGeneralLevel !== undefined ||
+    secondary.general.rewardedGeneralLevel !== undefined;
+  let mergedRewardedGeneralLevelCycle: number | undefined;
+  let mergedRewardedGeneralLevel: number | undefined;
+  if (hasRewardedLevelPair) {
+    const pCycle = Math.max(
+      0,
+      Math.floor(primary.general.rewardedGeneralLevelCycle ?? primary.general.boost ?? 0)
+    );
+    const pLevel = Math.max(
+      1,
+      Math.min(100, Math.floor(primary.general.rewardedGeneralLevel ?? primary.general.level ?? 1))
+    );
+    const sCycle = Math.max(
+      0,
+      Math.floor(secondary.general.rewardedGeneralLevelCycle ?? secondary.general.boost ?? 0)
+    );
+    const sLevel = Math.max(
+      1,
+      Math.min(100, Math.floor(secondary.general.rewardedGeneralLevel ?? secondary.general.level ?? 1))
+    );
+    const pCum = pCycle * 99 + (pLevel - 1);
+    const sCum = sCycle * 99 + (sLevel - 1);
+    if (pCum >= sCum) {
+      mergedRewardedGeneralLevelCycle = pCycle;
+      mergedRewardedGeneralLevel = pLevel;
+    } else {
+      mergedRewardedGeneralLevelCycle = sCycle;
+      mergedRewardedGeneralLevel = sLevel;
+    }
+  }
+  const hasRewardedBoost =
+    primary.general.rewardedBoostCount !== undefined ||
+    secondary.general.rewardedBoostCount !== undefined;
+  const mergedRewardedBoostCount = hasRewardedBoost
+    ? Math.max(
+        Math.max(0, Math.floor(primary.general.rewardedBoostCount ?? primary.general.boost ?? 0)),
+        Math.max(0, Math.floor(secondary.general.rewardedBoostCount ?? secondary.general.boost ?? 0))
+      )
+    : undefined;
+
   const hasLastModified =
     local.lastModifiedAt !== undefined || remote.lastModifiedAt !== undefined;
   const maxLastModified = hasLastModified
@@ -1202,6 +1247,15 @@ export function mergeGameStates(
       ...primary.general,
       ...(highestRewardedGeneralLevel !== undefined
         ? { highestRewardedGeneralLevel }
+        : {}),
+      ...(mergedRewardedGeneralLevelCycle !== undefined
+        ? { rewardedGeneralLevelCycle: mergedRewardedGeneralLevelCycle }
+        : {}),
+      ...(mergedRewardedGeneralLevel !== undefined
+        ? { rewardedGeneralLevel: mergedRewardedGeneralLevel }
+        : {}),
+      ...(mergedRewardedBoostCount !== undefined
+        ? { rewardedBoostCount: mergedRewardedBoostCount }
         : {}),
     },
     season: {

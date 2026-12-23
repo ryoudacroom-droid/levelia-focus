@@ -582,6 +582,12 @@ export function OnboardingGuideModal({
                   <li>
                     •{" "}
                     {isAr
+                      ? "اكسب +1 نقطة تركيز لكل مستوى عام (Lv 2 ← 100) وتُعاد المكافأة في كل دورة، بالإضافة إلى +10 نقاط تركيز عند فتح تعزيز الشخصية (Character Boost) وكل ترقية له."
+                      : "Earn +1 FP per General Level gained (Lv 2–100, repeating every cycle reset), plus +10 FP on unlocking Character Boost and +10 FP for each subsequent Boost upgrade."}
+                  </li>
+                  <li>
+                    •{" "}
+                    {isAr
                       ? "عند إنهاء المهمة تظهر شارة الإنجاز تلقائياً: "
                       : "Checking off a task displays its exact pacing badge: "}
                     <span className="rounded border border-[#262A33] bg-[#0E0F12] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#E5A93C]">

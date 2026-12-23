@@ -95,7 +95,13 @@ interface GameContextValue {
     focusedMinutes?: number,
     linkedTaskId?: string | null,
     startedAt?: number
-  ) => void;
+  ) => {
+    grantedGeneralExp: number;
+    generalLevelFpEarned: number;
+    boostFpEarned: number;
+    pomodoroPointsEarned: number;
+    incrementedTaskTitle: string | null;
+  } | null;
   addTask: (
     title: string,
     estimatedSessions?: number,
@@ -314,11 +320,27 @@ export function GameProvider({ children }: { children: ReactNode }) {
         });
       }
 
+      const levelFp = summary.generalLevelFpEarned ?? 0;
+      const boostFp = summary.boostFpEarned ?? 0;
+
+      if (levelFp > 0 && summary.boostsGained === 0) {
+        pushToast(
+          {
+            title: tt.levelUpFpTitle(levelFp),
+            tone: "level",
+          },
+          4500
+        );
+      }
+
       if (summary.boostsGained > 0) {
+        const descParts = [tt.prestigeDesc];
+        if (boostFp > 0) descParts.push(tt.boostFpNote(boostFp));
+        if (levelFp > 0) descParts.push(tt.levelUpFpTitle(levelFp));
         pushToast(
           {
             title: tt.prestigeTitle(toRoman(summary.boostsGained)),
-            description: tt.prestigeDesc,
+            description: descParts.join(" • "),
             tone: "level",
           },
           6000
@@ -442,14 +464,27 @@ export function GameProvider({ children }: { children: ReactNode }) {
         startedAt <= endedAt
           ? startedAt
           : endedAt - safeMinutes * 60_000;
+      const result = completePomodoroSession(
+        stateRef.current,
+        safeMinutes,
+        now,
+        targetTaskId
+      );
+      const returnSummary = {
+        grantedGeneralExp: result.summary.grantedGeneralExp,
+        generalLevelFpEarned: result.summary.generalLevelFpEarned ?? 0,
+        boostFpEarned: result.summary.boostFpEarned ?? 0,
+        pomodoroPointsEarned: result.pomodoroPointsEarned,
+        incrementedTaskTitle: result.incrementedTaskTitle,
+      };
       commit((prev) => {
-        const result = completePomodoroSession(
+        const prevResult = completePomodoroSession(
           prev,
           safeMinutes,
           now,
           targetTaskId
         );
-        const withSession = appendFocusSession(result.state, {
+        const withSession = appendFocusSession(prevResult.state, {
           id: createId("session"),
           date: formatDateKey(getEffectiveNow(prev, now)),
           minutes: safeMinutes,
@@ -457,25 +492,27 @@ export function GameProvider({ children }: { children: ReactNode }) {
           startedAt: resolvedStartedAt,
           endedAt,
         });
+        stateRef.current = withSession;
         const tt = tRef.current.toasts;
         const note = [
-          result.incrementedTaskTitle
-            ? tt.pomodoroLinkedNote(result.incrementedTaskTitle)
+          prevResult.incrementedTaskTitle
+            ? tt.pomodoroLinkedNote(prevResult.incrementedTaskTitle)
             : null,
-          result.streakAwarded ? tt.pomodoroStreakNote : null,
-          tt.bankedMinsNote(result.newBankedMinutes),
+          prevResult.streakAwarded ? tt.pomodoroStreakNote : null,
+          tt.bankedMinsNote(prevResult.newBankedMinutes),
         ]
           .filter(Boolean)
           .join(" • ");
         queueMicrotask(() => {
           notifyExpSummary(
             tt.pomodoroCompleteSource(safeMinutes),
-            result.summary,
+            prevResult.summary,
             note
           );
         });
         return withSession;
       });
+      return returnSummary;
     },
     [activeTaskId, commit, notifyExpSummary]
   );

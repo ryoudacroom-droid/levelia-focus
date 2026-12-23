@@ -938,21 +938,21 @@ const { WEEKLY_SEASON_REWARD_BRACKETS } = require(path.join(outDir, "lib", "rpg-
     { id: "t3", title: "C", completed: true, createdAt: t0, priority: "delegate" },
   ];
   g = syncTodoStarsForToday(g, t0, { allowAward: true }).state;
-  assert.equal(g.focusPoints, 50, "5/5* should award +50 Focus Points");
+  assert.equal(g.focusPoints, 52, "5/5* should award +50 FP + 2 FP for Lv 1->3");
   assert.equal(g.focusPointsDaily[dk].daily5StarAwarded, true);
   const remoteBeforeRollback = JSON.parse(JSON.stringify(g));
 
-  // Uncheck 1 task -> drops below 5/5*, revokes 50 pts & bumps rollbackNonce
+  // Uncheck 1 task -> drops below 5/5*, revokes 50 pts & bumps rollbackNonce (keeps permanent +2 level-up FP)
   g.tasksByDate[dk] = g.tasksByDate[dk].map((t) =>
     t.id === "t3" ? { ...t, completed: false } : t
   );
   g = syncTodoStarsForToday(g, t0 + 5000, { allowAward: false }).state;
-  assert.equal(g.focusPoints, 0, "Revoked 5/5* must drop points back to 0");
+  assert.equal(g.focusPoints, 2, "Revoked 5/5* must drop 50 pts while keeping +2 level-up FP");
   assert.equal(g.focusPointsDaily[dk].daily5StarAwarded, false);
   assert.ok((g.rollbackNonce ?? 0) > (remoteBeforeRollback.rollbackNonce ?? 0));
 
   const merged = mergeGameStates(g, remoteBeforeRollback, t0 + 6000);
-  assert.equal(merged.focusPoints, 0, "Stale remote must NOT resurrect revoked 50 pts");
+  assert.equal(merged.focusPoints, 2, "Stale remote must NOT resurrect revoked 50 pts");
   assert.equal(merged.focusPointsDaily[dk].daily5StarAwarded, false);
   const dummyHub = { version: 1, folders: [], files: [] };
   assert.equal(

@@ -49,6 +49,51 @@ export const CRATE_FOCUS_POINTS: Record<1 | 2 | 3, number> = {
   3: 7,
 };
 
+export const GENERAL_LEVEL_UP_FP = 1;
+export const CHARACTER_BOOST_FP = 10;
+export const GENERAL_LEVELS_PER_CYCLE = 99; // Lv. 2 -> Lv. 100
+
+/**
+ * Pure monotonic Focus Points delta calculator for General Level-Ups (+1 FP per
+ * level in 2..100, repeating every cycle reset) and Character Boost unlock/level-ups
+ * (+10 FP each).
+ */
+export function computeProgressionFpDelta(params: {
+  prevCycle: number;
+  prevLevel: number;
+  prevBoostRewarded: number;
+  nextCycle: number;
+  nextLevel: number;
+}): {
+  levelFp: number;
+  boostFp: number;
+  nextRewardedCycle: number;
+  nextRewardedLevel: number;
+  nextRewardedBoost: number;
+} {
+  const safePrevCycle = Math.max(0, Math.floor(params.prevCycle || 0));
+  const safePrevLevel = Math.max(1, Math.min(100, Math.floor(params.prevLevel || 1)));
+  const safePrevBoost = Math.max(0, Math.floor(params.prevBoostRewarded || 0));
+  const safeNextCycle = Math.max(0, Math.floor(params.nextCycle || 0));
+  const safeNextLevel = Math.max(1, Math.min(100, Math.floor(params.nextLevel || 1)));
+
+  const prevCumLevels = safePrevCycle * GENERAL_LEVELS_PER_CYCLE + (safePrevLevel - 1);
+  const nextCumLevels = safeNextCycle * GENERAL_LEVELS_PER_CYCLE + (safeNextLevel - 1);
+  const levelDelta = Math.max(0, nextCumLevels - prevCumLevels);
+  const levelFp = levelDelta * GENERAL_LEVEL_UP_FP;
+
+  const boostDelta = Math.max(0, safeNextCycle - safePrevBoost);
+  const boostFp = boostDelta * CHARACTER_BOOST_FP;
+
+  return {
+    levelFp,
+    boostFp,
+    nextRewardedCycle: levelDelta > 0 ? safeNextCycle : safePrevCycle,
+    nextRewardedLevel: levelDelta > 0 ? safeNextLevel : safePrevLevel,
+    nextRewardedBoost: Math.max(safePrevBoost, safeNextCycle),
+  };
+}
+
 export type StudyHubPointsEvent =
   | "upload_study"
   | "upload_mcq"

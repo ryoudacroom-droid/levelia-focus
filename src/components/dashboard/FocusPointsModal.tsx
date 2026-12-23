@@ -175,6 +175,20 @@ export function FocusPointsModal({ open, onClose }: FocusPointsModalProps) {
               </p>
             </div>
 
+            <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3 text-xs sm:col-span-2">
+              <p className="flex items-center gap-1.5 font-bold text-[#F4F5F7]">
+                <Star className="h-3.5 w-3.5 text-[#E5A93C]" />
+                {isAr
+                  ? "ترقية المستوى العام وتعزيز الشخصية"
+                  : "General Level-Ups & Character Boost"}
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-[#9CA3AF]">
+                {isAr
+                  ? "+1 نقطة تركيز لكل مستوى عام جديد (Lv 2 ← 100، يتكرر مع كل دورة جديدة) · +10 نقاط تركيز عند فتح تعزيز الشخصية (Character Boost) وعند كل ترقية لاحقة له."
+                  : "+1 FP per General Level gained (Lv 2–100, repeating every cycle reset) · +10 FP on unlocking Character Boost and +10 FP for each subsequent Boost level-up."}
+              </p>
+            </div>
+
             <div className="rounded-xl border border-[#262A33] bg-[#0E0F12] p-3 text-xs">
               <p className="flex items-center gap-1.5 font-bold text-[#F4F5F7]">
                 <Sparkles className="h-3.5 w-3.5 text-[#E5A93C]" />

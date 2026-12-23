@@ -33,10 +33,13 @@ import { playCompletionChime, unlockAudioContext } from "@/lib/sound-engine";
 import {
   buildStudyGroupInviteUrl,
   cancelStudyGroupSession,
+  completeStudyGroupSession,
   computeGroupRemainingMs,
   createStudyGroup,
+  evaluateStudyGroupCompletion,
   fetchMyActiveStudyGroup,
   fetchStudyGroupSnapshot,
+  isStudyGroupReadyRoom,
   joinStudyGroupByCode,
   leaveStudyGroup,
   normalizeRoomCode,
@@ -69,6 +72,8 @@ interface CompletedRoundSummary {
   minutes: number;
   partnerCount: number;
   linkedTaskTitle: string | null;
+  grantedGeneralExp: number;
+  fpEarned: number;
 }
 
 function formatClock(ms: number): string {
@@ -120,7 +125,9 @@ export function StudyGroupView({
     useState<CompletedRoundSummary | null>(null);
   const [cancelledNotice, setCancelledNotice] = useState(false);
 
+  const membersRef = useRef<StudyGroupSnapshot["members"]>([]);
   const completedGroupIdsRef = useRef<Set<string>>(new Set());
+  const markingCompletedIdsRef = useRef<Set<string>>(new Set());
   const autoJoinedCodeRef = useRef<string | null>(null);
   const linkedTaskIdRef = useRef<string | null>(null);
   const incompleteTasksRef = useRef(incompleteTasks);
@@ -151,10 +158,14 @@ export function StudyGroupView({
   }, [state.avatar, isAdminOrOwner]);
 
   const group = snapshot?.group ?? null;
-  const members = snapshot?.members ?? [];
+  const members = useMemo(() => snapshot?.members ?? [], [snapshot?.members]);
   const isHost = Boolean(group && currentUserId && group.host_id === currentUserId);
   const groupId = group?.id ?? null;
   const isGroupRunning = group?.status === "running";
+
+  useEffect(() => {
+    membersRef.current = members;
+  }, [members]);
 
   useEffect(() => {
     onSessionRunningChange?.(isGroupRunning);
@@ -324,8 +335,17 @@ export function StudyGroupView({
       void refreshSnapshot(groupId);
     }, 5000);
 
+    const onVisibilityOrFocus = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void refreshSnapshot(groupId);
+    };
+    document.addEventListener("visibilitychange", onVisibilityOrFocus);
+    window.addEventListener("focus", onVisibilityOrFocus);
+
     return () => {
       window.clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVisibilityOrFocus);
+      window.removeEventListener("focus", onVisibilityOrFocus);
       void supabase?.removeChannel(channel);
     };
   }, [groupId, isOnline, refreshSnapshot]);
@@ -345,90 +365,125 @@ export function StudyGroupView({
     };
   }, [avatarPickerOpen]);
 
-  // Lock avatar picker if session leaves lobby
+  // Lock avatar picker if session leaves ready room (`lobby` or `completed`)
   useEffect(() => {
-    if (group && group.status !== "lobby" && avatarPickerOpen) {
+    if (group && !isStudyGroupReadyRoom(group.status) && avatarPickerOpen) {
       queueMicrotask(() => setAvatarPickerOpen(false));
     }
   }, [group, avatarPickerOpen]);
 
-  // Synced wall-clock countdown for running sessions; keeps ALL members in the same room after completion!
-  useEffect(() => {
-    if (!group || group.status !== "running" || !group.ends_at) {
-      queueMicrotask(() => setRemainingMs(0));
-      return;
-    }
+  const handleRoundCompletion = useCallback(
+    (targetGroup: StudyGroupSnapshot["group"]) => {
+      const currentMembers = membersRef.current;
+      const myMember = currentMembers.find((m) => m.user_id === currentUserId);
+      const tentativeKey = targetGroup.started_at
+        ? `sg_${targetGroup.id}_${targetGroup.started_at}`
+        : null;
+      const alreadyClaimed = tentativeKey
+        ? completedGroupIdsRef.current.has(tentativeKey) ||
+          hasSessionCompleted(tentativeKey)
+        : true;
 
-    const roundKey = `sg_${group.id}_${group.started_at ?? group.ends_at}`;
+      const decision = evaluateStudyGroupCompletion({
+        group: targetGroup,
+        memberJoinedAt: myMember?.joined_at ?? null,
+        nowMs: Date.now(),
+        alreadyClaimed,
+      });
 
-    const tick = () => {
-      const rem = computeGroupRemainingMs(group.ends_at, Date.now());
-      setRemainingMs(rem);
-      if (
-        rem <= 0 &&
-        !completedGroupIdsRef.current.has(roundKey) &&
-        !hasSessionCompleted(roundKey)
-      ) {
-        completedGroupIdsRef.current.add(roundKey);
-        markSessionCompleted(roundKey);
+      if (decision.shouldCredit && decision.roundKey) {
+        completedGroupIdsRef.current.add(decision.roundKey);
+        markSessionCompleted(decision.roundKey);
+
         const taskId = linkedTaskIdRef.current;
-        const taskTitle = taskId
+        const fallbackTaskTitle = taskId
           ? (incompleteTasksRef.current.find((tk) => tk.id === taskId)?.title ?? null)
           : null;
-        const startedMs = group.started_at ? Date.parse(group.started_at) : Date.now();
+
         playCompletionChime("focus");
-        completePomodoro(group.duration_minutes, taskId, startedMs);
+        const reward = completePomodoro(
+          targetGroup.duration_minutes,
+          taskId,
+          decision.startedAtMs
+        );
+        const totalFpEarned =
+          (reward?.pomodoroPointsEarned ?? 0) +
+          (reward?.generalLevelFpEarned ?? 0) +
+          (reward?.boostFpEarned ?? 0);
 
         setLastCompletedSummary({
-          minutes: group.duration_minutes,
-          partnerCount: members.length,
-          linkedTaskTitle: taskTitle,
+          minutes: targetGroup.duration_minutes,
+          partnerCount: currentMembers.length,
+          linkedTaskTitle: reward?.incrementedTaskTitle ?? fallbackTaskTitle,
+          grantedGeneralExp: reward?.grantedGeneralExp ?? 0,
+          fpEarned: totalFpEarned,
         });
         setCancelledNotice(false);
 
         pushToast({
           title: isAr
-            ? `اكتملت جلسة المجموعة مع ${members.length} شركاء!`
-            : `Group session complete with ${members.length} partners!`,
+            ? `اكتملت جلسة المجموعة مع ${currentMembers.length} شركاء!`
+            : `Group session complete with ${currentMembers.length} partners!`,
           tone: "level",
         });
+      }
 
-        // Stay in the SAME room — host smoothly returns the room status to lobby for everyone
+      // Race-free stay-in-room transition:
+      // Host sets status = "completed" while PRESERVING started_at & ends_at so
+      // any sleeping/backgrounded member still receives full credit on resume.
+      if (decision.shouldHostMarkCompleted && decision.roundKey) {
         if (isHost) {
-          void resetStudyGroupToLobby(group.id).then(() =>
-            refreshSnapshot(group.id)
-          );
+          if (!markingCompletedIdsRef.current.has(decision.roundKey)) {
+            markingCompletedIdsRef.current.add(decision.roundKey);
+            void completeStudyGroupSession(targetGroup.id).then(() =>
+              refreshSnapshot(targetGroup.id)
+            );
+          }
         } else {
-          // Optimistically transition local view to lobby while host's update propagates
           setSnapshot((prev) =>
-            prev
+            prev && prev.group.id === targetGroup.id && prev.group.status === "running"
               ? {
                   ...prev,
                   group: {
                     ...prev.group,
-                    status: "lobby",
-                    started_at: null,
-                    ends_at: null,
+                    status: "completed",
                   },
                 }
               : prev
           );
         }
       }
+    },
+    [currentUserId, completePomodoro, isAr, isHost, pushToast, refreshSnapshot]
+  );
+
+  // Synced wall-clock countdown for running sessions
+  useEffect(() => {
+    if (!group || group.status !== "running" || !group.ends_at) {
+      queueMicrotask(() => setRemainingMs(0));
+      return;
+    }
+
+    const tick = () => {
+      const rem = computeGroupRemainingMs(group.ends_at, Date.now());
+      setRemainingMs(rem);
+      if (rem <= 0) {
+        handleRoundCompletion(group);
+      }
     };
 
     queueMicrotask(tick);
     const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
-  }, [
-    group,
-    members.length,
-    isHost,
-    isAr,
-    completePomodoro,
-    refreshSnapshot,
-    pushToast,
-  ]);
+  }, [group, handleRoundCompletion]);
+
+  // Background wake / reload credit path for rooms already in `status === "completed"`
+  useEffect(() => {
+    if (!group || group.status !== "completed" || !group.started_at) return;
+    queueMicrotask(() => {
+      handleRoundCompletion(group);
+    });
+  }, [group, handleRoundCompletion]);
 
   // If host cancelled the session, show calm notice and stay in the same lobby
   useEffect(() => {
@@ -511,7 +566,7 @@ export function StudyGroupView({
   };
 
   const handleSwapAvatar = async (avatarId: string) => {
-    if (!group || group.status !== "lobby" || !currentUserId) return;
+    if (!group || !isStudyGroupReadyRoom(group.status) || !currentUserId) return;
     setUpdatingAvatarId(avatarId);
     selectAvatar(avatarId);
     const res = await updateStudyGroupAvatar({
@@ -545,7 +600,7 @@ export function StudyGroupView({
     durationMinutes?: number;
     mode?: StudyGroupMode;
   }) => {
-    if (!group || !isHost || group.status !== "lobby") return;
+    if (!group || !isHost || !isStudyGroupReadyRoom(group.status)) return;
     const durationMinutes = clampFocusMinutes(
       next.durationMinutes ?? group.duration_minutes
     );
@@ -921,8 +976,9 @@ export function StudyGroupView({
     );
   }
 
-  // Lobby Screen (`status === 'lobby'`) — members stay here after every completed round!
+  // Ready Room Screen (`status === 'lobby' || status === 'completed'`) — members stay here after every completed round!
   const canStart = isHost && members.length >= STUDY_GROUP_MIN_MEMBERS;
+  const isCompletedRoom = group.status === "completed";
 
   return (
     <div className={embedded ? "space-y-3.5" : "mx-auto max-w-4xl space-y-4"}>
@@ -939,17 +995,20 @@ export function StudyGroupView({
             <div className="min-w-0">
               <p className="text-xs font-extrabold text-[#F4F5F7]">
                 {isAr
-                  ? `اكتملت الجولة (${lastCompletedSummary.minutes}د) مع ${lastCompletedSummary.partnerCount} شركاء!`
-                  : `Completed ${lastCompletedSummary.minutes}m round with ${lastCompletedSummary.partnerCount} study partners!`}
+                  ? `تم احتساب الجلسة ✓ (${lastCompletedSummary.minutes}د · ${lastCompletedSummary.partnerCount} شركاء)`
+                  : `Session counted ✓ (${lastCompletedSummary.minutes}m · ${lastCompletedSummary.partnerCount} partners)`}
               </p>
               <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+                {isAr
+                  ? `+${lastCompletedSummary.grantedGeneralExp} EXP · +${lastCompletedSummary.fpEarned} نقطة تركيز`
+                  : `+${lastCompletedSummary.grantedGeneralExp} EXP · +${lastCompletedSummary.fpEarned} FP`}
                 {lastCompletedSummary.linkedTaskTitle
                   ? isAr
-                    ? `تم تسجيل التقدّم للمهمة: ${lastCompletedSummary.linkedTaskTitle}`
-                    : `Progress logged for task: ${lastCompletedSummary.linkedTaskTitle}`
+                    ? ` · المهمة: ${lastCompletedSummary.linkedTaskTitle}`
+                    : ` · Task: ${lastCompletedSummary.linkedTaskTitle}`
                   : isAr
-                    ? "تم احتساب المكافأة — أنتم جميعاً ما زلتم في نفس الغرفة."
-                    : "Rewards recorded — everyone is still in this room for the next round."}
+                    ? " · أنتم ما زلتم في نفس الغرفة للجولة القادمة."
+                    : " · Staying in this room for the next round."}
               </p>
             </div>
           </div>
@@ -1324,9 +1383,13 @@ export function StudyGroupView({
               <Play className="h-4 w-4 fill-current" />
             )}
             <span>
-              {isAr
-                ? `ابدأ السيشن (${group.duration_minutes}د)`
-                : `Start Session (${group.duration_minutes}m)`}
+              {isCompletedRoom
+                ? isAr
+                  ? `ابدأ جولة جديدة (${group.duration_minutes}د)`
+                  : `Start Next Round (${group.duration_minutes}m)`
+                : isAr
+                  ? `ابدأ السيشن (${group.duration_minutes}د)`
+                  : `Start Session (${group.duration_minutes}m)`}
             </span>
           </button>
 
@@ -1361,7 +1424,7 @@ export function StudyGroupView({
 
       {/* Pre-Session Owned Avatar Picker Modal */}
       {avatarPickerOpen &&
-        group.status === "lobby" &&
+        isStudyGroupReadyRoom(group.status) &&
         typeof document !== "undefined" &&
         createPortal(
           <div

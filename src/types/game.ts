@@ -199,6 +199,9 @@ export interface GameState {
     boost: number;
     allTimeExp: number;
     highestRewardedGeneralLevel?: number;
+    rewardedGeneralLevelCycle?: number;
+    rewardedGeneralLevel?: number;
+    rewardedBoostCount?: number;
   };
   season: {
     number: number;
@@ -268,6 +271,8 @@ export interface ExpGrantSummary {
   boostsGained: number;
   seasonLevelsGained: number;
   cratesEarned: Crate[];
+  generalLevelFpEarned?: number;
+  boostFpEarned?: number;
 }
 
 export interface ToastMessage {

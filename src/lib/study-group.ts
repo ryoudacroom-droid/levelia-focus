@@ -63,6 +63,93 @@ export function generateRoomCode(length = 6): string {
   return code;
 }
 
+export function isStudyGroupReadyRoom(status: StudyGroupStatus): boolean {
+  return status === "lobby" || status === "completed";
+}
+
+export function getStudyGroupRoundKey(
+  groupId: string,
+  startedAt: string | null
+): string | null {
+  if (!groupId || !startedAt) return null;
+  return `sg_${groupId}_${startedAt}`;
+}
+
+export function evaluateStudyGroupCompletion(params: {
+  group: Pick<
+    StudyGroupRow,
+    "id" | "status" | "duration_minutes" | "started_at" | "ends_at"
+  >;
+  memberJoinedAt: string | null;
+  nowMs?: number;
+  alreadyClaimed: boolean;
+}): {
+  shouldCredit: boolean;
+  roundKey: string | null;
+  shouldHostMarkCompleted: boolean;
+  startedAtMs: number;
+  endsAtMs: number;
+} {
+  const { group, memberJoinedAt, alreadyClaimed } = params;
+  const nowMs = params.nowMs ?? Date.now();
+  const empty = {
+    shouldCredit: false,
+    roundKey: null,
+    shouldHostMarkCompleted: false,
+    startedAtMs: 0,
+    endsAtMs: 0,
+  };
+
+  if (group.status !== "running" && group.status !== "completed") {
+    return empty;
+  }
+  if (!group.started_at || !Number.isFinite(group.duration_minutes)) {
+    return empty;
+  }
+  const startedAtMs = Date.parse(group.started_at);
+  if (!Number.isFinite(startedAtMs) || group.duration_minutes < STUDY_GROUP_MIN_MINUTES) {
+    return empty;
+  }
+  const parsedEndsAt = group.ends_at ? Date.parse(group.ends_at) : NaN;
+  const endsAtMs = Number.isFinite(parsedEndsAt)
+    ? parsedEndsAt
+    : startedAtMs + group.duration_minutes * 60_000;
+
+  const roundKey = getStudyGroupRoundKey(group.id, group.started_at);
+  if (!roundKey) return empty;
+
+  const joinedMs = memberJoinedAt ? Date.parse(memberJoinedAt) : NaN;
+  const memberEligible = !Number.isFinite(joinedMs) || joinedMs <= endsAtMs;
+
+  if (group.status === "running") {
+    if (nowMs < endsAtMs) {
+      return {
+        shouldCredit: false,
+        roundKey,
+        shouldHostMarkCompleted: false,
+        startedAtMs,
+        endsAtMs,
+      };
+    }
+    return {
+      shouldCredit: !alreadyClaimed && memberEligible,
+      roundKey,
+      shouldHostMarkCompleted: true,
+      startedAtMs,
+      endsAtMs,
+    };
+  }
+
+  // group.status === "completed"
+  return {
+    shouldCredit: !alreadyClaimed && memberEligible,
+    roundKey,
+    shouldHostMarkCompleted: false,
+    startedAtMs,
+    endsAtMs,
+  };
+}
+
 export function canJoinStudyGroup(params: {
   status: StudyGroupStatus;
   memberCount: number;
@@ -70,7 +157,7 @@ export function canJoinStudyGroup(params: {
   alreadyMember?: boolean;
 }): { ok: true } | { ok: false; reason: "NOT_LOBBY" | "ROOM_FULL" } {
   if (params.alreadyMember) return { ok: true };
-  if (params.status !== "lobby") return { ok: false, reason: "NOT_LOBBY" };
+  if (!isStudyGroupReadyRoom(params.status)) return { ok: false, reason: "NOT_LOBBY" };
   const cap = Math.max(
     STUDY_GROUP_MIN_MEMBERS,
     Math.min(STUDY_GROUP_MAX_MEMBERS, params.maxMembers || STUDY_GROUP_MAX_MEMBERS)
@@ -90,7 +177,7 @@ export function canStartStudyGroup(params: {
   if (params.hostId !== params.currentUserId) {
     return { ok: false, reason: "NOT_HOST" };
   }
-  if (params.status !== "lobby") {
+  if (!isStudyGroupReadyRoom(params.status)) {
     return { ok: false, reason: "NOT_LOBBY" };
   }
   if (params.memberCount < STUDY_GROUP_MIN_MEMBERS) {
@@ -100,7 +187,7 @@ export function canStartStudyGroup(params: {
 }
 
 export function canSwapAvatarInGroup(status: StudyGroupStatus): boolean {
-  return status === "lobby";
+  return isStudyGroupReadyRoom(status);
 }
 
 export function computeGroupRemainingMs(
@@ -164,7 +251,7 @@ export async function fetchMyActiveStudyGroup(
       .from("study_groups")
       .select("*")
       .in("id", groupIds)
-      .in("status", ["lobby", "running"])
+      .in("status", ["lobby", "running", "completed"])
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle();

@@ -534,6 +534,8 @@ export interface Translations {
     dailyCapNotePrefix: string;
     prestigeTitle: (roman: string) => string;
     prestigeDesc: string;
+    levelUpFpTitle: (fp: number) => string;
+    boostFpNote: (fp: number) => string;
     cratesEarnedTitle: (count: number) => string;
     cratesEarnedMilestoneDesc: (star2: number, star3: number) => string;
     cratesEarnedNormalDesc: string;
@@ -1430,6 +1432,8 @@ export const I18N: Record<Language, Translations> = {
       dailyCapNotePrefix: "Daily Cap reached (100/100).",
       prestigeTitle: (roman) => `Prestige! Character Boost ${roman} Gained!`,
       prestigeDesc: "Reached Lv. 100 General — prestige aura upgraded.",
+      levelUpFpTitle: (fp) => `Level Up! +${fp} FP`,
+      boostFpNote: (fp) => `Character Boost! +${fp} FP`,
       cratesEarnedTitle: (count) =>
         `Earned ${count} Season ${count === 1 ? "Crate" : "Crates"}!`,
       cratesEarnedMilestoneDesc: (star2, star3) => {
@@ -2461,6 +2465,9 @@ export const I18N: Record<Language, Translations> = {
       dailyCapNotePrefix: "وصلت للحد اليومي (100/100).",
       prestigeTitle: (roman) => `إنجاز هيبة! حصلت على Boost ${roman}!`,
       prestigeDesc: "وصلت للمستوى 100 العام — تم ترقية هالة الهيبة.",
+      levelUpFpTitle: (fp) =>
+        `ارتقاء للمستوى! +${fp} ${fp === 1 ? "نقطة تركيز" : "نقاط تركيز"}`,
+      boostFpNote: (fp) => `تعزيز الشخصية! +${fp} نقاط تركيز`,
       cratesEarnedTitle: (count) =>
         `حصلت على ${count} ${count === 1 ? "صندوق موسم" : "صناديق موسم"}!`,
       cratesEarnedMilestoneDesc: (star2, star3) => {

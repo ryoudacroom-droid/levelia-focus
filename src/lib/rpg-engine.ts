@@ -2,6 +2,7 @@ import { createDefaultAvatarState } from "./avatars";
 import {
   awardPomodoroFocusPoints,
   checkSeasonCompletionFocusPoints,
+  computeProgressionFpDelta,
   CRATE_FOCUS_POINTS,
   syncDaily5StarFocusPoints,
 } from "./focus-points";
@@ -1199,6 +1200,9 @@ export function createInitialGameState(now: number = Date.now()): GameState {
       exp: 0,
       boost: 0,
       allTimeExp: 0,
+      rewardedGeneralLevelCycle: 0,
+      rewardedGeneralLevel: 1,
+      rewardedBoostCount: 0,
     },
     season: {
       number: 1,
@@ -1529,6 +1533,26 @@ export function syncSeasonAndStreaks(
           (state.subscription.pausedPasses?.length ?? 0))
   );
 
+  // Pre-v1.2.2 baseline migration: initialize Level-Up & Character Boost FP
+  // watermarks to current progression with ZERO local payout (retroactive FP
+  // for existing players is delivered once via user_inbox).
+  const needsProgressionFpBaseline =
+    state.general.rewardedGeneralLevelCycle === undefined ||
+    state.general.rewardedGeneralLevel === undefined ||
+    state.general.rewardedBoostCount === undefined;
+  const nextGeneral = needsProgressionFpBaseline
+    ? {
+        ...state.general,
+        rewardedGeneralLevelCycle:
+          state.general.rewardedGeneralLevelCycle ?? Math.max(0, state.general.boost),
+        rewardedGeneralLevel:
+          state.general.rewardedGeneralLevel ??
+          Math.max(1, Math.min(MAX_LEVEL, state.general.level)),
+        rewardedBoostCount:
+          state.general.rewardedBoostCount ?? Math.max(0, state.general.boost),
+      }
+    : state.general;
+
   if (
     !seasonReset &&
     !streaksChanged &&
@@ -1538,7 +1562,8 @@ export function syncSeasonAndStreaks(
     !itemCountsChanged &&
     !cratesChanged &&
     !periodFieldsChanged &&
-    !subChanged
+    !subChanged &&
+    !needsProgressionFpBaseline
   ) {
     return { state, seasonReset: false };
   }
@@ -1548,6 +1573,7 @@ export function syncSeasonAndStreaks(
     state: {
       ...state,
       ...(subChanged && resolvedSub ? { subscription: resolvedSub } : {}),
+      ...(needsProgressionFpBaseline ? { general: nextGeneral } : {}),
       season: nextSeason,
       bankedHalfStar: nextBankedHalfStar,
       halfStarRolloverDate: nextRolloverDate,
@@ -1723,14 +1749,33 @@ export function awardGeneralExp(
     state.season.highestRewardedSeasonLevel ?? state.season.level;
   const nextHighestSeason = Math.max(prevHighestSeason, newSeasonLevel);
 
+  const nextBoost = state.general.boost + boostsGained;
+  const fpDelta = computeProgressionFpDelta({
+    prevCycle: state.general.rewardedGeneralLevelCycle ?? state.general.boost,
+    prevLevel: state.general.rewardedGeneralLevel ?? state.general.level,
+    prevBoostRewarded: state.general.rewardedBoostCount ?? state.general.boost,
+    nextCycle: nextBoost,
+    nextLevel: newGeneralLevel,
+  });
+  const totalProgressionFp = fpDelta.levelFp + fpDelta.boostFp;
+
   const preTrackState: GameState = {
     ...state,
+    ...(totalProgressionFp > 0
+      ? {
+          focusPoints:
+            Math.max(0, Math.floor(state.focusPoints ?? 0)) + totalProgressionFp,
+        }
+      : {}),
     general: {
       level: newGeneralLevel,
       exp: newGeneralExp,
-      boost: state.general.boost + boostsGained,
+      boost: nextBoost,
       allTimeExp: state.general.allTimeExp + grantedGeneralExp,
       highestRewardedGeneralLevel: nextHighestGeneral,
+      rewardedGeneralLevelCycle: fpDelta.nextRewardedCycle,
+      rewardedGeneralLevel: fpDelta.nextRewardedLevel,
+      rewardedBoostCount: fpDelta.nextRewardedBoost,
     },
     season: {
       ...state.season,
@@ -1769,6 +1814,8 @@ export function awardGeneralExp(
       boostsGained,
       seasonLevelsGained,
       cratesEarned: trackRes.cratesEarned,
+      generalLevelFpEarned: fpDelta.levelFp,
+      boostFpEarned: fpDelta.boostFp,
     },
   };
 }
@@ -1868,6 +1915,12 @@ export function revokeGeneralExp(
       boost: nextBoost,
       allTimeExp: Math.max(0, inputState.general.allTimeExp - safeGen),
       highestRewardedGeneralLevel: preservedHighestGen,
+      rewardedGeneralLevelCycle:
+        inputState.general.rewardedGeneralLevelCycle ?? inputState.general.boost,
+      rewardedGeneralLevel:
+        inputState.general.rewardedGeneralLevel ?? inputState.general.level,
+      rewardedBoostCount:
+        inputState.general.rewardedBoostCount ?? inputState.general.boost,
     },
     season: {
       ...inputState.season,
@@ -1924,6 +1977,7 @@ export function completePomodoroSession(
   studyExpRequested: number;
   newBankedMinutes: number;
   incrementedTaskTitle: string | null;
+  pomodoroPointsEarned: number;
 } {
   const { state } = syncSeasonAndStreaks(inputState, realNow);
   const effectiveNow = getEffectiveNow(state, realNow);
@@ -2007,6 +2061,7 @@ export function completePomodoroSession(
     studyExpRequested,
     newBankedMinutes,
     incrementedTaskTitle,
+    pomodoroPointsEarned: ptsRes.pointsEarned,
   };
 }
 
