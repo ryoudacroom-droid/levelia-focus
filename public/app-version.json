@@ -1,5 +1,6 @@
 {
   "latestVersion": "1.3.0",
+  "versionCode": 6,
   "minSupportedVersion": "1.1.0",
   "forceUpdate": false,
   "downloadUrl": "https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk",
@@ -13,5 +14,5 @@
     "جولة تفاعلية في مركز الدراسة بأمثلة للأسئلة والملاحظات مع مكافأة +50 نقطة تركيز.",
     "توثيق بريد الاسترداد (+5 صناديق نجمة)، استعادة كلمة السر، وإعدادات حذف الحساب."
   ],
-  "artifactAvailable": false
+  "artifactAvailable": true
 }
