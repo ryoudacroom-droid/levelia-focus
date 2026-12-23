@@ -24,7 +24,9 @@ import {
   setGuestPreference,
 } from "@/lib/storage";
 import {
+  clearPendingPasswordRecoveryUid,
   extractUsernameFromUser,
+  getPendingPasswordRecoveryUid,
   isSupabaseConfigured,
   supabase,
   usernameToAuthEmail,
@@ -94,7 +96,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [accountBadges, setAccountBadgesState] = useState<AccountBadges>(
     DEFAULT_ACCOUNT_BADGES,
   );
-  const [recoveryUid, recover] = useState<string | null>(null);
+  const [recoveryUid, recover] = useState<string | null>(() =>
+    getPendingPasswordRecoveryUid(),
+  );
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState<"signin" | "signup">(
     "signin",
@@ -198,6 +202,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setMode("authenticated");
           setGuestPreference(false);
           setIsAuthModalOpen(false);
+          const pendingRecovery = getPendingPasswordRecoveryUid();
+          if (pendingRecovery && pendingRecovery === sessionUser.id) {
+            recover(pendingRecovery);
+          }
           return;
         }
         const offlineNow =
@@ -229,7 +237,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const sessionUser = session?.user ?? null;
         if (_event === "PASSWORD_RECOVERY" && sessionUser)
           recover(sessionUser.id);
-        if (!sessionUser) recover(null);
+        if (!sessionUser) {
+          clearPendingPasswordRecoveryUid();
+          recover(null);
+        }
         if (sessionUser) {
           explicitSignOutRef.current = false;
           saveCachedAuthUser(sessionUser);

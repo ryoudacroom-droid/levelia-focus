@@ -23,6 +23,27 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
     })
   : null;
 
+// Capture PASSWORD_RECOVERY eagerly at module load so cold-start ?resetPassword=1
+// redirects never miss the event before AuthProvider mounts.
+let pendingPasswordRecoveryUid: string | null = null;
+if (supabase && typeof window !== "undefined") {
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY" && session?.user) {
+      pendingPasswordRecoveryUid = session.user.id;
+    } else if (event === "SIGNED_OUT" || event === "USER_UPDATED") {
+      pendingPasswordRecoveryUid = null;
+    }
+  });
+}
+
+export function getPendingPasswordRecoveryUid(): string | null {
+  return pendingPasswordRecoveryUid;
+}
+
+export function clearPendingPasswordRecoveryUid(): void {
+  pendingPasswordRecoveryUid = null;
+}
+
 export const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,20}$/;
 
 export function validateUsername(raw: string): string | null {

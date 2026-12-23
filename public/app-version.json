@@ -4,12 +4,14 @@
   "forceUpdate": false,
   "downloadUrl": "https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk",
   "releaseNotesEn": [
-    "Meet Owen, try a five-second demo and set your daily goal.",
-    "Explore Study Hub with guided samples and manage account recovery."
+    "Guided onboarding with Owen, a 5-second focus demo, and daily goal setup.",
+    "Interactive Study Hub tour with sample MCQs, reading notes, and +50 FP reward.",
+    "Recovery email verification (+5 Star Chests), password reset, and account deletion settings."
   ],
   "releaseNotesAr": [
-    "قابل أوين وجرّب مؤقت الخمس ثواني وحدد هدفك اليومي.",
-    "استكشف مركز الدراسة بأمثلة تفاعلية وتحكّم في استرداد حسابك."
+    "جولة ترحيبية مع أوين، مؤقت تجريبي لـ 5 ثوانٍ، وتحديد هدفك اليومي.",
+    "جولة تفاعلية في مركز الدراسة بأمثلة للأسئلة والملاحظات مع مكافأة +50 نقطة تركيز.",
+    "توثيق بريد الاسترداد (+5 صناديق نجمة)، استعادة كلمة السر، وإعدادات حذف الحساب."
   ],
   "artifactAvailable": false
 }

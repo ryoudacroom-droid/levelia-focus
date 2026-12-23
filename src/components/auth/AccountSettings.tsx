@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { journeyCopy } from "@/lib/i18n";
-import { supabase } from "@/lib/supabase";
+import { clearPendingPasswordRecoveryUid, supabase } from "@/lib/supabase";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import {
   clearAllAccountStorage,
-  getActiveStorageOwner,
+  clearCachedAuthUser,
   GUEST_MODE_KEY,
 } from "@/lib/storage";
 import { Sheet } from "../guide/Journey";
@@ -33,8 +33,7 @@ export function AccountSettings({
     [msg, status] = useState(""),
     [busy, wait] = useState(false),
     [danger, show] = useState(false);
-  const [checked, reauth] = useState(false),
-    [enabled, enable] = useState(false);
+  const [checked, reauth] = useState(false);
   const key = "levelia_mail_" + user?.id;
   const [cooldown, setCooldown] = useState(() =>
     Math.max(
@@ -51,6 +50,10 @@ export function AccountSettings({
     user?.email_confirmed_at &&
     user.email &&
     !user.email.endsWith("@leveliafocus.app");
+  const normalizedEmail = email.trim().toLowerCase();
+  const isResend =
+    Boolean(user?.new_email) &&
+    user?.new_email?.toLowerCase() === normalizedEmail;
   const run = async (
     action: "email" | "password" | "claim" | "delete" | "reauth",
   ) => {
@@ -60,18 +63,23 @@ export function AccountSettings({
     try {
       if (action === "email") {
         if (
-          !email.trim() ||
-          email.trim().toLowerCase().endsWith("@leveliafocus.app")
+          !normalizedEmail ||
+          !normalizedEmail.includes("@") ||
+          normalizedEmail.endsWith("@leveliafocus.app")
         )
           throw Error();
-        const result =
-          user.new_email === email
-            ? await supabase.auth.resend({ type: "email_change", email })
-            : await supabase.auth.updateUser(
-                { email: email.trim() },
-                { emailRedirectTo: "https://levelia-focus.pages.dev/" },
-              );
+        const result = isResend
+          ? await supabase.auth.resend({
+              type: "email_change",
+              email: normalizedEmail,
+              options: { emailRedirectTo: "https://levelia-focus.pages.dev/" },
+            })
+          : await supabase.auth.updateUser(
+              { email: normalizedEmail },
+              { emailRedirectTo: "https://levelia-focus.pages.dev/" },
+            );
         if (result.error) throw Error();
+        setEmail(normalizedEmail);
         localStorage.setItem(key, String(Date.now() + 60000));
         setCooldown(60);
         status(c.sent);
@@ -80,6 +88,7 @@ export function AccountSettings({
         const result = await supabase.auth.updateUser({ password: pw });
         if (result.error) throw Error();
         password("");
+        clearPendingPasswordRecoveryUid();
         exit();
       } else if (action === "claim") {
         const result = await supabase.rpc("claim_journey", {
@@ -94,40 +103,43 @@ export function AccountSettings({
             action: action === "reauth" ? "reauth" : "delete-request",
             password: pw,
             confirmation: confirm,
-            permanent: enabled,
           },
         });
         if (result.error || !result.data?.ok) {
-          if (result.error?.context?.status === 409) {
+          const httpStatus = result.error?.context?.status;
+          if (httpStatus === 409) {
             status(c.partial);
+            return;
+          }
+          if (httpStatus === 403) {
+            status(c.deleteBlocked);
+            return;
+          }
+          if (httpStatus === 401) {
+            status(c.badPassword);
             return;
           }
           throw Error();
         }
         if (action === "reauth") {
           reauth(true);
-          enable(result.data.enabled);
           return;
         }
-        if (result.data.deleted) {
-          if (getActiveStorageOwner() !== user.id) return;
-          const uid = user.id;
-          localStorage.removeItem(key);
-          localStorage.removeItem("levelia_secure_" + uid);
-          sessionStorage.setItem("levelia_erasing", "1");
-          await supabase.auth.signOut({ scope: "local" });
-          await clearAllAccountStorage(uid);
-          localStorage.removeItem(GUEST_MODE_KEY);
-          sessionStorage.removeItem("levelia_erasing");
-          sessionStorage.setItem("levelia_deleted", "1");
-          location.replace("/");
-          return;
+        if (result.data.deleted !== true) {
+          throw Error();
         }
-        password("");
-        type("");
-        reauth(false);
-        show(false);
-        status(c.request);
+        const uid = user.id;
+        localStorage.removeItem(key);
+        localStorage.removeItem("levelia_secure_" + uid);
+        clearCachedAuthUser();
+        sessionStorage.setItem("levelia_erasing", "1");
+        await supabase.auth.signOut({ scope: "local" });
+        await clearAllAccountStorage(uid);
+        localStorage.removeItem(GUEST_MODE_KEY);
+        sessionStorage.removeItem("levelia_erasing");
+        sessionStorage.setItem("levelia_deleted", "1");
+        location.replace("/");
+        return;
       }
     } catch {
       status(c.failed);
@@ -192,11 +204,7 @@ export function AccountSettings({
               />
             </label>
             <button disabled={busy || cooldown > 0}>
-              {cooldown
-                ? cooldown
-                : user.new_email === email
-                  ? c.resend
-                  : c.verify}
+              {cooldown ? cooldown : isResend ? c.resend : c.verify}
             </button>
           </form>
           {state.journey?.recoveryEmailRewardClaimed ? (
@@ -283,11 +291,9 @@ export function AccountSettings({
                   </label>
                   <button
                     className="text-danger"
-                    disabled={
-                      busy || !pw || confirm.trim().toUpperCase() !== "DELETE"
-                    }
+                    disabled={busy || !pw || confirm.trim() !== "DELETE"}
                   >
-                    {enabled ? c.erase : c.deletion}
+                    {c.erase}
                   </button>
                 </>
               )}
