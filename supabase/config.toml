@@ -1,0 +1,3 @@
+[functions.account]
+entrypoint = "./functions/account/index.js"
+verify_jwt = false
