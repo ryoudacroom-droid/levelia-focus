@@ -10,6 +10,7 @@ const read = (prefix) => {
 const a = "00000000-0000-4000-8000-000000000001";
 const b = "00000000-0000-4000-8000-000000000002";
 const g = "00000000-0000-4000-8000-000000000003";
+const c = "00000000-0000-4000-8000-000000000004";
 const fields = "id username display_name general_level general_exp boost_count season_level season_exp season_id season_leaderboard_exp monthly_general_exp monthly_period_id yearly_general_exp yearly_period_id equipped_title equipped_frame equipped_name_color role is_promoter is_first_trial top3_finishes updated_at".split(" ");
 async function run() {
   const db = new PGlite("memory://");
@@ -42,14 +43,19 @@ async function run() {
     for (const prefix of ["20261227_", "20261230_"]) {
       await exec(read(prefix).match(/alter table public.topup_orders\s+add column[^;]+;/i)[0]);
     }
+    const phase4 = read("20261227_");
+    await exec(phase4.slice(phase4.indexOf("-- 6. Extend Direct Gift"), phase4.indexOf("-- 7. Extend promo_codes")));
+    await exec(`grant execute on function public.owner_send_direct_gift(uuid,text,text,text,text,int,int,int,int,text,int,int,text) to authenticated;`);
     await exec(read("20261221_unify_weekly").split("-- 3.")[0]);
     for (const prefix of ["20261228_", "20261232_", "20261233_", "20270101000000_", "20270101000100_"]) await exec(read(prefix));
     await exec(`alter table profiles add column email text, add column recovery_email text, add column private_metadata jsonb;
       grant all on user_saves, levelia_private.accounts to anon;
       grant select(email) on profiles to authenticated;
-      insert into auth.users values('${a}','a@example.invalid',now(),'{}'),('${b}','b@example.invalid',now(),'{}');
+      insert into auth.users values('${a}','a@example.invalid',now(),'{}'),('${b}','b@example.invalid',now(),'{}'),('${c}','c@example.invalid',now(),'{}');
       insert into profiles(id,username,display_name,email) values('${b}','bob','B','b@example.invalid');`);
-    await exec(read("20261224173212_"));
+    await exec(read("20270102000000_"));
+    // Verify forward-only idempotency on re-application
+    await exec(read("20270102000000_"));
     assert.equal(await value("has_function_privilege('service_role','levelia_erasure_plan(uuid)','execute')"),true);
     assert.equal(await value("has_function_privilege('authenticated','levelia_erasure_plan(uuid)','execute')"),false);
     await exec(`insert into topup_orders(user_id,package_id,currency,amount,instapay_ref,receipt_path)
@@ -71,10 +77,11 @@ async function run() {
     assert.deepEqual(await rows("select reset_nonce from profiles"),[{reset_nonce:0}]);
     const clientColumns = fs.readFileSync("src/lib/storage.ts", "utf8")
       .match(/export const PROFILE_SELECT_COLS =\s*"([a-z_0-9, ]+)"/)[1];
-    const [profile] = await rows(`insert into profiles(id,username) values(auth.uid(),'alice')
-      on conflict(id) do update set username=excluded.username returning ${clientColumns}`);
+    const [profile] = await rows(`insert into profiles(id,username,equipped_title) values(auth.uid(),'alice','ex-owner-title')
+      on conflict(id) do update set username=excluded.username, equipped_title=excluded.equipped_title returning ${clientColumns}`);
     assert.equal(profile.reset_nonce,0);
     assert.equal(profile.role,"user");
+    assert.equal(profile.equipped_title,null);
     await fails(`insert into user_saves(user_id,game_state,study_hub_state) values('${b}','{}','{}')`, /row-level security/);
     await fails(`update user_saves set user_id='${b}'`, /row-level security/);
     const profiles = await rows("select * from public.public_profiles order by username");
@@ -124,6 +131,39 @@ async function run() {
     const orders = await value("owner_list_topup_orders()");
     assert.equal(orders[0].email,null);
     assert.equal(orders[0].username,"alice");
+    // Existing owner self-upsert preserves role='owner' and ex-owner-* cosmetics
+    const [ownerSaved] = await rows(`insert into profiles(id,username,equipped_title,equipped_frame,equipped_name_color)
+      values(auth.uid(),'bob','ex-owner-title','ex-owner-frame','ex-owner-color')
+      on conflict(id) do update set username=excluded.username, equipped_title=excluded.equipped_title,
+        equipped_frame=excluded.equipped_frame, equipped_name_color=excluded.equipped_name_color
+      returning ${clientColumns}`);
+    assert.equal(ownerSaved.role,"owner");
+    assert.equal(ownerSaved.equipped_title,"ex-owner-title");
+    assert.equal(ownerSaved.equipped_frame,"ex-owner-frame");
+    assert.equal(ownerSaved.equipped_name_color,"ex-owner-color");
+    // Owner direct gifts (multiple) & promo codes remain unaffected by First Trial unique index
+    const gift1 = await value(`owner_send_direct_gift('${a}','Gift 1','هدية 1','Body 1','نص 1',1,0,0,0,null,0,100,null)`);
+    const gift2 = await value(`owner_send_direct_gift('${a}','Gift 2','هدية 2','Body 2','نص 2',2,0,0,0,null,0,200,null)`);
+    assert.equal(gift1.source_type,"gift");
+    assert.equal(gift2.source_type,"gift");
+    const createdPromo = await value(`owner_create_promo_code('HARDEN26','Test','اختبار',1,0,0,0,null,null,10)`);
+    assert.equal(createdPromo.code,"HARDEN26");
+    assert.equal((await value("owner_list_promo_codes()")).length,1);
+    assert.equal((await value("owner_set_first_trial_open(false)")).is_open,false);
+    // Regular user can redeem promo code, and new sign-up named hamzaelsheikh cannot escalate role or cosmetics
+    await asUser(a);
+    assert.equal((await value("redeem_promo_code('HARDEN26')")).ok,true);
+    assert.equal(await value("(select count(*)::int from user_inbox)"),4);
+    await asUser(c);
+    const [newSignup] = await rows(`insert into profiles(id,username,equipped_title) values(auth.uid(),'hamzaelsheikh','ex-owner-title') returning ${clientColumns}`);
+    assert.equal(newSignup.role,"user");
+    assert.equal(newSignup.equipped_title,null);
+    // Owner reset succeeds and claim_journey stays once-only idempotent afterwards
+    await asUser(b);
+    assert.equal((await value(`owner_reset_user('${a}')`)).reset_nonce,1);
+    await asUser(a);
+    assert.deepEqual(await value("claim_journey('study.v1',true)"),{fp:50});
+    assert.equal(await value("(select coalesce((game_state->>'focusPoints')::int,0) from user_saves)"),0);
     await exec(`reset role; select levelia_delete_request('${a}');
       insert into storage.objects values('${a}/sample','${a}','topup-receipts');
       savepoint large_plan;

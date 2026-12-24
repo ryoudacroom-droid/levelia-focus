@@ -14,15 +14,34 @@ alter table public.user_saves enable row level security;
 revoke all on public.user_saves from public, anon, authenticated;
 grant select, insert, update on public.user_saves to authenticated;
 -- Retain the three permissive owner policies from schema.sql.
-create policy levelia_save_owner on public.user_saves as restrictive
-  for all to authenticated using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'user_saves'
+      and policyname = 'levelia_save_owner'
+  ) then
+    create policy levelia_save_owner on public.user_saves as restrictive
+      for all to authenticated using (user_id = (select auth.uid()))
+      with check (user_id = (select auth.uid()));
+  end if;
+end;
+$$;
 
 -- Group policies query membership recursively without these two helpers.
 alter function public.is_study_group_member(uuid,uuid) set search_path = '';
 alter function public.study_group_member_count(uuid) set search_path = '';
 revoke execute on function public.is_study_group_member(uuid,uuid),
   public.study_group_member_count(uuid) from public, anon;
+
+-- Only the owner console needs other players' reset nonces. Avoid recursive RLS.
+create or replace function levelia_private.is_profile_owner() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'owner')
+$$;
+revoke all on function levelia_private.is_profile_owner() from public, anon;
+grant execute on function levelia_private.is_profile_owner() to authenticated;
 
 -- Preserve assigned roles. A newly supplied display handle cannot establish ownership.
 create or replace function public.protect_profile_privileged_fields()
@@ -51,8 +70,19 @@ begin
     new.reset_nonce := old.reset_nonce;
   end if;
 
-  -- Strip Owner-exclusive cosmetics if caller is not actually an owner
-  if new.role is distinct from 'owner' then
+  -- Strip Owner-exclusive cosmetics if caller is not actually an owner.
+  -- PostgREST .upsert() runs BEFORE INSERT before ON CONFLICT (id) DO UPDATE,
+  -- so preserve an existing owner's exclusive cosmetics during that self-upsert path.
+  if new.role is distinct from 'owner'
+     and not coalesce(
+       tg_op = 'INSERT'
+       and new.id = auth.uid()
+       and exists (
+         select 1 from public.profiles p
+         where p.id = auth.uid() and p.role = 'owner'
+       ),
+       false
+     ) then
     if coalesce(new.equipped_title, '') like 'ex-owner-%' then
       new.equipped_title := null;
     end if;
@@ -68,16 +98,20 @@ begin
 end;
 $$;
 
--- Only the owner console needs other players' reset nonces. Avoid recursive RLS.
-create function levelia_private.is_profile_owner() returns boolean
-language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'owner')
-$$;
-revoke all on function levelia_private.is_profile_owner() from public, anon;
-grant execute on function levelia_private.is_profile_owner() to authenticated;
 alter table public.profiles enable row level security;
-create policy levelia_profile_detail on public.profiles as restrictive
-  for select to authenticated using (id = (select auth.uid()) or (select levelia_private.is_profile_owner()));
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'profiles'
+      and policyname = 'levelia_profile_detail'
+  ) then
+    create policy levelia_profile_detail on public.profiles as restrictive
+      for select to authenticated using (id = (select auth.uid()) or (select levelia_private.is_profile_owner()));
+  end if;
+end;
+$$;
 revoke all on public.profiles from public, anon, authenticated;
 grant select (
   id, username, display_name, general_level, general_exp, boost_count,
@@ -100,7 +134,7 @@ grant insert (
 ) on public.profiles to authenticated;
 
 -- Owner-rights projection deliberately shares only these fields across profile rows.
-create view public.public_profiles with (security_barrier = true) as
+create or replace view public.public_profiles with (security_barrier = true) as
 select
   id, username, display_name, general_level, general_exp, boost_count,
   season_level, season_exp, season_id, season_leaderboard_exp,
@@ -158,6 +192,8 @@ begin
     updated_at = now()
   where id = target_user_id
   returning * into v_updated;
+
+  perform set_config('app.bypass_profile_guard', 'false', true);
 
   if not found then
     raise exception 'Target user profile not found.';
@@ -489,7 +525,7 @@ begin
 end $$;
 
 -- A single logical gift has two alternative payloads. Other gifts are unaffected.
-create unique index levelia_one_first_trial_gift on public.user_inbox (user_id)
+create unique index if not exists levelia_one_first_trial_gift on public.user_inbox (user_id)
   where gift_key in ('first_trial_existing_3x_star1', 'first_trial_welcome_pack');
 
 create or replace function public.sync_first_trial_inbox_gift(
