@@ -803,7 +803,7 @@ export const DailyTasks = memo(function DailyTasks({
                   task={task}
                   isLinked={isLinked}
                   onToggle={() => toggleTask(task.id)}
-                  onLinkToggle={() => (linkTask??setActiveTaskId)(isLinked ? null : task.id)}
+                  onLinkToggle={() => (linkTask??setActiveTaskId)(isLinked && tour.step!=="link" ? null : task.id)}
                   onCyclePriority={() =>
                     updateTaskPriority(
                       task.id,
@@ -956,7 +956,7 @@ export const DailyTasks = memo(function DailyTasks({
                           compact
                           onToggle={() => toggleTask(task.id)}
                           onLinkToggle={() =>
-                            (linkTask??setActiveTaskId)(isLinked ? null : task.id)
+                            (linkTask??setActiveTaskId)(isLinked && tour.step!=="link" ? null : task.id)
                           }
                           onCyclePriority={() =>
                             updateTaskPriority(

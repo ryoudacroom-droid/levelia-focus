@@ -27,6 +27,48 @@ const {
   SAMPLE_STUDY_MATERIAL_PACK,
 } = require("./src/lib/study-samples.ts");
 const { AVATAR_CATALOG, isFreeAvatar } = require("./src/lib/avatars.ts");
+const {
+  chapters,
+  steps,
+  checkpoint,
+  resume,
+  previous,
+  jump,
+} = require("./src/lib/tour-chapters.ts");
+assert.deepEqual(
+  chapters.map((c) => c.id),
+  ["character", "tasks", "focus", "navigation"],
+);
+assert.equal(new Set(steps).size, steps.length);
+assert.deepEqual(chapters[2].steps.slice(-3), ["link", "start", "pause"]);
+for (const id of ["character", "xp", "season", "streak", "fp"])
+  assert(chapters[0].steps.includes(id));
+assert(steps.indexOf("goalInfo") < steps.indexOf("field"));
+assert.equal(previous("focus"), "goal");
+assert.equal(previous("taskInfo"), "avatars");
+assert.equal(previous("estimate"), "priority");
+for (const step of steps) {
+  const saved = JSON.parse(
+    JSON.stringify({
+      checkpoint: checkpoint(step, true),
+      goal: 6,
+      taskId: "test",
+    }),
+  );
+  assert.equal(resume(saved), step);
+  assert.equal(saved.checkpoint.paused, true);
+  const restart = jump(saved, "character", true);
+  assert.equal(resume(restart), "name");
+  assert.equal(restart.goal, 6);
+  assert.equal(restart.taskId, "test");
+}
+assert.equal(jump({}, "focus", false).tour, "focus");
+assert.equal(jump({}, "focus", false).taskId, undefined);
+assert.equal(jump({}, "focus", true).taskId, "practice");
+assert.equal(
+  previous("account", jump({ tour: "field" }, "navigation", false)),
+  "field",
+);
 const now = Date.UTC(2026, 11, 23, 11),
   day = formatDateKey(now);
 assert.equal(initialJourney(false, 1).tour, "intro");
@@ -41,27 +83,44 @@ const created = guideTask(s, " read ", "test", now);
 assert.equal(guideTask(created, "again", "duplicate", now), created);
 assert.equal(created.tasksByDate[day][0].estimatedSessions, 3);
 assert.equal(created.tasksByDate[day][0].priority, "schedule");
-assert.equal(finishDemo(created, now), created);
+assert.equal(finishDemo(created, now, 5000, false), created);
 const afterDemo = JSON.parse(JSON.stringify(created));
-afterDemo.journey.tour = "award";
+afterDemo.journey.tour = "pause";
+assert.equal(finishDemo(afterDemo, now, 5000, false), afterDemo);
+afterDemo.journey.linkedTaskId = "test";
+assert.equal(finishDemo(afterDemo, now, 4999, false), afterDemo);
+assert.equal(finishDemo(afterDemo, now, 5000, true), afterDemo);
+for (const chapter of chapters) {
+  const practice = jump({}, chapter.id, true);
+  assert.equal(resume(practice), chapter.steps[0]);
+  const demo = { ...afterDemo, journey: { ...afterDemo.journey, ...practice } };
+  assert.equal(finishDemo(demo, now, 5000, true), demo);
+}
+
 const advanced = { ...afterDemo, general: { ...afterDemo.general, level: 3 } };
-assert.equal(finishDemo(advanced, now), advanced);
-const win = finishDemo(afterDemo, now);
+assert.equal(finishDemo(advanced, now, 5000, false), advanced);
+const win = finishDemo(afterDemo, now, 5000, false);
 assert.equal(win.general.level, 2);
 assert.equal(win.general.allTimeExp, 10);
 assert.equal(win.focusPoints, 1);
 assert.equal(win.streaks.pomodoro.current, 1);
 assert.equal(win.dailyHistory[day].pomodoroSessions, 0);
+assert.equal(win.dailyHistory[day].focusedMinutes, 0);
+assert.equal(win.journey.checkpoint, undefined);
 assert.equal(win.tasksByDate[day][0].completedSessions, 0);
 assert.equal(win.tasksByDate[day][0].completed, false);
 assert.deepEqual(win.season, s.season);
 assert.deepEqual(win.focusSessions, s.focusSessions);
-assert.equal(finishDemo(win, now), win);
-assert.equal(win.journey.dashboardTutorialCompleted, false);
-assert.equal(win.journey.tour, "wonLevel");
+assert.equal(finishDemo(win, now, 5000, false), win);
+assert.equal(win.journey.dashboardTutorialCompleted, true);
+assert.equal(win.journey.tour, "save");
 assert.equal(
-  finishDemo({ ...win, journey: { ...win.journey, tour: "award" } }, now)
-    .focusPoints,
+  finishDemo(
+    { ...win, journey: { ...win.journey, tour: "pause" } },
+    now,
+    5000,
+    false,
+  ).focusPoints,
   1,
 );
 const real = completePomodoroSession(win, 25, now + 1500000, "test");
@@ -80,5 +139,5 @@ assert(
   SAMPLE_MCQ_PACK.questions.length && SAMPLE_STUDY_MATERIAL_PACK.pages.length,
 );
 console.log(
-  "PASS migration, task resume, duplicate demo, first real session, study claims, catalog and packs",
+  "PASS chapters, back, resume, restart, replay, migration, task resume, duplicate demo, first real session, study claims, catalog and packs",
 );

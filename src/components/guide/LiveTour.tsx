@@ -26,10 +26,14 @@ import {
 import { DEEP_FOCUS_GRACE_MS } from "@/lib/timer-persistence";
 import { Portrait } from "../avatar/Portrait";
 
-const steps: string[] =
-  "name character avatars frame title aura power level xp daily season clock fp inbox account stars pomodoro tasks studyHub history open field priority estimate add list matrix archive check link solo group focus rest preset custom streak bank minutes goal deep notifications mute settings reset study-hub top-up season-crates leaderboard timer start pause award wonLevel wonStreak wonFP".split(
-    " ",
-  );
+import {
+  chapters,
+  steps,
+  checkpoint,
+  resume,
+  previous,
+  jump,
+} from "@/lib/tour-chapters";
 const actions = [
   "intro",
   "avatars",
@@ -45,10 +49,8 @@ const actions = [
 ];
 const targets: Record<string, string> = {
   pause: "start",
-  award: "xp",
-  wonLevel: "level",
-  wonStreak: "streak",
-  wonFP: "fp",
+  goalInfo: "goal",
+  taskInfo: "open",
 };
 const find = (s: string) =>
   Array.from(
@@ -59,7 +61,8 @@ const find = (s: string) =>
 export function useLiveTour(
   enabled: boolean,
   replay: boolean,
-  close: () => void,
+  endReplay: () => void,
+  startReplay: () => void,
 ) {
   const { user } = useAuth(),
     { state, hydrateFromCloud, todayLog, setActiveTaskId } = useGameStore();
@@ -77,7 +80,31 @@ export function useLiveTour(
         : j.dashboard
           ? "name"
           : "";
-  const step = enabled && (replay || !user) ? (j.tour ?? legacy) : "";
+  const practiceKey =
+    "levelia_tour_practice:" + (user?.id ?? state.profile.createdAt);
+  const current = resume(j) ?? legacy;
+  const hasTask =
+    !!j.taskId &&
+    (replay ||
+      Object.values(state.tasksByDate).some((tasks) =>
+        tasks.some((t) => t.id === j.taskId && !t.completed),
+      ));
+  const step =
+    !enabled || (!replay && user) || j.checkpoint?.paused
+      ? ""
+      : !replay &&
+          (j.dashboardTutorialCompleted || j.events?.includes("dashboard.v1"))
+        ? current === "save"
+          ? "save"
+          : ""
+        : !hasTask &&
+            ["check", "link", "start", "pause", "award"].includes(current)
+          ? "open"
+          : current === "award"
+            ? "start"
+            : steps.includes(current) || ["intro", "save", ""].includes(current)
+              ? current
+              : "name";
   const [beat, show] = useState(true);
   const i = steps.indexOf(step);
   useEffect(() => {
@@ -88,11 +115,16 @@ export function useLiveTour(
       find("name")?.scrollIntoView({ block: "center", behavior: "instant" });
   }, [beat, step]);
   function save(p: Journey, game = state) {
-    if (replay) {
-      set({ ...j, ...p });
-      return true;
-    }
+    if ("tour" in p)
+      p = { ...p, checkpoint: p.tour ? checkpoint(p.tour) : undefined };
     try {
+      if (replay) {
+        const updated = { ...j, ...p };
+        localStorage.setItem(practiceKey, JSON.stringify(updated));
+        set(updated);
+        fail(false);
+        return true;
+      }
       const uid = user?.id ?? "guest";
       if (getActiveStorageOwner() !== uid) throw Error();
       const next = stampGameChange(
@@ -120,32 +152,56 @@ export function useLiveTour(
   function go(tour: string, p: Journey = {}) {
     return save({ ...p, tour });
   }
+  function close() {
+    if (save({ checkpoint: checkpoint(step, true) }) && replay) endReplay();
+  }
+  function open() {
+    if (!user && j.checkpoint?.paused && !j.dashboardTutorialCompleted)
+      return void go(current);
+    try {
+      const stored: Journey = JSON.parse(
+        localStorage.getItem(practiceKey) ?? "{}",
+      );
+      const tour = resume(stored) ?? "name";
+      set({ ...stored, tour, checkpoint: checkpoint(tour) });
+      startReplay();
+    } catch {
+      fail(true);
+    }
+  }
+  function finishReplay() {
+    localStorage.removeItem(practiceKey);
+    endReplay();
+  }
+  function switchChapter(id: string) {
+    save(jump(j, id, replay));
+  }
+  function back() {
+    const prev = previous(step, j);
+    if (prev) go(prev);
+  }
   function next() {
-    if (step === "wonFP") {
-      if (replay) return close();
-      document
-        .querySelector(".dashboard")
-        ?.scrollIntoView({ block: "start", behavior: "instant" });
-      go("save", { dashboardTutorialCompleted: true });
+    if (step === "leaderboard")
+      return replay ? finishReplay() : void go(j.navigationReturn ?? "name");
+    if (step === "timer" && !hasTask) return void go("open");
+    if (step === "open")
+      return void (hasTask
+        ? go("list")
+        : go("field", { taskId: undefined, linkedTaskId: undefined }));
+    if (step === "link") return void go("start", { linkedTaskId: j.taskId });
+    if (step !== "pause") go(steps[i + 1]);
+  }
+  function completeDemo(elapsed: number) {
+    if (replay) return finishReplay();
+    const result = finishDemo(state, Date.now(), elapsed, replay);
+    if (result === state) {
+      if (state.general.level > 1 || state.general.boost)
+        go("save", { dashboardTutorialCompleted: true });
+      else go("link");
       return;
     }
-    if (step === "award" && !replay) {
-      const result = finishDemo(state, Date.now());
-      if (
-        save({ tour: "wonLevel" }, result) &&
-        result !== state &&
-        !matchMedia("(prefers-reduced-motion: reduce)").matches
-      ) {
-        const start = (state.general.exp / EXP_PER_LEVEL) * 100 + "%";
-        find("xp")?.firstElementChild?.animate(
-          [{ width: start }, { width: "100%", offset: 0.7 }, { width: "0%" }],
-          { duration: 700, easing: "ease-out" },
-        );
-      }
-      return;
-    }
-    if (step === "open" && j.taskId) return void go("list");
-    go(steps[i + 1]);
+    if (save({ tour: "save" }, result))
+      window.scrollTo({ top: 0, behavior: "instant" });
   }
   function create() {
     if (step !== "add" || !j.draft?.trim() || j.taskId) return;
@@ -175,8 +231,10 @@ export function useLiveTour(
       (_, k) => "⁨" + values[k] + "⁩",
     );
   const active = i >= 0;
-  const taskTab = i >= steps.indexOf("field") && i <= steps.indexOf("link");
-  const demo = ["timer", "start", "pause", "award"].includes(step);
+  const taskTab =
+    (i >= steps.indexOf("field") && i <= steps.indexOf("check")) ||
+    step === "link";
+  const demo = ["timer", "start", "pause"].includes(step);
   useEffect(() => {
     if (!beat) {
       const id = setTimeout(() => show(true), 1050);
@@ -184,9 +242,9 @@ export function useLiveTour(
     }
   }, [beat]);
   useEffect(() => {
-    if (!replay && j.taskId && i > steps.indexOf("link"))
+    if (!replay && j.taskId && j.linkedTaskId === j.taskId && demo)
       setActiveTaskId(j.taskId);
-  }, [i, j.taskId, replay, setActiveTaskId]);
+  }, [demo, j.taskId, j.linkedTaskId, replay, setActiveTaskId]);
   return {
     step,
     j,
@@ -195,10 +253,15 @@ export function useLiveTour(
     demo,
     c,
     copy,
+    hasTask,
     save,
     go,
     next,
     create,
+    open,
+    back,
+    switchChapter,
+    completeDemo,
     replay,
     error,
     close,
@@ -220,6 +283,14 @@ export function Welcome() {
   if (step === "save")
     return (
       <section className="welcome">
+        {j.events?.includes("dashboard.v1") && (
+          <h2
+            role="status"
+            className="tour-win text-xl font-bold text-accent-primary"
+          >
+            ★ {c.win}
+          </h2>
+        )}
         <strong>{c.save}</strong>
         <p>{c.bonus}</p>
         <button
@@ -286,19 +357,19 @@ export function Welcome() {
   );
 }
 export function Goal() {
-  const { step, j, save, c, copy, state } = useTour(),
+  const { step, j, save, c, copy } = useTour(),
     { todayLog } = useGameStore();
-  const [goal, set] = useState(state.journey?.goal ?? 4);
+  const [goal, set] = useState(j.goal ?? 4);
   useEffect(() => {
-    set(state.journey?.goal ?? 4);
-  }, [state.journey?.goal, step === "goal"]);
+    set(j.goal ?? 4);
+  }, [j.goal, step === "goal"]);
   return (
     <form
       data-tutorial-id="goal"
       className="flex flex-wrap items-center gap-1"
       onSubmit={(e) => {
         e.preventDefault();
-        save({ goal, ...(step === "goal" ? { tour: "deep" } : {}) });
+        save({ goal, ...(step === "goal" ? { tour: "focus" } : {}) });
       }}
     >
       <bdi>
@@ -325,7 +396,8 @@ export function Coach() {
     step,
     active,
     beat,
-    go,
+    back: previousStep,
+    switchChapter,
     next,
     close,
     c,
@@ -335,6 +407,7 @@ export function Coach() {
     replay,
     save,
     copy,
+    hasTask,
     state,
   } = useTour();
   const { isAr } = useLanguage();
@@ -343,14 +416,17 @@ export function Coach() {
   const [missing, miss] = useState(false),
     [attempt, retry] = useState(0);
   const [avatar, pick] = useState(state.avatar?.selectedId ?? "arcane_mage");
-  const [optional, omit] = useState<string[]>([]);
+  const spot = useRef<HTMLDivElement>(null);
+  const saved =
+    !!j.taskId && ["field", "priority", "estimate", "add"].includes(step);
   const shown = active && beat;
   useLayoutEffect(() => {
     if (!active && step !== "intro") return;
     if (missing) miss(false);
     let target: HTMLElement | undefined,
       id = 0,
-      tries = 0;
+      tries = 0,
+      scrollTimer = 0;
     const schedule = () => {
       cancelAnimationFrame(id);
       id = requestAnimationFrame(update);
@@ -361,7 +437,7 @@ export function Coach() {
       if (
         box.current?.contains(el) ||
         el.closest?.(".welcome") ||
-        (actions.includes(step) && target?.contains(el))
+        (!saved && actions.includes(step) && target?.contains(el))
       )
         return;
       e.preventDefault();
@@ -376,12 +452,7 @@ export function Coach() {
       }
       if (i <= 0) return;
       e.preventDefault();
-      let prev = i - 1;
-      if (step === "list" && j.taskId) prev = steps.indexOf("open");
-      if (step === "wonLevel") prev = steps.indexOf("award");
-      if (step === "award") prev = steps.indexOf("start");
-      while (optional.includes(steps[prev])) prev--;
-      go(steps[prev]);
+      previousStep();
     }
     function keys(e: KeyboardEvent) {
       if (e.key === "Escape") return back(e);
@@ -391,7 +462,7 @@ export function Coach() {
           ".welcome input,.welcome button,.coach button,.coach select,.coach input",
         ),
       );
-      if (actions.includes(step) && target)
+      if (!saved && actions.includes(step) && target)
         nodes.unshift(
           ...(target.matches("input,button")
             ? [target]
@@ -423,17 +494,15 @@ export function Coach() {
           id = requestAnimationFrame(update);
           return;
         }
-        if (["notifications", "title"].includes(step)) {
-          omit((x) => [...x, step]);
-          next();
-          return;
-        }
+        target?.removeAttribute("data-pointed");
+        target = undefined;
         miss(true);
         b.style.visibility = "visible";
         b.style.top = "15px";
         b.style.left = "12px";
         return;
       }
+      if (!target && tries >= 12) miss(false);
       const vv = window.visualViewport,
         H = vv?.height ?? innerHeight,
         W = vv?.width ?? innerWidth,
@@ -442,11 +511,23 @@ export function Coach() {
       if (el !== target) {
         target?.removeAttribute("data-pointed");
         target = el;
+        if (
+          !el.closest("nav,header,aside") &&
+          !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+          (el.getBoundingClientRect().top < 70 ||
+            el.getBoundingClientRect().bottom > Y + H - 80)
+        ) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          scrollTimer = window.setTimeout(() => {
+            scrollTimer = 0;
+            schedule();
+          }, 550);
+        }
         el.dataset.pointed = "true";
         observer.observe(el);
         observer.observe(b);
         observer.observe(document.body);
-        if (actions.includes(step) && el.matches("input,button"))
+        if (!saved && actions.includes(step) && el.matches("input,button"))
           el.focus({ preventScroll: true });
         else b.focus({ preventScroll: true });
       }
@@ -476,7 +557,7 @@ export function Coach() {
           : rect.right + 26
         : X + (W - bw) / 2;
       const fixed = el.closest("nav,header,aside");
-      if (!fixed) {
+      if (!fixed && !scrollTimer) {
         const min = side || !above ? top : Math.max(top, y + bh + 22),
           max = side || above ? bottom : Math.min(bottom, y - 22);
         if (
@@ -495,6 +576,13 @@ export function Coach() {
         left: left + "px",
         visibility: "visible",
       });
+      if (spot.current)
+        Object.assign(spot.current.style, {
+          top: rect.top - 3 + "px",
+          left: rect.left - 3 + "px",
+          width: rect.width + 6 + "px",
+          height: rect.height + 6 + "px",
+        });
       if (arrow.current) {
         const right = left > rect.right;
         Object.assign(arrow.current.style, {
@@ -515,6 +603,13 @@ export function Coach() {
         });
       }
     };
+    const mutations = new MutationObserver(schedule);
+    mutations.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "hidden", "data-tutorial-id"],
+    });
     const viewport = window.visualViewport;
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true);
@@ -524,6 +619,8 @@ export function Coach() {
     update();
     return () => {
       cancelAnimationFrame(id);
+      window.clearTimeout(scrollTimer);
+      mutations.disconnect();
       observer.disconnect();
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule, true);
@@ -539,8 +636,16 @@ export function Coach() {
   }, [step, shown, attempt, j.draft, j.estimate, j.priority]);
   if (!shown) return null;
   const choice = step === "avatars";
+  const chapterIndex = chapters.findIndex((ch) => ch.steps.includes(step)),
+    chapter = chapters[chapterIndex],
+    total =
+      replay || chapter.id === "navigation"
+        ? chapters.length
+        : chapters.length - 1;
+  const title = isAr ? chapter.ar : chapter.en;
   return (
     <>
+      <div ref={spot} aria-hidden className="tour-spot" />
       <span ref={arrow} aria-hidden className="tour-pointer">
         ▲
       </span>
@@ -557,10 +662,29 @@ export function Coach() {
             <Portrait id="character_01" />
           </div>
           <div>
-            <bdi className="text-xs text-accent-primary">
-              {i + 1} / {steps.length}
-            </bdi>
-            <p>{copy(step)}</p>
+            <div className="text-xs text-accent-primary">
+              {isAr ? "المرحلة" : "Phase"} {chapterIndex + 1}{" "}
+              {isAr ? "من" : "of"} {total} · {title} •{" "}
+              <bdi dir="ltr">
+                {chapter.steps.indexOf(step) + 1}/{chapter.steps.length}
+              </bdi>
+              <div className="my-1 flex gap-1" aria-hidden>
+                {chapters.slice(0, total).map((ch) => (
+                  <span
+                    key={ch.id}
+                    className={
+                      "h-1 w-5 rounded-full " +
+                      (ch === chapter ? "bg-accent-primary" : "bg-white/20")
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+            <p>
+              {saved
+                ? copy("savedTask")
+                : copy(step === "timer" && !hasTask ? "needTask" : step)}
+            </p>
           </div>
         </div>
         {error && <p role="alert">{c.failed}</p>}
@@ -591,28 +715,56 @@ export function Coach() {
                 ))}
               </select>
             )}
-            {(!actions.includes(step) ||
+            {(saved ||
+              !actions.includes(step) ||
               ["field", "priority", "estimate", "avatars"].includes(step)) && (
               <button
-                disabled={step === "field" && !j.draft?.trim()}
+                disabled={!saved && step === "field" && !j.draft?.trim()}
                 onClick={() => {
                   if (choice) {
                     const result = selectAvatarState(state, avatar, Date.now());
                     if (replay || result.ok || result.reason === "SAME_AVATAR")
-                      save({ tour: "frame" }, result.state);
+                      save({ tour: "taskInfo" }, result.state);
                   } else next();
                 }}
               >
                 {choice
                   ? copy("choose")
-                  : step === "wonFP"
-                    ? copy("finish")
+                  : step === "leaderboard"
+                    ? replay
+                      ? c.finish
+                      : c.resume
                     : c.next}
               </button>
             )}
           </>
         )}
-        {replay && <button onClick={close}>{c.close}</button>}
+        {i > 0 && (
+          <button onClick={previousStep}>{isAr ? "السابق" : c.back}</button>
+        )}
+        <button onClick={close}>{c.close}</button>
+        <div className="clear-both flex items-center justify-between">
+          <select
+            aria-label={copy("chapters")}
+            value=""
+            onChange={(e) => switchChapter(e.target.value)}
+          >
+            <option value="" disabled>
+              {copy("chapters")}
+            </option>
+            {chapters.map((ch) => (
+              <option key={ch.id} value={ch.id}>
+                {isAr ? ch.ar : ch.en}
+              </option>
+            ))}
+          </select>
+          <button
+            className="restart"
+            onClick={() => switchChapter("character")}
+          >
+            {copy("restart")}
+          </button>
+        </div>
       </div>
     </>
   );

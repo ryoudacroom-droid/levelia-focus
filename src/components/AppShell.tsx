@@ -212,7 +212,7 @@ export function AppShell() {
     !isAuthModalOpen &&
     guideModalMode === "closed" &&
     !settings;
-  const tour=useLiveTour(canGuide&&activeView==="dashboard",replay&&!hub,()=>setReplay(false));
+  const tour=useLiveTour(canGuide&&activeView==="dashboard",replay&&!hub,()=>setReplay(false),()=>setReplay(true));
   const guide=canGuide&&hub&&(replay||(!j?.studyHubTutorialRewardClaimed&&j?.paused!=="study"));
   const prompt =
     canGuide &&
@@ -331,6 +331,7 @@ export function AppShell() {
 
   const renderHeaderControls = () => (
     <div className="flex items-center gap-2">
+      {canGuide && activeView==="dashboard" && !tour.active && tour.step!=="intro" && <button type="button" aria-label={tour.copy("chapters")} onClick={tour.open} className="size-9 rounded-full border border-border-subtle text-accent-primary">?</button>}
       {/* Focus Points pill */}
       <button
         type="button"
@@ -479,7 +480,7 @@ export function AppShell() {
                       { ...state, journey: { ...j, paused: undefined } },
                       user?.id ?? "guest",
                     );
-                  else setReplay(true);
+                  else if(hub) setReplay(true); else tour.open();
                 }}
               >
                 ?{" "}

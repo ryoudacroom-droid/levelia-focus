@@ -95,14 +95,28 @@ export const PomodoroTimer = memo(function PomodoroTimer({
   onTimerStatusChange,
 }: PomodoroTimerProps = {}) {
   const tour=useTour();
-  const [seconds,tick]=useState(5),[running,run]=useState(false);
-  useEffect(()=>{
-   if(tour.step!=="pause"){run(false);tick(5);return}
-   if(!running)return;
-   const end=Date.now()+seconds*1000;
-   const handle=setInterval(()=>{const left=Math.max(0,(end-Date.now())/1000);tick(left);if(!left){clearInterval(handle);run(false);tour.go("award")}},100);
-   return()=>clearInterval(handle)
-  },[tour.step,running]);
+  const [seconds, tick] = useState(5);
+  const [running, run] = useState(false);
+  useEffect(() => {
+    if (tour.step !== "pause") {
+      run(false);
+      tick(5);
+      return;
+    }
+    if (!running) return;
+    const started = performance.now();
+    const previousMs = (5 - seconds) * 1000;
+    const handle = setInterval(() => {
+      const elapsed = previousMs + performance.now() - started;
+      tick(Math.max(0, 5 - elapsed / 1000));
+      if (elapsed >= 5000) {
+        clearInterval(handle);
+        run(false);
+        tour.completeDemo(elapsed);
+      }
+    }, 100);
+    return () => clearInterval(handle);
+  }, [tour.step, running]);
   const { user, accountBadges } = useAuth();
   const {
     state,

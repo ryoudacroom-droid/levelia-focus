@@ -2953,6 +2953,12 @@ export const journeyCopy = {
 };
 
 export const liveCopy={
+ needTask:["Create an open task first, then link it for your five-second demo.","أنشئ مهمة الأول، وبعدها اربطها بالمؤقت لتجربة الخمس ثواني."],
+ taskInfo:["Daily Tasks keeps your to-do list beside the timer.","هنا قائمة مهامك اليومية جنب المؤقت."],
+ goalInfo:["Your daily goal counts completed focus sessions.","هدفك اليومي بيتحسب بعدد جلسات التركيز اللي بتكمّلها."],
+ restart:["Restart from beginning","ابدأ من الأول"],
+ chapters:["Chapters","المراحل"],
+ savedTask:["Your task is already saved. Continue to use it.","مهمتك محفوظة. كمّل عشان تستخدمها."],
  intro:["What should Owen call you?","تحب أوين يناديك بإيه؟"],
  choose:["Choose your starter","اختار شخصيتك"],
  set:["Set daily goal","ثبّت هدفك اليومي"],
@@ -3010,8 +3016,4 @@ export const liveCopy={
  timer:["Five-second demo only. It adds no study time.","تجربة خمس ثواني بس. مش هتتحسب وقت مذاكرة."],
  start:["Tap Start for the five-second demo.","دوس ابدأ عشان نجرّب خمس ثواني."],
  pause:["Pause here, then resume when ready.","تقدر توقف مؤقتًا هنا وتكمّل لما تحب."],
- award:["Watch your general XP. Tap Next to see your result.","بص على شريط الخبرة واضغط التالي عشان تشوف النتيجة."],
- wonLevel:["Look, {name}! Your level is {level}.","شايف يا {name}؟ مستواك دلوقتي {level}."],
- wonStreak:["Your focus streak is {days}. Keep it going tomorrow.","سلسلة تركيزك {days}. كمّل بكرة عشان تحافظ عليها."],
- wonFP:["You have {fp} FP. The real timer is ready.","معاك {fp} نقطة تركيز. المؤقت الحقيقي جاهز."]
 } as const;

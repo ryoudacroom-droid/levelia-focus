@@ -782,7 +782,7 @@ html[lang=ar] .text-xs{font-size:.875rem}
 .welcome,.coach{border:1px solid var(--border-subtle);background:var(--surface);padding:14px;border-radius:18px;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
 .welcome{max-width:32rem;margin-inline:auto;display:grid;gap:10px}
 .welcome button,.coach button,.coach select{background:var(--surface-elevated);font-weight:650;border-radius:10px;min-height:40px;padding:7px 12px;margin:4px}
-.welcome button:not([type=button]),.welcome button[aria-pressed=true],.coach button:first-of-type{background:var(--accent-primary);color:var(--background)}
+.welcome button:not([type=button]),.welcome button[aria-pressed=true],.coach button:first-of-type:not(.restart){background:var(--accent-primary);color:var(--background)}
 .welcome button:disabled,.coach button:disabled{opacity:.58}
 .coach{position:fixed;z-index:160;visibility:hidden;width:min(340px,calc(100vw - 22px));border-color:var(--accent-primary);overflow:auto;padding:10px 12px;box-shadow:0 4px 12px #0004}
 .coach:focus{outline:0}
@@ -790,7 +790,12 @@ html[lang=ar] .text-xs{font-size:.875rem}
 .coach select{max-width:95%;font-size:16px}
 .tour-pointer{position:fixed;z-index:161;color:var(--accent-primary);pointer-events:none;font-size:17px;line-height:16px;animation:point 1s ease-in-out infinite alternate}
 @keyframes point{to{scale:.82}}
-[data-pointed]{outline:2px solid var(--accent-primary)!important;outline-offset:3px}
+.tour-spot{position:fixed;z-index:150;pointer-events:none;border:2px solid #F5B942;border-radius:9px;box-shadow:0 0 0 200vmax rgba(6,8,12,.78)}
+.coach .restart,.coach .clear-both select{font-size:12px;padding:4px 6px;min-height:36px;margin:1px}
+.coach .clear-both select{width:38%}
+.coach .restart{color:#F5B942;background:transparent}
+.tour-win{animation:tour-win .65s ease}
+[data-pointed]{outline:none!important}
 [data-tutorial-id=level][data-pointed]{display:inline-block;animation:tour-win .65s ease}
 @keyframes tour-win{50%{color:var(--accent-positive);transform:scale(1.12)}}
 body:has(.coach) main{padding-bottom:50vh}

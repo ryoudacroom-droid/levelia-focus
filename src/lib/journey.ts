@@ -45,11 +45,23 @@ export function guideTask(
     { allowAward: false },
   ).state;
 }
-export function finishDemo(s: GameState, now: number): GameState {
+export function finishDemo(
+  s: GameState,
+  now: number,
+  elapsedMs: number,
+  replay: boolean,
+): GameState {
   const j = s.journey,
     g = s.general;
   if (
-    j?.tour !== "award" ||
+    replay ||
+    !(elapsedMs >= 5000) ||
+    j?.checkpoint?.paused ||
+    j?.tour !== "pause" ||
+    j.linkedTaskId !== j.taskId ||
+    !Object.values(s.tasksByDate).some((tasks) =>
+      tasks.some((t) => t.id === j.taskId),
+    ) ||
     !j.taskId ||
     j.dashboardTutorialCompleted ||
     g.level !== 1 ||
@@ -88,8 +100,9 @@ export function finishDemo(s: GameState, now: number): GameState {
     journey: {
       ...j,
       dashboard: undefined,
-      tour: "wonLevel",
-      dashboardTutorialCompleted: false,
+      tour: "save",
+      checkpoint: undefined,
+      dashboardTutorialCompleted: true,
       events: [...(j.events ?? []), "dashboard.v1"],
     },
   };
