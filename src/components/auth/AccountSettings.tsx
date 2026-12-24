@@ -1,5 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  EMAIL_REDIRECT_URL,
+  getPendingVerificationEmail,
+  hasPendingEmailChange,
+  isRealEmailVerified,
+  isSyntheticEmail,
+  needsVerificationSync,
+} from "@/lib/email-verification";
 import { journeyCopy } from "@/lib/i18n";
 import { clearPendingPasswordRecoveryUid, supabase } from "@/lib/supabase";
 import { useAuth } from "@/store/useAuthStore";
@@ -23,17 +31,28 @@ export function AccountSettings({
   valid?: boolean;
   prompt?: boolean;
 }) {
-  const { user, triggerCloudReload } = useAuth(),
+  const {
+    user,
+    triggerCloudReload,
+    syncEmailVerificationStatus,
+    verifyEmailOtp,
+    isSyncingVerification,
+  } = useAuth(),
     { lang, t } = useLanguage(),
     c = journeyCopy[lang];
   const { state, hydrateFromCloud } = useGameStore();
   const [email, setEmail] = useState(user?.new_email ?? ""),
+    [submittedEmail, setSubmittedEmail] = useState(""),
+    [otpCode, setOtpCode] = useState(""),
+    [otpError, setOtpError] = useState(""),
+    [checkFeedback, setCheckFeedback] = useState(""),
     [pw, password] = useState(""),
     [confirm, type] = useState(""),
     [msg, status] = useState(""),
     [busy, wait] = useState(false),
     [danger, show] = useState(false);
   const [checked, reauth] = useState(false);
+  const didInitialSyncRef = useRef(false);
   const key = "levelia_mail_" + user?.id;
   const [cooldown, setCooldown] = useState(() =>
     Math.max(
@@ -46,14 +65,95 @@ export function AccountSettings({
     const id = setTimeout(() => setCooldown(cooldown - 1), 1000);
     return () => clearTimeout(id);
   }, [cooldown]);
-  const verified =
-    user?.email_confirmed_at &&
-    user.email &&
-    !user.email.endsWith("@leveliafocus.app");
+  useEffect(() => {
+    if (didInitialSyncRef.current || !user || recovery) return;
+    didInitialSyncRef.current = true;
+    if (
+      needsVerificationSync(
+        user,
+        Boolean(state.journey?.recoveryEmailRewardClaimed),
+      )
+    ) {
+      void syncEmailVerificationStatus({ reason: "settings_open" });
+    }
+  }, [user, recovery, state.journey?.recoveryEmailRewardClaimed, syncEmailVerificationStatus]);
+  const verified = isRealEmailVerified(user);
   const normalizedEmail = email.trim().toLowerCase();
   const isResend =
     Boolean(user?.new_email) &&
     user?.new_email?.toLowerCase() === normalizedEmail;
+  const pendingTargetEmail = getPendingVerificationEmail(
+    user,
+    submittedEmail ||
+      (normalizedEmail.includes("@") && !isSyntheticEmail(normalizedEmail)
+        ? normalizedEmail
+        : ""),
+  );
+  const showPendingVerificationPanel =
+    !verified || hasPendingEmailChange(user) || Boolean(submittedEmail);
+  const handleCheckNow = async () => {
+    if (busy || isSyncingVerification || !user) return;
+    wait(true);
+    status("");
+    setOtpError("");
+    setCheckFeedback("");
+    try {
+      const res = await syncEmailVerificationStatus({
+        force: true,
+        reason: "manual_check",
+      });
+      if (res.offline) {
+        setCheckFeedback(c.offlineVerify);
+      } else if (res.verified && !res.pendingNewEmail) {
+        setOtpCode("");
+        setSubmittedEmail("");
+        setCheckFeedback("");
+        status(
+          res.rewardClaimed ? c.verifiedAndClaimedTitle : c.verifiedToastTitle,
+        );
+      } else {
+        setCheckFeedback(c.notConfirmedYet);
+      }
+    } finally {
+      wait(false);
+    }
+  };
+  const handleVerifyOtp = async () => {
+    if (busy || isSyncingVerification || !pendingTargetEmail) return;
+    wait(true);
+    status("");
+    setOtpError("");
+    setCheckFeedback("");
+    try {
+      const res = await verifyEmailOtp({
+        email: pendingTargetEmail,
+        token: otpCode,
+      });
+      if (!res.ok) {
+        if (res.errorCode === "invalid_code_format") {
+          setOtpError(c.otpInvalidFormat);
+        } else if (res.errorCode === "invalid_or_expired") {
+          setOtpError(c.otpInvalidOrExpired);
+        } else if (res.errorCode === "offline") {
+          setOtpError(c.offlineVerify);
+        } else {
+          setOtpError(c.failed);
+        }
+        return;
+      }
+      setOtpCode("");
+      setOtpError("");
+      setSubmittedEmail("");
+      setCheckFeedback("");
+      status(
+        res.syncResult?.rewardClaimed
+          ? c.verifiedAndClaimedTitle
+          : c.verifiedToastTitle,
+      );
+    } finally {
+      wait(false);
+    }
+  };
   const run = async (
     action: "email" | "password" | "claim" | "delete" | "reauth",
   ) => {
@@ -65,24 +165,32 @@ export function AccountSettings({
         if (
           !normalizedEmail ||
           !normalizedEmail.includes("@") ||
-          normalizedEmail.endsWith("@leveliafocus.app")
+          isSyntheticEmail(normalizedEmail)
         )
           throw Error();
         const result = isResend
           ? await supabase.auth.resend({
               type: "email_change",
               email: normalizedEmail,
-              options: { emailRedirectTo: "https://levelia-focus.pages.dev/" },
+              options: { emailRedirectTo: EMAIL_REDIRECT_URL },
             })
           : await supabase.auth.updateUser(
               { email: normalizedEmail },
-              { emailRedirectTo: "https://levelia-focus.pages.dev/" },
+              { emailRedirectTo: EMAIL_REDIRECT_URL },
             );
         if (result.error) throw Error();
         setEmail(normalizedEmail);
+        setSubmittedEmail(normalizedEmail);
+        setOtpError("");
+        setCheckFeedback("");
         localStorage.setItem(key, String(Date.now() + 60000));
         setCooldown(60);
         status(c.sent);
+        void syncEmailVerificationStatus({
+          force: true,
+          skipClaim: true,
+          reason: "email_sent",
+        });
       } else if (action === "password") {
         if (recovery && !valid) throw Error();
         const result = await supabase.auth.updateUser({ password: pw });
@@ -184,7 +292,7 @@ export function AccountSettings({
           </p>
           {user.new_email && (
             <p>
-              {c.pending} <bdi>{user.new_email}</bdi>
+              {c.pending} <bdi dir="ltr">{user.new_email}</bdi>
             </p>
           )}
           <form
@@ -207,6 +315,64 @@ export function AccountSettings({
               {cooldown ? cooldown : isResend ? c.resend : c.verify}
             </button>
           </form>
+          {showPendingVerificationPanel && (
+            <section className="rounded-xl border border-accent-primary/40 bg-background p-3.5">
+              {pendingTargetEmail && !user.new_email && (
+                <p className="text-sm text-text-secondary">
+                  {c.pending}: <bdi dir="ltr">{pendingTargetEmail}</bdi>
+                </p>
+              )}
+              <button
+                type="button"
+                disabled={busy || isSyncingVerification}
+                onClick={() => void handleCheckNow()}
+              >
+                {busy || isSyncingVerification ? c.checkingNow : c.checkNow}
+              </button>
+              {checkFeedback && <p role="status">{checkFeedback}</p>}
+              {pendingTargetEmail && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleVerifyOtp();
+                  }}
+                >
+                  <label>
+                    {c.otpLabel}
+                    <input
+                      dir="ltr"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]*"
+                      maxLength={6}
+                      placeholder={c.otpPlaceholder}
+                      className="text-center font-mono text-lg tracking-[0.35em]"
+                      value={otpCode}
+                      onChange={(e) => {
+                        setOtpCode(
+                          e.target.value.replace(/\D/g, "").slice(0, 6),
+                        );
+                        setOtpError("");
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    className="gold"
+                    disabled={
+                      busy || isSyncingVerification || otpCode.length !== 6
+                    }
+                  >
+                    {busy || isSyncingVerification
+                      ? c.verifyingCode
+                      : c.verifyCode}
+                  </button>
+                  {otpError && <p role="alert">{otpError}</p>}
+                </form>
+              )}
+            </section>
+          )}
           {state.journey?.recoveryEmailRewardClaimed ? (
             <p>{c.reward}</p>
           ) : (

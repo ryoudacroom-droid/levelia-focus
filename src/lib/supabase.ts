@@ -9,6 +9,18 @@ const supabaseUrl =
 const supabaseAnonKey =
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() || DEFAULT_PUBLIC_SUPABASE_ANON_KEY;
 
+// Snapshot the initial URL BEFORE createClient() so GoTrueClient's automatic
+// hash clearing never hides #access_token=, #error=, #message=, ?token_hash=,
+// or ?code= from AuthProvider's callback processor.
+let initialAuthCallbackUrl: string | null =
+  typeof window !== "undefined" ? window.location.href : null;
+
+export function consumeInitialAuthCallbackUrl(): string | null {
+  const value = initialAuthCallbackUrl;
+  initialAuthCallbackUrl = null;
+  return value;
+}
+
 export const isSupabaseConfigured: boolean = Boolean(
   supabaseUrl && supabaseAnonKey
 );
@@ -38,6 +50,10 @@ if (supabase && typeof window !== "undefined") {
 
 export function getPendingPasswordRecoveryUid(): string | null {
   return pendingPasswordRecoveryUid;
+}
+
+export function setPendingPasswordRecoveryUid(uid: string | null): void {
+  pendingPasswordRecoveryUid = uid;
 }
 
 export function clearPendingPasswordRecoveryUid(): void {

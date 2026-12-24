@@ -2896,7 +2896,25 @@ export function translateAuthError(message: string, lang: Language): string {
 
 export const journeyCopy = {
  en:{
- deleted:"Your account was deleted.",erase:"Permanently delete account",reauth:"Verify password",partial:"Deletion is incomplete. Some receipts may already be removed. Retry to finish.",badPassword:"Incorrect password or expired session. Please try again.",deleteBlocked:"Owner and admin accounts cannot be self-deleted here.",language:"Choose your language",login:"Already have an account? Sign in",name:"Display name · 1–24 characters",starter:"Choose a free starter",goal:"Daily goal in completed focus sessions",start:"Start your first focus session",next:"Next",back:"Back",pause:"Pause",resume:"Resume guide",replay:"Replay guide · practice only",hello:"Earn XP by focusing. Come back each day to build a streak.",task:"Daily Tasks · Add one task to focus on",demo:"Try a 5-second demo",linked:"Solo Focus · Demo time does not count as study time.",win:"Level 2 · +1 FP · First streak active",save:"Save your progress",guest:"Continue as guest",bonus:"Verify your recovery email for 5 upgradeable 1★ Star Chests.",hub:"Use folders to organize your files. Copy a conversion prompt into an external assistant with your PDF, then import the JSON here.",mcq:"Open sample question bank",notes:"Open sample reading notes",finish:"Finish",claim:"Claim 50 FP",won:"Study Hub · +50 FP",failed:"Could not save. Please retry.",settings:"Account settings",email:"Recovery email",identifier:"Username or verified email",forgot:"Forgot password?",neutral:"If eligible, a reset link will arrive at your verified email.",verify:"Check your email to confirm.",secure:"Secure your account and claim 5 chests",later:"Later",change:"Change password",pending:"Awaiting verification",verified:"Verified email",reward:"5 chests claimed",danger:"Danger zone",deletion:"Permanently delete account",details:"Permanently delete your profile, saves, study files, inbox, receipts, and memberships. Hosted groups close for everyone while other members keep their personal saves. This action cannot be undone.",resend:"Resend",invalid:"This link is invalid or expired.",conflict:"Sign in to use the cloud profile? Your guest progress will stay separate on this device.",request:"Request received for review. No data has been deleted.",retry:"Retry",odds:"Star Chest odds",practice:"Practice",sent:"Confirmation sent to your new email.",close:"Close"
+ deleted:"Your account was deleted.",erase:"Permanently delete account",reauth:"Verify password",partial:"Deletion is incomplete. Some receipts may already be removed. Retry to finish.",badPassword:"Incorrect password or expired session. Please try again.",deleteBlocked:"Owner and admin accounts cannot be self-deleted here.",language:"Choose your language",login:"Already have an account? Sign in",name:"Display name · 1–24 characters",starter:"Choose a free starter",goal:"Daily goal in completed focus sessions",start:"Start your first focus session",next:"Next",back:"Back",pause:"Pause",resume:"Resume guide",replay:"Replay guide · practice only",hello:"Earn XP by focusing. Come back each day to build a streak.",task:"Daily Tasks · Add one task to focus on",demo:"Try a 5-second demo",linked:"Solo Focus · Demo time does not count as study time.",win:"Level 2 · +1 FP · First streak active",save:"Save your progress",guest:"Continue as guest",bonus:"Verify your recovery email for 5 upgradeable 1★ Star Chests.",hub:"Use folders to organize your files. Copy a conversion prompt into an external assistant with your PDF, then import the JSON here.",mcq:"Open sample question bank",notes:"Open sample reading notes",finish:"Finish",claim:"Claim 50 FP",won:"Study Hub · +50 FP",failed:"Could not save. Please retry.",settings:"Account settings",email:"Recovery email",identifier:"Username or verified email",forgot:"Forgot password?",neutral:"If eligible, a reset link will arrive at your verified email.",verify:"Check your email to confirm.",secure:"Secure your account and claim 5 chests",later:"Later",change:"Change password",pending:"Awaiting verification",verified:"Verified email",reward:"5 chests claimed",danger:"Danger zone",deletion:"Permanently delete account",details:"Permanently delete your profile, saves, study files, inbox, receipts, and memberships. Hosted groups close for everyone while other members keep their personal saves. This action cannot be undone.",resend:"Resend",invalid:"This link is invalid or expired.",conflict:"Sign in to use the cloud profile? Your guest progress will stay separate on this device.",request:"Request received for review. No data has been deleted.",retry:"Retry",odds:"Star Chest odds",practice:"Practice",sent:"Confirmation sent to your new email.",close:"Close",
+ checkNow:"I confirmed — Check now",
+ checkingNow:"Checking...",
+ notConfirmedYet:"Not confirmed yet — open the confirmation email or enter the 6-digit code below.",
+ otpLabel:"6-digit verification code",
+ otpPlaceholder:"000000",
+ verifyCode:"Verify Code",
+ verifyingCode:"Verifying...",
+ otpInvalidFormat:"Please enter the 6-digit code from your email.",
+ otpInvalidOrExpired:"Invalid or expired code. Check the latest email or request a new code.",
+ offlineVerify:"You are offline. Reconnect to check or confirm your email.",
+ verifiedToastTitle:"Email verified successfully ✓",
+ verifiedAndClaimedTitle:"Email verified & 5 Star Chests claimed! ✓",
+ verifiedAndClaimedDesc:"5 unopened 1★ Star Chests have been added to your inventory.",
+ pkceMismatchTitle:"Opened in another browser",
+ pkceMismatchDesc:"Return to the Levelia Focus app and tap \"I confirmed — Check now\" or enter the 6-digit code.",
+ linkExpiredTitle:"Verification link invalid or expired",
+ linkExpiredDesc:"Request a new verification email or enter the 6-digit code inside the app.",
+ emailChangeStepOne:"First link confirmed — please confirm the link sent to your other email too."
  },
  ar:{
   "deleted":"تم حذف حسابك.","erase":"حذف الحساب نهائيًا","reauth":"تحقّق من كلمة السر","partial":"لم يكتمل الحذف. ربما حُذفت بعض الإيصالات. حاول مرة أخرى لإتمام الحذف.","badPassword":"كلمة السر غير صحيحة أو انتهت الجلسة. حاول مرة أخرى.","deleteBlocked":"لا يمكن حذف حسابات المالك والمشرفين ذاتيًا من هنا.","language": "اختر لغتك",
@@ -2948,7 +2966,25 @@ export const journeyCopy = {
   "odds": "احتمالات صناديق النجوم",
   "practice": "تدريب",
   "sent": "أُرسلت رسالة التأكيد إلى بريدك الإلكتروني الجديد.",
-  "close": "إغلاق"
+  "close": "إغلاق",
+  "checkNow": "أكّدت الإيميل — تحقّق الآن",
+  "checkingNow": "جاري التحقق...",
+  "notConfirmedYet": "لسه ما اتأكدش — افتح رسالة التأكيد في إيميلك أو اكتب الكود المكوّن من 6 أرقام",
+  "otpLabel": "كود التأكيد المكوّن من 6 أرقام",
+  "otpPlaceholder": "000000",
+  "verifyCode": "تأكيد الكود",
+  "verifyingCode": "جاري التأكيد...",
+  "otpInvalidFormat": "أدخل الكود المكوّن من 6 أرقام من رسالة الإيميل.",
+  "otpInvalidOrExpired": "الكود غير صحيح أو انتهت صلاحيته. راجع آخر رسالة أو أعد الإرسال.",
+  "offlineVerify": "أنت غير متصل بالإنترنت. أعد الاتصال للتحقق من الإيميل أو تأكيده.",
+  "verifiedToastTitle": "تم تأكيد بريدك الإلكتروني بنجاح ✓",
+  "verifiedAndClaimedTitle": "تم تأكيد الإيميل واستلام ٥ صناديق نجمة! ✓",
+  "verifiedAndClaimedDesc": "تمت إضافة ٥ صناديق 1★ غير مفتوحة إلى حسابك.",
+  "pkceMismatchTitle": "تم فتح الرابط في متصفح آخر",
+  "pkceMismatchDesc": "ارجع لتطبيق Levelia Focus واضغط «أكّدت الإيميل — تحقّق الآن» أو اكتب الكود المكوّن من 6 أرقام.",
+  "linkExpiredTitle": "رابط التأكيد غير صالح أو انتهت صلاحيته",
+  "linkExpiredDesc": "أعد إرسال رسالة التأكيد أو اكتب الكود المكوّن من 6 أرقام من داخل التطبيق.",
+  "emailChangeStepOne": "تم تأكيد الرابط الأول — يُرجى تأكيد الرابط المُرسل لبريدك الآخر أيضاً."
 }
 };
 
