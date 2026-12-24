@@ -8,16 +8,27 @@ import { getAvatarById, type AvatarCatalogItem } from "@/lib/avatars";
 import { fetchGlbBuffer, hasCachedGlbInMemory } from "@/lib/glb-cache";
 
 function disposeObject3D(obj: THREE.Object3D) {
+  // GLB cache holds bytes only. Parsed resources can be shared within a model.
+  const resources = new Set<{ dispose(): void }>();
+  const bitmaps = new Set<ImageBitmap>();
   obj.traverse((child) => {
-    if (child instanceof THREE.Mesh) {
-      child.geometry.dispose();
-      if (Array.isArray(child.material)) {
-        child.material.forEach((m) => m.dispose());
-      } else {
-        child.material.dispose();
+    if (child instanceof THREE.SkinnedMesh) resources.add(child.skeleton);
+    if (!(child instanceof THREE.Mesh || child instanceof THREE.Line || child instanceof THREE.Points)) return;
+    resources.add(child.geometry);
+    for (const material of Array.isArray(child.material) ? child.material : [child.material]) {
+      if (resources.has(material)) continue;
+      resources.add(material);
+      for (const value of Object.values(material)) {
+        if (!(value instanceof THREE.Texture)) continue;
+        resources.add(value);
+        if (typeof ImageBitmap !== "undefined" && value.image instanceof ImageBitmap) {
+          bitmaps.add(value.image);
+        }
       }
     }
   });
+  resources.forEach(resource => resource.dispose());
+  bitmaps.forEach(bitmap => bitmap.close());
 }
 
 interface Avatar3DCanvasProps {
@@ -734,6 +745,7 @@ export default function Avatar3DCanvas({
   const item = getAvatarById(avatarId);
   const glbKey = item.glbUrl ? item.glbUrl : null;
   const glbLoadFailed = Boolean(glbKey && failedGlbKey === glbKey);
+  const portraitOnly = webglFailed || glbLoadFailed;
   const isGlbLoading = Boolean(
     item.glbUrl &&
       glbKey &&
@@ -745,7 +757,7 @@ export default function Avatar3DCanvas({
   // Effect 1: Initialize persistent WebGLRenderer, Scene, Camera, Lights & Pedestal ONCE per mounted canvas
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || portraitOnly) return;
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -1011,7 +1023,19 @@ export default function Avatar3DCanvas({
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
 
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      if (isDisposed) return;
+      isDisposed = true;
+      loadTokenRef.current += 1;
+      if (st.rafId !== null) cancelAnimationFrame(st.rafId);
+      st.rafId = null;
+      setWebglFailed(true);
+    };
+    renderer.domElement.addEventListener("webglcontextlost", onContextLost);
+
     const resizeObserver = new ResizeObserver((entries) => {
+      if (isDisposed) return;
       for (const entry of entries) {
         const nw = Math.max(120, Math.floor(entry.contentRect.width));
         const nh = Math.max(120, Math.floor(entry.contentRect.height));
@@ -1048,6 +1072,7 @@ export default function Avatar3DCanvas({
         cancelAnimationFrame(st.rafId);
         st.rafId = null;
       }
+      renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       resizeObserver.disconnect();
       intersectionObserver?.disconnect();
       document.removeEventListener("visibilitychange", onVisibilityChange);
@@ -1068,7 +1093,7 @@ export default function Avatar3DCanvas({
       }
       sceneRef.current = null;
     };
-  }, []);
+  }, [portraitOnly]);
 
   // Effect 2: Swap ONLY the Boost Aura (0ms, NEVER reloads .glb or recreates WebGLRenderer)
   useEffect(() => {
@@ -1132,7 +1157,7 @@ export default function Avatar3DCanvas({
       tier
     );
     st.renderFrame();
-  }, [boost, item.palette.glow]);
+  }, [boost, item.palette.glow, portraitOnly]);
 
   // Effect 3: Swap ONLY the character mesh using cached GLB fetch + parse (NEVER recreates WebGLRenderer or aura)
   useEffect(() => {
@@ -1234,7 +1259,7 @@ export default function Avatar3DCanvas({
           if (keyToRecord) setFailedGlbKey(keyToRecord);
         }
       });
-  }, [item, glbKey]);
+  }, [item, glbKey, portraitOnly]);
 
   // Effect 4: Pause / LowPower sync without recreating renderer
   useEffect(() => {
@@ -1246,9 +1271,9 @@ export default function Avatar3DCanvas({
     if (!paused) {
       st.renderFrame();
     }
-  }, [lowPowerMode, paused]);
+  }, [lowPowerMode, paused, portraitOnly]);
 
-  if (webglFailed || glbLoadFailed) {
+  if (portraitOnly) {
     return (
       <div className={className}>
         <Portrait id={item.id}/>

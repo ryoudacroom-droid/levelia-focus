@@ -32,6 +32,7 @@ import {
   X,
 } from "lucide-react";
 import { ImportPromptModal } from "@/components/study/ImportPromptModal";
+import { ViewBoundary } from "../ViewBoundary";
 import { McqViewer } from "@/components/study/McqViewer";
 import { StudyMaterialViewer } from "@/components/study/StudyMaterialViewer";
 import { TodaysStudyView } from "@/components/study/TodaysStudyView";
@@ -386,34 +387,44 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
   };
 
   // ── Fullscreen Reader / MCQ Runner Routes ──────────────────────────────────
-  if(liveViewer)return <SampleViewer tour={study}/>;
+  if (liveViewer) {
+    return (
+      <ViewBoundary key="sample" lang={lang} onBack={study.close}>
+        <SampleViewer tour={study} />
+      </ViewBoundary>
+    );
+  }
   if (activeFile?.type === "study") {
     return (
-      <StudyMaterialViewer
-        file={activeFile}
-        isInToday={todayIdSet.has(activeFile.id)}
-        onBack={handleCloseViewer}
-        onBackToToday={() => {
-          setActiveFileId(null);
-          setActiveSubView("today");
-          setReturnToTodayAfterViewer(false);
-        }}
-      />
+      <ViewBoundary key={activeFile.id} lang={lang} onBack={handleCloseViewer}>
+        <StudyMaterialViewer
+          file={activeFile}
+          isInToday={todayIdSet.has(activeFile.id)}
+          onBack={handleCloseViewer}
+          onBackToToday={() => {
+            setActiveFileId(null);
+            setActiveSubView("today");
+            setReturnToTodayAfterViewer(false);
+          }}
+        />
+      </ViewBoundary>
     );
   }
 
   if (activeFile?.type === "mcq") {
     return (
-      <McqViewer
-        file={activeFile}
-        isInToday={todayIdSet.has(activeFile.id)}
-        onBack={handleCloseViewer}
-        onBackToToday={() => {
-          setActiveFileId(null);
-          setActiveSubView("today");
-          setReturnToTodayAfterViewer(false);
-        }}
-      />
+      <ViewBoundary key={activeFile.id} lang={lang} onBack={handleCloseViewer}>
+        <McqViewer
+          file={activeFile}
+          isInToday={todayIdSet.has(activeFile.id)}
+          onBack={handleCloseViewer}
+          onBackToToday={() => {
+            setActiveFileId(null);
+            setActiveSubView("today");
+            setReturnToTodayAfterViewer(false);
+          }}
+        />
+      </ViewBoundary>
     );
   }
 

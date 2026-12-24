@@ -36,6 +36,7 @@ import {
 import { InboxModal } from "@/components/inbox/InboxModal";
 import { ToastStack } from "@/components/ToastStack";
 import { UpdatePromptModal } from "@/components/UpdatePromptModal";
+import { ViewBoundary } from "./ViewBoundary";
 import { DashboardView } from "@/components/views/DashboardView";
 import { LeaderboardView } from "@/components/views/LeaderboardView";
 import { OwnerPanelView } from "@/components/views/OwnerPanelView";
@@ -710,7 +711,7 @@ export function AppShell() {
                 </div>
               </div>
             ) : (
-              <>
+              <ViewBoundary key={activeView} lang={lang}>
                 {activeView === "dashboard" && (
                   <DashboardView
                     onBusy={setSessionBusy}
@@ -742,7 +743,7 @@ export function AppShell() {
                 )}
                 {activeView === "streak-history" && <StreakHistoryView />}
                 {activeView === "owner-panel" && isOwner && <OwnerPanelView />}
-              </>
+              </ViewBoundary>
             )}
           </div>
         </main>

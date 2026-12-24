@@ -61,6 +61,9 @@ import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
 
+// Realtime reuses a topic until asynchronous unsubscribe completes.
+let subscriptionId = 0;
+
 interface StudyGroupViewProps {
   onJoined?:(joined:boolean)=>void;
   embedded?: boolean;
@@ -186,14 +189,10 @@ export function StudyGroupView({
     }
   }, [linkedTaskId, incompleteTasks]);
 
-  const refreshSnapshot = useCallback(async (targetGroupId: string) => {
+  const refreshSnapshot = useCallback(async (targetGroupId: string, signal?: AbortSignal) => {
     const res = await fetchStudyGroupSnapshot(targetGroupId);
-    if (!res.error) {
-      if (!res.snapshot) {
-        setSnapshot(null);
-      } else {
-        setSnapshot(res.snapshot);
-      }
+    if (!res.error && !signal?.aborted) {
+      setSnapshot(previous => previous?.group.id === targetGroupId ? res.snapshot ?? null : previous);
     }
   }, []);
 
@@ -304,8 +303,12 @@ export function StudyGroupView({
   useEffect(() => {
     if (!groupId || !isOnline || !supabase) return;
 
+    const lifetime = new AbortController();
+    const refresh = () => {
+      if (!lifetime.signal.aborted) void refreshSnapshot(groupId, lifetime.signal);
+    };
     const channel = supabase
-      .channel(`study-group-${groupId}`)
+      .channel(`study-group-${groupId}-${++subscriptionId}`)
       .on(
         "postgres_changes",
         {
@@ -314,9 +317,7 @@ export function StudyGroupView({
           table: "study_groups",
           filter: `id=eq.${groupId}`,
         },
-        () => {
-          void refreshSnapshot(groupId);
-        }
+        refresh
       )
       .on(
         "postgres_changes",
@@ -326,29 +327,28 @@ export function StudyGroupView({
           table: "study_group_members",
           filter: `group_id=eq.${groupId}`,
         },
-        () => {
-          void refreshSnapshot(groupId);
-        }
+        refresh
       )
       .subscribe();
 
     const poll = window.setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
-      void refreshSnapshot(groupId);
+      refresh();
     }, 5000);
 
     const onVisibilityOrFocus = () => {
       if (typeof document !== "undefined" && document.hidden) return;
-      void refreshSnapshot(groupId);
+      refresh();
     };
     document.addEventListener("visibilitychange", onVisibilityOrFocus);
     window.addEventListener("focus", onVisibilityOrFocus);
 
     return () => {
+      lifetime.abort();
       window.clearInterval(poll);
       document.removeEventListener("visibilitychange", onVisibilityOrFocus);
       window.removeEventListener("focus", onVisibilityOrFocus);
-      void supabase?.removeChannel(channel);
+      void supabase?.removeChannel(channel).catch(() => {});
     };
   }, [groupId, isOnline, refreshSnapshot]);
 
