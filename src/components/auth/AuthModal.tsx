@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { EMAIL_REDIRECT_URL } from "@/lib/email-verification";
 import { hasMeaningfulLocalProgress } from "@/lib/storage";
 import { useGameStore } from "@/store/useGameStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
@@ -33,6 +34,8 @@ export function AuthModal() {
     signUp,
     continueAsGuest,
     closeAuthModal,
+    syncEmailVerificationStatus,
+    verifyEmailOtp,
   } = useAuth();
 
   const [tab, setTab] = useState<"signin" | "signup">(authModalTab);
@@ -52,6 +55,13 @@ export function AuthModal() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [pendingSignupEmail, setPendingSignupEmail] = useState("");
+  const [pendingSignupPassword, setPendingSignupPassword] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpError, setOtpError] = useState("");
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [checkingConfirm, setCheckingConfirm] = useState(false);
+  const [confirmNotice, setConfirmNotice] = useState("");
   const [cooldown, setCooldown] = useState(0);
   useEffect(() => {
     if (cooldown < 1) return;
@@ -60,8 +70,19 @@ export function AuthModal() {
   }, [cooldown]);
   const [submitting, setSubmitting] = useState(false);
 
+  const resetPendingSignup = () => {
+    setPendingSignupEmail("");
+    setPendingSignupPassword("");
+    setOtpCode("");
+    setOtpError("");
+    setConfirmNotice("");
+  };
+
   useEffect(() => {
-    if (!isAuthModalOpen) return;
+    if (!isAuthModalOpen) {
+      resetPendingSignup();
+      return;
+    }
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -88,19 +109,93 @@ export function AuthModal() {
           : await signUp(username, password, email);
       if (!result.ok) {
         if (result.error === c.verify) {
+          setPendingSignupEmail(email.trim().toLowerCase());
+          setPendingSignupPassword(password);
           setPassword("");
+          setOtpCode("");
+          setOtpError("");
+          setConfirmNotice("");
           setCooldown(60);
+          setError(null);
+          return;
         }
         setError(
-          result.error === c.verify
-            ? c.verify
-            : translateAuthError(result.error ?? t.auth.authFailed, lang),
+          translateAuthError(result.error ?? t.auth.authFailed, lang),
         );
       } else {
         setPassword("");
+        resetPendingSignup();
       }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleCheckSignupConfirmed = async () => {
+    if (checkingConfirm || verifyingOtp || !pendingSignupEmail) return;
+    setCheckingConfirm(true);
+    setConfirmNotice("");
+    setOtpError("");
+    try {
+      const syncRes = await syncEmailVerificationStatus({
+        force: true,
+        reason: "manual_check",
+      });
+      if (syncRes.ok && syncRes.verified) {
+        resetPendingSignup();
+        return;
+      }
+      if (syncRes.offline) {
+        setConfirmNotice(c.offlineVerify);
+        return;
+      }
+      if (pendingSignupPassword) {
+        const loginRes = await signIn(
+          pendingSignupEmail,
+          pendingSignupPassword,
+        );
+        if (loginRes.ok) {
+          resetPendingSignup();
+          return;
+        }
+        if (loginRes.error === "OFFLINE_AUTH_REQUIRED") {
+          setConfirmNotice(c.offlineVerify);
+          return;
+        }
+      }
+      setConfirmNotice(c.notConfirmedYet);
+    } finally {
+      setCheckingConfirm(false);
+    }
+  };
+
+  const handleVerifySignupOtp = async (e: FormEvent) => {
+    e.preventDefault();
+    if (verifyingOtp || checkingConfirm || !pendingSignupEmail) return;
+    setVerifyingOtp(true);
+    setOtpError("");
+    setConfirmNotice("");
+    try {
+      const res = await verifyEmailOtp({
+        email: pendingSignupEmail,
+        token: otpCode,
+        flow: "signup",
+      });
+      if (!res.ok) {
+        if (res.errorCode === "invalid_code_format") {
+          setOtpError(c.otpInvalidFormat);
+        } else if (res.errorCode === "invalid_or_expired") {
+          setOtpError(c.otpInvalidOrExpired);
+        } else if (res.errorCode === "offline") {
+          setOtpError(c.offlineVerify);
+        } else {
+          setOtpError(c.failed);
+        }
+        return;
+      }
+      resetPendingSignup();
+    } finally {
+      setVerifyingOtp(false);
     }
   };
 
@@ -153,6 +248,7 @@ export function AuthModal() {
             onClick={() => {
               setTab("signin");
               setError(null);
+              resetPendingSignup();
             }}
             className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-colors ${
               tab === "signin"
@@ -168,6 +264,7 @@ export function AuthModal() {
             onClick={() => {
               setTab("signup");
               setError(null);
+              resetPendingSignup();
             }}
             className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-colors ${
               tab === "signup"
@@ -186,6 +283,122 @@ export function AuthModal() {
             <div className="rounded-xl border border-accent-primary/40 bg-accent-primary/10 p-4 text-xs text-accent-primary">
               <p className="font-bold">{t.auth.envMissingTitle}</p>
               <p className="mt-1 opacity-85">{t.auth.envMissingBody}</p>
+            </div>
+          ) : tab === "signup" && pendingSignupEmail ? (
+            <div className="space-y-3.5 rounded-xl border border-accent-primary/40 bg-background p-4">
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-accent-primary">
+                  {c.verify}
+                </p>
+                <p className="text-xs text-text-secondary">
+                  {c.pending}: <bdi dir="ltr">{pendingSignupEmail}</bdi>
+                </p>
+              </div>
+
+              <button
+                type="button"
+                disabled={checkingConfirm || verifyingOtp || !isOnline}
+                onClick={() => void handleCheckSignupConfirmed()}
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface-elevated text-xs font-bold text-foreground transition-colors hover:border-accent-primary/60 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {checkingConfirm ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {c.checkingNow}
+                  </>
+                ) : (
+                  c.checkNow
+                )}
+              </button>
+
+              {confirmNotice && (
+                <p
+                  role="status"
+                  className="rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs leading-relaxed text-text-secondary"
+                >
+                  {confirmNotice}
+                </p>
+              )}
+
+              <form onSubmit={handleVerifySignupOtp} className="space-y-2.5">
+                <label
+                  htmlFor="signup-otp-code"
+                  className="block text-xs font-semibold text-foreground"
+                >
+                  {c.otpLabel}
+                </label>
+                <input
+                  id="signup-otp-code"
+                  dir="ltr"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  placeholder={c.otpPlaceholder}
+                  value={otpCode}
+                  onChange={(e) => {
+                    setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                    setOtpError("");
+                  }}
+                  className="w-full rounded-xl border border-border-subtle bg-surface px-3 py-2.5 text-center font-mono text-lg tracking-[0.35em] text-foreground placeholder:text-text-muted outline-none transition-colors focus:border-accent-primary"
+                />
+                <button
+                  type="submit"
+                  disabled={
+                    verifyingOtp ||
+                    checkingConfirm ||
+                    !isOnline ||
+                    otpCode.length !== 6
+                  }
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent-primary text-sm font-extrabold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {verifyingOtp ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      {c.verifyingCode}
+                    </>
+                  ) : (
+                    c.verifyCode
+                  )}
+                </button>
+                {otpError && (
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-rose-200"
+                  >
+                    {otpError}
+                  </p>
+                )}
+              </form>
+
+              <div className="flex items-center justify-between pt-1 text-xs">
+                <button
+                  type="button"
+                  className="font-semibold text-accent-primary disabled:opacity-50"
+                  disabled={cooldown > 0 || !isOnline}
+                  onClick={async () => {
+                    setCooldown(60);
+                    setConfirmNotice("");
+                    const result = await supabase?.auth.resend({
+                      type: "signup",
+                      email: pendingSignupEmail,
+                      options: { emailRedirectTo: EMAIL_REDIRECT_URL },
+                    });
+                    if (result?.error) setConfirmNotice(c.failed);
+                    else setConfirmNotice(c.sent);
+                  }}
+                >
+                  {c.resend} {cooldown || ""}
+                </button>
+                <button
+                  type="button"
+                  className="text-text-secondary hover:text-foreground"
+                  onClick={resetPendingSignup}
+                >
+                  {c.back}
+                </button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -285,23 +498,6 @@ export function AuthModal() {
                 </div>
               )}
 
-              {tab === "signup" && error === c.verify && (
-                <button
-                  type="button"
-                  className="text-accent-primary"
-                  disabled={cooldown > 0}
-                  onClick={async () => {
-                    setCooldown(60);
-                    const result = await supabase?.auth.resend({
-                      type: "signup",
-                      email: email.trim(),
-                    });
-                    if (result?.error) setError(c.failed);
-                  }}
-                >
-                  {c.resend} {cooldown || ""}
-                </button>
-              )}
               {error && (
                 <div className="flex items-start gap-2 rounded-xl border border-danger/40 bg-danger/10 p-3 text-xs text-rose-200">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />

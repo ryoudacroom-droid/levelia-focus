@@ -13,6 +13,22 @@ import {
   type ReactNode,
 } from "react";
 import type { User } from "@supabase/supabase-js";
+import {
+  createVerificationSyncController,
+  EMAIL_REDIRECT_URL,
+  haveVerificationUserFieldsChanged,
+  isPendingEmailChangeFlow,
+  needsVerificationSync,
+  processAuthCallbackUrl,
+  reconcileEmailVerification,
+  submitEmailOtpVerification,
+  VERIFICATION_SYNC_COOLDOWN_MS,
+  type EmailVerificationSyncResult,
+  type SyncEmailVerificationOptions,
+  type VerificationAuthClient,
+  type VerificationSyncReason,
+  type VerifyEmailOtpResult,
+} from "@/lib/email-verification";
 import { DEFAULT_ACCOUNT_BADGES } from "@/lib/items-catalog";
 import {
   clearAllAccountStorage,
@@ -25,19 +41,32 @@ import {
 } from "@/lib/storage";
 import {
   clearPendingPasswordRecoveryUid,
+  consumeInitialAuthCallbackUrl,
   extractUsernameFromUser,
   getPendingPasswordRecoveryUid,
   isSupabaseConfigured,
+  setPendingPasswordRecoveryUid,
   supabase,
   usernameToAuthEmail,
   validatePassword,
   validateUsername,
 } from "@/lib/supabase";
-import type { AccountBadges } from "@/types/game";
+import type { AccountBadges, ToastMessage } from "@/types/game";
 
 export type AuthMode = "loading" | "authenticated" | "guest";
 export type SyncStatus =
   "local" | "loading" | "syncing" | "synced" | "offline" | "error";
+
+export type VerificationCallbackNotice = {
+  kind: "pkce_mismatch" | "expired_or_invalid" | "partial_email_change";
+};
+
+export interface VerificationSyncBridgeHooks {
+  isCloudReady: () => boolean;
+  isRewardClaimedLocally: () => boolean;
+  onRewardClaimedOrUpdated: () => void;
+  pushToast: (toast: Omit<ToastMessage, "id">, durationMs?: number) => void;
+}
 
 interface AuthResult {
   ok: boolean;
@@ -58,6 +87,24 @@ interface AuthContextValue {
   recoveryUid: string | null;
   isAuthModalOpen: boolean;
   authModalTab: "signin" | "signup";
+  isSyncingVerification: boolean;
+  verificationCallbackNotice: VerificationCallbackNotice | null;
+  clearVerificationCallbackNotice: () => void;
+  syncEmailVerificationStatus: (
+    options?: SyncEmailVerificationOptions,
+  ) => Promise<EmailVerificationSyncResult<User>>;
+  verifyEmailOtp: (params: {
+    email: string;
+    token: string;
+    flow?: "auto" | "email_change" | "signup";
+  }) => Promise<
+    VerifyEmailOtpResult<User> & {
+      syncResult?: EmailVerificationSyncResult<User>;
+    }
+  >;
+  registerVerificationSyncBridge: (
+    bridge: VerificationSyncBridgeHooks,
+  ) => () => void;
   signIn: (username: string, password: string) => Promise<AuthResult>;
   signUp: (
     username: string,
@@ -103,8 +150,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authModalTab, setAuthModalTab] = useState<"signin" | "signup">(
     "signin",
   );
+  const [isSyncingVerification, setIsSyncingVerification] = useState(false);
+  const [verificationCallbackNotice, setVerificationCallbackNotice] =
+    useState<VerificationCallbackNotice | null>(null);
   const userRef = useRef<User | null>(null);
+  const modeRef = useRef<AuthMode>(isSupabaseConfigured ? "loading" : "guest");
   const explicitSignOutRef = useRef(false);
+  const verificationBridgeRef = useRef<VerificationSyncBridgeHooks | null>(null);
+  const ineligibleRewardUidsRef = useRef<Set<string>>(new Set());
+  const notifiedVerifiedTransitionRef = useRef<Set<string>>(new Set());
+  const verificationSyncCountRef = useRef(0);
   const beforeSignOutFlushesRef = useRef<
     Set<(capturedUid: string) => Promise<{ ok: boolean; error?: string }>>
   >(new Set());
@@ -113,6 +168,190 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     userRef.current = user;
   }, [user]);
+
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
+  const registerVerificationSyncBridge = useCallback(
+    (bridge: VerificationSyncBridgeHooks) => {
+      verificationBridgeRef.current = bridge;
+      return () => {
+        if (verificationBridgeRef.current === bridge) {
+          verificationBridgeRef.current = null;
+        }
+      };
+    },
+    [],
+  );
+
+  const clearVerificationCallbackNotice = useCallback(() => {
+    setVerificationCallbackNotice(null);
+  }, []);
+
+  const verificationControllerRef = useRef<
+    | ((
+        options?: SyncEmailVerificationOptions,
+      ) => Promise<EmailVerificationSyncResult<User>>)
+    | null
+  >(null);
+
+  const syncEmailVerificationStatus = useCallback(
+    async (
+      options: SyncEmailVerificationOptions = {},
+    ): Promise<EmailVerificationSyncResult<User>> => {
+      const client = supabase;
+      if (!client) {
+        return {
+          ok: false,
+          user: userRef.current,
+          verified: false,
+          justVerified: false,
+          emailChangedCompleted: false,
+          pendingNewEmail: null,
+          rewardClaimed: false,
+          rewardNewlyGranted: false,
+          rewardDeferred: false,
+          rewardIneligible: false,
+          error: "Supabase is not configured.",
+        };
+      }
+
+      if (!verificationControllerRef.current) {
+        verificationControllerRef.current =
+          createVerificationSyncController<User>(async (opts) => {
+            verificationSyncCountRef.current += 1;
+            setIsSyncingVerification(true);
+            try {
+              const res = await reconcileEmailVerification<User>(
+                {
+                  client: client as unknown as VerificationAuthClient<User>,
+                  getCurrentUser: () => userRef.current,
+                  onUserUpdated: (freshUser) => {
+                    const prev = userRef.current;
+                    userRef.current = freshUser;
+                    explicitSignOutRef.current = false;
+                    saveCachedAuthUser(freshUser);
+                    setMode("authenticated");
+                    setGuestPreference(false);
+                    setIsAuthModalOpen(false);
+                    if (haveVerificationUserFieldsChanged(prev, freshUser)) {
+                      setUser(freshUser);
+                    }
+                  },
+                  isRewardClaimedLocally: () =>
+                    Boolean(
+                      verificationBridgeRef.current?.isRewardClaimedLocally(),
+                    ),
+                  isRewardIneligibleLocally: (uid) =>
+                    ineligibleRewardUidsRef.current.has(uid),
+                  markRewardIneligibleLocally: (uid) => {
+                    ineligibleRewardUidsRef.current.add(uid);
+                  },
+                  onRewardClaimedOrUpdated: () => {
+                    verificationBridgeRef.current?.onRewardClaimedOrUpdated();
+                  },
+                  isOnline: () =>
+                    typeof navigator === "undefined" ||
+                    navigator.onLine !== false,
+                },
+                opts,
+              );
+
+              if (
+                res.ok &&
+                res.user &&
+                (res.rewardNewlyGranted ||
+                  res.justVerified ||
+                  res.emailChangedCompleted)
+              ) {
+                const toastKey = `${res.user.id}:${res.rewardNewlyGranted ? "reward" : (res.user.email ?? "").toLowerCase()}`;
+                if (!notifiedVerifiedTransitionRef.current.has(toastKey)) {
+                  notifiedVerifiedTransitionRef.current.add(toastKey);
+                  const copy = journeyCopy[readStoredLanguage()];
+                  if (res.rewardNewlyGranted) {
+                    verificationBridgeRef.current?.pushToast(
+                      {
+                        title: copy.verifiedAndClaimedTitle,
+                        description: copy.verifiedAndClaimedDesc,
+                        tone: "crate",
+                      },
+                      6000,
+                    );
+                  } else {
+                    verificationBridgeRef.current?.pushToast(
+                      {
+                        title: copy.verifiedToastTitle,
+                        tone: "info",
+                      },
+                      5000,
+                    );
+                  }
+                }
+              }
+
+              return res;
+            } finally {
+              verificationSyncCountRef.current = Math.max(
+                0,
+                verificationSyncCountRef.current - 1,
+              );
+              if (verificationSyncCountRef.current === 0) {
+                setIsSyncingVerification(false);
+              }
+            }
+          }, VERIFICATION_SYNC_COOLDOWN_MS);
+      }
+
+      return verificationControllerRef.current(options);
+    },
+    [],
+  );
+
+  const verifyEmailOtp = useCallback(
+    async (params: {
+      email: string;
+      token: string;
+      flow?: "auto" | "email_change" | "signup";
+    }): Promise<
+      VerifyEmailOtpResult<User> & {
+        syncResult?: EmailVerificationSyncResult<User>;
+      }
+    > => {
+      if (!supabase) {
+        return {
+          ok: false,
+          errorCode: "failed",
+          error: "Supabase is not configured.",
+        };
+      }
+      const resolvedFlow =
+        !params.flow || params.flow === "auto"
+          ? isPendingEmailChangeFlow(userRef.current)
+            ? "email_change"
+            : "signup"
+          : params.flow;
+
+      const otpRes = await submitEmailOtpVerification<User>(
+        supabase as unknown as VerificationAuthClient<User>,
+        {
+          email: params.email,
+          token: params.token,
+          flow: resolvedFlow,
+        },
+      );
+      if (!otpRes.ok) {
+        return otpRes;
+      }
+
+      const syncResult = await syncEmailVerificationStatus({
+        force: true,
+        reason: "otp_verified",
+      });
+      return { ...otpRes, syncResult };
+    },
+    [syncEmailVerificationStatus],
+  );
 
   const registerBeforeSignOutFlush = useCallback(
     (fn: (capturedUid: string) => Promise<{ ok: boolean; error?: string }>) => {
@@ -191,12 +430,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return false;
     };
 
-    client.auth
-      .getSession()
-      .then(({ data, error }) => {
+    const shouldAutoSyncVerification = (targetUser: User | null): boolean => {
+      if (!targetUser) return false;
+      const rewardClaimed = Boolean(
+        verificationBridgeRef.current?.isRewardClaimedLocally(),
+      );
+      return needsVerificationSync(
+        targetUser,
+        rewardClaimed,
+        ineligibleRewardUidsRef.current.has(targetUser.id),
+      );
+    };
+
+    const initAuth = async () => {
+      const initialUrl = consumeInitialAuthCallbackUrl();
+      let callbackKind:
+        | "none"
+        | "verified"
+        | "recovery"
+        | "pkce_mismatch"
+        | "expired_or_invalid"
+        | "partial_email_change"
+        | "offline" = "none";
+
+      if (initialUrl && typeof window !== "undefined") {
+        const callbackRes = await processAuthCallbackUrl<User>(
+          client as unknown as VerificationAuthClient<User>,
+          initialUrl,
+          (cleanRelativeUrl) => {
+            window.history.replaceState(
+              window.history.state,
+              "",
+              cleanRelativeUrl,
+            );
+          },
+        );
+        if (!active) return;
+        callbackKind = callbackRes.kind;
+        if (callbackRes.kind === "recovery" && callbackRes.user) {
+          setPendingPasswordRecoveryUid(callbackRes.user.id);
+          recover(callbackRes.user.id);
+        } else if (
+          callbackRes.kind === "pkce_mismatch" ||
+          callbackRes.kind === "expired_or_invalid" ||
+          callbackRes.kind === "partial_email_change"
+        ) {
+          setVerificationCallbackNotice({ kind: callbackRes.kind });
+        }
+      }
+
+      try {
+        const { data, error } = await client.auth.getSession();
         if (!active) return;
         const sessionUser = data.session?.user ?? null;
         if (sessionUser) {
+          userRef.current = sessionUser;
           saveCachedAuthUser(sessionUser);
           setUser(sessionUser);
           setMode("authenticated");
@@ -205,6 +493,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const pendingRecovery = getPendingPasswordRecoveryUid();
           if (pendingRecovery && pendingRecovery === sessionUser.id) {
             recover(pendingRecovery);
+          }
+
+          if (callbackKind === "verified") {
+            void syncEmailVerificationStatus({
+              force: true,
+              reason: "web_callback",
+            });
+          } else if (callbackKind === "pkce_mismatch") {
+            void syncEmailVerificationStatus({
+              force: true,
+              reason: "web_callback_pkce",
+            });
+          } else if (callbackKind === "partial_email_change") {
+            void syncEmailVerificationStatus({
+              force: true,
+              reason: "web_callback_partial",
+            });
+          } else if (shouldAutoSyncVerification(sessionUser)) {
+            const bridge = verificationBridgeRef.current;
+            const skipClaim = Boolean(bridge && !bridge.isCloudReady());
+            setTimeout(() => {
+              if (!active || !shouldAutoSyncVerification(userRef.current)) {
+                return;
+              }
+              void syncEmailVerificationStatus({
+                skipClaim,
+                reason: "boot",
+              });
+            }, 0);
           }
           return;
         }
@@ -218,8 +535,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
         setMode("guest");
         setSyncStatus(offlineNow ? "offline" : "local");
-      })
-      .catch((err: unknown) => {
+        if (callbackKind === "verified") {
+          void syncEmailVerificationStatus({
+            force: true,
+            reason: "web_callback",
+          });
+        }
+      } catch (err: unknown) {
         if (!active) return;
         const offlineNow =
           typeof navigator !== "undefined" && navigator.onLine === false;
@@ -229,7 +551,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
         setMode("guest");
         setSyncStatus("offline");
-      });
+      }
+    };
+
+    void initAuth();
 
     const { data: subscription } = client.auth.onAuthStateChange(
       (_event, session) => {
@@ -243,11 +568,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         if (sessionUser) {
           explicitSignOutRef.current = false;
+          userRef.current = sessionUser;
           saveCachedAuthUser(sessionUser);
           setUser(sessionUser);
           setMode("authenticated");
           setGuestPreference(false);
           setIsAuthModalOpen(false);
+          if (
+            _event === "USER_UPDATED" ||
+            _event === "TOKEN_REFRESHED" ||
+            _event === "SIGNED_IN"
+          ) {
+            setTimeout(() => {
+              if (!active) return;
+              const current = userRef.current;
+              if (!shouldAutoSyncVerification(current)) return;
+              const bridge = verificationBridgeRef.current;
+              const skipClaim = Boolean(bridge && !bridge.isCloudReady());
+              void syncEmailVerificationStatus({
+                skipClaim,
+                reason: "auth_event",
+              });
+            }, 0);
+          }
         } else {
           const offlineNow =
             typeof navigator !== "undefined" && navigator.onLine === false;
@@ -256,6 +599,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setSyncStatus("offline");
             return;
           }
+          userRef.current = null;
           setUser(null);
           setMode("guest");
           setSyncStatus("local");
@@ -268,7 +612,73 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
       subscription.subscription.unsubscribe();
     };
-  }, []);
+  }, [syncEmailVerificationStatus]);
+
+  // Auto-trigger email verification sync on Capacitor app resume, window focus, and visibilitychange
+  useEffect(() => {
+    if (!supabase || mode !== "authenticated" || !user) return;
+
+    const triggerAutoVerificationSync = (reason: VerificationSyncReason) => {
+      if (modeRef.current !== "authenticated") return;
+      const current = userRef.current;
+      if (!current) return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return;
+      }
+      if (
+        !needsVerificationSync(
+          current,
+          Boolean(verificationBridgeRef.current?.isRewardClaimedLocally()),
+          ineligibleRewardUidsRef.current.has(current.id),
+        )
+      ) {
+        return;
+      }
+      const bridge = verificationBridgeRef.current;
+      const skipClaim = Boolean(bridge && !bridge.isCloudReady());
+      void syncEmailVerificationStatus({ skipClaim, reason });
+    };
+
+    const handleFocus = () => triggerAutoVerificationSync("focus");
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        triggerAutoVerificationSync("visibility");
+      }
+    };
+
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    let disposed = false;
+    let appListenerHandle: { remove: () => Promise<void> } | null = null;
+    void (async () => {
+      try {
+        const { Capacitor } = await import("@capacitor/core");
+        if (!Capacitor.isNativePlatform()) return;
+        const { App } = await import("@capacitor/app");
+        const handle = await App.addListener("appStateChange", ({ isActive }) => {
+          if (disposed || !isActive) return;
+          triggerAutoVerificationSync("app_resume");
+        });
+        if (disposed) {
+          void handle.remove().catch(() => {});
+        } else {
+          appListenerHandle = handle;
+        }
+      } catch {
+        // Not running in native Capacitor environment
+      }
+    })();
+
+    return () => {
+      disposed = true;
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (appListenerHandle) {
+        void appListenerHandle.remove().catch(() => {});
+      }
+    };
+  }, [mode, user, syncEmailVerificationStatus]);
 
   const signIn = useCallback(
     async (username: string, password: string): Promise<AuthResult> => {
@@ -378,6 +788,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email,
           password,
           options: {
+            emailRedirectTo: EMAIL_REDIRECT_URL,
             data: {
               username: trimmedUser,
               guest_import: ticket,
@@ -465,6 +876,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // 2. Immediately clear in-memory auth refs so in-flight callbacks bail out
     userRef.current = null;
+    ineligibleRewardUidsRef.current.clear();
+    notifiedVerifiedTransitionRef.current.clear();
     setUser(null);
     setMode("guest");
     setSyncStatus("local");
@@ -572,6 +985,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       recoveryUid,
       isAuthModalOpen,
       authModalTab,
+      isSyncingVerification,
+      verificationCallbackNotice,
+      clearVerificationCallbackNotice,
+      syncEmailVerificationStatus,
+      verifyEmailOtp,
+      registerVerificationSyncBridge,
       signIn,
       signUp,
       signOut,
@@ -599,6 +1018,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       recoveryUid,
       isAuthModalOpen,
       authModalTab,
+      isSyncingVerification,
+      verificationCallbackNotice,
+      clearVerificationCallbackNotice,
+      syncEmailVerificationStatus,
+      verifyEmailOtp,
+      registerVerificationSyncBridge,
       signIn,
       signUp,
       signOut,

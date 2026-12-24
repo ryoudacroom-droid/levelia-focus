@@ -1,8 +1,10 @@
 "use client";
 import {importGuest} from "@/lib/guest-import";
+import {needsVerificationSync} from "@/lib/email-verification";
 import {journeyCopy,readStoredLanguage} from "@/lib/i18n";
 
 import { useCallback, useEffect, useRef } from "react";
+import type { User } from "@supabase/supabase-js";
 import { createInitialGameState } from "@/lib/rpg-engine";
 import {
   clearAllStorage,
@@ -24,9 +26,10 @@ import {
 } from "@/lib/sync-merge";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
+import { useInbox } from "@/store/useInboxStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
-import type { AccountBadges } from "@/types/game";
+import type { AccountBadges, GameState } from "@/types/game";
 
 const AUTO_SAVE_DEBOUNCE_MS = 1500;
 const RESUME_THROTTLE_MS = 10_000;
@@ -91,9 +94,14 @@ export function CloudSyncBridge() {
     mode,
     manualSyncNonce,
     cloudReloadNonce,
+    verificationCallbackNotice,
+    clearVerificationCallbackNotice,
+    syncEmailVerificationStatus,
+    registerVerificationSyncBridge,
     setSyncState,
     setAccountBadges,
     markSyncedNow,
+    triggerCloudReload,
     registerBeforeSignOutFlush,
     registerOnSignOutReset,
   } = useAuth();
@@ -106,6 +114,7 @@ export function CloudSyncBridge() {
   } = useGameStore();
   const { hubState, isHubHydrated, hydrateHubFromCloud, applyMergedHub } =
     useStudyHub();
+  const { refreshInbox } = useInbox();
   const { isAr } = useLanguage();
 
   const firstSyncDoneKeyRef = useRef<string | null>(null);
@@ -159,6 +168,81 @@ export function CloudSyncBridge() {
   useEffect(() => {
     isArRef.current = isAr;
   }, [isAr]);
+
+  const schedulePostBootVerificationSync = useCallback(
+    (targetUser: User, gameAfterBoot: GameState, syncReason: SyncReason) => {
+      if (syncReason !== "boot") return;
+      if (
+        needsVerificationSync(
+          targetUser,
+          Boolean(gameAfterBoot.journey?.recoveryEmailRewardClaimed)
+        )
+      ) {
+        setTimeout(() => {
+          if (
+            modeRef.current === "authenticated" &&
+            userRef.current?.id === targetUser.id
+          ) {
+            void syncEmailVerificationStatus({ reason: "cloud_boot_ready" });
+          }
+        }, 0);
+      }
+    },
+    [syncEmailVerificationStatus]
+  );
+
+  // Register verification sync hooks so AuthProvider can read reward state and trigger reloads/toasts
+  useEffect(() => {
+    return registerVerificationSyncBridge({
+      isCloudReady: () => {
+        const currentUser = userRef.current;
+        if (!currentUser || modeRef.current !== "authenticated") return false;
+        const syncKey = `${currentUser.id}:${cloudReloadNonceRef.current}`;
+        return firstSyncDoneKeyRef.current === syncKey;
+      },
+      isRewardClaimedLocally: () =>
+        Boolean(stateRef.current.journey?.recoveryEmailRewardClaimed),
+      onRewardClaimedOrUpdated: () => {
+        triggerCloudReload();
+        void refreshInbox();
+      },
+      pushToast: (toast, durationMs) => pushToast(toast, durationMs),
+    });
+  }, [registerVerificationSyncBridge, triggerCloudReload, refreshInbox, pushToast]);
+
+  // Display localized cross-browser auth callback notices (PKCE mismatch, expired link, step-1 email change)
+  useEffect(() => {
+    if (!verificationCallbackNotice) return;
+    const copy = journeyCopy[readStoredLanguage()];
+    if (verificationCallbackNotice.kind === "pkce_mismatch") {
+      pushToast(
+        {
+          title: copy.pkceMismatchTitle,
+          description: copy.pkceMismatchDesc,
+          tone: "warning",
+        },
+        8000
+      );
+    } else if (verificationCallbackNotice.kind === "expired_or_invalid") {
+      pushToast(
+        {
+          title: copy.linkExpiredTitle,
+          description: copy.linkExpiredDesc,
+          tone: "warning",
+        },
+        8000
+      );
+    } else if (verificationCallbackNotice.kind === "partial_email_change") {
+      pushToast(
+        {
+          title: copy.emailChangeStepOne,
+          tone: "info",
+        },
+        8000
+      );
+    }
+    clearVerificationCallbackNotice();
+  }, [verificationCallbackNotice, clearVerificationCallbackNotice, pushToast]);
 
   const cancelPendingWrite = useCallback(() => {
     if (debounceTimerRef.current) {
@@ -345,6 +429,7 @@ export function CloudSyncBridge() {
           lastFingerprintRef.current = progressFingerprint(freshGame, freshHub);
           firstSyncDoneKeyRef.current = syncKey;
           markSyncedNow();
+          schedulePostBootVerificationSync(currentUser, freshGame, reason);
           pushToast({
             title: "New Cloud Account Initialized ✓",
             description:
@@ -381,6 +466,7 @@ export function CloudSyncBridge() {
           lastFingerprintRef.current = progressFingerprint(finalGame, cloudHub);
           firstSyncDoneKeyRef.current = syncKey;
           markSyncedNow();
+          schedulePostBootVerificationSync(currentUser, finalGame, reason);
           pushToast({
             title: "Cloud Profile Loaded ✓",
             description: `Synced as ${currentAuthUsername}.`,
@@ -426,6 +512,7 @@ export function CloudSyncBridge() {
           lastFingerprintRef.current = finalFp;
           firstSyncDoneKeyRef.current = syncKey;
           markSyncedNow();
+          schedulePostBootVerificationSync(currentUser, finalGame, reason);
           triggerStudyBodySweep(
             currentUser.id,
             reconnectingFromOffline ||
@@ -497,6 +584,7 @@ export function CloudSyncBridge() {
         lastFingerprintRef.current = finalFp;
         firstSyncDoneKeyRef.current = syncKey;
         markSyncedNow();
+        schedulePostBootVerificationSync(currentUser, finalGame, reason);
         triggerStudyBodySweep(
           currentUser.id,
           reconnectingFromOffline ||
@@ -540,6 +628,7 @@ export function CloudSyncBridge() {
       hydrateHubFromCloud,
       markSyncedNow,
       pushToast,
+      schedulePostBootVerificationSync,
       setAccountBadges,
       setSyncState,
       triggerStudyBodySweep,
