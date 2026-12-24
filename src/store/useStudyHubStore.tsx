@@ -14,7 +14,7 @@ import { createId } from "@/lib/rpg-engine";
 import {
   createInitialStudyHubState,
   getActiveStorageOwner,
-  loadOrCreateStudyHubState,
+  setActiveStorageOwner,
   studyHubStorageAdapter,
 } from "@/lib/storage";
 import {
@@ -217,25 +217,27 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
 
   // Hydrate from namespaced localStorage on mount
   useEffect(() => {
+    if (mode === "loading") return;
     const id = window.setTimeout(() => {
-      const owner = getActiveStorageOwner();
-      const loaded = loadOrCreateStudyHubState(
-        Date.now(),
-        owner === "guest" ? null : owner
-      );
+      const owner = user?.id ?? "guest";
+      const cached = studyHubStorageAdapter.load(owner);
+      if (cached) setActiveStorageOwner(owner);
+      const loaded = cached ?? createInitialStudyHubState(Date.now());
       hubRef.current = loaded;
       setHubState(loaded);
       setIsHubHydrated(true);
     }, 0);
     return () => window.clearTimeout(id);
-  }, []);
+  }, [mode, user?.id]);
 
   // Persist lightweight metadata to namespaced localStorage whenever hydrated state changes
   useEffect(() => {
     if (!isHubHydrated) return;
     if (mode === "loading") return;
     const owner = mode === "authenticated" && user ? user.id : "guest";
-    if(getActiveStorageOwner()===owner) studyHubStorageAdapter.save(hubState, owner);
+    if (hubRef.current === hubState && getActiveStorageOwner() === owner) {
+      studyHubStorageAdapter.save(hubState, owner);
+    }
   }, [hubState, isHubHydrated, mode, user]);
 
   // Non-destructive background migration of inline bodies -> IndexedDB (never blocks Home paint!)
@@ -290,7 +292,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      if (migratedIds.size === 0) return;
+      if (migratedIds.size === 0 || currentUidRef.current !== capturedUid) return;
 
       // Update state WITHOUT altering updatedAt timestamps so cloud sync stays calm
       // and NEVER triggering retroactive rewards!
@@ -624,7 +626,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
           folderId: resolvedFolderId,
           title: pack.title,
           ...(pack.subtitle ? { subtitle: pack.subtitle } : {}),
-          questions: useIdb ? [] : pack.questions,
+          questions: pack.questions,
           questionCount: pack.questions.length,
           attempts: {},
           flaggedQuestionIds: [],
@@ -632,7 +634,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
           mcqMode: "practice",
           examSubmitted: false,
           contentHash,
-          bodyStoredInIdb: useIdb,
+          bodyStoredInIdb: false,
           targetDate: shouldAddToToday ? dk : null,
           createdAt: now,
           updatedAt: now,
@@ -645,18 +647,17 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
           updatedAt: now,
         };
         if (useIdb) {
+          // Keep the inline body until the IndexedDB transaction commits.
           void putStudyBody(fileId, mcqBody).then((ok) => {
-            if (!ok) {
-              // Graceful fallback to inline body if IndexedDB write fails
-              setHubState((prev) => ({
-                ...prev,
-                files: prev.files.map((f) =>
-                  f.id === fileId && f.type === "mcq"
-                    ? { ...f, questions: pack.questions, bodyStoredInIdb: false }
-                    : f
-                ),
-              }));
-            }
+            if (!ok) return;
+            setHubState((prev) => ({
+              ...prev,
+              files: prev.files.map((f) =>
+                f.id === fileId && f.type === "mcq" && f.questions === pack.questions
+                  ? { ...f, questions: [], bodyStoredInIdb: true }
+                  : f
+              ),
+            }));
           });
         }
         if (currentUidRef.current && !options.sampleKey) {
@@ -669,13 +670,13 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
           folderId: resolvedFolderId,
           title: pack.title,
           ...(pack.subtitle ? { subtitle: pack.subtitle } : {}),
-          pages: useIdb ? [] : pack.pages,
+          pages: pack.pages,
           pageCount: pack.pages.length,
           completedPageIds: [],
           bookmarkedPageIds: [],
           lastPageIndex: 0,
           contentHash,
-          bodyStoredInIdb: useIdb,
+          bodyStoredInIdb: false,
           targetDate: shouldAddToToday ? dk : null,
           createdAt: now,
           updatedAt: now,
@@ -688,17 +689,17 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
           updatedAt: now,
         };
         if (useIdb) {
+          // Keep the inline body until the IndexedDB transaction commits.
           void putStudyBody(fileId, studyBody).then((ok) => {
-            if (!ok) {
-              setHubState((prev) => ({
-                ...prev,
-                files: prev.files.map((f) =>
-                  f.id === fileId && f.type === "study"
-                    ? { ...f, pages: pack.pages, bodyStoredInIdb: false }
-                    : f
-                ),
-              }));
-            }
+            if (!ok) return;
+            setHubState((prev) => ({
+              ...prev,
+              files: prev.files.map((f) =>
+                f.id === fileId && f.type === "study" && f.pages === pack.pages
+                  ? { ...f, pages: [], bodyStoredInIdb: true }
+                  : f
+              ),
+            }));
           });
         }
         if (currentUidRef.current && !options.sampleKey) {

@@ -6,6 +6,12 @@ const STORE_NAME = "materials";
 const MAX_LRU_ENTRIES = 5;
 
 const memoryCache = new Map<string, StudyBodyPayload>();
+let cacheGeneration = 0;
+export function resetStudyBodyCache() {
+  cacheGeneration++;
+  memoryCache.clear();
+}
+
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 
 function touchCache(fileId: string, payload: StudyBodyPayload) {
@@ -73,7 +79,7 @@ export async function putStudyBody(
   payload: StudyBodyPayload
 ): Promise<boolean> {
   const record: StudyBodyPayload = { ...payload, fileId };
-  touchCache(fileId, record);
+  const generation = cacheGeneration;
 
   const db = await openStudyDb();
   if (!db) return false;
@@ -83,7 +89,10 @@ export async function putStudyBody(
       const tx = db.transaction(STORE_NAME, "readwrite");
       const store = tx.objectStore(STORE_NAME);
       store.put(record);
-      tx.oncomplete = () => resolve(true);
+      tx.oncomplete = () => {
+        if (generation === cacheGeneration) touchCache(fileId, record);
+        resolve(true);
+      };
       tx.onerror = () => resolve(false);
       tx.onabort = () => resolve(false);
     } catch {
@@ -95,6 +104,7 @@ export async function putStudyBody(
 export async function getStudyBody(
   fileId: string
 ): Promise<StudyBodyPayload | null> {
+  const generation = cacheGeneration;
   const cached = getCachedStudyBodySync(fileId);
   if (cached) return cached;
 
@@ -109,7 +119,7 @@ export async function getStudyBody(
       req.onsuccess = () => {
         const value = req.result as StudyBodyPayload | undefined;
         if (value && value.fileId === fileId) {
-          touchCache(fileId, value);
+          if (generation === cacheGeneration) touchCache(fileId, value);
           resolve(value);
         } else {
           resolve(null);
@@ -141,7 +151,7 @@ export async function deleteStudyBody(fileId: string): Promise<void> {
 }
 
 export async function clearAllStudyBodies(): Promise<void> {
-  memoryCache.clear();
+  resetStudyBodyCache();
   const db = await openStudyDb();
   if (!db) return;
 

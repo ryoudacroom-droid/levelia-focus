@@ -6,7 +6,8 @@ import {
   getUtcMonthPeriodId,
   getUtcYearPeriodId,
 } from "./rpg-engine";
-import { deleteStudyBody } from "./study-content-db";
+import { stableStringify, mergeGameStates, mergeStudyHubStates } from "./sync-merge";
+import { deleteStudyBody, resetStudyBodyCache } from "./study-content-db";
 import { supabase } from "./supabase";
 import type {
   GameState,
@@ -70,9 +71,12 @@ export function getStudyHubStorageKey(uid?: string | null): string {
   return `${NAMESPACED_HUB_PREFIX}${bucket}`;
 }
 
+// A storage event in another tab cannot change this tab's hydrated identity.
+let tabOwner: string | undefined;
 export function getActiveStorageOwner(): string {
   if (typeof window === "undefined") return "guest";
   try {
+    if (tabOwner) return tabOwner;
     const val = window.localStorage.getItem(ACTIVE_STORAGE_OWNER_KEY);
     return val && val.trim() ? val.trim() : "guest";
   } catch {
@@ -84,6 +88,8 @@ export function setActiveStorageOwner(owner: string | null): void {
   if (typeof window === "undefined") return;
   try {
     const bucket = owner && owner.trim() ? owner.trim() : "guest";
+    if (tabOwner !== bucket) resetStudyBodyCache();
+    tabOwner = bucket;
     window.localStorage.setItem(ACTIVE_STORAGE_OWNER_KEY, bucket);
   } catch {
     // Ignore storage errors
@@ -91,29 +97,41 @@ export function setActiveStorageOwner(owner: string | null): void {
 }
 
 /**
- * Bootstrap schema check BEFORE hydration: if missing or outdated, wipes all
- * legacy un-namespaced account keys + IndexedDB study content while preserving
- * non-account keys (language, onboarding seen, 3D GLB/thumbnail caches).
+ * Migrate recognized guest data before authentication changes its ownership hints.
+ * Require identical readback for both destinations before retiring either source.
  */
 export function ensureStorageSchemaVersion(): boolean {
   if (typeof window === "undefined") return false;
   try {
     const current = window.localStorage.getItem(STORAGE_SCHEMA_VERSION_KEY);
-    if (current === STORAGE_SCHEMA_VERSION) return false;
-    // Only migrate old anonymous data when the device explicitly recorded guest mode.
-    if (getGuestPreference()&&!window.localStorage.getItem(CACHED_AUTH_USER_KEY)) {
-      for(const [oldKey,newKey,valid] of [[STORAGE_KEY,getGameStorageKey("guest"),isValidGameState],[STUDY_HUB_STORAGE_KEY,getStudyHubStorageKey("guest"),isValidStudyHubState]] as const){
-        const raw=window.localStorage.getItem(oldKey);
-        if(raw&&!window.localStorage.getItem(newKey)){
-          try{if(valid(JSON.parse(raw)))window.localStorage.setItem(newKey,raw)}catch{ /* invalid legacy JSON */ }
-        }
+    if (current !== null && current !== "1" && current !== "0") return false;
+    const store = window.localStorage;
+    const guest = store.getItem(GUEST_MODE_KEY) === "1" && !store.getItem(CACHED_AUTH_USER_KEY);
+    if (guest) {
+      for (const [oldKey, newKey, valid] of [
+        [STORAGE_KEY, getGameStorageKey("guest"), isValidGameState],
+        [STUDY_HUB_STORAGE_KEY, getStudyHubStorageKey("guest"), isValidStudyHubState],
+      ] as const) {
+        const raw = store.getItem(oldKey);
+        if (raw === null) continue;
+        if (!valid(JSON.parse(raw))) return false;
+        if (store.getItem(newKey) === null) store.setItem(newKey, raw);
+        if (store.getItem(newKey) !== raw) return false;
       }
     }
     for (const key of LEGACY_ACCOUNT_STORAGE_KEYS) {
+      if (!guest && (key === STORAGE_KEY || key === STUDY_HUB_STORAGE_KEY)) {
+        // An interrupted upgrade may have lost its guest flag during sign-in.
+        const raw = store.getItem(key);
+        if (raw !== null) {
+          const value = JSON.parse(raw);
+          if (record(value) && "version" in value) continue;
+        }
+      }
       window.localStorage.removeItem(key);
     }
     window.sessionStorage.removeItem(ACTIVE_TIMER_SESSION_KEY);
-    window.localStorage.setItem(ACTIVE_STORAGE_OWNER_KEY, "guest");
+    setActiveStorageOwner("guest");
     window.localStorage.setItem(
       STORAGE_SCHEMA_VERSION_KEY,
       STORAGE_SCHEMA_VERSION
@@ -213,20 +231,34 @@ export interface AwardedSeasonRow {
 export const PROFILE_SELECT_COLS =
   "id, username, general_level, general_exp, boost_count, season_level, season_exp, season_id, season_leaderboard_exp, monthly_general_exp, monthly_period_id, yearly_general_exp, yearly_period_id, equipped_title, equipped_frame, equipped_name_color, role, is_promoter, is_first_trial, top3_finishes, reset_nonce, updated_at";
 
+function record(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
 export function isValidGameState(value: unknown): value is GameState {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Partial<GameState>;
   return (
     candidate.version === 1 &&
-    Boolean(candidate.profile) &&
-    Boolean(candidate.general) &&
-    Boolean(candidate.season) &&
-    Boolean(candidate.streaks) &&
-    Boolean(candidate.dailyHistory) &&
-    Array.isArray(candidate.unopenedCrates) &&
-    Boolean(candidate.inventory) &&
-    Boolean(candidate.equipped) &&
-    Boolean(candidate.dev)
+    record(candidate.profile) && typeof candidate.profile.username === "string" &&
+    Number.isFinite(candidate.profile.createdAt) &&
+    record(candidate.general) && Number.isFinite(candidate.general.level) &&
+    Number.isFinite(candidate.general.exp) && Number.isFinite(candidate.general.allTimeExp) &&
+    Number.isFinite(candidate.general.boost) &&
+    record(candidate.season) && Number.isFinite(candidate.season.number) &&
+    Number.isFinite(candidate.season.exp) && Number.isFinite(candidate.season.startTimestamp) &&
+    Number.isFinite(candidate.season.totalExp) && Number.isFinite(candidate.season.level) &&
+    record(candidate.streaks) && record(candidate.streaks.tasks) &&
+    record(candidate.streaks.pomodoro) && record(candidate.streaks.studyHub) &&
+    record(candidate.tasksByDate) && Object.values(candidate.tasksByDate).every(
+      list => Array.isArray(list) && list.every(record)
+    ) &&
+    record(candidate.dailyHistory) && Object.values(candidate.dailyHistory).every(record) &&
+    Array.isArray(candidate.unopenedCrates) && candidate.unopenedCrates.every(record) &&
+    record(candidate.inventory) && record(candidate.equipped) && record(candidate.dev) &&
+    Number.isFinite(candidate.dev.simulatedDayOffset) &&
+    (candidate.journey === undefined || record(candidate.journey)) &&
+    (candidate.focusSessions === undefined || (Array.isArray(candidate.focusSessions) && candidate.focusSessions.every(record)))
   );
 }
 
@@ -235,8 +267,14 @@ export function isValidStudyHubState(value: unknown): value is StudyHubState {
   const candidate = value as Partial<StudyHubState>;
   return (
     candidate.version === 1 &&
+    (candidate.todayPlanByDate === undefined || (record(candidate.todayPlanByDate) &&
+      Object.values(candidate.todayPlanByDate).every(list => Array.isArray(list) && list.every(id => typeof id === "string")))) &&
     Array.isArray(candidate.folders) &&
-    Array.isArray(candidate.files)
+    candidate.folders.every(f => record(f) && typeof f.id === "string") &&
+    Array.isArray(candidate.files) &&
+    candidate.files.every(f => record(f) && typeof f.id === "string" &&
+      ((f.type === "study" && Array.isArray(f.pages)) ||
+       (f.type === "mcq" && Array.isArray(f.questions))))
   );
 }
 
@@ -323,75 +361,112 @@ export function hasMeaningfulLocalProgress(
   );
 }
 
-export const localStorageAdapter: StorageAdapter = {
-  load(uid?: string | null) {
-    if (typeof window === "undefined") return null;
-    try {
-      const targetKey = getGameStorageKey(uid ?? getActiveStorageOwner());
-      const raw = window.localStorage.getItem(targetKey);
-      if (!raw) return null;
-      const parsed: unknown = JSON.parse(raw);
-      if (!isValidGameState(parsed)) return null;
-      return parsed;
-    } catch {
-      return null;
-    }
-  },
-  save(state: GameState, uid?: string | null) {
-    if (typeof window === "undefined") return;
-    try {
-      const owner = uid !== undefined ? (uid && uid.trim() ? uid.trim() : "guest") : getActiveStorageOwner();
-      window.localStorage.setItem(getGameStorageKey(owner), JSON.stringify(state));
-      window.localStorage.setItem(ACTIVE_STORAGE_OWNER_KEY, owner);
-    } catch {
-      // Ignore quota or private-mode errors gracefully
-    }
-  },
-  clear(uid?: string | null) {
-    if (typeof window === "undefined") return;
-    try {
-      window.localStorage.removeItem(getGameStorageKey(uid ?? getActiveStorageOwner()));
-      window.localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // Ignore
-    }
-  },
-};
+// Raw strings isolate callers from mutations. Only a verified local write
+// retires pending data. Cloud acknowledgements never touch this cache.
+const readable = new Map<string, string>();
+const pending = new Map<string, string>();
 
-export const studyHubStorageAdapter: StudyHubStorageAdapter = {
-  load(uid?: string | null) {
-    if (typeof window === "undefined") return null;
+function createAdapter<T>(
+  keyFor: (uid: string) => string,
+  valid: (value: unknown) => value is T,
+  merge: (local: T, remote: T, now: number) => T,
+) {
+  const keyOf = (uid?: string | null) =>
+    keyFor(uid === undefined ? getActiveStorageOwner() : uid ?? "guest");
+
+  function changed(uid: string) {
+    const key = keyOf(uid);
     try {
-      const targetKey = getStudyHubStorageKey(uid ?? getActiveStorageOwner());
-      const raw = window.localStorage.getItem(targetKey);
-      if (!raw) return null;
-      const parsed: unknown = JSON.parse(raw);
-      if (!isValidStudyHubState(parsed)) return null;
-      return parsed;
+      const raw = window.localStorage.getItem(key);
+      if (raw === null || raw === readable.get(key)) return null;
+      const value: unknown = JSON.parse(raw);
+      if (!valid(value)) return null;
+      readable.set(key, raw);
+      return value;
     } catch {
       return null;
     }
-  },
-  save(state: StudyHubState, uid?: string | null) {
-    if (typeof window === "undefined") return;
+  }
+
+  function load(uid?: string | null): T | null {
+    if (typeof window === "undefined") return null;
+    const key = keyOf(uid);
+    const dirty = pending.get(key);
     try {
-      const owner = uid !== undefined ? (uid && uid.trim() ? uid.trim() : "guest") : getActiveStorageOwner();
-      window.localStorage.setItem(getStudyHubStorageKey(owner), JSON.stringify(state));
-      window.localStorage.setItem(ACTIVE_STORAGE_OWNER_KEY, owner);
+      const raw = window.localStorage.getItem(key);
+      if (raw === null) readable.delete(key);
+      else {
+        const value: unknown = JSON.parse(raw);
+        if (valid(value)) {
+          if (dirty && readable.get(key) !== raw) {
+            pending.set(key, JSON.stringify(merge(JSON.parse(dirty), value, Date.now())));
+          }
+          readable.set(key, raw);
+        }
+      }
     } catch {
-      // Ignore quota or private-mode errors gracefully
+      // Keep the last readable snapshot on transient read or decode failure.
     }
-  },
-  clear(uid?: string | null) {
-    if (typeof window === "undefined") return;
+    const cached = pending.get(key) ?? readable.get(key);
+    return cached ? JSON.parse(cached) : null;
+  }
+
+  function save(state: T, uid?: string | null): boolean {
+    if (typeof window === "undefined" || !valid(state)) return false;
+    const key = keyOf(uid);
     try {
-      window.localStorage.removeItem(getStudyHubStorageKey(uid ?? getActiveStorageOwner()));
-      window.localStorage.removeItem(STUDY_HUB_STORAGE_KEY);
+      const raw = JSON.stringify(state);
+      if (!valid(JSON.parse(raw))) return false;
+      pending.set(key, raw);
+      const store = window.localStorage;
+      const schema = store.getItem(STORAGE_SCHEMA_VERSION_KEY);
+      if (schema !== null && schema !== STORAGE_SCHEMA_VERSION) return false;
+      if (schema === null && key === keyFor("guest") &&
+          (store.getItem(STORAGE_KEY) !== null || store.getItem(STUDY_HUB_STORAGE_KEY) !== null)) return false;
+      const before = store.getItem(key);
+      // A changed baseline must be read and merged first, including after a failed read.
+      if (before !== raw && before !== (readable.get(key) ?? null)) return false;
+      if (before !== raw) store.setItem(key, raw);
+      if (store.getItem(key) !== raw) return false;
+      readable.set(key, raw);
+      pending.delete(key);
+      return true;
     } catch {
-      // Ignore
+      return false;
     }
-  },
-};
+  }
+
+  function clear(uid?: string | null) {
+    const key = keyOf(uid);
+    readable.delete(key);
+    pending.delete(key);
+    try { window.localStorage.removeItem(key); } catch { /* unavailable */ }
+  }
+  return { load, save, clear, changed };
+}
+
+export const localStorageAdapter = createAdapter(getGameStorageKey, isValidGameState, mergeGameStates);
+export const studyHubStorageAdapter = createAdapter(getStudyHubStorageKey, isValidStudyHubState, mergeStudyHubStates);
+
+export function hasPendingStorage(uid?: string) {
+  if (uid === undefined) return pending.size > 0;
+  return pending.has(getGameStorageKey(uid)) || pending.has(getStudyHubStorageKey(uid));
+}
+
+export function retryPendingStorage(uid: string) {
+  const game = pending.get(getGameStorageKey(uid));
+  const hub = pending.get(getStudyHubStorageKey(uid));
+  if (game) localStorageAdapter.save(JSON.parse(game), uid);
+  if (hub) studyHubStorageAdapter.save(JSON.parse(hub), uid);
+}
+
+export function takeStorageUpdate(uid: string) {
+  return { game: localStorageAdapter.changed(uid), hub: studyHubStorageAdapter.changed(uid) };
+}
+
+export function snapshotIsCurrent(game: GameState, hub: StudyHubState, current: GameState, currentHub: StudyHubState) {
+  return stableStringify({ g: game, h: hub }) === stableStringify({ g: current, h: currentHub });
+}
 
 export function clearActiveTimerSession() {
   if (typeof window === "undefined") return;
@@ -474,7 +549,17 @@ export function clearCachedAuthUser(): void {
 /**
  * Clear only the departing identity and session-specific preferences.
  */
-export async function clearAllAccountStorage(uidToClear?: string | null): Promise<void> {
+export async function clearAllAccountStorage(uidToClear?: string | null, preserveSaves = false): Promise<void> {
+  if (preserveSaves) {
+    // Ordinary logout leaves UID-scoped offline progress and reset nonces recoverable.
+    setActiveStorageOwner("guest");
+    for (const key of LEGACY_ACCOUNT_STORAGE_KEYS) {
+      if (key === STORAGE_KEY || key === STUDY_HUB_STORAGE_KEY || key === LAST_RESET_NONCE_KEY) continue;
+      try { window.localStorage.removeItem(key); } catch { /* unavailable */ }
+    }
+    clearActiveTimerSession();
+    return;
+  }
   const owned = uidToClear ? studyHubStorageAdapter.load(uidToClear)?.files.map(f=>f.id) ?? [] : [];
   if (typeof window !== "undefined") {
     try {
@@ -486,13 +571,14 @@ export async function clearAllAccountStorage(uidToClear?: string | null): Promis
         }
       }
       for (const key of LEGACY_ACCOUNT_STORAGE_KEYS) {
+        if (key === STORAGE_KEY || key === STUDY_HUB_STORAGE_KEY) continue;
         window.localStorage.removeItem(key);
       }
       if (uidToClear) {
-        window.localStorage.removeItem(getGameStorageKey(uidToClear));
-        window.localStorage.removeItem(getStudyHubStorageKey(uidToClear));
+        localStorageAdapter.clear(uidToClear);
+        studyHubStorageAdapter.clear(uidToClear);
       }
-      window.localStorage.setItem(ACTIVE_STORAGE_OWNER_KEY, "guest");
+      setActiveStorageOwner("guest");
       window.sessionStorage.removeItem(ACTIVE_TIMER_SESSION_KEY);
     } catch {
       // Ignore storage errors
@@ -611,20 +697,16 @@ export async function fetchCloudSave(userId: string): Promise<{
     };
   }
 
-  return {
-    profile: (profileRes.data as CloudProfileRow | null) ?? null,
-    gameState: isValidGameState(saveRes.data.game_state)
-      ? saveRes.data.game_state
-      : null,
-    studyHubState: isValidStudyHubState(saveRes.data.study_hub_state)
-      ? saveRes.data.study_hub_state
-      : null,
-    updatedAt:
-      typeof saveRes.data.updated_at === "string"
-        ? saveRes.data.updated_at
-        : null,
-    exists: true,
-  };
+  const { game_state: game, study_hub_state: hub, updated_at: timestamp } = saveRes.data;
+  const profile = (profileRes.data as CloudProfileRow | null) ?? null;
+  if (!isValidGameState(game) || !isValidStudyHubState(hub) ||
+      typeof timestamp !== "string" || !timestamp) {
+    return {
+      profile, gameState: null, studyHubState: null, updatedAt: null, exists: true,
+      error: "Unsupported or incomplete cloud save.",
+    };
+  }
+  return { profile, gameState: game, studyHubState: hub, updatedAt: timestamp, exists: true };
 }
 
 export async function saveCloudSnapshot(
@@ -647,14 +729,25 @@ export async function saveCloudSnapshot(
     return { ok: false, error: "Supabase is not configured." };
   }
 
+  if (!isValidGameState(gameState) || !isValidStudyHubState(studyHubState)) {
+    return { ok: false, error: "Incomplete snapshot." };
+  }
+  // Direct callers (inbox rewards) do not have the bridge's read timestamp.
+  if (expectedUpdatedAt === undefined) {
+    const existing = await fetchCloudSave(userId);
+    if (existing.error) return { ok: false, error: existing.error };
+    expectedUpdatedAt = existing.updatedAt;
+  }
+
   // Anti-overwrite guard: never overwrite a server-initiated account reset
   if (typeof expectedResetNonce === "number") {
-    const { data: remoteProfile } = await supabase
+    const { data: remoteProfile, error: nonceError } = await supabase
       .from("profiles")
       .select("reset_nonce")
       .eq("id", userId)
       .maybeSingle();
 
+    if (nonceError) return { ok: false, error: nonceError.message };
     const remoteNonce =
       typeof remoteProfile?.reset_nonce === "number"
         ? remoteProfile.reset_nonce
@@ -697,26 +790,17 @@ export async function saveCloudSnapshot(
         ? updatedRows[0].updated_at
         : null;
   } else {
-    const { data: upsertedSave, error: saveError } = await supabase
+    const { data: inserted, error: saveError } = await supabase
       .from("user_saves")
-      .upsert(
-        {
-          user_id: userId,
-          game_state: gameState,
-          study_hub_state: studyHubState,
-        },
-        { onConflict: "user_id" }
-      )
+      .insert({ user_id: userId, game_state: gameState, study_hub_state: studyHubState })
       .select("updated_at")
       .maybeSingle();
 
     if (saveError) {
-      return { ok: false, error: saveError.message };
+      return { ok: false, conflict: saveError.code === "23505", error: saveError.message };
     }
-    savedUpdatedAt =
-      typeof upsertedSave?.updated_at === "string"
-        ? upsertedSave.updated_at
-        : null;
+    if (!inserted) return { ok: false, error: "Cloud insert not confirmed." };
+    savedUpdatedAt = inserted.updated_at ?? null;
   }
 
   const desiredUsername =
