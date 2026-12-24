@@ -1,6 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Capacitor derives WebView debugging from FLAG_DEBUGGABLE. -->
-    <application
-        android:debuggable="false"
-        android:usesCleartextTraffic="false" />
+    <!-- Capacitor derives WebView debugging from FLAG_DEBUGGABLE (release buildType sets debuggable false). -->
+    <application android:usesCleartextTraffic="false" />
 </manifest>

@@ -41,8 +41,10 @@ test("release manifest and installed Capacitor debug switch", () => {
   assert.match(read(java + "CapConfig.java"), /"android.webContentsDebuggingEnabled", isDebug/);
   assert.match(read(java + "Bridge.java"), /setWebContentsDebuggingEnabled\(this.config.isWebContentsDebuggingEnabled\(\)\)/);
   const release = read("android/app/src/release/AndroidManifest.xml");
-  assert.match(release, /android:debuggable="false"/);
+  assert.doesNotMatch(release, /android:debuggable=/);
   assert.match(release, /android:usesCleartextTraffic="false"/);
+  const gradle = read("android/app/build.gradle");
+  assert.match(gradle, /buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?debuggable\s+false/);
 });
 
 test("late native handles and stale back events across remount", async () => {

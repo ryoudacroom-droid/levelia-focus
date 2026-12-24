@@ -4,7 +4,7 @@
 
 Next 16.5.3 exports to `out` with extensionless navigation. The Pages build runs the export and version gate. Capacitor bundles the same directory. Next server headers do not run in this mode. The static Pages rules come from `public/_headers`. No tracked Pages Functions, worker entry, route overrides or redirects were found. A Function must set its own response headers. Capacitor’s local server and any remote edge configuration require independent verification.
 
-The release overlay disables cleartext traffic and sets the application non-debuggable. Installed Capacitor reads FLAG_DEBUGGABLE for WebView debugging in the absence of an explicit override. Keep that override absent. The HTTPS local scheme, disallowed mixed content, external link handling, browser recovery URL, offline fallback and debug variant are unchanged.
+The release overlay disables cleartext traffic (`android:usesCleartextTraffic="false"`) and `android/app/build.gradle` sets `debuggable false` on `buildTypes.release` (avoiding AGP's fatal `HardcodedDebugMode` manifest error). Installed Capacitor reads FLAG_DEBUGGABLE for WebView debugging in the absence of an explicit override. Keep that override absent. The HTTPS local scheme, disallowed mixed content, external link handling, browser recovery URL, offline fallback and debug variant are unchanged.
 
 Run `node --test --test-reporter=tap verify-runtime.cjs verify-lifecycle.cjs verify-study-import.cjs` with installed dependencies. The runtime suite uses synthetic events, a mock renderer with real Three.js objects, simulated subscriptions and React fallback markup. Retry remounts the affected subtree. Stores remain mounted, but transient unsaved component state can be lost. Context loss selects a portrait until remount.
 
