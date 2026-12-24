@@ -1,18 +1,18 @@
 {
-  "latestVersion": "1.3.0",
-  "versionCode": 6,
+  "latestVersion": "1.3.1",
+  "versionCode": 7,
   "minSupportedVersion": "1.1.0",
   "forceUpdate": false,
   "downloadUrl": "https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk",
   "releaseNotesEn": [
-    "Guided onboarding with Owen, a 5-second focus demo, and daily goal setup.",
-    "Interactive Study Hub tour with sample MCQs, reading notes, and +50 FP reward.",
-    "Recovery email verification (+5 Star Chests), password reset, and account deletion settings."
+    "Follow Owen through a chaptered Dashboard tour. Set your daily goal, link a task and try a five-second focus session.",
+    "Explore Study Hub with your guide across the library, conversion guide, sample questions and lecture reader.",
+    "A dark spotlight and animated arrows show where to tap. Go back during explanations or close either tour and resume at the same step."
   ],
   "releaseNotesAr": [
-    "جولة ترحيبية مع أوين، مؤقت تجريبي لـ 5 ثوانٍ، وتحديد هدفك اليومي.",
-    "جولة تفاعلية في مركز الدراسة بأمثلة للأسئلة والملاحظات مع مكافأة +50 نقطة تركيز.",
-    "توثيق بريد الاسترداد (+5 صناديق نجمة)، استعادة كلمة السر، وإعدادات حذف الحساب."
+    "مع أوين في جولة الرئيسية المقسّمة لمراحل، حدّد هدفك اليومي واربط مهمة بالمؤقت وجرّب جلسة تركيز لخمس ثواني.",
+    "اكتشف مركز الدراسة مع مرشدتك في جولة بمراحل تبدأ بالمكتبة ودليل التحويل، وبعدها جرّب حل الأسئلة وقراءة المحاضرات.",
+    "التظليل الداكن والأسهم المتحركة بيوضّحوا تضغط فين. ارجع للخطوة السابقة أثناء الشرح، أو اقفل أي جولة وكمّل من نفس الخطوة."
   ],
   "artifactAvailable": true
 }
