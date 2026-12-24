@@ -946,7 +946,7 @@ export async function updateProfileDisplayName(
   }
 }
 
-export interface RankedCloudProfileRow extends CloudProfileRow {
+export interface RankedCloudProfileRow extends Omit<CloudProfileRow, "reset_nonce"> {
   rank: number;
   score: number;
 }
