@@ -18,6 +18,7 @@ import {
   Type,
   X,
 } from "lucide-react";
+import { normalizeStudyBody } from "@/lib/study-validation";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useLanguage } from "@/store/useLanguageStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
@@ -90,7 +91,11 @@ export function StudyMaterialViewer({guide,
   const { isAr } = useLanguage();
   const isOnline = useOnlineStatus();
 
-  const [pages, setPages] = useState<StudyPage[]>(() => file.pages ?? []);
+  const [rawPages, setPages] = useState<StudyPage[]>(() => file.pages ?? []);
+  const pages = useMemo(
+    () => normalizeStudyBody(file.id, "study", { pages: rawPages }, 0)?.pages ?? [],
+    [file.id, rawPages]
+  );
   const [loadingBody, setLoadingBody] = useState(file.pages.length === 0);
   const [retryCount, setRetryCount] = useState(0);
   const [activeIndex, setActiveIndex] = useState(() =>

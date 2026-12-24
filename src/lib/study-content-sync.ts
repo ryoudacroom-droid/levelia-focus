@@ -1,3 +1,4 @@
+import { normalizeStudyBody } from "./study-validation";
 import { getStudyBody, putStudyBody } from "./study-content-db";
 import { getFileContentHash } from "./study-library";
 import { supabase } from "./supabase";
@@ -37,40 +38,6 @@ function estimateByteSize(payload: StudyBodyPayload): number {
   }
 }
 
-function normalizeBodyPayload(
-  fileId: string,
-  materialType: "study" | "mcq",
-  raw: unknown,
-  fallbackUpdatedAt: number
-): StudyBodyPayload | null {
-  if (!raw || typeof raw !== "object") return null;
-  const obj = raw as Partial<StudyBodyPayload>;
-  if (materialType === "mcq") {
-    const questions = Array.isArray(obj.questions) ? obj.questions : null;
-    if (!questions || questions.length === 0) return null;
-    return {
-      fileId,
-      type: "mcq",
-      questions,
-      updatedAt:
-        typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt)
-          ? obj.updatedAt
-          : fallbackUpdatedAt,
-    };
-  }
-  const pages = Array.isArray(obj.pages) ? obj.pages : null;
-  if (!pages || pages.length === 0) return null;
-  return {
-    fileId,
-    type: "study",
-    pages,
-    updatedAt:
-      typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt)
-        ? obj.updatedAt
-        : fallbackUpdatedAt,
-  };
-}
-
 function getInlineBody(file: StudyFileRecord): StudyBodyPayload | null {
   if (file.type === "study" && file.pages.length > 0) {
     return {
@@ -103,12 +70,8 @@ export async function upsertCloudStudyBody(
   if (!supabase || !userId || !isOnlineNow()) {
     return { ok: false, error: "offline" };
   }
-  const cleanPayload: StudyBodyPayload = {
-    ...payload,
-    fileId: file.id,
-    type: file.type,
-    updatedAt: payload.updatedAt || file.updatedAt || file.createdAt || Date.now(),
-  };
+  const cleanPayload = normalizeStudyBody(file.id, file.type, payload, file.updatedAt ?? file.createdAt);
+  if (!cleanPayload) return { ok: false, error: "Invalid study body" };
   try {
     const { error } = await supabase.from(TABLE).upsert(
       {
@@ -122,12 +85,12 @@ export async function upsertCloudStudyBody(
       },
       { onConflict: "user_id,file_id" }
     );
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: "Upload failed" };
     return { ok: true };
-  } catch (err) {
+  } catch {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Upload failed",
+      error: "Upload failed",
     };
   }
 }
@@ -173,7 +136,7 @@ export async function fetchCloudStudyBody(
 
     if (!row) return null;
     const fallbackTs = Date.parse(row.updated_at) || Date.now();
-    const normalized = normalizeBodyPayload(
+    const normalized = normalizeStudyBody(
       fileId,
       row.material_type,
       row.payload,
@@ -236,7 +199,7 @@ export async function syncStudyBodiesWithCloud(
         uploaded: 0,
         downloaded: 0,
         missing: 0,
-        error: metaRes.error.message,
+        error: "Sync failed",
       };
     }
 
@@ -306,14 +269,13 @@ export async function syncStudyBodiesWithCloud(
           missing += 1;
           continue;
         }
-        const normalized = normalizeBodyPayload(
+        const normalized = normalizeStudyBody(
           file.id,
           row.material_type,
           row.payload,
           Date.parse(row.updated_at) || Date.now()
         );
-        if (normalized) {
-          await putStudyBody(file.id, normalized);
+        if (normalized && normalized.type === file.type && await putStudyBody(file.id, normalized)) {
           downloaded += 1;
         } else {
           missing += 1;
@@ -333,12 +295,12 @@ export async function syncStudyBodiesWithCloud(
     }
 
     return { uploaded, downloaded, missing };
-  } catch (err) {
+  } catch {
     return {
       uploaded: 0,
       downloaded: 0,
       missing: 0,
-      error: err instanceof Error ? err.message : "Sync failed",
+      error: "Sync failed",
     };
   }
 }

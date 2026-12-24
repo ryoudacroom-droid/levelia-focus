@@ -411,13 +411,14 @@ function createAdapter<T>(
     return cached ? JSON.parse(cached) : null;
   }
 
-  function save(state: T, uid?: string | null): boolean {
+  function save(state: T, uid?: string | null, retainOnFailure = true): boolean {
     if (typeof window === "undefined" || !valid(state)) return false;
     const key = keyOf(uid);
     try {
       const raw = JSON.stringify(state);
       if (!valid(JSON.parse(raw))) return false;
-      pending.set(key, raw);
+      // A staged import must never replace an earlier pending snapshot on failure.
+      if (retainOnFailure) pending.set(key, raw);
       const store = window.localStorage;
       const schema = store.getItem(STORAGE_SCHEMA_VERSION_KEY);
       if (schema !== null && schema !== STORAGE_SCHEMA_VERSION) return false;
@@ -447,6 +448,19 @@ function createAdapter<T>(
 
 export const localStorageAdapter = createAdapter(getGameStorageKey, isValidGameState, mergeGameStates);
 export const studyHubStorageAdapter = createAdapter(getStudyHubStorageKey, isValidStudyHubState, mergeStudyHubStates);
+
+// A failed readback can follow a successful setItem. Never discard the staged
+// body unless the durable snapshot confirms it has no reference to that ID.
+export function isStudyImportUnpublished(owner: string, fileId: string): boolean {
+  try {
+    const raw = window.localStorage.getItem(getStudyHubStorageKey(owner));
+    if (raw === null) return true;
+    const snapshot: unknown = JSON.parse(raw);
+    return isValidStudyHubState(snapshot) && !snapshot.files.some(file => file.id === fileId);
+  } catch {
+    return false;
+  }
+}
 
 export function hasPendingStorage(uid?: string) {
   if (uid === undefined) return pending.size > 0;

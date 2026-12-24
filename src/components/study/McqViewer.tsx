@@ -14,6 +14,8 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { normalizeStudyBody } from "@/lib/study-validation";
+import { getMcqAttempt } from "@/lib/study-library";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useLanguage } from "@/store/useLanguageStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
@@ -57,8 +59,12 @@ export function McqViewer({
   const { isAr } = useLanguage();
   const isOnline = useOnlineStatus();
 
-  const [questions, setQuestions] = useState<McqQuestion[]>(
+  const [rawQuestions, setQuestions] = useState<McqQuestion[]>(
     () => file.questions ?? []
+  );
+  const questions = useMemo(
+    () => normalizeStudyBody(file.id, "mcq", { questions: rawQuestions }, 0)?.questions ?? [],
+    [file.id, rawQuestions]
   );
   const [loadingBody, setLoadingBody] = useState(file.questions.length === 0);
   const [retryCount, setRetryCount] = useState(0);
@@ -146,14 +152,14 @@ export function McqViewer({
   const activeAttempts = retryIds ? retryAttempts : file.attempts;
   const totalCount = orderedQuestions.length;
   const answeredCount = orderedQuestions.filter(
-    (q) => activeAttempts[q.id] !== undefined
+    (q) => getMcqAttempt(activeAttempts, q.id) !== undefined
   ).length;
   const correctCount = orderedQuestions.filter(
-    (q) => activeAttempts[q.id] === q.correctIndex
+    (q) => getMcqAttempt(activeAttempts, q.id) === q.correctIndex
   ).length;
   const incorrectCount = orderedQuestions.filter(
     (q) =>
-      activeAttempts[q.id] !== undefined && activeAttempts[q.id] !== q.correctIndex
+      getMcqAttempt(activeAttempts, q.id) !== undefined && getMcqAttempt(activeAttempts, q.id) !== q.correctIndex
   ).length;
   const unansweredCount = Math.max(0, totalCount - answeredCount);
   const accuracyPct =
@@ -172,13 +178,13 @@ export function McqViewer({
 
   const handleSelectOption = (question: McqQuestion, optionIndex: number) => {
     if (retryIds) {
-      if (retryAttempts[question.id] !== undefined) return;
+      if (getMcqAttempt(retryAttempts, question.id) !== undefined) return;
       setRetryAttempts((prev) => ({ ...prev, [question.id]: optionIndex }));
       return;
     }
 
     if (sessionMode === "exam" && file.examSubmitted) return;
-    if (sessionMode === "practice" && file.attempts[question.id] !== undefined) {
+    if (sessionMode === "practice" && getMcqAttempt(file.attempts, question.id) !== undefined) {
       return;
     }
 
@@ -221,8 +227,8 @@ export function McqViewer({
     const wrong = questions
       .filter(
         (q) =>
-          file.attempts[q.id] !== undefined &&
-          file.attempts[q.id] !== q.correctIndex
+          getMcqAttempt(file.attempts, q.id) !== undefined &&
+          getMcqAttempt(file.attempts, q.id) !== q.correctIndex
       )
       .map((q) => q.id);
     if (wrong.length === 0) return;
@@ -261,7 +267,7 @@ export function McqViewer({
   const NextIcon = isAr ? ArrowLeft : ArrowRight;
 
   const renderQuestionCard = (q: McqQuestion, displayIdx: number) => {
-    const chosen = activeAttempts[q.id];
+    const chosen = getMcqAttempt(activeAttempts, q.id);
     const hasAnswered = chosen !== undefined;
     const isCorrect = hasAnswered && chosen === q.correctIndex;
     const revealThis = canRevealFeedback && hasAnswered;
@@ -844,7 +850,7 @@ export function McqViewer({
             </div>
             <div className="grid min-h-0 flex-1 grid-cols-5 gap-2 overflow-y-auto p-4 sm:grid-cols-6">
               {orderedQuestions.map((q, idx) => {
-                const ans = activeAttempts[q.id];
+                const ans = getMcqAttempt(activeAttempts, q.id);
                 const answered = ans !== undefined;
                 const correct = answered && ans === q.correctIndex;
                 const flagged = flaggedSet.has(q.id);

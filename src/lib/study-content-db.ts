@@ -1,3 +1,4 @@
+import { normalizeStudyBody } from "./study-validation";
 import type { StudyBodyPayload } from "@/types/study";
 
 const DB_NAME = "levelia_study_content_v1";
@@ -27,18 +28,19 @@ function touchCache(fileId: string, payload: StudyBodyPayload) {
 }
 
 export function hasIndexedDbSupport(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.indexedDB !== "undefined" &&
-    window.indexedDB !== null
-  );
+  try {
+    return typeof window !== "undefined" && window.indexedDB != null;
+  } catch {
+    return false;
+  }
 }
 
 function openStudyDb(): Promise<IDBDatabase | null> {
   if (!hasIndexedDbSupport()) return Promise.resolve(null);
   if (dbPromise) return dbPromise;
 
-  dbPromise = new Promise((resolve) => {
+  const opening = new Promise<IDBDatabase | null>((resolve) => {
+    let blocked = false;
     try {
       const request = window.indexedDB.open(DB_NAME, DB_VERSION);
       request.onupgradeneeded = () => {
@@ -49,22 +51,36 @@ function openStudyDb(): Promise<IDBDatabase | null> {
       };
       request.onsuccess = () => {
         const db = request.result;
+        if (blocked) {
+          db.close();
+          return;
+        }
         db.onclose = () => {
-          dbPromise = null;
+          if (dbPromise === opening) dbPromise = null;
+        };
+        db.onversionchange = () => {
+          db.close();
+          if (dbPromise === opening) dbPromise = null;
         };
         resolve(db);
       };
+      request.onblocked = () => {
+        blocked = true;
+        resolve(null);
+      };
       request.onerror = () => {
-        dbPromise = null;
         resolve(null);
       };
     } catch {
-      dbPromise = null;
       resolve(null);
     }
   });
 
-  return dbPromise;
+  dbPromise = opening;
+  void opening.then(db => {
+    if (!db && dbPromise === opening) dbPromise = null;
+  });
+  return opening;
 }
 
 export function getCachedStudyBodySync(fileId: string): StudyBodyPayload | null {
@@ -76,9 +92,11 @@ export function getCachedStudyBodySync(fileId: string): StudyBodyPayload | null 
 
 export async function putStudyBody(
   fileId: string,
-  payload: StudyBodyPayload
+  payload: StudyBodyPayload,
+  mode: "add" | "put" = "put"
 ): Promise<boolean> {
-  const record: StudyBodyPayload = { ...payload, fileId };
+  const record = normalizeStudyBody(fileId, payload.type, payload, payload.updatedAt);
+  if (!record) return false;
   const generation = cacheGeneration;
 
   const db = await openStudyDb();
@@ -88,7 +106,7 @@ export async function putStudyBody(
     try {
       const tx = db.transaction(STORE_NAME, "readwrite");
       const store = tx.objectStore(STORE_NAME);
-      store.put(record);
+      store[mode](record);
       tx.oncomplete = () => {
         if (generation === cacheGeneration) touchCache(fileId, record);
         resolve(true);
@@ -117,15 +135,17 @@ export async function getStudyBody(
       const store = tx.objectStore(STORE_NAME);
       const req = store.get(fileId);
       req.onsuccess = () => {
-        const value = req.result as StudyBodyPayload | undefined;
-        if (value && value.fileId === fileId) {
+        const raw = req.result as StudyBodyPayload | undefined;
+        const value = raw?.fileId === fileId
+          ? normalizeStudyBody(fileId, raw.type, raw, 0) : null;
+        if (value) {
           if (generation === cacheGeneration) touchCache(fileId, value);
           resolve(value);
         } else {
           resolve(null);
         }
       };
-      req.onerror = () => resolve(null);
+      req.onerror = tx.onabort = () => resolve(null);
     } catch {
       resolve(null);
     }

@@ -35,6 +35,7 @@ import {
 import {
   getFriendlyValidationError,
   parseAndValidateStudyJson,
+  readStudyFile,
   type StudyValidationErrorCode,
 } from "@/lib/study-validation";
 import { useGameStore } from "@/store/useGameStore";
@@ -56,10 +57,9 @@ interface ImportPromptModalProps {
 interface BatchFileEntry {
   id: string;
   fileName: string;
-  rawText: string;
   result:
     | { ok: true; data: McqPackJson | StudyMaterialJson; hash: string }
-    | { ok: false; errorCode: StudyValidationErrorCode; errors: string[] };
+    | { ok: false; errorCode: StudyValidationErrorCode; errors: readonly string[] };
 }
 
 function copyTextFallback(text: string): boolean {
@@ -89,7 +89,7 @@ export function ImportPromptModal({guide,
   onImported,
 }: ImportPromptModalProps) {
   const { state: gameState, todayKey } = useGameStore();
-  const { hubState, createFolder, importPack } = useStudyHub();
+  const { hubState, createFolder, importFilePack } = useStudyHub();
   const { isAr, lang } = useLanguage();
 
   const [step, setStep] = useState<"guide" | "import">(initialStep);
@@ -100,8 +100,11 @@ export function ImportPromptModal({guide,
   const [rawJson, setRawJson] = useState("");
   const [uploadedName, setUploadedName] = useState<string | null>(null);
   const [batchFiles, setBatchFiles] = useState<BatchFileEntry[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<StudyValidationErrorCode>();
+  const revision = useRef<object | null>(null);
   const [batchStatus, setBatchStatus] = useState<
-    Array<{ fileName: string; ok: boolean; message: string }>
+    Array<{ id: string; ok: boolean; message: string }>
   >([]);
 
   const [destination, setDestination] = useState<string>("smart-date");
@@ -115,6 +118,8 @@ export function ImportPromptModal({guide,
   useEffect(() => {
     if (!open) return;
     setStep(initialStep);
+    setBusy(false);
+    setFailure(undefined);
     setPackType(initialType);
     setCopiedPrompt(false);
     setPreviewExpanded(false);
@@ -132,6 +137,7 @@ export function ImportPromptModal({guide,
     } else {
       setDestination("smart-date");
     }
+    return () => { revision.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialStep, initialType, contextualFolderId]);
 
@@ -225,8 +231,10 @@ export function ImportPromptModal({guide,
   const handlePasteFromClipboard = async () => {
     try {
       if (!navigator.clipboard?.readText) return;
+      const previous = revision.current;
       const text = await navigator.clipboard.readText();
-      if (text) {
+      if (text && revision.current === previous) {
+        setFailure(undefined);
         setBatchFiles([]);
         setBatchStatus([]);
         setUploadedName(null);
@@ -241,45 +249,36 @@ export function ImportPromptModal({guide,
     const arr = Array.from(files);
     if (arr.length === 0) return;
 
-    if (arr.length === 1) {
-      const f = arr[0];
-      const text = await f.text();
-      setBatchFiles([]);
-      setBatchStatus([]);
-      setUploadedName(f.name);
-      setRawJson(text);
-      return;
-    }
-
-    const entries: BatchFileEntry[] = [];
-    for (let i = 0; i < arr.length; i += 1) {
-      const f = arr[i];
-      const text = await f.text();
-      const parsed = parseAndValidateStudyJson(text);
-      if (parsed.ok) {
-        entries.push({
-          id: `${f.name}-${i}-${f.size}`,
-          fileName: f.name,
-          rawText: text,
-          result: {
-            ok: true,
-            data: parsed.data,
-            hash: computeStudyPackFingerprint(parsed.data),
-          },
-        });
-      } else {
-        entries.push({
-          id: `${f.name}-${i}-${f.size}`,
-          fileName: f.name,
-          rawText: text,
-          result: parsed,
-        });
-      }
-    }
+    if (busy) return;
+    const current = {};
+    revision.current = current;
+    setBusy(true);
+    setFailure(undefined);
     setRawJson("");
     setUploadedName(null);
     setBatchStatus([]);
+    setBatchFiles([]);
+    const entries: BatchFileEntry[] = [];
+    for (const [i, f] of arr.entries()) {
+      const read = await readStudyFile(f);
+      if (current !== revision.current) return;
+      if (arr.length === 1) {
+        setUploadedName(f.name);
+        if (read.ok) setRawJson(read.text);
+        else setFailure(read.errorCode);
+        break;
+      }
+      const parsed = read.ok ? parseAndValidateStudyJson(read.text) : read;
+      entries.push({
+        id: `${f.name}-${i}-${f.size}`,
+        fileName: f.name,
+        result: parsed.ok
+          ? { ok: true, data: parsed.data, hash: computeStudyPackFingerprint(parsed.data) }
+          : parsed,
+      });
+    }
     setBatchFiles(entries);
+    setBusy(false);
   };
 
   const handleCreateInlineFolder = () => {
@@ -301,34 +300,44 @@ export function ImportPromptModal({guide,
     return destination;
   };
 
-  const handleImport = () => {
+  const importSelection = async (current: object) => {
     const folderTarget = resolveDestinationOption();
 
     // Multi-file import path
     if (batchFiles.length > 0) {
-      const statuses: Array<{ fileName: string; ok: boolean; message: string }> = [];
+      const statuses: Array<{ id: string; ok: boolean; message: string }> = [];
       let lastImported: StudyFileRecord | null = null;
       let totalFp = 0;
       let importedCount = 0;
 
       for (const entry of batchFiles) {
+        const prior = batchStatus.find(status => status.id === entry.id);
+        if (prior?.ok) {
+          statuses.push(prior);
+          continue;
+        }
         if (!entry.result.ok) {
           statuses.push({
-            fileName: entry.fileName,
+            id: entry.id,
             ok: false,
             message: getFriendlyValidationError(entry.result.errorCode, isAr),
           });
           continue;
         }
-        const res = importPack(entry.result.data, {
+        const res = await importFilePack(entry.result.data, {
           folderId: folderTarget,
           addToToday,
-        });
+        }).catch(() => null);
+        if (current !== revision.current) return;
+        if (!res) {
+          statuses.push({ id: entry.id, ok: false, message: getFriendlyValidationError("save_failed", isAr) });
+          continue;
+        }
         importedCount += 1;
         totalFp += res.planningPointsEarned;
         lastImported = res.file;
         statuses.push({
-          fileName: entry.fileName,
+          id: entry.id,
           ok: true,
           message:
             res.planningPointsEarned > 0
@@ -353,12 +362,32 @@ export function ImportPromptModal({guide,
 
     // Single JSON import path
     if (!singleValidation?.ok) return;
-    const res = importPack(singleValidation.data, {
+    const res = await importFilePack(singleValidation.data, {
       folderId: folderTarget,
       addToToday,
     });
+    if (current !== revision.current) return;
+    if (!res) {
+      setFailure("save_failed");
+      return;
+    }
     onImported?.(res.file, res.planningPointsEarned);
     onClose();
+  };
+
+  const handleImport = async () => {
+    if (busy) return;
+    const current = {};
+    revision.current = current;
+    setBusy(true);
+    setFailure(undefined);
+    try {
+      await importSelection(current);
+    } catch {
+      if (current === revision.current) setFailure("save_failed");
+    } finally {
+      if (current === revision.current) setBusy(false);
+    }
   };
 
   const destinationDisplayLabel = useMemo(() => {
@@ -369,7 +398,7 @@ export function ImportPromptModal({guide,
   }, [destination, smartLabel, hubState.folders, lang, isAr]);
 
   const canImport =
-    (batchFiles.length > 0 && batchFiles.some((b) => b.result.ok)) ||
+    (batchFiles.length > 0 && batchFiles.some((b) => b.result.ok && !batchStatus.some(s => s.id === b.id && s.ok))) ||
     Boolean(singleValidation?.ok);
 
   if (!open || typeof document === "undefined") return null;
@@ -561,7 +590,7 @@ export function ImportPromptModal({guide,
           )}
 
           {step === "import" && (
-            <div className="space-y-4">
+            <div className="space-y-4" inert={busy} aria-busy={busy}>
               {/* File Drop / Picker */}
               <div
                 onDragOver={(e) => {
@@ -661,6 +690,7 @@ export function ImportPromptModal({guide,
                     value={rawJson}
                     onChange={(e) => {
                       setUploadedName(null);
+                      setFailure(undefined);
                       setRawJson(e.target.value);
                     }}
                     rows={4}
@@ -691,7 +721,7 @@ export function ImportPromptModal({guide,
                   <div className="max-h-40 space-y-1.5 overflow-y-auto">
                     {batchFiles.map((entry) => {
                       const status = batchStatus.find(
-                        (s) => s.fileName === entry.fileName
+                        (s) => s.id === entry.id
                       );
                       return (
                         <div
@@ -704,7 +734,7 @@ export function ImportPromptModal({guide,
                             </p>
                             <p
                               className={
-                                entry.result.ok ? "text-accent-positive" : "text-danger"
+                                (status?.ok ?? entry.result.ok) ? "text-accent-positive" : "text-danger"
                               }
                             >
                               {status
@@ -723,7 +753,7 @@ export function ImportPromptModal({guide,
                                     )}
                             </p>
                           </div>
-                          {entry.result.ok ? (
+                          {(status?.ok ?? entry.result.ok) ? (
                             <CheckCircle2 className="h-4 w-4 shrink-0 text-accent-positive" />
                           ) : (
                             <AlertTriangle className="h-4 w-4 shrink-0 text-danger" />
@@ -736,17 +766,15 @@ export function ImportPromptModal({guide,
               )}
 
               {/* Single-file Validation Preview / Error */}
+              {failure && <p role="alert" className="text-sm text-danger">
+                {getFriendlyValidationError(failure, isAr)}
+              </p>}
               {singleValidation && !singleValidation.ok && (
                 <div className="rounded-xl border border-danger/40 bg-background p-3 text-xs">
                   <p className="flex items-center gap-2 font-bold text-danger">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
                     {getFriendlyValidationError(singleValidation.errorCode, isAr)}
                   </p>
-                  {singleValidation.errors[0] && (
-                    <p dir="ltr" className="mt-1.5 font-mono text-xs text-text-secondary">
-                      {singleValidation.errors[0]}
-                    </p>
-                  )}
                 </div>
               )}
 
@@ -923,7 +951,7 @@ export function ImportPromptModal({guide,
           {step === "import" ? (
             <button
               type="button"
-              disabled={!canImport}
+              disabled={busy || !canImport}
               onClick={handleImport}
               className="rounded-xl bg-accent-primary px-5 py-2 text-xs font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             >

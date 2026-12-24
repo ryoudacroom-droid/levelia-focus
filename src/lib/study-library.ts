@@ -384,6 +384,11 @@ export function getFileStatus(
   return "not_started";
 }
 
+// Question IDs are user content and can coincide with Object.prototype keys.
+export function getMcqAttempt(attempts: Record<string, number>, id: string): number | undefined {
+  return Object.prototype.hasOwnProperty.call(attempts, id) ? attempts[id] : undefined;
+}
+
 export function getMcqAccuracyPct(file: StudyFileRecord): number | null {
   if (file.type !== "mcq") return null;
   if (file.mcqMode === "exam" && !file.examSubmitted) return null;
