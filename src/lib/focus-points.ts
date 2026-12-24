@@ -6,6 +6,12 @@ import type {
 } from "@/types/game";
 
 // ── Focus Points Constants & Exact Caps ──────────────────────────────────────
+export function rewardCount(value: number | undefined, fallback = 0): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? Math.floor(value)
+    : fallback;
+}
+
 export const POMODORO_MINUTES_PER_POINT = 5;
 export const POMODORO_BONUS_MIN_MINUTES = 25;
 export const POMODORO_BONUS_POINTS = 10;
@@ -71,11 +77,11 @@ export function computeProgressionFpDelta(params: {
   nextRewardedLevel: number;
   nextRewardedBoost: number;
 } {
-  const safePrevCycle = Math.max(0, Math.floor(params.prevCycle || 0));
-  const safePrevLevel = Math.max(1, Math.min(100, Math.floor(params.prevLevel || 1)));
-  const safePrevBoost = Math.max(0, Math.floor(params.prevBoostRewarded || 0));
-  const safeNextCycle = Math.max(0, Math.floor(params.nextCycle || 0));
-  const safeNextLevel = Math.max(1, Math.min(100, Math.floor(params.nextLevel || 1)));
+  const safePrevCycle = rewardCount(params.prevCycle);
+  const safePrevLevel = Math.max(1, Math.min(100, rewardCount(params.prevLevel, 1)));
+  const safePrevBoost = rewardCount(params.prevBoostRewarded);
+  const safeNextCycle = rewardCount(params.nextCycle);
+  const safeNextLevel = Math.max(1, Math.min(100, rewardCount(params.nextLevel, 1)));
 
   const prevCumLevels = safePrevCycle * GENERAL_LEVELS_PER_CYCLE + (safePrevLevel - 1);
   const nextCumLevels = safeNextCycle * GENERAL_LEVELS_PER_CYCLE + (safeNextLevel - 1);
@@ -196,7 +202,20 @@ export function createEmptyFocusPointsWeeklyLedger(): FocusPointsWeeklyLedger {
 }
 
 function getDailyLedger(state: GameState, dateKey: string): FocusPointsDailyLedger {
-  return state.focusPointsDaily?.[dateKey] ?? createEmptyFocusPointsDailyLedger();
+  const ledger = state.focusPointsDaily?.[dateKey];
+  if (!ledger) return createEmptyFocusPointsDailyLedger();
+  const clean = { ...ledger };
+  for (const key of ["pomodoroMinutes", "pomodoroBonusSessions", "pomodoroPoints",
+    "studyHubBasePoints", "studyHubOverLimitPoints", "studyEffortUnits",
+    "studyBonusPages", "studyBonusQuestions"] as const) {
+    clean[key] = rewardCount(ledger[key]);
+  }
+  // Missing split totals use the legacy completion flags.
+  for (const key of ["studyPlanningPoints", "studyCompletionPoints"] as const) {
+    const value = ledger[key];
+    if (value == null || !Number.isFinite(value) || value < 0) delete clean[key];
+  }
+  return clean;
 }
 
 function getWeeklyLedger(state: GameState, isoWeekKey: string): FocusPointsWeeklyLedger {
@@ -265,7 +284,7 @@ function maybeAwardWeeklyStreakTrack(
   track: "pomodoro" | "tasks" | "studyHub",
   isoWeekKey: string
 ): { state: GameState; granted: number } {
-  const streakCount = state.streaks[track]?.current ?? 0;
+  const streakCount = rewardCount(state.streaks[track]?.current);
   if (streakCount < WEEKLY_STREAK_MIN_DAYS) return { state, granted: 0 };
 
   const weekly = getWeeklyLedger(state, isoWeekKey);
@@ -277,7 +296,7 @@ function maybeAwardWeeklyStreakTrack(
     granted: WEEKLY_STREAK_TRACK_POINTS,
     state: {
       ...state,
-      focusPoints: Math.max(0, Math.floor(state.focusPoints ?? 0)) + WEEKLY_STREAK_TRACK_POINTS,
+      focusPoints: rewardCount(state.focusPoints) + WEEKLY_STREAK_TRACK_POINTS,
       focusPointsWeekly: {
         ...(state.focusPointsWeekly ?? {}),
         [isoWeekKey]: {
@@ -301,7 +320,7 @@ export function awardPomodoroFocusPoints(
   dateKey: string,
   isoWeekKey: string
 ): { state: GameState; pointsEarned: number; bonusAwarded: boolean; streakWeeklyPoints: number } {
-  const safeMin = Math.max(0, Math.floor(minutes));
+  const safeMin = rewardCount(minutes);
   const ledger = getDailyLedger(inputState, dateKey);
 
   const prevMinutes = Math.max(0, ledger.pomodoroMinutes);
@@ -328,7 +347,7 @@ export function awardPomodoroFocusPoints(
 
   let nextState: GameState = {
     ...inputState,
-    focusPoints: Math.max(0, Math.floor(inputState.focusPoints ?? 0)) + pointsEarned,
+    focusPoints: rewardCount(inputState.focusPoints) + pointsEarned,
     focusPointsDaily: {
       ...(inputState.focusPointsDaily ?? {}),
       [dateKey]: nextLedger,
@@ -502,7 +521,7 @@ export function awardStudyPlanningFocusPoints(
   let nextState: GameState = {
     ...inputState,
     focusPoints:
-      Math.max(0, Math.floor(inputState.focusPoints ?? 0)) +
+      rewardCount(inputState.focusPoints) +
       projection.projectedPoints,
     focusPointsDaily: {
       ...(inputState.focusPointsDaily ?? {}),
@@ -616,7 +635,7 @@ export function awardStudyCompletionFocusPoints(
 
   let nextState: GameState = {
     ...inputState,
-    focusPoints: Math.max(0, Math.floor(inputState.focusPoints ?? 0)) + granted,
+    focusPoints: rewardCount(inputState.focusPoints) + granted,
     focusPointsDaily: {
       ...(inputState.focusPointsDaily ?? {}),
       [dateKey]: nextLedger,
@@ -725,7 +744,7 @@ export function awardStudyEffortUnitsFocusPoints(
 
   let nextState: GameState = {
     ...inputState,
-    focusPoints: Math.max(0, Math.floor(inputState.focusPoints ?? 0)) + bonusDelta,
+    focusPoints: rewardCount(inputState.focusPoints) + bonusDelta,
     focusPointsDaily: {
       ...(inputState.focusPointsDaily ?? {}),
       [dateKey]: nextLedger,
@@ -799,12 +818,15 @@ export function syncDaily5StarFocusPoints(
   isoWeekKey: string,
   options: { allowAward?: boolean } = {}
 ): { state: GameState; delta: number; revoked: boolean; streakWeeklyPoints: number } {
+  if (!Number.isFinite(effectiveWholeStars) || effectiveWholeStars < 0 || effectiveWholeStars > 5) {
+    return { state: inputState, delta: 0, revoked: false, streakWeeklyPoints: 0 };
+  }
   const allowAward = options.allowAward !== false;
   const ledger = getDailyLedger(inputState, dateKey);
   let delta = 0;
   let revoked = false;
   let nextLedger = ledger;
-  let nextPoints = Math.max(0, Math.floor(inputState.focusPoints ?? 0));
+  let nextPoints = rewardCount(inputState.focusPoints);
 
   if (allowAward && effectiveWholeStars >= 5 && !ledger.daily5StarAwarded) {
     delta = DAILY_5STAR_BONUS_POINTS;
@@ -858,7 +880,7 @@ export function checkSeasonCompletionFocusPoints(
     granted: WEEKLY_SEASON_COMPLETION_POINTS,
     state: {
       ...inputState,
-      focusPoints: Math.max(0, Math.floor(inputState.focusPoints ?? 0)) + WEEKLY_SEASON_COMPLETION_POINTS,
+      focusPoints: rewardCount(inputState.focusPoints) + WEEKLY_SEASON_COMPLETION_POINTS,
       focusPointsWeekly: {
         ...(inputState.focusPointsWeekly ?? {}),
         [isoWeekKey]: {
@@ -938,7 +960,7 @@ export function claimAchievementState(
     pointsAwarded: def.points,
     state: {
       ...state,
-      focusPoints: Math.max(0, Math.floor(state.focusPoints ?? 0)) + def.points,
+      focusPoints: rewardCount(state.focusPoints) + def.points,
       claimedAchievementIds: [...claimed, achievementId],
     },
   };

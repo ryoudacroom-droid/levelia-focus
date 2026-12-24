@@ -472,6 +472,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const targetTaskId =
         linkedTaskId !== undefined ? linkedTaskId : activeTaskId;
       const now = Date.now();
+      setRealNow(now);
       const endedAt = now;
       const resolvedStartedAt =
         typeof startedAt === "number" &&
