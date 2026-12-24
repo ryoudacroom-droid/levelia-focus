@@ -4,6 +4,7 @@ import {
   checkSeasonCompletionFocusPoints,
   computeProgressionFpDelta,
   CRATE_FOCUS_POINTS,
+  rewardCount,
   syncDaily5StarFocusPoints,
 } from "./focus-points";
 import {
@@ -380,7 +381,7 @@ function sumDailyHistoryPeriodExp(
   for (const [dateKey, log] of Object.entries(dailyHistory)) {
     if (!dateKey.startsWith(prefix)) continue;
     const raw = typeof log?.[field] === "number" ? log[field] : 0;
-    sum += Math.max(0, Math.min(dailyCap, Math.floor(raw)));
+    sum += Math.min(dailyCap, rewardCount(raw));
   }
   return sum;
 }
@@ -642,7 +643,7 @@ export function advanceSeasonCrateTrack(
   effectiveNow: number,
   nowMsForTier: number = effectiveNow
 ): { state: GameState; cratesEarned: Crate[]; seasonTrackLevelsGained: number } {
-  const safeAdd = Math.max(0, Math.floor(addedTrackExp));
+  const safeAdd = rewardCount(addedTrackExp);
   const tier = getActiveSubscriptionTier(state, nowMsForTier);
   const maxLoop2Level = getSeasonTrackMaxLoop2Level(tier);
   const prevTrackExp =
@@ -1155,7 +1156,17 @@ export function getOrCreateDailyLog(
   state: GameState,
   dateKey: string
 ): DailyLog {
-  return state.dailyHistory[dateKey] ?? createEmptyDailyLog(dateKey);
+  const log = state.dailyHistory[dateKey];
+  if (!log) return createEmptyDailyLog(dateKey);
+  return {
+    ...log,
+    generalExpEarned: rewardCount(log.generalExpEarned),
+    seasonExpEarned: rewardCount(log.seasonExpEarned),
+    seasonTrackExpEarned: rewardCount(log.seasonTrackExpEarned, rewardCount(log.seasonExpEarned)),
+    focusedMinutes: rewardCount(log.focusedMinutes),
+    pomodoroSessions: rewardCount(log.pomodoroSessions),
+    studyStars: rewardCount(log.studyStars),
+  };
 }
 
 export function getDisplayStreak(
@@ -1164,7 +1175,7 @@ export function getDisplayStreak(
 ): number {
   if (!streak.lastCompletedDate) return 0;
   const diff = daysBetweenDateKeys(streak.lastCompletedDate, todayKey);
-  if (diff === 0 || diff === 1) return streak.current;
+  if (diff === 0 || diff === 1) return rewardCount(streak.current);
   return 0;
 }
 
@@ -1178,10 +1189,10 @@ export function recordStreakCompletion(
   const diff = streak.lastCompletedDate
     ? daysBetweenDateKeys(streak.lastCompletedDate, todayKey)
     : Infinity;
-  const nextCurrent = diff === 1 ? streak.current + 1 : 1;
+  const nextCurrent = diff === 1 ? rewardCount(streak.current) + 1 : 1;
   return {
     current: nextCurrent,
-    best: Math.max(streak.best, nextCurrent),
+    best: Math.max(rewardCount(streak.best), nextCurrent),
     lastCompletedDate: todayKey,
   };
 }
@@ -1297,11 +1308,17 @@ export function syncSeasonAndStreaks(
   const todayKey = formatDateKey(effectiveNow);
   let seasonReset = false;
   let nextSeason = state.season;
+  const season = state.season;
+  if (!(season.level >= 1 && Number.isFinite(season.level)) ||
+      season.totalExp !== rewardCount(season.totalExp) || season.exp !== rewardCount(season.exp)) {
+    nextSeason = { ...season, level: Math.max(1, rewardCount(season.level)),
+      totalExp: rewardCount(season.totalExp), exp: rewardCount(season.exp) };
+  }
 
   let nextSeasonTrackExp =
     typeof state.seasonTrackExp === "number" && Number.isFinite(state.seasonTrackExp)
-      ? state.seasonTrackExp
-      : state.season.totalExp;
+      ? Math.max(0, state.seasonTrackExp)
+      : nextSeason.totalExp;
   let nextSeasonLoop: 1 | 2 = state.seasonLoop === 2 ? 2 : 1;
   let nextSeasonTrackLevel = state.seasonTrackLevel ?? state.season.level;
   let nextSeasonTrackLevelExp = state.seasonTrackLevelExp ?? state.season.exp;
@@ -1311,7 +1328,7 @@ export function syncSeasonAndStreaks(
   const curSeason = getCurrentSeason(effectiveNow);
   const curMonthId = getCurrentMonth(effectiveNow).periodKey;
   const curYearId = getCurrentYearPeriodId(effectiveNow);
-  let periodFieldsChanged = false;
+  let periodFieldsChanged = nextSeason !== state.season || nextSeasonTrackExp !== state.seasonTrackExp;
 
   // Unified ISO Weekly UTC Season rollover (Season + Season Leaderboard + Rank Rewards)
   if (isWeeklySeasonId(state.seasonPeriodId)) {
@@ -1481,7 +1498,7 @@ export function syncSeasonAndStreaks(
     typeof state.monthlyGeneralExp === "number" && Number.isFinite(state.monthlyGeneralExp)
       ? Math.max(0, Math.floor(state.monthlyGeneralExp))
       : sumDailyHistoryPeriodExp(state.dailyHistory, curMonthId, "generalExpEarned", DAILY_GENERAL_EXP_CAP);
-  if (state.monthlyPeriodId === undefined || state.monthlyGeneralExp === undefined) {
+  if (state.monthlyPeriodId === undefined || state.monthlyGeneralExp !== nextMonthlyGeneralExp) {
     periodFieldsChanged = true;
   }
   if (nextMonthlyPeriodId !== curMonthId) {
@@ -1495,7 +1512,7 @@ export function syncSeasonAndStreaks(
     typeof state.yearlyGeneralExp === "number" && Number.isFinite(state.yearlyGeneralExp)
       ? Math.max(0, Math.floor(state.yearlyGeneralExp))
       : sumDailyHistoryPeriodExp(state.dailyHistory, curYearId, "generalExpEarned", DAILY_GENERAL_EXP_CAP);
-  if (state.yearlyPeriodId === undefined || state.yearlyGeneralExp === undefined) {
+  if (state.yearlyPeriodId === undefined || state.yearlyGeneralExp !== nextYearlyGeneralExp) {
     periodFieldsChanged = true;
   }
   if (nextYearlyPeriodId !== curYearId) {
@@ -1510,7 +1527,7 @@ export function syncSeasonAndStreaks(
     : typeof state.seasonLeaderboardExp === "number" && Number.isFinite(state.seasonLeaderboardExp)
       ? Math.max(0, Math.floor(state.seasonLeaderboardExp))
       : nextSeason.totalExp;
-  if (state.seasonPeriodId === undefined || state.seasonLeaderboardExp === undefined) {
+  if (state.seasonPeriodId === undefined || state.seasonLeaderboardExp !== nextSeasonLeaderboardExp) {
     periodFieldsChanged = true;
   }
   if (nextSeasonPeriodId !== curSeason.seasonId) {
@@ -1537,22 +1554,19 @@ export function syncSeasonAndStreaks(
   // Pre-v1.2.2 baseline migration: initialize Level-Up & Character Boost FP
   // watermarks to current progression with ZERO local payout (retroactive FP
   // for existing players is delivered once via user_inbox).
-  const needsProgressionFpBaseline =
-    state.general.rewardedGeneralLevelCycle === undefined ||
-    state.general.rewardedGeneralLevel === undefined ||
-    state.general.rewardedBoostCount === undefined;
-  const nextGeneral = needsProgressionFpBaseline
-    ? {
-        ...state.general,
-        rewardedGeneralLevelCycle:
-          state.general.rewardedGeneralLevelCycle ?? Math.max(0, state.general.boost),
-        rewardedGeneralLevel:
-          state.general.rewardedGeneralLevel ??
-          Math.max(1, Math.min(MAX_LEVEL, state.general.level)),
-        rewardedBoostCount:
-          state.general.rewardedBoostCount ?? Math.max(0, state.general.boost),
-      }
-    : state.general;
+  const g = state.general;
+  const boost = rewardCount(g.boost);
+  const level = Math.max(1, rewardCount(g.level));
+  const nextGeneral = {
+    ...g, boost, level,
+    exp: rewardCount(g.exp),
+    allTimeExp: rewardCount(g.allTimeExp),
+    rewardedGeneralLevelCycle: rewardCount(g.rewardedGeneralLevelCycle, boost),
+    rewardedGeneralLevel: rewardCount(g.rewardedGeneralLevel, level) || level,
+    rewardedBoostCount: rewardCount(g.rewardedBoostCount, boost),
+  };
+  const needsProgressionFpBaseline = (Object.keys(nextGeneral) as (keyof typeof nextGeneral)[])
+    .some(key => nextGeneral[key] !== g[key]);
 
   if (
     !seasonReset &&
@@ -1652,7 +1666,7 @@ export function awardGeneralExp(
   const todayKey = formatDateKey(effectiveNow);
   const todayLog = getOrCreateDailyLog(state, todayKey);
 
-  const safeRequested = Math.max(0, Math.floor(requestedGeneralExp));
+  const safeRequested = rewardCount(requestedGeneralExp);
   const activeTier = getActiveSubscriptionTier(state, realNow);
   const has2xSub = activeTier !== "none";
 
@@ -1690,14 +1704,10 @@ export function awardGeneralExp(
 
   // General Level & Boost Prestige (1,000 EXP per cycle -> reset to Lv 1 + Boost +1)
   const prevCycleExp =
-    (state.general.level - 1) * EXP_PER_LEVEL + state.general.exp;
+    (Math.max(1, rewardCount(state.general.level)) - 1) * EXP_PER_LEVEL + rewardCount(state.general.exp);
   let newCycleExp = prevCycleExp + grantedGeneralExp;
-  let boostsGained = 0;
-
-  while (newCycleExp >= EXP_PER_PRESTIGE) {
-    newCycleExp -= EXP_PER_PRESTIGE;
-    boostsGained += 1;
-  }
+  const boostsGained = Math.floor(newCycleExp / EXP_PER_PRESTIGE);
+  newCycleExp %= EXP_PER_PRESTIGE;
 
   const newGeneralLevel = 1 + Math.floor(newCycleExp / EXP_PER_LEVEL);
   const newGeneralExp = newCycleExp % EXP_PER_LEVEL;
@@ -1765,7 +1775,7 @@ export function awardGeneralExp(
     ...(totalProgressionFp > 0
       ? {
           focusPoints:
-            Math.max(0, Math.floor(state.focusPoints ?? 0)) + totalProgressionFp,
+            rewardCount(state.focusPoints) + totalProgressionFp,
         }
       : {}),
     general: {
@@ -1832,9 +1842,9 @@ export function revokeGeneralExp(
   deduct: { general: number; season: number; track: number },
   realNow: number = Date.now()
 ): GameState {
-  const safeGen = Math.max(0, Math.floor(deduct.general));
-  const safeSea = Math.max(0, Math.floor(deduct.season));
-  const safeTrk = Math.max(0, Math.floor(deduct.track));
+  const safeGen = rewardCount(deduct.general);
+  const safeSea = rewardCount(deduct.season);
+  const safeTrk = rewardCount(deduct.track);
   if (safeGen === 0 && safeSea === 0 && safeTrk === 0) {
     return inputState;
   }
@@ -1986,7 +1996,7 @@ export function completePomodoroSession(
   const todayLog = getOrCreateDailyLog(state, todayKey);
 
   const safeMinutes = clampFocusMinutes(focusedMinutes);
-  const totalMinutes = state.bankedMinutes + safeMinutes;
+  const totalMinutes = rewardCount(state.bankedMinutes) + safeMinutes;
   const studyExpRequested = Math.floor(totalMinutes / MINUTES_PER_XP);
   const newBankedMinutes = totalMinutes % MINUTES_PER_XP;
 
@@ -2014,7 +2024,7 @@ export function completePomodoroSession(
           incrementedTaskTitle = t.title;
           return {
             ...t,
-            completedSessions: (t.completedSessions ?? 0) + 1,
+            completedSessions: rewardCount(t.completedSessions) + 1,
           };
         }),
       };
@@ -2158,7 +2168,7 @@ export function applyStudyHubStars(
   const todayKey = formatDateKey(effectiveNow);
   const todayLog = getOrCreateDailyLog(state, todayKey);
 
-  if (stars <= todayLog.studyStars) {
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5 || stars <= todayLog.studyStars) {
     return { state, summary: null, deltaRequested: 0, streakAwarded: false };
   }
 
@@ -2458,7 +2468,9 @@ export function syncTodoStarsForToday(
 }
 
 export function getYesterdayDateKey(effectiveNow: number): string {
-  return formatDateKey(effectiveNow - DAY_MS);
+  const yesterday = new Date(effectiveNow);
+  yesterday.setDate(yesterday.getDate() - 1);
+  return formatDateKey(yesterday.getTime());
 }
 
 function normalizedTaskDedupKey(task: DailyTask): string {
@@ -2551,20 +2563,16 @@ export function awardGeneralExpOnly(
   inputState: GameState,
   generalExp: number
 ): { state: GameState; grantedGeneralExp: number; boostsGained: number } {
-  const safeExp = Math.max(0, Math.floor(generalExp));
+  const safeExp = rewardCount(generalExp);
   if (safeExp === 0) {
     return { state: inputState, grantedGeneralExp: 0, boostsGained: 0 };
   }
 
   const prevCycleExp =
-    (inputState.general.level - 1) * EXP_PER_LEVEL + inputState.general.exp;
+    (Math.max(1, rewardCount(inputState.general.level)) - 1) * EXP_PER_LEVEL + rewardCount(inputState.general.exp);
   let newCycleExp = prevCycleExp + safeExp;
-  let boostsGained = 0;
-
-  while (newCycleExp >= EXP_PER_PRESTIGE) {
-    newCycleExp -= EXP_PER_PRESTIGE;
-    boostsGained += 1;
-  }
+  const boostsGained = Math.floor(newCycleExp / EXP_PER_PRESTIGE);
+  newCycleExp %= EXP_PER_PRESTIGE;
 
   const newGeneralLevel = 1 + Math.floor(newCycleExp / EXP_PER_LEVEL);
   const newGeneralExp = newCycleExp % EXP_PER_LEVEL;
@@ -2577,8 +2585,8 @@ export function awardGeneralExpOnly(
       general: {
         level: newGeneralLevel,
         exp: newGeneralExp,
-        boost: inputState.general.boost + boostsGained,
-        allTimeExp: inputState.general.allTimeExp + safeExp,
+        boost: rewardCount(inputState.general.boost) + boostsGained,
+        allTimeExp: rewardCount(inputState.general.allTimeExp) + safeExp,
       },
     },
   };
@@ -2767,7 +2775,7 @@ export function openCrate(
   const focusPointsEarned = CRATE_FOCUS_POINTS[finalStar] ?? 2;
   let nextState: GameState = {
     ...state,
-    focusPoints: Math.max(0, Math.floor(state.focusPoints ?? 0)) + focusPointsEarned,
+    focusPoints: rewardCount(state.focusPoints) + focusPointsEarned,
     unopenedCrates: remainingCrates,
     inventory: nextInventory,
     itemCounts: nextItemCounts,
@@ -2941,16 +2949,13 @@ export function applyInboxRewardPayload(
   seasonTrackCompCrates: number;
 } {
   const effectiveNow = getEffectiveNow(inputState, realNow);
-  const s1 = Math.max(0, Math.floor(payload.star1Crates ?? 0));
-  const s2 = Math.max(0, Math.floor(payload.star2Crates ?? 0));
-  const s3 = Math.max(0, Math.floor(payload.star3Crates ?? 0));
+  const s1 = rewardCount(payload.star1Crates);
+  const s2 = rewardCount(payload.star2Crates);
+  const s3 = rewardCount(payload.star3Crates);
   const genExp =
-    Math.max(0, Math.floor(payload.generalExp ?? 0)) +
-    Math.max(0, Math.floor(payload.compensationGeneralExp ?? 0));
-  const compTrackExp = Math.max(
-    0,
-    Math.floor(payload.compensationSeasonTrackExp ?? 0)
-  );
+    rewardCount(payload.generalExp) +
+    rewardCount(payload.compensationGeneralExp);
+  const compTrackExp = rewardCount(payload.compensationSeasonTrackExp);
   const cosmeticIds = Array.isArray(payload.unlockCosmeticIds)
     ? payload.unlockCosmeticIds
     : [];
@@ -3060,10 +3065,10 @@ export function applyInboxRewardPayload(
     }
   }
 
-  const focusPointsGranted = Math.max(0, Math.floor(payload.focusPoints ?? 0));
+  const focusPointsGranted = rewardCount(payload.focusPoints);
   let nextState: GameState = {
     ...inputState,
-    focusPoints: Math.max(0, Math.floor(inputState.focusPoints ?? 0)) + focusPointsGranted,
+    focusPoints: rewardCount(inputState.focusPoints) + focusPointsGranted,
     subscription: nextSub,
     avatar: nextAvatar,
     unopenedCrates:

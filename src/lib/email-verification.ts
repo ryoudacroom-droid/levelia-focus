@@ -267,6 +267,7 @@ export interface ReconcileEmailVerificationDeps<
   markRewardIneligibleLocally: (uid: string) => void;
   onRewardClaimedOrUpdated: () => void;
   isOnline?: () => boolean;
+  isCurrentSession?: () => boolean;
 }
 
 export async function reconcileEmailVerification<
@@ -276,6 +277,9 @@ export async function reconcileEmailVerification<
   options: SyncEmailVerificationOptions = {},
 ): Promise<EmailVerificationSyncResult<TUser>> {
   const prevUser = deps.getCurrentUser();
+  const stale = () => deps.isCurrentSession?.() === false ||
+    deps.getCurrentUser()?.id !== prevUser?.id;
+  const skipped = () => emptySyncResult<TUser>(null, { skipped: true });
   if (deps.isOnline && !deps.isOnline()) {
     return emptySyncResult(prevUser, {
       offline: true,
@@ -308,6 +312,7 @@ export async function reconcileEmailVerification<
     }
   }
 
+  if (stale() || (prevUser && refreshedUser && refreshedUser.id !== prevUser.id)) return skipped();
   let fetchedUser: TUser | null = null;
   let fetchError: string | undefined;
   try {
@@ -342,6 +347,7 @@ export async function reconcileEmailVerification<
     });
   }
 
+  if (stale() || (prevUser && freshUser.id !== prevUser.id)) return skipped();
   deps.onUserUpdated(freshUser);
 
   const nowVerified = isRealEmailVerified(freshUser);
@@ -371,6 +377,7 @@ export async function reconcileEmailVerification<
       const claimRes = await deps.client.rpc("claim_journey", {
         event_key: "email.v1",
       });
+      if (stale()) return skipped();
       if (!claimRes.error && claimRes.data) {
         rewardClaimed = true;
         rewardNewlyGranted = true;
@@ -406,6 +413,7 @@ export async function reconcileEmailVerification<
     }
   }
 
+  if (stale()) return skipped();
   if (deps.isRewardClaimedLocally()) {
     rewardClaimed = true;
   }

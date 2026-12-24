@@ -32,6 +32,8 @@ import {
 import { DEFAULT_ACCOUNT_BADGES } from "@/lib/items-catalog";
 import {
   clearAllAccountStorage,
+  hasPendingStorage,
+  ensureStorageSchemaVersion,
   clearCachedAuthUser,
   getActiveStorageOwner,
   setActiveStorageOwner,
@@ -189,6 +191,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setVerificationCallbackNotice(null);
   }, []);
 
+  const verificationOwnerRef = useRef<string | undefined>(undefined);
   const verificationControllerRef = useRef<
     | ((
         options?: SyncEmailVerificationOptions,
@@ -217,9 +220,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
       }
 
+      const uid = userRef.current?.id;
+      if (verificationOwnerRef.current !== uid) {
+        verificationOwnerRef.current = uid;
+        verificationControllerRef.current = null;
+      }
       if (!verificationControllerRef.current) {
         verificationControllerRef.current =
           createVerificationSyncController<User>(async (opts) => {
+            const controller = verificationControllerRef.current;
+            const isCurrentSession = () => controller === verificationControllerRef.current &&
+              userRef.current?.id === uid && !explicitSignOutRef.current;
             verificationSyncCountRef.current += 1;
             setIsSyncingVerification(true);
             try {
@@ -227,6 +238,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 {
                   client: client as unknown as VerificationAuthClient<User>,
                   getCurrentUser: () => userRef.current,
+                  isCurrentSession,
                   onUserUpdated: (freshUser) => {
                     const prev = userRef.current;
                     userRef.current = freshUser;
@@ -259,6 +271,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               );
 
               if (
+                isCurrentSession() &&
                 res.ok &&
                 res.user &&
                 (res.rewardNewlyGranted ||
@@ -371,19 +384,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (
-      mode === "guest" &&
-      !sessionStorage.getItem("levelia_erasing") &&
-      !explicitSignOutRef.current &&
-      getActiveStorageOwner() !== "guest"
-    ) {
+    if (mode === "guest" && getActiveStorageOwner() !== "guest") {
       setActiveStorageOwner("guest");
-      window.location.reload();
     }
   }, [mode]);
 
   // Initialize Supabase session and subscribe to auth changes
   useEffect(() => {
+    ensureStorageSchemaVersion();
     const client = supabase;
     if (!client) {
       queueMicrotask(() => {
@@ -394,6 +402,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     let active = true;
+    let authRevision = 0;
 
     const isLikelyNetworkError = (err: unknown): boolean => {
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -420,6 +429,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const cached = loadCachedAuthUser();
       if (cached && reasonOffline) {
         const offlineUser = cached as unknown as User;
+        userRef.current = offlineUser;
         setUser(offlineUser);
         setMode("authenticated");
         setSyncStatus("offline");
@@ -479,9 +489,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      const revision = authRevision;
       try {
         const { data, error } = await client.auth.getSession();
-        if (!active) return;
+        if (!active || (revision !== authRevision && data.session?.user.id !== userRef.current?.id)) return;
         const sessionUser = data.session?.user ?? null;
         if (sessionUser) {
           userRef.current = sessionUser;
@@ -514,7 +525,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const bridge = verificationBridgeRef.current;
             const skipClaim = Boolean(bridge && !bridge.isCloudReady());
             setTimeout(() => {
-              if (!active || !shouldAutoSyncVerification(userRef.current)) {
+              if (!active || userRef.current?.id !== sessionUser.id || !shouldAutoSyncVerification(userRef.current)) {
                 return;
               }
               void syncEmailVerificationStatus({
@@ -542,7 +553,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           });
         }
       } catch (err: unknown) {
-        if (!active) return;
+        if (!active || revision !== authRevision) return;
         const offlineNow =
           typeof navigator !== "undefined" && navigator.onLine === false;
         if (hydrateCachedOfflineUser(offlineNow || isLikelyNetworkError(err))) {
@@ -559,6 +570,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: subscription } = client.auth.onAuthStateChange(
       (_event, session) => {
         if (!active) return;
+        if (_event !== "INITIAL_SESSION") authRevision++;
         const sessionUser = session?.user ?? null;
         if (_event === "PASSWORD_RECOVERY" && sessionUser)
           recover(sessionUser.id);
@@ -567,6 +579,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           recover(null);
         }
         if (sessionUser) {
+          if (explicitSignOutRef.current && _event !== "SIGNED_IN") return;
+          if (userRef.current?.id !== sessionUser.id) {
+            verificationControllerRef.current = null;
+            setAccountBadgesState(DEFAULT_ACCOUNT_BADGES);
+            setLastSyncedAt(null);
+            setSyncError(null);
+          }
           explicitSignOutRef.current = false;
           userRef.current = sessionUser;
           saveCachedAuthUser(sessionUser);
@@ -580,7 +599,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             _event === "SIGNED_IN"
           ) {
             setTimeout(() => {
-              if (!active) return;
+              if (!active || userRef.current?.id !== sessionUser.id) return;
               const current = userRef.current;
               if (!shouldAutoSyncVerification(current)) return;
               const bridge = verificationBridgeRef.current;
@@ -595,10 +614,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const offlineNow =
             typeof navigator !== "undefined" && navigator.onLine === false;
           // NEVER drop a cached authenticated user because of an offline refresh failure
-          if (!explicitSignOutRef.current && offlineNow && userRef.current) {
+          if (_event !== "SIGNED_OUT" && !explicitSignOutRef.current && offlineNow && userRef.current) {
             setSyncStatus("offline");
             return;
           }
+          if (_event === "SIGNED_OUT") clearCachedAuthUser();
+          setAccountBadgesState(DEFAULT_ACCOUNT_BADGES);
+          setLastSyncedAt(null);
+          verificationControllerRef.current = null;
           userRef.current = null;
           setUser(null);
           setMode("guest");
@@ -837,42 +860,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     explicitSignOutRef.current = true;
+    verificationControllerRef.current = null;
     const capturedUid = userRef.current?.id ?? null;
     clearCachedAuthUser();
 
     // 1. While still authenticated, best-effort flush pending saves bound to capturedUid
     if (capturedUid && beforeSignOutFlushesRef.current.size > 0) {
-      const flushTasks = Array.from(beforeSignOutFlushesRef.current).map((fn) =>
-        fn(capturedUid).catch((err: unknown) => ({
-          ok: false,
-          error:
-            err instanceof Error ? err.message : "Pre-sign-out flush failed.",
-        })),
+      const flushTasks = Array.from(beforeSignOutFlushesRef.current, fn =>
+        Promise.resolve().then(() => fn(capturedUid)),
       );
-      try {
-        const results = await Promise.race([
-          Promise.all(flushTasks),
-          new Promise<Array<{ ok: boolean; error?: string }>>((resolve) =>
-            setTimeout(
-              () =>
-                resolve([{ ok: false, error: "Sign-out flush timed out." }]),
-              4000,
-            ),
-          ),
-        ]);
-        const failed = results.find((r) => !r.ok);
-        if (failed && typeof console !== "undefined") {
-          console.warn(
-            "[Levelia Auth] Pre-sign-out flush warning:",
-            failed.error,
-          );
-        }
-      } catch (err) {
-        if (typeof console !== "undefined") {
-          console.warn("[Levelia Auth] Pre-sign-out flush error:", err);
-        }
-      }
+      await Promise.race([
+        Promise.allSettled(flushTasks),
+        new Promise<void>((resolve) => setTimeout(resolve, 4000)),
+      ]);
     }
+    if (userRef.current && userRef.current.id !== capturedUid) return;
 
     // 2. Immediately clear in-memory auth refs so in-flight callbacks bail out
     userRef.current = null;
@@ -898,19 +900,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (supabase) {
       try {
         await supabase.auth.signOut();
-      } catch (err) {
-        if (typeof console !== "undefined") {
-          console.warn("[Levelia Auth] supabase.auth.signOut error:", err);
-        }
-      }
+      } catch { /* Continue local sign-out when offline. */ }
     }
 
-    // 5. Clear this UID and its session, keeping other local profiles.
-    await clearAllAccountStorage(capturedUid);
+    // Session preferences are disposable. UID-scoped offline saves are not.
+    if (userRef.current) return;
+    await clearAllAccountStorage(capturedUid, true);
     setGuestPreference(true);
 
-    // 6. Hard-navigate to entry route so zero stale closures or React state survive
-    if (typeof window !== "undefined") {
+    // Keep volatile edits alive if persistence failed. The keyed subtree resets either way.
+    if (typeof window !== "undefined" && !hasPendingStorage()) {
       window.location.replace("/");
     }
   }, []);
@@ -1040,7 +1039,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider key={user?.id ?? mode} value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {

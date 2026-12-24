@@ -7,7 +7,12 @@ import { useCallback, useEffect, useRef } from "react";
 import type { User } from "@supabase/supabase-js";
 import { createInitialGameState } from "@/lib/rpg-engine";
 import {
-  clearAllStorage,
+  clearActiveTimerSession,
+  getGameStorageKey,
+  getStudyHubStorageKey,
+  retryPendingStorage,
+  snapshotIsCurrent,
+  takeStorageUpdate,
   createInitialStudyHubState,
   fetchCloudSave,
   getActiveStorageOwner,
@@ -151,6 +156,7 @@ export function CloudSyncBridge() {
 
   useEffect(() => {
     userRef.current = user;
+    return () => { userRef.current = null; };
   }, [user]);
 
   useEffect(() => {
@@ -265,12 +271,42 @@ export function CloudSyncBridge() {
             lastBodySyncSigRef.current = sig;
           }
         })
+        .catch(() => { lastBodySyncSigRef.current = null; })
         .finally(() => {
           bodySyncInFlightRef.current = false;
         });
     },
     []
   );
+
+  const mergeStorageChanges = useCallback((uid: string) => {
+    const { game, hub } = takeStorageUpdate(uid);
+    if (game) stateRef.current = applyMergedState(game, uid);
+    if (hub) hubRef.current = applyMergedHub(hub, uid);
+    if (game || hub) setActiveStorageOwner(uid);
+  }, [applyMergedState, applyMergedHub]);
+
+  useEffect(() => {
+    if (!isHydrated || !isHubHydrated || mode === "loading") return;
+    const uid = user?.id ?? "guest";
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === getGameStorageKey(uid) || event.key === getStudyHubStorageKey(uid)) {
+        mergeStorageChanges(uid);
+      }
+    };
+    const recover = () => {
+      mergeStorageChanges(uid);
+      retryPendingStorage(uid);
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", recover);
+    window.addEventListener("online", recover);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", recover);
+      window.removeEventListener("online", recover);
+    };
+  }, [isHydrated, isHubHydrated, mode, user?.id, mergeStorageChanges]);
 
   const performSync = useCallback(
     async (reason: SyncReason): Promise<SyncResult> => {
@@ -279,7 +315,7 @@ export function CloudSyncBridge() {
       const currentAuthUsername = authUsernameRef.current;
       const currentReloadNonce = cloudReloadNonceRef.current;
 
-      if (currentMode !== "authenticated" || !currentUser) {
+      if (!isHydrated || !isHubHydrated || currentMode !== "authenticated" || !currentUser) {
         return { ok: false, skipped: true };
       }
 
@@ -303,7 +339,10 @@ export function CloudSyncBridge() {
 
       if(isFirstForKey){
         try{await importGuest(currentUser)}
-        catch{setSyncState("error",journeyCopy[readStoredLanguage()].failed);return {ok:false,error:"import"}}
+        catch {
+          if (stillActive()) setSyncState("error", journeyCopy[readStoredLanguage()].failed);
+          return { ok: false, error: "import" };
+        }
         if(!stillActive())return {ok:false,skipped:true};
       }
       for (let attempt = 0; attempt < MAX_CONFLICT_RETRIES; attempt += 1) {
@@ -337,6 +376,8 @@ export function CloudSyncBridge() {
         const serverResetDetected = badges.resetNonce > baselineNonce;
 
         // 1. Resolve strict cross-account hydration plan
+        mergeStorageChanges(currentUser.id);
+        retryPendingStorage(currentUser.id);
         const localOwnerUid = getActiveStorageOwner();
         const plan = resolveSignInHydrationPlan({
           cloudExists: cloud.exists,
@@ -347,7 +388,7 @@ export function CloudSyncBridge() {
 
         // 1a. Server-initiated account reset strictly replaces local state
         if (plan === "reset_from_cloud") {
-          clearAllStorage();
+          clearActiveTimerSession();
           let nextGame = createInitialGameState(Date.now());
           const nextHub = cloud.studyHubState ?? createInitialStudyHubState(Date.now());
           if (cloud.gameState) {
@@ -380,9 +421,14 @@ export function CloudSyncBridge() {
         // 2. Brand-new cloud uid: NEVER migrate localStorage into a new account!
         if (plan === "init_new_clean") {
           const now = Date.now();
-          const freshGame = createInitialGameState(now);
-          freshGame.profile.username = currentAuthUsername || "Wanderer";
-          const freshHub = createInitialStudyHubState(now);
+          // A failed insert may have left newer offline edits under this UID.
+          const retry = localOwnerUid === currentUser.id;
+          const initial = createInitialGameState(now);
+          const freshGame = retry ? stateRef.current : {
+            ...initial,
+            profile: { ...initial.profile, username: currentAuthUsername || "Wanderer" },
+          };
+          const freshHub = retry ? hubRef.current : createInitialStudyHubState(now);
 
           hydrateFromCloud(freshGame, currentUser.id);
           stateRef.current = freshGame;
@@ -396,11 +442,12 @@ export function CloudSyncBridge() {
             currentAuthUsername,
             freshGame,
             freshHub,
-            badges.resetNonce
+            badges.resetNonce,
+            null
           );
           if (!stillActive()) return { ok: false, skipped: true };
 
-          if (saved.staleResetNonce) {
+          if (saved.conflict || saved.staleResetNonce) {
             continue;
           }
           if (!saved.ok) {
@@ -414,6 +461,11 @@ export function CloudSyncBridge() {
             };
           }
 
+          mergeStorageChanges(currentUser.id);
+          if (!snapshotIsCurrent(freshGame, freshHub, stateRef.current, hubRef.current)) {
+            rerunRef.current = true;
+            return { ok: false, skipped: true };
+          }
           const resolvedBadges = saved.profile
             ? toAccountBadges(saved.profile)
             : badges;
@@ -490,6 +542,8 @@ export function CloudSyncBridge() {
           ? applyMergedHub(cloud.studyHubState, currentUser.id)
           : localHubBefore;
 
+        stateRef.current = finalGame;
+        hubRef.current = finalHub;
         const finalSig = stableStringify({ g: finalGame, h: finalHub });
         const finalFp = progressFingerprint(finalGame, finalHub);
         const isSelfEcho =
@@ -572,6 +626,11 @@ export function CloudSyncBridge() {
           };
         }
 
+        mergeStorageChanges(currentUser.id);
+        if (!snapshotIsCurrent(finalGame, finalHub, stateRef.current, hubRef.current)) {
+          rerunRef.current = true;
+          return { ok: false, skipped: true };
+        }
         const resolvedBadges = saved.profile
           ? toAccountBadges(saved.profile)
           : badges;
@@ -626,7 +685,10 @@ export function CloudSyncBridge() {
       applyMergedState,
       hydrateFromCloud,
       hydrateHubFromCloud,
+      isHydrated,
+      isHubHydrated,
       markSyncedNow,
+      mergeStorageChanges,
       pushToast,
       schedulePostBootVerificationSync,
       setAccountBadges,
@@ -651,7 +713,10 @@ export function CloudSyncBridge() {
       }
 
       cancelPendingWrite();
-      const promise = performSync(reason);
+      const promise = performSync(reason).catch(() => {
+        if (userRef.current) setSyncState("error", "Sync failed");
+        return { ok: false, error: "Sync failed" };
+      });
       inFlightRef.current = promise;
 
       void promise.finally(() => {
@@ -680,7 +745,7 @@ export function CloudSyncBridge() {
 
       return promise;
     },
-    [cancelPendingWrite, performSync, scheduleDebouncedSync]
+    [cancelPendingWrite, performSync, scheduleDebouncedSync, setSyncState]
   );
 
   useEffect(() => {
@@ -703,9 +768,11 @@ export function CloudSyncBridge() {
         return { ok: true };
       }
       const res = await requestSyncRef.current("exit");
-      return { ok: res.ok || Boolean(res.skipped), error: res.error };
+      const latest = stableStringify({ g: stateRef.current, h: hubRef.current });
+      return { ok: res.ok && latest === lastSyncedSignatureRef.current, error: res.error };
     });
     const unregReset = registerOnSignOutReset(() => {
+      userRef.current = null;
       firstSyncDoneKeyRef.current = null;
       bootedKeyRef.current = null;
       lastSyncedSignatureRef.current = null;
@@ -716,6 +783,7 @@ export function CloudSyncBridge() {
       cancelPendingWrite();
     });
     return () => {
+      cancelPendingWrite();
       unregFlush();
       unregReset();
     };

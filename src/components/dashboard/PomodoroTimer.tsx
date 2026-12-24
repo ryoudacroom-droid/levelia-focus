@@ -278,10 +278,11 @@ export const PomodoroTimer = memo(function PomodoroTimer({
   // Unified session completion handler (idempotent via sessionId)
   const completeActiveSession = useCallback(
     (finished: PersistedTimerSession, opts?: { fromHydration?: boolean }) => {
-      if (
-        completedGuardRef.current.has(finished.sessionId) ||
-        hasSessionCompleted(finished.sessionId)
-      ) {
+      if (sessionRef.current && sessionRef.current.sessionId !== finished.sessionId) return;
+      if (completedGuardRef.current.has(finished.sessionId)) return;
+      if (hasSessionCompleted(finished.sessionId)) {
+        setIsRunning(false);
+        clearGraceTimeout();
         clearPersistedTimerSession();
         sessionRef.current = null;
         setHasActiveFocusSession(false);
@@ -547,6 +548,8 @@ export const PomodoroTimer = memo(function PomodoroTimer({
     const reconcile = () => {
       const cur = sessionRef.current;
       if (!cur || cur.status !== "running") return;
+      // Only the return handler knows how long a background absence lasted.
+      if (cur.deepFocusEnabled && cur.deepFocusLeftAtMs !== null) return;
       const remMs = computeSessionRemainingMs(cur, Date.now());
       setRemainingSeconds(remMs / 1000);
       if (remMs <= 0) {
@@ -590,7 +593,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
     }, DEEP_FOCUS_HEARTBEAT_INTERVAL_MS);
 
     return () => clearInterval(heartbeat);
-  }, [isRunning]);
+  }, [isRunning, mode]);
 
   // Deep Focus leave/return lifecycle (visibilitychange + pagehide + beforeunload + Capacitor App.appStateChange)
   useEffect(() => {
@@ -702,6 +705,8 @@ export const PomodoroTimer = memo(function PomodoroTimer({
       else handleReturn();
     };
 
+    window.addEventListener("focus", handleReturn);
+    window.addEventListener("pageshow", handleReturn);
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("pagehide", handleLeave);
     window.addEventListener("beforeunload", handleLeave);
@@ -730,6 +735,8 @@ export const PomodoroTimer = memo(function PomodoroTimer({
 
     return () => {
       disposed = true;
+      window.removeEventListener("focus", handleReturn);
+      window.removeEventListener("pageshow", handleReturn);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pagehide", handleLeave);
       window.removeEventListener("beforeunload", handleLeave);
@@ -797,7 +804,17 @@ export const PomodoroTimer = memo(function PomodoroTimer({
       clearGraceTimeout();
       const cur = sessionRef.current;
       if (cur) {
-        const paused = pausePersistedSession(cur, Date.now());
+        const now = Date.now();
+        if (cur.deepFocusEnabled && cur.deepFocusLeftAtMs !== null &&
+            resolveDeepFocusReturn(now, cur) === "cancel") {
+          cancelDeepFocusSession({ showModal: true });
+          return;
+        }
+        if (computeSessionRemainingMs(cur, now) === 0) {
+          completeActiveSession(cur);
+          return;
+        }
+        const paused = pausePersistedSession(cur, now);
         sessionRef.current = paused;
         savePersistedTimerSession(paused);
         setRemainingSeconds(computeSessionRemainingMs(paused, Date.now()) / 1000);

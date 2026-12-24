@@ -1,6 +1,7 @@
 import type {
   McqPackJson,
   McqQuestion,
+  StudyBodyPayload,
   StudyBlock,
   StudyBlockKind,
   StudyBlockTone,
@@ -27,6 +28,8 @@ const VALID_BLOCK_TONES = new Set<StudyBlockTone>([
 ]);
 
 export type StudyValidationErrorCode =
+  | "read_failed"
+  | "save_failed"
   | "empty"
   | "invalid_json"
   | "incomplete_json"
@@ -40,12 +43,53 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+// The pack schema supports structured blocks and PDF page references only.
+// All strings are React text. No HTML, href, src or embedded media fields.
+function fields(value: unknown, keys: string[]): Record<string, unknown> | null {
+  if (!isRecord(value)) return null;
+  const result = Object.create(null);
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(value, key)) result[key] = value[key];
+  }
+  return result;
+}
+
+// Deepest supported container: pack/pages/page/blocks/table/rows/row.
+// Check unknown extensions too, without recursing beyond this schema depth.
+function withinSchemaDepth(value: unknown, depth = 1): boolean {
+  if (value === null || typeof value !== "object") return true;
+  if (depth > 7) return false;
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      if (!Object.prototype.hasOwnProperty.call(value, i) ||
+          !withinSchemaDepth(value[i], depth + 1)) return false;
+    }
+  } else {
+    for (const key in value) {
+      if (Object.prototype.hasOwnProperty.call(value, key) &&
+          !withinSchemaDepth((value as Record<string, unknown>)[key], depth + 1)) return false;
+    }
+  }
+  return true;
+}
+
+export async function readStudyFile(file: Pick<File, "size" | "text">) {
+  // No product byte quota is defined for packs. Reject invalid Blob sizes before I/O.
+  if (file.size === 0) return { ok: false, errorCode: "empty", errors: [] } as const;
+  if (Number.isSafeInteger(file.size) && file.size > 0) {
+    try {
+      return { ok: true, text: await file.text() } as const;
+    } catch { /* Report only a localized category. */ }
+  }
+  return { ok: false, errorCode: "read_failed", errors: [] } as const;
+}
+
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
 function isPositiveInt(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1;
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
 }
 
 function stripCodeFences(raw: string): string {
@@ -58,12 +102,13 @@ function stripCodeFences(raw: string): string {
 }
 
 function parseVisualReference(
-  raw: unknown,
+  input: unknown,
   prefix: string,
   errors: string[]
 ): StudyVisualReference | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  if (!isRecord(raw)) {
+  if (input === undefined || input === null) return undefined;
+  const raw = fields(input, ["pdfPage", "title", "slideLabel", "note"]);
+  if (!raw) {
     errors.push(`${prefix}: "visualReference" must be an object.`);
     return undefined;
   }
@@ -131,6 +176,12 @@ export function getFriendlyValidationError(
   isAr: boolean
 ): string {
   switch (code) {
+    case "read_failed":
+      return isAr ? "تعذرت قراءة الملف. اختر ملفًا صالحًا وحاول مجددًا."
+        : "Could not read this file. Choose a valid file and retry.";
+    case "save_failed":
+      return isAr ? "تعذر حفظ المادة. تحقق من مساحة التخزين وأعد المحاولة."
+        : "Could not save the material. Check available storage and retry.";
     case "empty":
       return isAr
         ? "محتوى JSON فارغ. الصق النص أو اختر ملفاً."
@@ -188,15 +239,20 @@ export function parseAndValidateStudyJson(
     return {
       ok: false,
       errorCode: looksTruncated ? "incomplete_json" : "invalid_json",
-      errors: [`Invalid JSON syntax: ${message}`],
+      errors: ["Invalid JSON syntax."],
     };
   }
 
-  if (!isRecord(parsed)) {
+  return validateStudyPack(parsed);
+}
+
+export function validateStudyPack(input: unknown): ReturnType<typeof parseAndValidateStudyJson> {
+  const parsed = fields(input, ["type", "title", "subtitle", "questions", "pages"]);
+  if (!parsed || !withinSchemaDepth(input)) {
     return {
       ok: false,
       errorCode: "unsupported_structure",
-      errors: ["Top-level JSON value must be an object ({ ... })."],
+      errors: ["Unsupported pack structure."],
     };
   }
 
@@ -230,9 +286,12 @@ export function parseAndValidateStudyJson(
     const validatedQuestions: McqQuestion[] = [];
     let hasAnswerIndexError = false;
 
-    parsed.questions.forEach((rawQ, idx) => {
+    parsed.questions.forEach((value, idx) => {
+      if (errors.length >= 12) return;
+      const rawQ = fields(value, ["id", "stem", "options", "correctIndex", "questionNumber",
+        "explanation", "highYield", "mnemonic", "visualReference"]);
       const prefix = `Question #${idx + 1}`;
-      if (!isRecord(rawQ)) {
+      if (!rawQ) {
         errors.push(`${prefix} must be an object.`);
         return;
       }
@@ -240,7 +299,7 @@ export function parseAndValidateStudyJson(
       if (!isNonEmptyString(rawQ.id)) {
         errors.push(`${prefix}: "id" must be a non-empty string.`);
       } else if (seenIds.has(rawQ.id.trim())) {
-        errors.push(`${prefix}: duplicate id "${rawQ.id.trim()}".`);
+        errors.push(`${prefix}: duplicate id.`);
       } else {
         seenIds.add(rawQ.id.trim());
       }
@@ -307,11 +366,14 @@ export function parseAndValidateStudyJson(
       );
 
       const questionNumber =
-        typeof rawQ.questionNumber === "number" ||
+        (typeof rawQ.questionNumber === "number" && Number.isFinite(rawQ.questionNumber)) ||
         typeof rawQ.questionNumber === "string"
           ? rawQ.questionNumber
           : undefined;
 
+      if (rawQ.questionNumber != null && questionNumber === undefined) {
+        errors.push(`${prefix}: invalid question number.`);
+      }
       if (
         isNonEmptyString(rawQ.id) &&
         isNonEmptyString(rawQ.stem) &&
@@ -375,9 +437,11 @@ export function parseAndValidateStudyJson(
   const seenPageIds = new Set<string>();
   const validatedPages: StudyPage[] = [];
 
-  parsed.pages.forEach((rawP, pIdx) => {
+  parsed.pages.forEach((value, pIdx) => {
+    if (errors.length >= 12) return;
+    const rawP = fields(value, ["id", "pageNumber", "pdfPage", "heading", "summary", "blocks"]);
     const pPrefix = `Page #${pIdx + 1}`;
-    if (!isRecord(rawP)) {
+    if (!rawP) {
       errors.push(`${pPrefix} must be an object.`);
       return;
     }
@@ -385,7 +449,7 @@ export function parseAndValidateStudyJson(
     if (!isNonEmptyString(rawP.id)) {
       errors.push(`${pPrefix}: "id" must be a non-empty string.`);
     } else if (seenPageIds.has(rawP.id.trim())) {
-      errors.push(`${pPrefix}: duplicate id "${rawP.id.trim()}".`);
+      errors.push(`${pPrefix}: duplicate id.`);
     } else {
       seenPageIds.add(rawP.id.trim());
     }
@@ -412,9 +476,12 @@ export function parseAndValidateStudyJson(
     }
 
     const validatedBlocks: StudyBlock[] = [];
-    rawP.blocks.forEach((rawB, bIdx) => {
+    rawP.blocks.forEach((item, bIdx) => {
+      if (errors.length >= 12) return;
+      const rawB = fields(item, ["kind", "type", "title", "tone", "content", "items",
+        "headers", "rows", "pdfPage", "slideLabel", "note"]);
       const bPrefix = `${pPrefix}, Block #${bIdx + 1}`;
-      if (!isRecord(rawB)) {
+      if (!rawB) {
         errors.push(`${bPrefix} must be an object.`);
         return;
       }
@@ -423,7 +490,7 @@ export function parseAndValidateStudyJson(
       const resolvedKind =
         typeof rawB.kind === "string"
           ? rawB.kind
-          : rawB.type === "visual_reference"
+          : rawB.kind === undefined && rawB.type === "visual_reference"
             ? "visual_reference"
             : null;
 
@@ -485,6 +552,9 @@ export function parseAndValidateStudyJson(
         } else if (isNonEmptyString(rawB.slideLabel)) {
           block.slideLabel = rawB.slideLabel.trim();
         }
+        if ([rawB.content, rawB.note].some(v => v != null && typeof v !== "string")) {
+          errors.push(`${bPrefix}: invalid visual note.`);
+        }
         const optNote = isNonEmptyString(rawB.content)
           ? rawB.content.trim()
           : isNonEmptyString(rawB.note)
@@ -513,7 +583,7 @@ export function parseAndValidateStudyJson(
             `${bPrefix} (table): "headers" must be a non-empty array of strings.`
           );
         } else {
-          block.headers = rawB.headers;
+          block.headers = rawB.headers.slice();
         }
         if (
           !Array.isArray(rawB.rows) ||
@@ -526,7 +596,7 @@ export function parseAndValidateStudyJson(
             `${bPrefix} (table): "rows" must be an array of string arrays.`
           );
         } else {
-          block.rows = rawB.rows;
+          block.rows = rawB.rows.map(row => row.slice());
         }
       }
 
@@ -570,6 +640,21 @@ export function parseAndValidateStudyJson(
       pages: validatedPages,
     },
   };
+}
+
+// Stored bodies omit the pack title. Legacy rows can also omit type and timestamp.
+export function normalizeStudyBody(
+  fileId: string, type: StudyBodyPayload["type"], input: unknown, fallbackUpdatedAt: number
+): StudyBodyPayload | null {
+  const raw = fields(input, ["type", "updatedAt", "pages", "questions"]);
+  if (!raw || (raw.type !== undefined && raw.type !== type)) return null;
+  const result = validateStudyPack({ type, title: "Body", pages: raw.pages, questions: raw.questions });
+  if (!result.ok) return null;
+  const updatedAt = typeof raw.updatedAt === "number" && Number.isFinite(raw.updatedAt)
+    ? raw.updatedAt : fallbackUpdatedAt;
+  return result.data.type === "study"
+    ? { fileId, type: "study", pages: result.data.pages, updatedAt }
+    : { fileId, type: "mcq", questions: result.data.questions, updatedAt };
 }
 
 export function mapCompletionToStars(

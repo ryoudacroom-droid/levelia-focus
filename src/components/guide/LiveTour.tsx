@@ -13,7 +13,7 @@ import { useAuth } from "@/store/useAuthStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import { journeyCopy, liveCopy } from "@/lib/i18n";
 import { AVATAR_CATALOG, isFreeAvatar, selectAvatarState } from "@/lib/avatars";
-import { getGameStorageKey, getActiveStorageOwner } from "@/lib/storage";
+import { localStorageAdapter, getActiveStorageOwner } from "@/lib/storage";
 import { finishDemo, guideTask, type Journey } from "@/lib/journey";
 import { stampGameChange } from "@/lib/sync-merge";
 import {
@@ -130,7 +130,7 @@ export function useLiveTour(
         },
         Date.now(),
       );
-      localStorage.setItem(getGameStorageKey(uid), JSON.stringify(next));
+      if (!localStorageAdapter.save(next, uid)) throw Error();
       hydrateFromCloud(next, uid);
       fail(false);
       return true;

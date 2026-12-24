@@ -85,7 +85,9 @@ export function createRunningSession(params: {
   linkedTaskId?: string | null;
 }): PersistedTimerSession {
   const now = params.now ?? Date.now();
-  const safeDuration = Math.max(1000, Math.round(params.durationMs));
+  const safeDuration = Number.isFinite(params.durationMs) && params.durationMs > 0
+    ? Math.max(1000, Math.round(params.durationMs))
+    : (params.mode === "focus" ? DEFAULT_FOCUS_MINUTES : DEFAULT_BREAK_MINUTES) * 60_000;
   const deepOn = params.mode === "focus" && Boolean(params.deepFocusEnabled);
   return {
     sessionId: generateTimerSessionId(now),
@@ -141,7 +143,7 @@ export function resumePersistedSession(
     status: "running",
     pausedAtMs: null,
     totalPausedMs: nextTotalPaused,
-    expectedEndAtMs: session.startedAtMs + session.durationMs + nextTotalPaused,
+    expectedEndAtMs: now + computeSessionRemainingMs(session, pausedAt),
     // Always clear leave stamp & refresh heartbeat BEFORE the session resumes
     deepFocusLeftAtMs: null,
     deepFocusHeartbeatAtMs: now,
@@ -214,11 +216,11 @@ export function loadPersistedTimerSession(): PersistedTimerSession | null {
       (p.mode !== "focus" && p.mode !== "rest") ||
       (p.status !== "running" && p.status !== "paused" && p.status !== "completed") ||
       typeof p.durationMs !== "number" ||
-      !Number.isFinite(p.durationMs) ||
+      !Number.isFinite(p.durationMs) || p.durationMs <= 0 ||
       typeof p.startedAtMs !== "number" ||
-      !Number.isFinite(p.startedAtMs) ||
+      !Number.isFinite(p.startedAtMs) || p.startedAtMs < 0 ||
       typeof p.expectedEndAtMs !== "number" ||
-      !Number.isFinite(p.expectedEndAtMs)
+      !Number.isFinite(p.expectedEndAtMs) || p.expectedEndAtMs < 0
     ) {
       clearPersistedTimerSession();
       return null;
@@ -256,7 +258,7 @@ export function loadPersistedTimerSession(): PersistedTimerSession | null {
       startedAtMs: p.startedAtMs,
       expectedEndAtMs: p.expectedEndAtMs,
       pausedAtMs:
-        typeof p.pausedAtMs === "number" && Number.isFinite(p.pausedAtMs)
+        typeof p.pausedAtMs === "number" && Number.isFinite(p.pausedAtMs) && p.pausedAtMs >= 0
           ? p.pausedAtMs
           : null,
       totalPausedMs:

@@ -4,7 +4,7 @@ import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import { journeyCopy, studyCopy } from "@/lib/i18n";
-import { getGameStorageKey, getActiveStorageOwner } from "@/lib/storage";
+import { localStorageAdapter, getActiveStorageOwner } from "@/lib/storage";
 import { finishStudy } from "@/lib/journey";
 import { stampGameChange } from "@/lib/sync-merge";
 import { supabase } from "@/lib/supabase";
@@ -208,7 +208,7 @@ export function useStudyTour(
         finishStudy(state, !user, p, replay),
         Date.now(),
       );
-      localStorage.setItem(getGameStorageKey(uid), JSON.stringify(next));
+      if (!localStorageAdapter.save(next, uid)) throw Error();
       hydrateFromCloud(next, uid);
       exit();
     } catch {

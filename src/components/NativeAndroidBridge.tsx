@@ -23,6 +23,7 @@ export function NativeAndroidBridge() {
     let cancelled = false;
 
     void App.addListener("backButton", ({ canGoBack }) => {
+      if (cancelled) return;
       const sheet=document.querySelector("dialog[open]");
       if(sheet){sheet.dispatchEvent(new Event("cancel",{cancelable:true}));return}
       const openDialog = document.querySelector('[role="dialog"]');
@@ -40,12 +41,12 @@ export function NativeAndroidBridge() {
       }
 
       void App.minimizeApp().catch(() => {
-        void App.exitApp();
+        if (!cancelled) void App.exitApp().catch(() => {});
       });
     })
       .then((listener) => {
         if (cancelled) {
-          void listener.remove();
+          void listener.remove().catch(() => {});
         } else {
           handle = listener;
         }
@@ -55,7 +56,7 @@ export function NativeAndroidBridge() {
     return () => {
       cancelled = true;
       if (handle) {
-        void handle.remove();
+        void handle.remove().catch(() => {});
       }
     };
   }, []);

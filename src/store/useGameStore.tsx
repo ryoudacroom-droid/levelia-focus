@@ -50,7 +50,7 @@ import {
   ensureStorageSchemaVersion,
   equipAvatarOnServer,
   getActiveStorageOwner, getGameStorageKey, STORAGE_KEY, GUEST_MODE_KEY,
-  loadOrCreateInitialState,
+  setActiveStorageOwner,
   localStorageAdapter,
   updateProfileDisplayName,
 } from "@/lib/storage";
@@ -230,12 +230,21 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   // Hydrate from namespaced localStorage on client mount (after schema version check)
   useEffect(() => {
+    if (mode === "loading") return;
+    let active = true;
     queueMicrotask(() => {
-      const legacy = [STORAGE_KEY, GUEST_MODE_KEY, "levelia_focus_onboarding_seen",getGameStorageKey("guest")].some(k=>localStorage.getItem(k)!==null);
+      if (!active) return;
+      let legacy = true;
+      try {
+        legacy = [STORAGE_KEY, GUEST_MODE_KEY, "levelia_focus_onboarding_seen", getGameStorageKey("guest")]
+          .some(k => localStorage.getItem(k) !== null);
+      } catch { /* Keep existing onboarding when storage is inaccessible. */ }
       ensureStorageSchemaVersion();
       const now = Date.now();
-      const owner = getActiveStorageOwner();
-      const loaded = loadOrCreateInitialState(now, owner === "guest" ? null : owner);
+      const owner = user?.id ?? "guest";
+      const cached = localStorageAdapter.load(owner);
+      setActiveStorageOwner(cached ? owner : "guest");
+      const loaded = cached ?? createInitialGameState(now);
       const { state: synced, seasonReset } = syncSeasonAndStreaks(loaded, now);
       if(owner==="guest" && !synced.journey) synced.journey = initialJourney(legacy,synced.general.level);
       setState(synced);
@@ -250,7 +259,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         });
       }
     });
-  }, [pushToast]);
+    return () => { active = false; };
+  }, [pushToast, mode, user?.id]);
 
   // Persist to namespaced localStorage whenever state updates after hydration
   useEffect(() => {
@@ -258,7 +268,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (mode === "loading") return;
     const owner = mode === "authenticated" && user ? user.id : "guest";
     // Never write guest defaults over an authenticated owner bucket
-    if(getActiveStorageOwner()===owner) localStorageAdapter.save(state, owner);
+    if (stateRef.current === state && getActiveStorageOwner() === owner) {
+      localStorageAdapter.save(state, owner);
+    }
   }, [state, isHydrated, mode, user]);
 
   // 60-second rollover check (plus immediate check on tab re-entry)
@@ -460,6 +472,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const targetTaskId =
         linkedTaskId !== undefined ? linkedTaskId : activeTaskId;
       const now = Date.now();
+      setRealNow(now);
       const endedAt = now;
       const resolvedStartedAt =
         typeof startedAt === "number" &&

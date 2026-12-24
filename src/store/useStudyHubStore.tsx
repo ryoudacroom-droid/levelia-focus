@@ -10,11 +10,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { getFriendlyValidationError, validateStudyPack } from "@/lib/study-validation";
 import { createId } from "@/lib/rpg-engine";
 import {
   createInitialStudyHubState,
   getActiveStorageOwner,
-  loadOrCreateStudyHubState,
+  isStudyImportUnpublished,
+  setActiveStorageOwner,
   studyHubStorageAdapter,
 } from "@/lib/storage";
 import {
@@ -69,6 +71,12 @@ import type {
   StudyPage,
 } from "@/types/study";
 
+function importBody(pack: McqPackJson | StudyMaterialJson, fileId: string, updatedAt: number): StudyBodyPayload {
+  return pack.type === "mcq"
+    ? { fileId, updatedAt, type: "mcq", questions: pack.questions }
+    : { fileId, updatedAt, type: "study", pages: pack.pages };
+}
+
 export interface StudyImportOptions {
   /** Folder ID, null for My Library root, or "smart-date" for Month/Day auto-folders. */
   folderId: string | null | "smart-date";
@@ -121,6 +129,9 @@ interface StudyHubContextValue {
     pack: McqPackJson | StudyMaterialJson,
     options: StudyImportOptions
   ) => StudyImportResult;
+  importFilePack: (
+    pack: McqPackJson | StudyMaterialJson, options: StudyImportOptions
+  ) => Promise<StudyImportResult | null>;
   loadSamplePack: (kind?: "both" | "study" | "mcq") => {
     mcqFile: StudyFileRecord | null;
     studyFile: StudyFileRecord | null;
@@ -217,25 +228,27 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
 
   // Hydrate from namespaced localStorage on mount
   useEffect(() => {
+    if (mode === "loading") return;
     const id = window.setTimeout(() => {
-      const owner = getActiveStorageOwner();
-      const loaded = loadOrCreateStudyHubState(
-        Date.now(),
-        owner === "guest" ? null : owner
-      );
+      const owner = user?.id ?? "guest";
+      const cached = studyHubStorageAdapter.load(owner);
+      if (cached) setActiveStorageOwner(owner);
+      const loaded = cached ?? createInitialStudyHubState(Date.now());
       hubRef.current = loaded;
       setHubState(loaded);
       setIsHubHydrated(true);
     }, 0);
     return () => window.clearTimeout(id);
-  }, []);
+  }, [mode, user?.id]);
 
   // Persist lightweight metadata to namespaced localStorage whenever hydrated state changes
   useEffect(() => {
     if (!isHubHydrated) return;
     if (mode === "loading") return;
     const owner = mode === "authenticated" && user ? user.id : "guest";
-    if(getActiveStorageOwner()===owner) studyHubStorageAdapter.save(hubState, owner);
+    if (hubRef.current === hubState && getActiveStorageOwner() === owner) {
+      studyHubStorageAdapter.save(hubState, owner);
+    }
   }, [hubState, isHubHydrated, mode, user]);
 
   // Non-destructive background migration of inline bodies -> IndexedDB (never blocks Home paint!)
@@ -290,7 +303,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      if (migratedIds.size === 0) return;
+      if (migratedIds.size === 0 || currentUidRef.current !== capturedUid) return;
 
       // Update state WITHOUT altering updatedAt timestamps so cloud sync stays calm
       // and NEVER triggering retroactive rewards!
@@ -581,12 +594,17 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
 
   // ── Material CRUD ──────────────────────────────────────────────────────────
 
-  const importPack = useCallback(
+  const finishImport = useCallback(
     (
       pack: McqPackJson | StudyMaterialJson,
-      options: StudyImportOptions
-    ): StudyImportResult => {
+      options: StudyImportOptions,
+      fileId: string,
+      stored: boolean
+    ): StudyImportResult | null => {
       const cur = hubRef.current;
+      const owner = currentUidRef.current ?? "guest";
+      if (owner !== getActiveStorageOwner() || cur.files.some(f => f.id === fileId) ||
+          cur.deletedFileIds?.[fileId]) return null;
       const now = Date.now();
       const dk = todayKeyRef.current;
       const contentHash = computeStudyPackFingerprint(pack);
@@ -613,8 +631,6 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
       }
 
       const shouldAddToToday = Boolean(options.addToToday && dk);
-      const useIdb = hasIndexedDbSupport();
-      const fileId = createId(pack.type === "mcq" ? "mcq" : "study");
 
       let newFile: StudyFileRecord;
       if (pack.type === "mcq") {
@@ -624,7 +640,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
           folderId: resolvedFolderId,
           title: pack.title,
           ...(pack.subtitle ? { subtitle: pack.subtitle } : {}),
-          questions: useIdb ? [] : pack.questions,
+          questions: stored ? [] : pack.questions,
           questionCount: pack.questions.length,
           attempts: {},
           flaggedQuestionIds: [],
@@ -632,36 +648,12 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
           mcqMode: "practice",
           examSubmitted: false,
           contentHash,
-          bodyStoredInIdb: useIdb,
+          bodyStoredInIdb: stored,
           targetDate: shouldAddToToday ? dk : null,
           createdAt: now,
           updatedAt: now,
           ...(options.sampleKey ? { sampleKey: options.sampleKey } : {}),
         };
-        const mcqBody: StudyBodyPayload = {
-          fileId,
-          type: "mcq",
-          questions: pack.questions,
-          updatedAt: now,
-        };
-        if (useIdb) {
-          void putStudyBody(fileId, mcqBody).then((ok) => {
-            if (!ok) {
-              // Graceful fallback to inline body if IndexedDB write fails
-              setHubState((prev) => ({
-                ...prev,
-                files: prev.files.map((f) =>
-                  f.id === fileId && f.type === "mcq"
-                    ? { ...f, questions: pack.questions, bodyStoredInIdb: false }
-                    : f
-                ),
-              }));
-            }
-          });
-        }
-        if (currentUidRef.current && !options.sampleKey) {
-          void upsertCloudStudyBody(currentUidRef.current, newFile, mcqBody);
-        }
       } else {
         newFile = {
           id: fileId,
@@ -669,41 +661,18 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
           folderId: resolvedFolderId,
           title: pack.title,
           ...(pack.subtitle ? { subtitle: pack.subtitle } : {}),
-          pages: useIdb ? [] : pack.pages,
+          pages: stored ? [] : pack.pages,
           pageCount: pack.pages.length,
           completedPageIds: [],
           bookmarkedPageIds: [],
           lastPageIndex: 0,
           contentHash,
-          bodyStoredInIdb: useIdb,
+          bodyStoredInIdb: stored,
           targetDate: shouldAddToToday ? dk : null,
           createdAt: now,
           updatedAt: now,
           ...(options.sampleKey ? { sampleKey: options.sampleKey } : {}),
         };
-        const studyBody: StudyBodyPayload = {
-          fileId,
-          type: "study",
-          pages: pack.pages,
-          updatedAt: now,
-        };
-        if (useIdb) {
-          void putStudyBody(fileId, studyBody).then((ok) => {
-            if (!ok) {
-              setHubState((prev) => ({
-                ...prev,
-                files: prev.files.map((f) =>
-                  f.id === fileId && f.type === "study"
-                    ? { ...f, pages: pack.pages, bodyStoredInIdb: false }
-                    : f
-                ),
-              }));
-            }
-          });
-        }
-        if (currentUidRef.current && !options.sampleKey) {
-          void upsertCloudStudyBody(currentUidRef.current, newFile, studyBody);
-        }
       }
 
       const nextPlanByDate = { ...(cur.todayPlanByDate ?? {}) };
@@ -714,13 +683,20 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
         nextPlanUpdatedAt[dk] = now;
       }
 
-      commitHubState({
+      const next = stampHubChange(cur, {
         ...cur,
         folders: nextFolders,
         files: [newFile, ...cur.files],
         todayPlanByDate: nextPlanByDate,
         todayPlanUpdatedAt: nextPlanUpdatedAt,
-      });
+      }, now);
+      // The single metadata write publishes the file, folders and plan together.
+      if (!studyHubStorageAdapter.save(next, owner, false)) return null;
+      hubRef.current = next;
+      setHubState(next);
+      if (currentUidRef.current && !options.sampleKey) {
+        void upsertCloudStudyBody(currentUidRef.current, newFile, importBody(pack, fileId, now));
+      }
 
       // Planning reward: ONLY when added to Today's Study, NEVER on raw library storage or samples!
       let planningPointsEarned = 0;
@@ -744,8 +720,46 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
         alreadyExistedHash,
       };
     },
-    [commitHubState, recordStudyPlanningReward]
+    [recordStudyPlanningReward]
   );
+
+  // Keep the synchronous API for bundled samples and existing inline callers.
+  const importPack = useCallback(
+    (input: McqPackJson | StudyMaterialJson, options: StudyImportOptions) => {
+      const pack = validateStudyPack(input);
+      if (!pack.ok) throw new Error(getFriendlyValidationError(pack.errorCode, isArRef.current));
+      const result = finishImport(pack.data, options, createId(pack.data.type), false);
+      if (!result) throw new Error(getFriendlyValidationError("save_failed", isArRef.current));
+      return result;
+    }, [finishImport]
+  );
+
+  const importGeneration = useRef(0);
+  useEffect(() => () => { importGeneration.current++; }, [mode, user?.id]);
+
+  const importFilePack = useCallback(async (
+    input: McqPackJson | StudyMaterialJson, options: StudyImportOptions
+  ) => {
+    const pack = validateStudyPack(input);
+    if (!pack.ok) return null;
+    const fileId = createId(pack.data.type);
+    const owner = currentUidRef.current ?? "guest";
+    if (owner !== getActiveStorageOwner() || hubRef.current.files.some(f => f.id === fileId)) return null;
+    const generation = importGeneration.current;
+    const stored = hasIndexedDbSupport();
+    // Add only. Never overwrite an existing body, even across owner namespaces.
+    // An interruption before publication can leave an unreferenced body, but
+    // cannot leave metadata pointing at a partial transaction.
+    if (stored && !await putStudyBody(fileId, importBody(pack.data, fileId, Date.now()), "add")) {
+      return null;
+    }
+    const result = generation === importGeneration.current && owner === (currentUidRef.current ?? "guest")
+      ? finishImport(pack.data, options, fileId, stored) : null;
+    if (!result && stored && isStudyImportUnpublished(owner, fileId)) {
+      await deleteStudyBody(fileId);
+    }
+    return result;
+  }, [finishImport]);
 
   const loadSamplePack = useCallback(
     (kind: "both" | "study" | "mcq" = "both") => {
@@ -755,19 +769,24 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
       let mcqFile: StudyFileRecord | null =
         cur.files.find((f) => f.sampleKey === SAMPLE_MCQ_KEY) ?? null;
 
-      if ((kind === "both" || kind === "study") && !studyFile) {
-        studyFile = importPack(SAMPLE_STUDY_MATERIAL_PACK, {
-          folderId: "smart-date",
-          addToToday: false,
-          sampleKey: SAMPLE_STUDY_KEY,
-        }).file;
-      }
-      if ((kind === "both" || kind === "mcq") && !mcqFile) {
-        mcqFile = importPack(SAMPLE_MCQ_PACK, {
-          folderId: "smart-date",
-          addToToday: false,
-          sampleKey: SAMPLE_MCQ_KEY,
-        }).file;
+      try {
+        if ((kind === "both" || kind === "study") && !studyFile) {
+          studyFile = importPack(SAMPLE_STUDY_MATERIAL_PACK, {
+            folderId: "smart-date",
+            addToToday: false,
+            sampleKey: SAMPLE_STUDY_KEY,
+          }).file;
+        }
+        if ((kind === "both" || kind === "mcq") && !mcqFile) {
+          mcqFile = importPack(SAMPLE_MCQ_PACK, {
+            folderId: "smart-date",
+            addToToday: false,
+            sampleKey: SAMPLE_MCQ_KEY,
+          }).file;
+        }
+      } catch {
+        pushToast({ tone: "info", title: getFriendlyValidationError("save_failed", isArRef.current) });
+        return { mcqFile, studyFile };
       }
 
       pushToast({
@@ -1491,6 +1510,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
       moveFolder,
       deleteFolder,
       importPack,
+      importFilePack,
       loadSamplePack,
       renameFile,
       moveFile,
@@ -1529,6 +1549,7 @@ export function StudyHubProvider({ children }: { children: ReactNode }) {
       moveFolder,
       deleteFolder,
       importPack,
+      importFilePack,
       loadSamplePack,
       renameFile,
       moveFile,

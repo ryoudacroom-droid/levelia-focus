@@ -32,7 +32,9 @@ const auth = {
   admin: {
     deleteUser: async (id) => {
       events.push("delete:" + id);
-      return deleteUserFail ? { error: { message: "auth failure" } } : {};
+      return deleteUserFail
+        ? { error: { message: "auth failure" } }
+        : { data: { user: { id } }, error: null };
     },
   },
 };
@@ -42,7 +44,9 @@ const service = {
     from: () => ({
       remove: async (paths) => {
         events.push("remove:" + paths.join(","));
-        return { error: partial ? { message: "storage failure" } : null };
+        return partial
+          ? { error: { message: "storage failure" }, data: null }
+          : { error: null, data: paths.map((name) => ({ name })) };
       },
     }),
   },
@@ -75,6 +79,7 @@ vm.runInNewContext(
     .replace(/^import .*;/, ""),
   {
     Response,
+    TextDecoder,
     TextEncoder,
     crypto,
     createClient: () => service,
@@ -148,6 +153,27 @@ const invoke = (body, token) =>
   );
   allowed = true;
 
+  const login = { action: "login", identifier: "demo", password: "fixture" };
+  assert.deepEqual(await (await invoke(login)).json(), {
+    access_token: "demo", refresh_token: "demo",
+  });
+  assert.equal((await invoke({ ...login, password: 123 })).status, 400);
+  assert.equal((await invoke({ ...login, password: "ع".repeat(5000) })).status, 413);
+  assert.equal((await invoke({ ...login, password: "x".repeat(1100) })).status, 400);
+  assert.equal((await invoke({ ...login, extra: true })).status, 400);
+  assert.equal((await invoke([], "valid-jwt")).status, 400);
+  const signIn = auth.signInWithPassword;
+  auth.signInWithPassword = async () => ({
+    data: { session: { access_token: 12, refresh_token: "sample" } },
+    error: null,
+  });
+  assert.equal((await invoke(login)).status, 401);
+  const invalid = await handler(new Request("https://example.invalid", {
+    method: "POST", headers: { authorization: "Bearer valid-jwt" }, body: "{",
+  }));
+  assert.deepEqual(await invalid.json(), { ok: false, error: "invalid_json" });
+  auth.signInWithPassword = signIn;
+
   // Server-side validation: password required, literal "DELETE" required, password verified.
   const baseReq = {
     action: "delete-request",
@@ -187,6 +213,10 @@ const invoke = (body, token) =>
   const badPlanRes = await invoke(req, "valid-jwt");
   assert.equal(badPlanRes.status, 500);
   assert.equal((await badPlanRes.json()).error, "invalid_storage_plan");
+  planPaths = Array(1001).fill("fixture/file");
+  assert.equal((await invoke(req, "valid-jwt")).status, 500);
+  planPaths = ["fixture/../file"];
+  assert.equal((await invoke(req, "valid-jwt")).status, 500);
   planPaths = ["fixture/file"];
 
   // Storage failure returns explicit 409 partial without calling deleteUser.
