@@ -920,6 +920,7 @@ export function getItemCopyCount(
   return Math.min(MAX_ITEM_STACK, Math.max(1, Math.floor(raw)));
 }
 
+export const FIRST_FOCUS_XP=10, MINUTES_PER_XP=10;
 export const MIN_FOCUS_MINUTES = 10;
 export const MAX_FOCUS_MINUTES = 120;
 export const DEFAULT_FOCUS_MINUTES = 25;
@@ -1986,8 +1987,8 @@ export function completePomodoroSession(
 
   const safeMinutes = clampFocusMinutes(focusedMinutes);
   const totalMinutes = state.bankedMinutes + safeMinutes;
-  const studyExpRequested = Math.floor(totalMinutes / 10);
-  const newBankedMinutes = totalMinutes % 10;
+  const studyExpRequested = Math.floor(totalMinutes / MINUTES_PER_XP);
+  const newBankedMinutes = totalMinutes % MINUTES_PER_XP;
 
   let streakAwarded = false;
   let nextPomodoroStreak = state.streaks.pomodoro;
@@ -1996,7 +1997,7 @@ export function completePomodoroSession(
     nextPomodoroStreak = recordStreakCompletion(state.streaks.pomodoro, todayKey);
   }
 
-  const streakExpRequested = streakAwarded ? 10 : 0;
+  const streakExpRequested = streakAwarded ? FIRST_FOCUS_XP : 0;
   const totalRequested = streakExpRequested + studyExpRequested;
 
   // Increment linked To-Do task's completedSessions (never force-locked at estimate)

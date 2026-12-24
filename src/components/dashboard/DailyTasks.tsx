@@ -1,4 +1,5 @@
 "use client";
+import {useTour} from "../guide/LiveTour";
 
 import { memo, useEffect, useMemo, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
@@ -189,6 +190,7 @@ function TaskItemRow({
   compact = false,
 }: TaskItemRowProps) {
   const { t } = useLanguage();
+  const tour=useTour(); const pointed=task.id===tour.j.taskId;
   const est = task.estimatedSessions ?? 1;
   const done = task.completedSessions ?? 0;
   const isOvertime = done > est;
@@ -212,7 +214,7 @@ function TaskItemRow({
     >
       <button
         type="button"
-        onClick={onToggle}
+        data-tutorial-id={pointed?"check":undefined} onClick={onToggle}
         aria-label={task.title}
         className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
           task.completed
@@ -286,7 +288,7 @@ function TaskItemRow({
         {!task.completed && (
           <button
             type="button"
-            onClick={onLinkToggle}
+            data-tutorial-id={pointed?"link":undefined} onClick={onLinkToggle}
             title={isLinked ? t.tasks.linkedTitle : t.tasks.linkTitle}
             className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-bold transition-colors ${
               isLinked
@@ -326,7 +328,7 @@ export const DailyTasks = memo(function DailyTasks({
     state,
     effectiveNow,
     todayKey,
-    todayTasks,
+    todayTasks:realTasks,
     todayLog,
     activeTaskId,
     setActiveTaskId,
@@ -338,13 +340,21 @@ export const DailyTasks = memo(function DailyTasks({
   } = useGameStore();
   const { isAr, t } = useLanguage();
   const [internalView, setInternalView] = useState<TodoViewMode>("list");
-  const [showArchive, setShowArchive] = useState(false);
+  const tour=useTour(), {j}=tour;
+  const stored=j.taskId?Object.values(state.tasksByDate).flat().find(t=>t.id===j.taskId):undefined;
+  const todayTasks=tour.active&&j.taskId&&!realTasks.some(t=>t.id===j.taskId)?[...realTasks,...(stored?[stored]:tour.replay?[{id:j.taskId,title:j.draft??"",completed:false,createdAt:0,priority:j.priority,estimatedSessions:j.estimate}]:[])]:realTasks;
+
+  const [archive, setShowArchive] = useState(false);
   const [dismissedCarryOverDate, setDismissedCarryOverDate] = useState<
     string | null
   >(null);
-  const [input, setInput] = useState("");
-  const [estimatedSessions, setEstimatedSessions] = useState(1);
-  const [selectedPriority, setSelectedPriority] = useState<TaskPriority>("do");
+  const showArchive=tour.active?tour.step==="archive":archive;
+  const [normalInput, setInput] = useState("");
+  const [normalEst, setEstimatedSessions] = useState(1);
+  const [normalPriority, setSelectedPriority] = useState<TaskPriority>("do");
+  const input=tour.taskTab&&!j.taskId?j.draft??"":normalInput;
+  const estimatedSessions=tour.taskTab?j.estimate??1:normalEst;
+  const selectedPriority=tour.taskTab?j.priority??"do":normalPriority;
   const [quickAddQuadrant, setQuickAddQuadrant] = useState<TaskPriority | null>(
     null
   );
@@ -367,7 +377,7 @@ export const DailyTasks = memo(function DailyTasks({
     };
   }, [showInfoModal]);
 
-  const todoView = controlledView ?? internalView;
+  const todoView = tour.active?(tour.step==="matrix"?"matrix":"list"):controlledView ?? internalView;
   const setTodoView = (next: TodoViewMode) => {
     setShowArchive(false);
     if (onTodoViewChange) {
@@ -434,6 +444,7 @@ export const DailyTasks = memo(function DailyTasks({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!input.trim()) return;
+    if(tour.active){if(tour.step==="field")tour.next();else tour.create();return}
     addTask(input, estimatedSessions, selectedPriority);
     setInput("");
     setEstimatedSessions(1);
@@ -497,7 +508,7 @@ export const DailyTasks = memo(function DailyTasks({
         >
           <button
             type="button"
-            onClick={() => setTodoView("list")}
+            data-tutorial-id="list" onClick={() => setTodoView("list")}
             aria-pressed={!showArchive && todoView === "list"}
             className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
               !showArchive && todoView === "list"
@@ -510,7 +521,7 @@ export const DailyTasks = memo(function DailyTasks({
           </button>
           <button
             type="button"
-            onClick={() => setTodoView("matrix")}
+            data-tutorial-id="matrix" onClick={() => setTodoView("matrix")}
             aria-pressed={!showArchive && todoView === "matrix"}
             className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
               !showArchive && todoView === "matrix"
@@ -523,7 +534,7 @@ export const DailyTasks = memo(function DailyTasks({
           </button>
           <button
             type="button"
-            onClick={() => setShowArchive(true)}
+            data-tutorial-id="archive" onClick={() => setShowArchive(true)}
             aria-pressed={showArchive}
             className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
               showArchive
@@ -666,10 +677,10 @@ export const DailyTasks = memo(function DailyTasks({
         <div className="flex gap-2">
           <input
             type="text"
-            value={input}
+            data-tutorial-id="field" value={input}
             maxLength={120}
             onFocus={() => setShowAddOptions(true)}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e)=>tour.taskTab?tour.save({draft:e.target.value}):setInput(e.target.value)}
             placeholder={isAr ? "أضف مهمة يومية..." : "Add a daily task..."}
             className="min-w-0 flex-1 rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-text-muted outline-none transition-colors focus:border-accent-primary"
           />
@@ -690,7 +701,7 @@ export const DailyTasks = memo(function DailyTasks({
           <button
             type="submit"
             disabled={!input.trim()}
-            aria-label={t.tasks.add}
+            data-tutorial-id="add" aria-label={t.tasks.add}
             className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl bg-accent-primary text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
@@ -700,7 +711,7 @@ export const DailyTasks = memo(function DailyTasks({
         {(showAddOptions || input.trim().length > 0) && (
           <div className="space-y-2 rounded-xl border border-border-subtle bg-background p-2.5">
             {/* Quadrant Selector Pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div data-tutorial-id="priority" className="flex w-fit flex-wrap items-center gap-1.5">
               {PRIORITY_ORDER.map((key) => {
                 const style = PRIORITY_STYLES[key];
                 const copy = t.tasks.quadrants[key];
@@ -709,7 +720,7 @@ export const DailyTasks = memo(function DailyTasks({
                   <button
                     key={key}
                     type="button"
-                    onClick={() => setSelectedPriority(key)}
+                    onClick={()=>tour.taskTab?tour.save({priority:key}):setSelectedPriority(key)}
                     aria-pressed={active}
                     title={
                       key === "eliminate"
@@ -737,12 +748,12 @@ export const DailyTasks = memo(function DailyTasks({
                 <span className="font-mono text-xs text-accent-primary">
                   {t.tasks.sessionsValue(estimatedSessions, estimatedSessions * 25)}
                 </span>
-                <div className="inline-flex items-center rounded-lg border border-border-subtle bg-surface p-0.5">
+                <div data-tutorial-id="estimate" className="inline-flex items-center rounded-lg border border-border-subtle bg-surface p-0.5">
                   <button
                     type="button"
                     disabled={estimatedSessions <= 1}
                     onClick={() =>
-                      setEstimatedSessions((n) => Math.max(1, n - 1))
+                      tour.taskTab?tour.save({estimate:Math.max(1,estimatedSessions-1)}):setEstimatedSessions((n) => Math.max(1, n - 1))
                     }
                     aria-label="-"
                     className="rounded p-1 text-text-secondary hover:bg-surface-elevated disabled:opacity-35"
@@ -756,7 +767,7 @@ export const DailyTasks = memo(function DailyTasks({
                     type="button"
                     disabled={estimatedSessions >= 20}
                     onClick={() =>
-                      setEstimatedSessions((n) => Math.min(20, n + 1))
+                      tour.taskTab?tour.save({estimate:Math.min(20,estimatedSessions+1)}):setEstimatedSessions((n) => Math.min(20, n + 1))
                     }
                     aria-label="+"
                     className="rounded p-1 text-text-secondary hover:bg-surface-elevated disabled:opacity-35"
@@ -792,7 +803,7 @@ export const DailyTasks = memo(function DailyTasks({
                   task={task}
                   isLinked={isLinked}
                   onToggle={() => toggleTask(task.id)}
-                  onLinkToggle={() => (linkTask??setActiveTaskId)(isLinked ? null : task.id)}
+                  onLinkToggle={() => (linkTask??setActiveTaskId)(isLinked && tour.step!=="link" ? null : task.id)}
                   onCyclePriority={() =>
                     updateTaskPriority(
                       task.id,
@@ -945,7 +956,7 @@ export const DailyTasks = memo(function DailyTasks({
                           compact
                           onToggle={() => toggleTask(task.id)}
                           onLinkToggle={() =>
-                            (linkTask??setActiveTaskId)(isLinked ? null : task.id)
+                            (linkTask??setActiveTaskId)(isLinked && tour.step!=="link" ? null : task.id)
                           }
                           onCyclePriority={() =>
                             updateTaskPriority(

@@ -28,6 +28,7 @@ import type {
 } from "@/types/study";
 
 interface StudyMaterialViewerProps {
+  guide?:import("../guide/Journey").StudyTour;
   file: StudyMaterialFileRecord;
   isInToday: boolean;
   onBack: () => void;
@@ -73,7 +74,7 @@ function saveReaderPrefs(prefs: ReaderPrefs) {
   }
 }
 
-export function StudyMaterialViewer({
+export function StudyMaterialViewer({guide,
   file,
   isInToday,
   onBack,
@@ -457,7 +458,7 @@ export function StudyMaterialViewer({
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
-              onClick={onBack}
+              data-tutorial-id="hub-readerBack" onClick={onBack}
               aria-label={isAr ? "رجوع" : "Back"}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface text-foreground transition-colors hover:bg-surface-elevated"
             >
@@ -482,7 +483,7 @@ export function StudyMaterialViewer({
             {activePage && (
               <button
                 type="button"
-                onClick={() => toggleStudyPageBookmark(file.id, activePage.id)}
+                data-tutorial-id="hub-bookmark" onClick={() => toggleStudyPageBookmark(file.id, activePage.id)}
                 aria-label={isAr ? "حفظ علامة مرجعية" : "Bookmark page"}
                 className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${
                   isCurrentBookmarked
@@ -499,7 +500,7 @@ export function StudyMaterialViewer({
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setSettingsOpen((v) => !v)}
+                data-tutorial-id={guide?.step==="settingsClose"?"hub-settingsClose":"hub-settingsOpen"} onClick={() => guide?guide.next():setSettingsOpen((v) => !v)}
                 aria-label={isAr ? "إعدادات القراءة" : "Reading settings"}
                 className={`flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-bold transition-colors ${
                   settingsOpen
@@ -511,8 +512,8 @@ export function StudyMaterialViewer({
                 <span>Aa</span>
               </button>
 
-              {settingsOpen && (
-                <div className="absolute end-0 top-11 z-40 w-60 rounded-xl border border-border-subtle bg-surface p-3.5 shadow-xl">
+              {(guide?["font","aids","settingsClose"].includes(guide.step):settingsOpen) && (
+                <div data-tutorial-id="hub-font" className="absolute end-0 top-11 z-40 w-60 rounded-xl border border-border-subtle bg-surface p-3.5 shadow-xl">
                   <div className="flex items-center justify-between text-xs font-semibold text-foreground">
                     <span>{isAr ? "حجم الخط" : "Text Size"}</span>
                     <span className="font-mono text-accent-primary">{prefs.fontSize}px</span>
@@ -559,7 +560,7 @@ export function StudyMaterialViewer({
                     <span>{isAr ? "إظهار وسائل التذكّر" : "Show Mnemonics"}</span>
                     <input
                       type="checkbox"
-                      checked={prefs.showMnemonics}
+                      data-tutorial-id="hub-aids" checked={prefs.showMnemonics}
                       onChange={(e) =>
                         updatePrefs({ ...prefs, showMnemonics: e.target.checked })
                       }
@@ -572,7 +573,7 @@ export function StudyMaterialViewer({
 
             <button
               type="button"
-              onClick={() => setNavigatorOpen(true)}
+              data-tutorial-id="hub-index" onClick={() => setNavigatorOpen(true)}
               aria-label={isAr ? "فهرس الصفحات" : "Page navigator"}
               className="flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-surface text-text-secondary transition-colors hover:text-foreground"
             >
@@ -581,7 +582,7 @@ export function StudyMaterialViewer({
           </div>
         </div>
         {/* Thin progress line */}
-        <div className="h-[2px] w-full bg-border-subtle">
+        <div data-tutorial-id="hub-progress" className="h-[2px] w-full bg-border-subtle">
           <div
             className={`h-full transition-all duration-300 ${
               progressPct >= 100 ? "bg-accent-positive" : "bg-accent-primary"
@@ -726,7 +727,7 @@ export function StudyMaterialViewer({
                   </span>
                 )}
               </div>
-              <h2
+              <h2 data-tutorial-id="hub-heading"
                 dir="auto"
                 className="text-xl font-extrabold leading-snug tracking-tight text-foreground sm:text-2xl"
               >
@@ -747,7 +748,7 @@ export function StudyMaterialViewer({
             <div className="border-t border-border-subtle pt-5">
               <button
                 type="button"
-                onClick={handleToggleCompletePage}
+                data-tutorial-id="hub-mark" onClick={handleToggleCompletePage}
                 disabled={isCurrentDone}
                 className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-xs font-bold transition-colors sm:w-auto ${
                   isCurrentDone
@@ -822,7 +823,7 @@ export function StudyMaterialViewer({
             ) : (
               <button
                 type="button"
-                onClick={() => goToPage(activeIndex + 1)}
+                data-tutorial-id="hub-turn" onClick={() => goToPage(activeIndex + 1)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-accent-primary px-4 py-2.5 text-xs font-bold text-background transition-opacity hover:opacity-90"
               >
                 {isAr ? "التالي" : "Next"}

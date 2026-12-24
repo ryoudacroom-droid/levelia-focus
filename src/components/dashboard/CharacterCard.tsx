@@ -229,7 +229,7 @@ export const CharacterCard = memo(function CharacterCard({
           {/* Smart deep-link Avatar Frame */}
           <button
             type="button"
-            onClick={handleFrameClick}
+            data-tutorial-id="frame" onClick={handleFrameClick}
             aria-label={
               frameItem?.exclusive
                 ? "View Exclusive Pack"
@@ -289,7 +289,7 @@ export const CharacterCard = memo(function CharacterCard({
             ) : (
               <button
                 type="button"
-                onClick={startEdit}
+                data-tutorial-id="name" onClick={startEdit}
                 className="group flex max-w-full items-center gap-1.5 text-start"
                 title={t.character.editUsernameTitle}
               >
@@ -309,7 +309,7 @@ export const CharacterCard = memo(function CharacterCard({
             {titleItem && (
               <button
                 type="button"
-                onClick={handleTitleClick}
+                data-tutorial-id="title" onClick={handleTitleClick}
                 aria-label={
                   titleItem.exclusive
                     ? "View Exclusive Pack"
@@ -327,7 +327,7 @@ export const CharacterCard = memo(function CharacterCard({
         <div className="flex shrink-0 items-center gap-2">
           <div
             className="inline-flex h-8 items-center gap-1 rounded-full border border-border-subtle bg-background px-2.5 font-mono text-xs font-bold text-foreground"
-            aria-label={t.character.starMeterAria(starStatus.combinedStars)}
+            data-tutorial-id="stars" aria-label={t.character.starMeterAria(starStatus.combinedStars)}
             dir="ltr"
           >
             <Star className="h-3.5 w-3.5 fill-accent-primary text-accent-primary" />
@@ -415,7 +415,7 @@ export const CharacterCard = memo(function CharacterCard({
           )}
 
           {/* Persistent single WebGL canvas */}
-          <div className={isDrawerOpen ? "relative min-h-0 flex-1 w-full" : "h-full w-full"}>
+          <div data-tutorial-id="character" className={isDrawerOpen ? "relative min-h-0 flex-1 w-full" : "h-full w-full"}>
             <Avatar3DViewer
               avatarId={activePreviewId}
               boost={state.general.boost}
@@ -430,7 +430,7 @@ export const CharacterCard = memo(function CharacterCard({
               {/* Subtle Aura pill */}
               <button
                 type="button"
-                onClick={handleAuraClick}
+                data-tutorial-id="aura" onClick={handleAuraClick}
                 className="absolute start-3 top-3 inline-flex items-center gap-1 rounded-full border border-border-subtle bg-background/90 px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:border-accent-primary/60"
               >
                 <Sparkles className="h-3 w-3 text-accent-primary" />
@@ -449,7 +449,7 @@ export const CharacterCard = memo(function CharacterCard({
               {/* Subtle 3D Pause / Resume button */}
               <button
                 type="button"
-                onClick={toggleAvatarLowPower}
+                data-tutorial-id="power" onClick={toggleAvatarLowPower}
                 aria-label={lowPowerMode ? t.avatar.resume3d : t.avatar.pause3d}
                 title={lowPowerMode ? t.avatar.resume3d : t.avatar.pause3d}
                 className="absolute end-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background/90 text-text-secondary transition-colors hover:border-text-muted hover:text-foreground"
@@ -470,7 +470,7 @@ export const CharacterCard = memo(function CharacterCard({
                 </div>
                 <button
                   type="button"
-                  onClick={openDrawer}
+                  data-tutorial-id="avatars" onClick={()=>{const picker=document.querySelector<HTMLSelectElement>(".coach select");if(picker)picker.focus();else openDrawer()}}
                   className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-xs font-bold text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface-elevated"
                 >
                   <UserRound className="h-3.5 w-3.5" />
@@ -500,7 +500,7 @@ export const CharacterCard = memo(function CharacterCard({
                 {todayLog.generalExpEarned}/{DAILY_GENERAL_EXP_CAP}
               </span>
             </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-track">
+            <div data-tutorial-id="daily" className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-track">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
                   isDailyCapped ? "bg-accent-positive" : "bg-accent-primary"
@@ -518,7 +518,7 @@ export const CharacterCard = memo(function CharacterCard({
             <div className="flex items-center justify-between text-xs">
               <span className="inline-flex items-center gap-1 font-semibold text-text-secondary">
                 <Shield className="h-3 w-3 text-accent-primary" />
-                <span dir="ltr">
+                <span data-tutorial-id="level" dir="ltr">
                   Lv. {state.general.level}/{MAX_LEVEL}
                 </span>
               </span>
@@ -526,7 +526,7 @@ export const CharacterCard = memo(function CharacterCard({
                 {state.general.exp}/{EXP_PER_LEVEL}
               </span>
             </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-track">
+            <div data-tutorial-id="xp" className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-track">
               <div
                 className="h-full rounded-full bg-exp transition-all duration-300"
                 style={{ width: `${generalPct}%` }}
@@ -552,13 +552,13 @@ export const CharacterCard = memo(function CharacterCard({
                 {state.season.exp}/{EXP_PER_LEVEL}
               </span>
             </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-track">
+            <div data-tutorial-id="season" className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-track">
               <div
                 className="h-full rounded-full bg-exp transition-all duration-300"
                 style={{ width: `${seasonPct}%` }}
               />
             </div>
-            <div className="mt-1 flex items-center gap-1 font-mono text-xs text-text-muted">
+            <div data-tutorial-id="clock" className="mt-1 flex items-center gap-1 font-mono text-xs text-text-muted">
               <Clock className="h-2.5 w-2.5 shrink-0" />
               <LiveCountdown
                 kind="season"
@@ -574,7 +574,7 @@ export const CharacterCard = memo(function CharacterCard({
         <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
           {streaks.map(({ id, label, current, doneToday, Icon }) => (
             <div
-              key={id}
+              data-tutorial-id={id} key={id}
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
                 doneToday
                   ? "border-accent-positive/35 bg-accent-positive/10 text-accent-positive"

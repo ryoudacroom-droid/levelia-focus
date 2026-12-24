@@ -5,7 +5,7 @@
  * Keep APP_VERSION mirrored with `versionName` in `android/app/build.gradle`
  * and `public/app-version.json`.
  */
-export const APP_VERSION = "1.3.0";
+export const APP_VERSION = "1.3.1";
 export const REMOTE_VERSION_MANIFEST_URL =
   "https://levelia-focus.pages.dev/app-version.json";
 export const DEFAULT_APK_DOWNLOAD_URL =

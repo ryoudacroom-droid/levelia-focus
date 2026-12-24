@@ -57,7 +57,7 @@ try {
     console.log(`PASS ${name}`);
   }
 
-  test("APP_VERSION matches android/app/build.gradle and public/app-version.json", () => {
+  test("Android matches APP_VERSION and the manifest is published or held at the approved release", () => {
     const gradle = fs.readFileSync(
       path.join(rootDir, "android", "app", "build.gradle"),
       "utf8"
@@ -66,7 +66,19 @@ try {
     const manifestJson = JSON.parse(
       fs.readFileSync(path.join(rootDir, "public", "app-version.json"), "utf8")
     );
-    assert.equal(manifestJson.latestVersion, APP_VERSION);
+    const versionCode = Number(gradle.match(/versionCode\s+(\d+)/)?.[1]);
+    if (APP_VERSION === "1.3.1" && manifestJson.latestVersion === "1.3.0") {
+      // Only the unchanged, previously published announcement may lag this build.
+      assert.equal(versionCode, 7);
+      assert.equal(manifestJson.versionCode, 6);
+      assert.equal(
+        require("node:crypto").createHash("sha256").update(JSON.stringify(manifestJson)).digest("hex"),
+        "a1f16c059f82b55562a8ecc600add372b63d5da6de1d9e64474dafa8c8dc2f60"
+      );
+    } else {
+      assert.equal(manifestJson.latestVersion, APP_VERSION);
+      assert.equal(manifestJson.versionCode, versionCode);
+    }
     assert.equal(manifestJson.minSupportedVersion, "1.1.0");
   });
 

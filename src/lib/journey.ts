@@ -1,3 +1,4 @@
+import { eligible, type Practice } from "./study-tour";
 import type { GameState } from "../types/game";
 import {
   awardGeneralExpOnly,
@@ -13,7 +14,7 @@ export type Journey = NonNullable<GameState["journey"]>;
 export function initialJourney(existing: boolean, level: number): Journey {
   return existing || level > 1
     ? { dashboardTutorialCompleted: level > 1 }
-    : { wizard: 1 };
+    : { tour: "intro" };
 }
 export function guideTask(
   s: GameState,
@@ -21,22 +22,21 @@ export function guideTask(
   id: string,
   now: number,
 ): GameState {
-  if (s.journey?.dashboard !== "task" || !title.trim() || s.journey.taskId)
-    return s;
+  if (s.journey?.tour !== "add" || !title.trim() || s.journey.taskId) return s;
   const date = formatDateKey(getEffectiveNow(s, now));
   const task = {
     id,
     title: title.trim().slice(0, 120),
     createdAt: now,
     completed: false,
-    estimatedSessions: 1,
+    estimatedSessions: s.journey.estimate ?? 1,
     completedSessions: 0,
-    priority: "do" as const,
+    priority: s.journey.priority ?? ("do" as const),
   };
   return syncTodoStarsForToday(
     {
       ...s,
-      journey: { ...s.journey, taskId: id, dashboard: "demo" },
+      journey: { ...s.journey, taskId: id, tour: "list" },
       tasksByDate: {
         ...s.tasksByDate,
         [date]: [...(s.tasksByDate[date] ?? []), task],
@@ -46,11 +46,23 @@ export function guideTask(
     { allowAward: false },
   ).state;
 }
-export function finishDemo(s: GameState, now: number): GameState {
+export function finishDemo(
+  s: GameState,
+  now: number,
+  elapsedMs: number,
+  replay: boolean,
+): GameState {
   const j = s.journey,
     g = s.general;
   if (
-    j?.dashboard !== "demo" ||
+    replay ||
+    !(elapsedMs >= 5000) ||
+    j?.checkpoint?.paused ||
+    j?.tour !== "pause" ||
+    j.linkedTaskId !== j.taskId ||
+    !Object.values(s.tasksByDate).some((tasks) =>
+      tasks.some((t) => t.id === j.taskId),
+    ) ||
     !j.taskId ||
     j.dashboardTutorialCompleted ||
     g.level !== 1 ||
@@ -88,13 +100,21 @@ export function finishDemo(s: GameState, now: number): GameState {
     },
     journey: {
       ...j,
-      dashboard: "save",
+      dashboard: undefined,
+      tour: "save",
+      checkpoint: undefined,
       dashboardTutorialCompleted: true,
       events: [...(j.events ?? []), "dashboard.v1"],
     },
   };
 }
-export function finishStudy(s: GameState, guest: boolean): GameState {
+export function finishStudy(
+  s: GameState,
+  guest: boolean,
+  p: Practice,
+  replay: boolean,
+): GameState {
+  if (!eligible(p, replay) || s.journey?.studyHubTutorialCompleted) return s;
   const j = s.journey;
   if (j?.studyHubTutorialRewardClaimed || j?.events?.includes("study.v1"))
     return s;
