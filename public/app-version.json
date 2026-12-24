@@ -1,18 +1,20 @@
 {
-  "latestVersion": "1.3.2",
-  "versionCode": 8,
+  "latestVersion": "1.3.3",
+  "versionCode": 9,
   "minSupportedVersion": "1.1.0",
   "forceUpdate": false,
   "downloadUrl": "https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk",
   "releaseNotesEn": [
-    "Instant email verification sync on app resume, window focus, and via a new \"I confirmed — Check now\" button.",
-    "Verify your email directly inside the app using a 6-digit verification code, plus full cross-browser link handling.",
-    "Automatic, one-time claiming of your 5 unopened 1★ Star Chests as soon as your recovery email is confirmed."
+    "Stronger save and cloud sync reliability to protect offline progress across tabs, devices, and account switches.",
+    "Safer Study Hub imports with strict pack validation and atomic saves so incomplete imports never corrupt your library.",
+    "More accurate Focus timer deadlines, daily streak transitions, and reward protection during clock changes or recovery.",
+    "Improved Android stability, WebGL fallback recovery, and hardened release security defaults."
   ],
   "releaseNotesAr": [
-    "مزامنة فورية لحالة تأكيد الإيميل عند الرجوع للتطبيق أو التركيز على النافذة، مع زر «أكّدت الإيميل — تحقّق الآن».",
-    "أكّد بريدك من داخل التطبيق مباشرةً عبر الكود المكوّن من 6 أرقام، مع دعم روابط التأكيد الآمنة لكل المتصفحات.",
-    "استلام تلقائي لمرة واحدة لـ ٥ صناديق نجمة 1★ غير مفتوحة بمجرد تأكيد بريد الاسترداد."
+    "موثوقية أعلى للحفظ والمزامنة السحابية لحماية تقدّمك الأوفلاين بين التبويبات والأجهزة وعند تبديل الحساب.",
+    "استيراد أكثر أماناً لملفات Study Hub مع فحص دقيق وحفظ متكامل يمنع تلف مكتبتك عند أي خطأ.",
+    "دقة أعلى لمؤقّت التركيز وحساب السلاسل اليومية وحماية المكافآت عند تغيّر الوقت أو استعادة الجلسة.",
+    "تحسينات في استقرار تطبيق أندرويد ومعالجة أخطاء العرض 3D وتشديد إعدادات الأمان في الإصدار."
   ],
   "artifactAvailable": true
 }
