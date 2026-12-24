@@ -432,17 +432,16 @@ function placeCue(
   }
   node.style.visibility = "hidden";
 }
-export function Coach() {
+import type { StudyTour } from "./Journey";
+export function Coach({ study }: { study?: StudyTour }) {
+  const dashboard = useTour();
   const {
-    step,
-    active,
     beat,
-    back: previousStep,
-    switchChapter,
-    next,
-    close,
+    back: dashboardBack,
+    switchChapter: dashboardSwitch,
+    next: dashboardNext,
+    close: dashboardClose,
     c,
-    i,
     j,
     error,
     replay,
@@ -450,7 +449,15 @@ export function Coach() {
     copy,
     hasTask,
     state,
-  } = useTour();
+  } = dashboard;
+  const step = study?.step ?? dashboard.step,
+    active = study?.active ?? dashboard.active,
+    canGoBack = study ? study.step !== "greet" : dashboard.i > 0;
+  const previousStep = study?.back ?? dashboardBack,
+    next = study?.next ?? dashboardNext,
+    close = study?.close ?? dashboardClose,
+    switchChapter = study?.switchChapter ?? dashboardSwitch;
+  const groups = study?.chapters ?? chapters;
   const { isAr } = useLanguage();
   const box = useRef<HTMLDivElement>(null),
     arrow = useRef<HTMLSpanElement>(null);
@@ -460,8 +467,9 @@ export function Coach() {
   const spot = useRef<HTMLDivElement>(null);
   const saved =
     !!j.taskId && ["field", "priority", "estimate", "add"].includes(step);
-  const { cue, showBack, showNext } = tourControls(step, saved);
-  const shown = active && beat;
+  const { cue, showBack, showNext } =
+    study?.controls ?? tourControls(step, saved);
+  const shown = active && (!!study || beat);
   const backFromKeyboard = useEffectEvent(previousStep);
   useLayoutEffect(() => {
     if (!active && step !== "intro") return;
@@ -505,12 +513,15 @@ export function Coach() {
         e.preventDefault();
         return;
       }
-      if (i <= 0) return;
+      if (!canGoBack) return;
       e.preventDefault();
       backFromKeyboard();
     }
     function keys(e: KeyboardEvent) {
-      if (e.key === "Escape") return back(e);
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        return back(e);
+      }
       if (e.key !== "Tab") return;
       const nodes = Array.from(
         document.querySelectorAll<HTMLElement>(
@@ -542,10 +553,10 @@ export function Coach() {
     window.addEventListener("tour-back", back);
     const update = () => {
       if (!shown || !box.current) return;
-      const el = find(step),
+      const el = find(study?.target ?? step),
         b = box.current;
       if (!el) {
-        if (++tries < 12) {
+        if (++tries < (study ? 120 : 12)) {
           id = requestAnimationFrame(update);
           return;
         }
@@ -566,8 +577,19 @@ export function Coach() {
       if (el !== target) {
         target?.removeAttribute("data-pointed");
         target = el;
+        const panel = el.closest<HTMLElement>("[data-guide-scroll]");
+        if (panel) {
+          const control = el.getBoundingClientRect(),
+            area = panel.getBoundingClientRect();
+          panel.scrollBy({
+            top: control.top - area.top + (control.height - area.height) / 2,
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+              ? "instant"
+              : "smooth",
+          });
+        }
         if (
-          !el.closest("nav,header,aside") &&
+          !el.closest("nav,header.sticky,aside,footer,[role=dialog]") &&
           (cue ||
             el.getBoundingClientRect().top < 70 ||
             el.getBoundingClientRect().bottom > Y + H - 80)
@@ -600,9 +622,10 @@ export function Coach() {
       const bottom = Y + H - (innerWidth < 1024 && H > 480 ? 80 : 12),
         top = Y + 68;
       const narrow = W < 700;
+      const gap = cue ? 66 : 26;
       const side =
         !narrow &&
-        Math.max(rect.left - X, W + X - rect.right) > b.offsetWidth + 32;
+        Math.max(rect.left - X, W + X - rect.right) > b.offsetWidth + gap + 8;
       const above = rect.top - Y > Y + H - rect.bottom;
       b.style.maxHeight =
         Math.max(90, Math.min(H * 0.48, H - rect.height - (cue ? 112 : 44))) +
@@ -618,11 +641,11 @@ export function Coach() {
           ? Y + 12
           : Y + H - bh - 12;
       const left = side
-        ? rect.left - X > bw + 32
-          ? rect.left - bw - 26
-          : rect.right + 26
+        ? rect.left - X > bw + gap + 8
+          ? rect.left - bw - gap
+          : rect.right + gap
         : X + (W - bw) / 2;
-      const fixed = el.closest("nav,header,aside");
+      const fixed = el.closest("nav,header.sticky,aside,footer,[role=dialog]");
       if (!fixed && !scrollTimer) {
         const min = side || !above ? top : Math.max(top, y + bh + 22),
           max = side || above ? bottom : Math.min(bottom, y - 22);
@@ -685,7 +708,10 @@ export function Coach() {
     viewport?.addEventListener("scroll", schedule);
     document.fonts.addEventListener("loadingdone", schedule);
     update();
+    // The app shell collapses its sidebar after a viewer mounts. That can move a target without resizing it.
+    const settle = study ? window.setTimeout(schedule, 350) : undefined;
     return () => {
+      window.clearTimeout(settle);
       cancelAnimationFrame(id);
       window.clearTimeout(scrollTimer);
       mutations.disconnect();
@@ -701,13 +727,13 @@ export function Coach() {
       document.removeEventListener("keydown", keys, true);
       window.removeEventListener("tour-back", back);
     };
-  }, [step, shown, attempt, cue, isAr]);
+  }, [step, shown, attempt, cue, isAr, study?.target]);
   if (!shown) return null;
   const choice = step === "avatars";
-  const chapterIndex = chapters.findIndex((ch) => ch.steps.includes(step)),
-    chapter = chapters[chapterIndex],
+  const chapterIndex = groups.findIndex((ch) => ch.steps.includes(step)),
+    chapter = groups[chapterIndex],
     total =
-      replay || chapter.id === "navigation"
+      study || replay || chapter.id === "navigation"
         ? chapters.length
         : chapters.length - 1;
   const title = isAr ? chapter.ar : chapter.en;
@@ -733,17 +759,20 @@ export function Coach() {
       >
         <div className="flex items-start gap-2">
           <div className="size-12 shrink-0">
-            <Portrait id="character_01" />
+            <Portrait id={study ? "flower_girl" : "character_01"} />
           </div>
           <div>
             <div className="text-xs text-accent-primary">
               {isAr ? "المرحلة" : "Phase"} {chapterIndex + 1}{" "}
               {isAr ? "من" : "of"} {total} · {title} •{" "}
               <bdi dir="ltr">
-                {chapter.steps.indexOf(step) + 1}/{chapter.steps.length}
+                {study
+                  ? study.chapter.beats.findIndex((b) => b.includes(step)) + 1
+                  : chapter.steps.indexOf(step) + 1}
+                /{study ? study.chapter.beats.length : chapter.steps.length}
               </bdi>
               <div className="my-1 flex gap-1" aria-hidden>
-                {chapters.slice(0, total).map((ch) => (
+                {groups.slice(0, total).map((ch) => (
                   <span
                     key={ch.id}
                     className={
@@ -755,13 +784,15 @@ export function Coach() {
               </div>
             </div>
             <p>
-              {saved
-                ? copy("savedTask")
-                : copy(step === "timer" && !hasTask ? "needTask" : step)}
+              {study
+                ? study.message
+                : saved
+                  ? copy("savedTask")
+                  : copy(step === "timer" && !hasTask ? "needTask" : step)}
             </p>
           </div>
         </div>
-        {error && <p role="alert">{c.failed}</p>}
+        {(study?.error ?? error) && <p role="alert">{c.failed}</p>}
         {missing ? (
           <>
             <button
@@ -800,13 +831,15 @@ export function Coach() {
                   } else next();
                 }}
               >
-                {choice
-                  ? copy("choose")
-                  : step === "leaderboard"
-                    ? replay
-                      ? c.finish
-                      : c.resume
-                    : c.next}
+                {study
+                  ? study.label
+                  : choice
+                    ? copy("choose")
+                    : step === "leaderboard"
+                      ? replay
+                        ? c.finish
+                        : c.resume
+                      : c.next}
               </button>
             )}
           </>
@@ -826,7 +859,7 @@ export function Coach() {
             <option value="" disabled>
               {copy("chapters")}
             </option>
-            {chapters.map((ch) => (
+            {groups.map((ch) => (
               <option key={ch.id} value={ch.id}>
                 {isAr ? ch.ar : ch.en}
               </option>
@@ -834,7 +867,9 @@ export function Coach() {
           </select>
           <button
             className="restart"
-            onClick={() => switchChapter("character")}
+            onClick={() =>
+              study ? study.restart() : switchChapter("character")
+            }
           >
             {copy("restart")}
           </button>

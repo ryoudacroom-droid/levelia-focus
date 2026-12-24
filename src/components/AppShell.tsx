@@ -21,7 +21,7 @@ import {
   Trophy,
   User,
 } from "lucide-react";
-import { JourneyGuide } from "./guide/Journey";
+import { useStudyTour } from "./guide/Journey";
 import { journeyCopy } from "@/lib/i18n";
 import { loadPersistedTimerSession } from "@/lib/timer-persistence";
 import { useStudyHub } from "@/store/useStudyHubStore";
@@ -88,8 +88,8 @@ export function AppShell() {
   }, []);
 
   const { isHubHydrated } = useStudyHub();
-  const { state, isHydrated, todayLog, hydrateFromCloud } = useGameStore();
-  const { unclaimedCount, openInbox } = useInbox();
+  const { state, isHydrated, todayLog } = useGameStore();
+  const { unclaimedCount, openInbox, isInboxOpen } = useInbox();
   const { lang, setLang, t } = useLanguage();
   const isOnline = useOnlineStatus();
   const {
@@ -203,17 +203,18 @@ export function AppShell() {
     new URLSearchParams(location.search).get("resetPassword") === "1";
   const [dismissed, dismiss] = useState("");
   const reminderKey = "levelia_secure_" + user?.id;
-  const canGuide =
+  const guideReady =
     !recovery &&
     ready &&
     !sessionBusy &&
     !loadPersistedTimerSession() &&
-    !isInStudyFocus &&
     !isAuthModalOpen &&
     guideModalMode === "closed" &&
     !settings;
+  const canGuide=guideReady&&!isInStudyFocus;
+  const study=useStudyTour(guideReady && hub && !isInboxOpen && !isPointsModalOpen, ready, isProfileMenuOpen);
   const tour=useLiveTour(canGuide&&activeView==="dashboard",replay&&!hub,()=>setReplay(false),()=>setReplay(true));
-  const guide=canGuide&&hub&&(replay||(!j?.studyHubTutorialRewardClaimed&&j?.paused!=="study"));
+  const guide=hub&&(study.active||(!study.completed&&j?.paused!=="study"&&!study.safe));
   const prompt =
     canGuide &&
     !guide && !tour.step &&
@@ -332,6 +333,7 @@ export function AppShell() {
   const renderHeaderControls = () => (
     <div className="flex items-center gap-2">
       {canGuide && activeView==="dashboard" && !tour.active && tour.step!=="intro" && <button type="button" aria-label={tour.copy("chapters")} onClick={tour.open} className="size-9 rounded-full border border-border-subtle text-accent-primary">?</button>}
+      {canGuide&&hub&&study.safe&&!study.active&&<button type="button" className="size-9 rounded-full border border-border-subtle text-accent-primary" aria-label={tour.copy("chapters")} onClick={study.open}>?</button>}
       {/* Focus Points pill */}
       <button
         type="button"
@@ -475,16 +477,11 @@ export function AppShell() {
                 className="block p-2 text-sm"
                 onClick={() => {
                   setIsProfileMenuOpen(false);
-                  if (hub && j?.paused === "study")
-                    hydrateFromCloud(
-                      { ...state, journey: { ...j, paused: undefined } },
-                      user?.id ?? "guest",
-                    );
-                  else if(hub) setReplay(true); else tour.open();
+                  if(hub)study.open();else tour.open();
                 }}
               >
                 ?{" "}
-                {hub && j?.paused === "study"
+                {hub && !study.completed
                   ? c.resume
                   : c.replay}
               </button>
@@ -724,7 +721,7 @@ export function AppShell() {
                   />
                 )}
                 {activeView === "study-hub" && (
-                  <StudyHubView
+                  <StudyHubView study={study}
                     onNavigate={setActiveView}
                     onFocusModeChange={setStudyFocusMode}
                   />
@@ -822,16 +819,9 @@ export function AppShell() {
         onClose={() => setGuideModalMode("closed")}
         onSwitchMode={setGuideModalMode}
       />
-      {guide && (
-        <JourneyGuide
-          key={(user?.id ?? "guest") + hub + replay}
-          hub={hub}
-          replay={replay}
-          close={() => setReplay(false)}
-        />
-      )}
+
       {canGuide && !guide && !prompt && !tour.step && <UpdatePromptModal />}
-<Coach/>
+<Coach study={study.active?study:undefined}/>
       <ToastStack />
     </div></TourContext.Provider>
   );

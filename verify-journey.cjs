@@ -146,9 +146,121 @@ assert.equal(
 const real = completePomodoroSession(win, 25, now + 1500000, "test");
 assert.equal(real.streakAwarded, false);
 assert.equal(real.state.dailyHistory[day].pomodoroSessions, 1);
-const study = finishStudy(win, true);
-assert.equal(finishStudy(study, true).focusPoints, 51);
-assert.equal(finishStudy(win, false).focusPoints, 1);
+const {
+  at,
+  studyChapters,
+  sequence,
+  practiceFiles,
+  question,
+  studyControls,
+  eligible,
+  studyLibrary,
+  feedbackFor,
+} = require("./src/lib/study-tour.ts");
+assert.deepEqual(
+  studyChapters.map((ch) => ch.beats.length),
+  [4, 3, 7, 4],
+);
+assert.equal(sequence.length, new Set(sequence).size);
+for (const chapter of studyChapters) {
+  const skip = at(chapter.steps[0]);
+  assert(!eligible(at("finish", skip), false));
+  for (const step of chapter.steps) {
+    const controls = studyControls(step);
+    if (controls.cue) assert(!controls.showBack && !controls.showNext);
+    else if (!["greet", "balance"].includes(step))
+      assert(controls.showBack && controls.showNext);
+    const saved = JSON.parse(JSON.stringify({ ...at(step), paused: true }));
+    assert.equal(saved.chapterId, chapter.id);
+    assert.equal(saved.stepId, step);
+  }
+}
+for (const step of [
+  "mode",
+  "preview",
+  "answer",
+  "flag",
+  "settingsOpen",
+  "settingsClose",
+  "turn",
+  "mark",
+  "readerBack",
+])
+  assert(studyControls(step).cue);
+const prior = practiceFiles(at("answer"));
+prior.quiz.attempts[question.id] = question.correctIndex;
+prior.notes.completedPageIds = ["sp1", "sp2", "sp3"];
+prior.notes.bookmarkedPageIds = ["sp1"];
+for (const files of [[], Object.values(prior)]) {
+  const library = {
+    files,
+    folders: [],
+    filters: { search: "private", type: "study" },
+    prefs: { fontSize: 19 },
+  };
+  const snapshot = structuredClone(library);
+  const practice = studyLibrary(library, at("quizCard"), "Sample");
+  assert.deepEqual(
+    practice.files.map((f) => f.sampleKey),
+    ["sample-mcq-part-1", "sample-study-part-1"],
+  );
+  assert.deepEqual(practice.files[0].attempts, {});
+  assert.deepEqual(practice.files[1].completedPageIds, []);
+  assert.equal(practice.files[1].bookmarkedPageIds, undefined);
+  assert.equal(studyLibrary(library, at("finish"), "Sample"), library);
+  assert.deepEqual(library, snapshot);
+}
+for (const answer of [0, question.correctIndex]) {
+  const attempt = { ...at("feedback"), answer, paused: true };
+  const resume = JSON.parse(JSON.stringify(attempt));
+  assert.equal(practiceFiles(resume).quiz.attempts[question.id], answer);
+  assert.equal(
+    feedbackFor(resume),
+    answer === question.correctIndex ? "correct" : "wrong",
+  );
+  assert.deepEqual(practiceFiles(at("answer", resume)).quiz.attempts, {});
+}
+const flagged = { ...at("counter"), answer: 0, flagged: true };
+assert.deepEqual(practiceFiles(flagged).quiz.flaggedQuestionIds, [question.id]);
+const reading = { ...at("mark", flagged), quizDone: true, turned: true };
+assert.equal(
+  practiceFiles(JSON.parse(JSON.stringify(reading))).notes.lastPageIndex,
+  1,
+);
+assert.deepEqual(
+  practiceFiles({ ...at("progress", reading), marked: true }).notes
+    .completedPageIds,
+  ["sp2"],
+);
+const complete = { ...at("finish", reading), readDone: true, marked: true };
+assert(eligible(complete, false));
+assert(!eligible(complete, true));
+assert(!eligible({ ...complete, paused: true }, false));
+assert(!eligible({ ...complete, answer: 99 }, false));
+for (const key of [
+  "flagged",
+  "answer",
+  "marked",
+  "turned",
+  "quizDone",
+  "readDone",
+]) {
+  const incomplete = { ...complete, [key]: undefined };
+  assert.equal(finishStudy(win, true, incomplete, false), win);
+}
+assert.equal(finishStudy(win, true, complete, true), win);
+const study = finishStudy(win, true, complete, false);
+assert.equal(finishStudy(study, true, complete, false).focusPoints, 51);
+assert.equal(study.journey.studyHubTutorialRewardClaimed, true);
+const pending = finishStudy(win, false, complete, false);
+assert.equal(pending.focusPoints, 1);
+assert.equal(pending.journey.claim, "pending");
+assert.equal(pending.journey.studyHubTutorialCompleted, true);
+assert.equal(pending.journey.studyHubTutorialRewardClaimed, false);
+assert.equal(finishStudy(pending, false, complete, false), pending);
+assert.deepEqual(study.dailyHistory, win.dailyHistory);
+assert.deepEqual(study.general, win.general);
+assert.deepEqual(study.streaks, win.streaks);
 assert.equal(AVATAR_CATALOG.filter(isFreeAvatar).length, 6);
 for (const id of ["flower_girl", "character_01"]) {
   assert(!isFreeAvatar(AVATAR_CATALOG.find((a) => a.id === id)));

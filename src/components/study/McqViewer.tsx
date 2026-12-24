@@ -281,7 +281,7 @@ export function McqViewer({
             </span>
             <button
               type="button"
-              onClick={() => toggleMcqFlag(file.id, q.id)}
+              data-tutorial-id="hub-flag" onClick={() => toggleMcqFlag(file.id, q.id)}
               aria-label={isAr ? "تمييز السؤال" : "Flag question"}
               className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold transition-colors ${
                 isFlagged
@@ -302,7 +302,7 @@ export function McqViewer({
                   : "Flag"}
             </button>
           </div>
-          <p
+          <p data-tutorial-id="hub-stem"
             dir="auto"
             className="whitespace-pre-line text-[16px] font-medium leading-[1.68] text-foreground"
           >
@@ -333,7 +333,7 @@ export function McqViewer({
         )}
 
         {/* Answer Option Cards */}
-        <div className="space-y-2.5">
+        <div data-tutorial-id="hub-answer" className="space-y-2.5">
           {q.options.map((opt, optIdx) => {
             const isSelected = chosen === optIdx;
             const isCorrectOption = optIdx === q.correctIndex;
@@ -394,7 +394,7 @@ export function McqViewer({
 
         {/* Post-Answer Feedback (ONLY when permitted & answered) */}
         {revealThis && (
-          <div className="space-y-3 pt-1">
+          <div data-tutorial-id="hub-feedback" className="space-y-3 pt-1">
             <p
               className={`flex items-center gap-1.5 text-xs font-bold ${
                 isCorrect ? "text-accent-positive" : "text-danger"
@@ -432,7 +432,7 @@ export function McqViewer({
 
             {/* Separate Post-Answer Mnemonic Card */}
             {mnemonicText && (
-              <div className="rounded-xl border border-accent-primary/40 bg-surface-elevated p-4">
+              <div data-tutorial-id="hub-memory" className="rounded-xl border border-accent-primary/40 bg-surface-elevated p-4">
                 <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-accent-primary">
                   <Lightbulb className="h-3.5 w-3.5" />
                   {isAr ? "وسيلة تذكّر" : "Mnemonic"}
@@ -459,7 +459,7 @@ export function McqViewer({
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
-              onClick={retryIds ? handleExitRetry : onBack}
+              data-tutorial-id="hub-quizBack" onClick={retryIds ? handleExitRetry : onBack}
               aria-label={isAr ? "رجوع" : "Back"}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface text-foreground hover:bg-surface-elevated"
             >
@@ -487,7 +487,7 @@ export function McqViewer({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setNavigatorOpen(true)}
+              data-tutorial-id="hub-map" onClick={() => setNavigatorOpen(true)}
               aria-label={isAr ? "خريطة الأسئلة" : "Question navigator"}
               className="flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-surface text-text-secondary hover:text-foreground"
             >
@@ -510,7 +510,7 @@ export function McqViewer({
         {!showSummary && !loadingBody && orderedQuestions.length > 0 && !retryIds && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <div className="flex rounded-lg border border-border-subtle bg-surface p-0.5 text-xs font-bold">
+              <div data-tutorial-id="hub-training" className="flex rounded-lg border border-border-subtle bg-surface p-0.5 text-xs font-bold">
                 <button
                   type="button"
                   onClick={() => setMcqSessionMode(file.id, "practice")}
@@ -534,7 +534,7 @@ export function McqViewer({
                   {isAr ? "اختبار" : "Exam"}
                 </button>
               </div>
-              <div className="flex rounded-lg border border-border-subtle bg-surface p-0.5 text-xs font-semibold">
+              <div data-tutorial-id="hub-layout" className="flex rounded-lg border border-border-subtle bg-surface p-0.5 text-xs font-semibold">
                 <button
                   type="button"
                   onClick={() => setViewMode("single")}
@@ -563,7 +563,7 @@ export function McqViewer({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={handleToggleShuffle}
+                data-tutorial-id="hub-shuffle" onClick={handleToggleShuffle}
                 aria-label={isAr ? "خلط الترتيب" : "Shuffle order"}
                 className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                   file.shuffledOrder?.length
@@ -777,7 +777,7 @@ export function McqViewer({
 
             <button
               type="button"
-              onClick={() => setNavigatorOpen(true)}
+              data-tutorial-id="hub-counter" onClick={() => setNavigatorOpen(true)}
               className="font-mono text-xs font-bold text-text-secondary hover:text-foreground"
             >
               {answeredCount} / {totalCount}
@@ -803,7 +803,7 @@ export function McqViewer({
             ) : (
               <button
                 type="button"
-                onClick={() => goToIndex(activeIndex + 1)}
+                data-tutorial-id="hub-nextQuestion" onClick={() => goToIndex(activeIndex + 1)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-accent-primary px-4 py-2.5 text-xs font-bold text-background transition-opacity hover:opacity-90"
               >
                 {isAr ? "التالي" : "Next Question"}

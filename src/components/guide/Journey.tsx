@@ -3,22 +3,30 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
-import { journeyCopy } from "@/lib/i18n";
+import { journeyCopy, studyCopy } from "@/lib/i18n";
 import { getGameStorageKey, getActiveStorageOwner } from "@/lib/storage";
-import { finishStudy, type Journey } from "@/lib/journey";
+import { finishStudy } from "@/lib/journey";
 import { stampGameChange } from "@/lib/sync-merge";
 import { supabase } from "@/lib/supabase";
-import { Portrait } from "../avatar/Portrait";
+
 import { StudyHubContext, useStudyHub } from "@/store/useStudyHubStore";
-import type { McqFileRecord, StudyMaterialFileRecord } from "@/types/study";
+
 import { McqViewer } from "../study/McqViewer";
 import { StudyMaterialViewer } from "../study/StudyMaterialViewer";
+
+import { getDailyFocusPointsSummary } from "@/lib/focus-points";
 import {
-  SAMPLE_MCQ_KEY,
-  SAMPLE_MCQ_PACK,
-  SAMPLE_STUDY_KEY,
-  SAMPLE_STUDY_MATERIAL_PACK,
-} from "@/lib/study-samples";
+  at,
+  studyChapters,
+  studyControls,
+  practiceFiles,
+  feedbackFor,
+  question,
+  sequence,
+  inRange,
+  eligible,
+  type Practice,
+} from "@/lib/study-tour";
 
 export function Sheet({
   children,
@@ -48,245 +56,304 @@ export function Sheet({
     </dialog>
   );
 }
-export function JourneyGuide({
-  hub,
-  replay,
-  close,
-}: {
-  hub: boolean;
-  replay: boolean;
-  close: () => void;
-}) {
-  const { state, hydrateFromCloud, pushToast } = useGameStore();
+
+const idlePractice = at("greet");
+export function useStudyTour(
+  enabled: boolean,
+  ready: boolean,
+  menuOpen: boolean,
+) {
+  const { state, hydrateFromCloud, todayKey } = useGameStore();
+  const { hubState } = useStudyHub();
   const { user, triggerCloudReload } = useAuth();
-  const { lang } = useLanguage(),
-    c = journeyCopy[lang];
-  const [practice, setPractice] = useState<Journey>({ study: 0 });
-  const j = (replay ? practice : state.journey) ?? {},
-    n = j.studyHubTutorialCompleted ? 4 : (j.study ?? 0);
-  const [failed, fail] = useState(false),
-    [busy, wait] = useState(false);
-  const uid = user?.id ?? "guest";
-  const persist = (next: typeof state) => {
+  const { isAr, lang } = useLanguage();
+  const uid = user?.id ?? "guest",
+    key = "levelia_study_practice:" + (user?.id ?? state.profile.createdAt);
+  const j = state.journey;
+  const completed = !!(
+    j?.studyHubTutorialCompleted ||
+    j?.studyHubTutorialRewardClaimed ||
+    j?.events?.includes("study.v1")
+  );
+  const pending = !!(
+    user &&
+    j?.studyHubTutorialCompleted &&
+    !j.studyHubTutorialRewardClaimed &&
+    !j.events?.includes("study.v1")
+  );
+  const [safe, setSafe] = useState(false),
+    [error, fail] = useState(false);
+  const [session, set] = useState<{
+    key: string;
+    p: Practice;
+    replay: boolean;
+  } | null>(null);
+  const active = enabled && session?.key === key;
+  const p = active ? session.p : idlePractice,
+    step = active ? p.stepId : "",
+    replay = !!session?.replay;
+  const locked = useRef(false);
+  useEffect(() => {
+    locked.current = false;
+  }, [key]);
+  const text = (id: string) => studyCopy[id][isAr ? 1 : 0];
+  function store(p: Practice, practice = replay) {
     try {
-      if (getActiveStorageOwner() !== uid) throw Error();
-      const stamped = stampGameChange(state, next, Date.now());
-      localStorage.setItem(getGameStorageKey(uid), JSON.stringify(stamped));
-      hydrateFromCloud(stamped, uid);
+      localStorage.setItem(key, JSON.stringify({ ...p, replay: practice }));
+      set(p.paused ? null : { key, p, replay: practice });
       fail(false);
-      return true;
     } catch {
       fail(true);
-      return false;
     }
-  };
-  const patch = (p: Journey) => {
-    if (replay) {
-      setPractice({ ...j, ...p });
-      return true;
+  }
+  function open() {
+    if (!enabled || !safe) return;
+    let prior;
+    try {
+      prior = JSON.parse(localStorage.getItem(key) ?? "null");
+    } catch {
+      fail(true);
     }
-    return persist({ ...state, journey: { ...j, ...p } });
-  };
-  const exit = () => (replay ? close() : patch({ paused: "study" }));
-  const step = n + 1;
-  const viewer = n === 1 || n === 3;
-  const target = viewer ? "sample-back" : "study-samples";
-  const [missing, markMissing] = useState(false),
-    [attempt, retry] = useState(0);
+    const saved =
+      prior &&
+      sequence.includes(prior.stepId) &&
+      prior.replay === completed &&
+      at(prior.stepId).chapterId === prior.chapterId;
+    locked.current = false;
+    store(saved ? { ...prior, paused: false } : at("greet"), completed);
+  }
   useEffect(() => {
-    if (!target) return;
-    let frame = 0,
-      count = 0,
-      prior = -1,
-      observer: ResizeObserver | undefined;
-    const seek = () => {
-      const el = document.querySelector<HTMLElement>(
-        '[data-tutorial-id="' + target + '"]',
-      );
-      if (++count > 120) {
-        markMissing(true);
-        return;
-      }
-      if (!el?.offsetHeight || prior !== el.offsetHeight) {
-        prior = el?.offsetHeight ?? -1;
-        frame = requestAnimationFrame(seek);
-        return;
-      }
-      const align = () =>
-        el.scrollIntoView({ block: "center", behavior: "instant" });
-      align();
-      (el.matches("button")
-        ? el
-        : el.querySelector<HTMLElement>("input,button")
-      )?.focus({ preventScroll: true });
-      observer = new ResizeObserver(align);
-      observer.observe(el);
-      window.visualViewport?.addEventListener("resize", align);
-      cleanup = () =>
-        window.visualViewport?.removeEventListener("resize", align);
-    };
-    let cleanup = () => {};
-    frame = requestAnimationFrame(seek);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer?.disconnect();
-      cleanup();
-    };
-  }, [target, attempt, step]);
-  const back = () => patch({ study: n + 1 });
-  const done = async () => {
-    if (replay) return close();
-    if (busy) return;
-    const next = finishStudy(state, !user);
-    if (!persist(next)) return;
-    if (!user) {
-      pushToast({ title: c.won, tone: "info" });
+    if (!enabled) {
+      set(null);
       return;
     }
-    wait(true);
+    if (menuOpen || !safe || active || completed || j?.paused === "study")
+      return;
     try {
-      const res = await supabase!.rpc("claim_journey", {
-        event_key: "study.v1",
-        finish_study: true,
-      });
-      if (res.error || !res.data) throw Error();
-      triggerCloudReload();
-      pushToast({ title: c.won, tone: "info" });
+      if (localStorage.getItem(key)) return;
     } catch {
-      if (getActiveStorageOwner() === uid)
-        persist({ ...next, journey: { ...next.journey, claim: "failed" } });
-      fail(true);
-    } finally {
-      wait(false);
+      return;
     }
+    let timer: number;
+    function reveal() {
+      if (document.querySelector('dialog[open],[aria-modal="true"]'))
+        timer = window.setTimeout(reveal, 850);
+      else store(at("greet"), false);
+    }
+    timer = window.setTimeout(reveal, 850);
+    return () => clearTimeout(timer);
+  }, [key, safe, active, enabled, completed, j?.paused, menuOpen]);
+  useEffect(() => {
+    if (!ready || !pending) return;
+    locked.current = true;
+    let disposed = false,
+      busy = false;
+    async function retry() {
+      if (
+        busy ||
+        disposed ||
+        !navigator.onLine ||
+        getActiveStorageOwner() !== uid
+      )
+        return;
+      busy = true;
+      try {
+        const result = await supabase!.rpc("claim_journey", {
+          event_key: "study.v1",
+          finish_study: true,
+        });
+        if (!disposed && !result.error && result.data) triggerCloudReload();
+      } catch {
+        /* The durable pending flag survives a failed request. */
+      } finally {
+        busy = false;
+      }
+    }
+    void retry();
+    window.addEventListener("online", retry);
+    const timer = setInterval(retry, 30000);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      window.removeEventListener("online", retry);
+    };
+  }, [uid, pending, ready, triggerCloudReload]);
+  useEffect(() => {
+    if (
+      locked.current &&
+      j?.studyHubTutorialRewardClaimed &&
+      enabled &&
+      !menuOpen &&
+      !active &&
+      safe
+    ) {
+      locked.current = false;
+      set({ key, p: at("balance"), replay: false });
+    }
+  }, [enabled, active, safe, key, menuOpen, j?.studyHubTutorialRewardClaimed]);
+  function exit() {
+    localStorage.removeItem(key);
+    set(null);
+  }
+  function finish() {
+    if (replay || completed) return exit();
+    if (!eligible(p, replay))
+      return store(at(!p.quizDone ? "samples" : "lectures", p));
+    if (locked.current) return;
+    locked.current = true;
+    try {
+      if (getActiveStorageOwner() !== uid) throw Error();
+      const next = stampGameChange(
+        state,
+        finishStudy(state, !user, p, replay),
+        Date.now(),
+      );
+      localStorage.setItem(getGameStorageKey(uid), JSON.stringify(next));
+      hydrateFromCloud(next, uid);
+      exit();
+    } catch {
+      locked.current = false;
+      fail(true);
+    }
+  }
+  const i = sequence.indexOf(step);
+  function next(patch: Partial<Practice> = {}) {
+    if (step === "finish") return finish();
+    if (step === "balance") return exit();
+    const destination =
+      step === "quizBack" && p.readDone && !replay ? "finish" : sequence[i + 1];
+    store(at(destination, { ...p, ...patch }));
+  }
+  function back() {
+    if (i > 0 && step !== "balance") store(at(sequence[i - 1], p));
+  }
+  function close() {
+    if (step === "balance") return exit();
+    store({ ...p, paused: true });
+  }
+  function switchChapter(id: string) {
+    const chapter = studyChapters.find((c) => c.id === id);
+    if (chapter) store(at(chapter.steps[0], p), step === "balance" || replay);
+  }
+  const chapter = studyChapters.find((c) => c.id === p.chapterId)!;
+  const summary = getDailyFocusPointsSummary(state, todayKey);
+  const empty = !hubState.files.length && !hubState.folders.length;
+  const missing = step === "finish" && !replay && !p.quizDone;
+  const message = active
+    ? text(
+        missing
+          ? "missingQuiz"
+          : step === "feedback"
+            ? feedbackFor(p)
+            : step === "plan" && empty
+              ? "empty"
+              : step,
+      )
+        .replace("{name}", state.profile.username)
+        .replace("{plan}", String(summary.studyPlanningCap))
+        .replace("{done}", String(summary.studyCompletionCap))
+        .replace("{extra}", String(summary.studyOverCap)) +
+      (step === "greet" && !completed && !replay ? " " + text("offer") : "")
+    : "";
+  const quiz = inRange(step, "training", "quizBack"),
+    reader = inRange(step, "heading", "readerBack"),
+    dialog = inRange(step, "mode", "dismiss");
+  return {
+    active,
+    step,
+    p,
+    replay,
+    safe,
+    setSafe,
+    open,
+    close,
+    next,
+    back,
+    switchChapter,
+    chapter,
+    chapters: studyChapters,
+    controls: studyControls(step),
+    message,
+    error,
+    quiz,
+    reader,
+    dialog,
+    text,
+    pending,
+    completed,
+    restart: () => store(at("greet"), replay || step === "balance"),
+    label:
+      step === "finish" && !missing
+        ? text("finishLabel")
+        : step === "balance"
+          ? journeyCopy[lang].finish
+          : journeyCopy[lang].next,
+    target:
+      step === "balance"
+        ? "fp"
+        : "hub-" +
+          (step === "plan" && empty
+            ? "empty"
+            : step === "finish"
+              ? "addMenu"
+              : step),
   };
-  return (
-    <Sheet key={String(viewer)} wide={viewer} exit={exit}>
-      {viewer ? (
-        <>
-          <button data-tutorial-id="sample-back" onClick={back}>
-            {n === 1 ? c.back : c.next}
-          </button>
-          <SampleViewer quiz={n === 1} back={back} />
-        </>
-      ) : (
-        <>
-          <header className="flex items-center justify-between gap-3 text-accent-primary">
-            {hub && (
-              <div className="size-20">
-                <Portrait id="flower_girl" />
-              </div>
-            )}
-            <strong>{replay ? c.practice : "Levelia Focus"}</strong>
-            <bdi>{step} / 5</bdi>
-          </header>
-          <section data-tutorial-id="study-samples">
-            {n === 0 && <p>{c.hub}</p>}
-            {n < 4 ? (
-              <button className="gold" onClick={() => patch({ study: n + 1 })}>
-                {n === 0 ? c.mcq : c.notes}
-              </button>
-            ) : (
-              <button className="gold" disabled={busy} onClick={done}>
-                {c.finish} {!replay && c.claim}
-              </button>
-            )}
-          </section>
-          <button onClick={exit}>{c.pause}</button>
-        </>
-      )}
-      {missing && (
-        <>
-          <button
-            onClick={() => {
-              markMissing(false);
-              retry(attempt + 1);
-            }}
-          >
-            {c.retry}
-          </button>
-          <button onClick={exit}>{c.pause}</button>
-        </>
-      )}
-      {failed && <p role="alert">{c.failed}</p>}
-    </Sheet>
-  );
 }
+export type StudyTour = ReturnType<typeof useStudyTour>;
 
-// Keep the readers interactive while isolating every progress and reward callback.
-function SampleViewer({ quiz, back }: { quiz: boolean; back: () => void }) {
+export function SampleViewer({ tour }: { tour: StudyTour }) {
   const hub = useStudyHub();
-  const base = { folderId: null, createdAt: 0, targetDate: null };
-  const initial: McqFileRecord = {
-    ...base,
-    ...SAMPLE_MCQ_PACK,
-    id: "guide:" + SAMPLE_MCQ_KEY,
-    type: "mcq",
-    sampleKey: SAMPLE_MCQ_KEY,
-    attempts: {},
-  };
-  const [mcq, setMcq] = useState(initial);
-  const [notes, setNotes] = useState<StudyMaterialFileRecord>({
-    ...base,
-    ...SAMPLE_STUDY_MATERIAL_PACK,
-    id: "guide:" + SAMPLE_STUDY_KEY,
-    type: "study",
-    sampleKey: SAMPLE_STUDY_KEY,
-    completedPageIds: [],
-  });
+  const { quiz, notes } = practiceFiles(tour.p);
   const none = {
     newlyEarnedCompletionFp: 0,
     newlyEarnedEffortFp: 0,
     streakWeeklyPoints: 0,
     justCompletedMaterial: false,
   };
-  const toggle = (keys: string[] = [], id: string) =>
-    keys.includes(id) ? keys.filter((k) => k !== id) : [...keys, id];
+  const noop = () => {};
   return (
     <StudyHubContext.Provider
       value={{
         ...hub,
-        markMaterialOpened: () => {},
-        updateMcqLastIndex: () => {},
-        updateStudyReaderPosition: () => {},
-        recordMcqAnswer: (_, question, index) => {
-          setMcq((f) => ({
-            ...f,
-            attempts: { ...f.attempts, [question]: index },
-          }));
+        markMaterialOpened: noop,
+        updateMcqLastIndex: noop,
+        updateStudyReaderPosition: (_, index) => {
+          if (tour.step === "turn" && index === 1) tour.next({ turned: true });
+        },
+        recordMcqAnswer: (_, id, answer) => {
+          if (tour.step === "answer" && id === question.id)
+            tour.next({ answer });
           return none;
         },
-        submitMcqExam: () => {
-          setMcq((f) => ({ ...f, examSubmitted: true }));
-          return none;
+        submitMcqExam: () => none,
+        toggleMcqFlag: () => {
+          if (tour.step === "flag") tour.next({ flagged: true });
         },
-        toggleMcqFlag: (_, id) =>
-          setMcq((f) => ({
-            ...f,
-            flaggedQuestionIds: toggle(f.flaggedQuestionIds, id),
-          })),
-        setMcqSessionMode: (_, mcqMode) => setMcq((f) => ({ ...f, mcqMode })),
-        setMcqShuffledOrder: (_, shuffledOrder) =>
-          setMcq((f) => ({ ...f, shuffledOrder })),
-        resetFileProgress: () => setMcq(initial),
-        toggleStudyPageBookmark: (_, id) =>
-          setNotes((f) => ({
-            ...f,
-            bookmarkedPageIds: toggle(f.bookmarkedPageIds, id),
-          })),
+        setMcqSessionMode: noop,
+        setMcqShuffledOrder: noop,
+        resetFileProgress: noop,
+        toggleStudyPageBookmark: noop,
         markStudyPageCompleted: (_, id) => {
-          setNotes((f) => ({
-            ...f,
-            completedPageIds: Array.from(new Set([...f.completedPageIds, id])),
-          }));
+          if (tour.step === "mark" && id === notes.pages[1].id)
+            tour.next({ marked: true });
           return none;
         },
       }}
     >
-      {quiz ? (
-        <McqViewer file={mcq} isInToday={false} onBack={back} />
+      {tour.quiz ? (
+        <McqViewer
+          file={quiz}
+          isInToday={false}
+          onBack={() => tour.next({ quizDone: true })}
+        />
       ) : (
-        <StudyMaterialViewer file={notes} isInToday={false} onBack={back} />
+        <StudyMaterialViewer
+          key={notes.lastPageIndex}
+          file={notes}
+          isInToday={false}
+          onBack={() => tour.next({ readDone: true })}
+          guide={tour}
+        />
       )}
     </StudyHubContext.Provider>
   );

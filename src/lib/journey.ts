@@ -1,3 +1,4 @@
+import { eligible, type Practice } from "./study-tour";
 import type { GameState } from "../types/game";
 import {
   awardGeneralExpOnly,
@@ -107,7 +108,13 @@ export function finishDemo(
     },
   };
 }
-export function finishStudy(s: GameState, guest: boolean): GameState {
+export function finishStudy(
+  s: GameState,
+  guest: boolean,
+  p: Practice,
+  replay: boolean,
+): GameState {
+  if (!eligible(p, replay) || s.journey?.studyHubTutorialCompleted) return s;
   const j = s.journey;
   if (j?.studyHubTutorialRewardClaimed || j?.events?.includes("study.v1"))
     return s;
