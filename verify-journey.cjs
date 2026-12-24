@@ -34,7 +34,27 @@ const {
   resume,
   previous,
   jump,
+  tourControls,
 } = require("./src/lib/tour-chapters.ts");
+for (const step of [
+  "open",
+  "field",
+  "priority",
+  "estimate",
+  "add",
+  "goal",
+  "link",
+  "start",
+  "pause",
+]) {
+  const controls = tourControls(step);
+  assert.ok(controls.cue, step);
+  assert.equal(controls.showBack, false, step);
+}
+assert.equal(tourControls("goal").cue, "confirmHere");
+assert.equal(tourControls("field").cue, "typeHere");
+assert.equal(tourControls("goalInfo").showBack, true);
+assert.equal(tourControls("add", true).showBack, true);
 assert.deepEqual(
   chapters.map((c) => c.id),
   ["character", "tasks", "focus", "navigation"],

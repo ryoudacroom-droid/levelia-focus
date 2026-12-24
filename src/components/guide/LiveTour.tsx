@@ -4,6 +4,7 @@ import {
   useContext,
   useState,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
 } from "react";
@@ -27,6 +28,7 @@ import { DEEP_FOCUS_GRACE_MS } from "@/lib/timer-persistence";
 import { Portrait } from "../avatar/Portrait";
 
 import {
+  tourControls,
   chapters,
   steps,
   checkpoint,
@@ -34,22 +36,10 @@ import {
   previous,
   jump,
 } from "@/lib/tour-chapters";
-const actions = [
-  "intro",
-  "avatars",
-  "open",
-  "field",
-  "priority",
-  "estimate",
-  "add",
-  "link",
-  "goal",
-  "start",
-  "pause",
-];
+
 const targets: Record<string, string> = {
   pause: "start",
-  goalInfo: "goal",
+
   taskInfo: "open",
 };
 const find = (s: string) =>
@@ -365,7 +355,7 @@ export function Goal() {
   }, [j.goal, step === "goal"]);
   return (
     <form
-      data-tutorial-id="goal"
+      data-tutorial-id="goalInfo"
       className="flex flex-wrap items-center gap-1"
       onSubmit={(e) => {
         e.preventDefault();
@@ -375,21 +365,72 @@ export function Goal() {
       <bdi>
         {todayLog.pomodoroSessions} / {j.goal ?? 4}
       </bdi>
-      <input
-        aria-label={c.goal}
-        className="w-14 rounded-lg bg-surface p-2"
-        required
-        type="number"
-        min="1"
-        max="24"
-        value={goal || ""}
-        onChange={(e) => set(+e.target.value)}
-      />
-      <button className="rounded-lg bg-surface-elevated p-2">
-        {copy("set")}
-      </button>
+      <span data-tutorial-id="goal" className="inline-flex items-center gap-1">
+        <input
+          aria-label={c.goal}
+          className="w-14 rounded-lg bg-surface p-2"
+          required
+          type="number"
+          min="1"
+          max="24"
+          value={goal || ""}
+          onChange={(e) => set(+e.target.value)}
+        />
+        <button className="rounded-lg bg-surface-elevated p-2">
+          {copy("set")}
+        </button>
+      </span>
     </form>
   );
+}
+// Keep the label on screen while its arrow stays aligned with the control.
+function placeCue(
+  node: HTMLElement,
+  rect: DOMRect,
+  card: DOMRect,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
+  const width = node.offsetWidth,
+    height = node.offsetHeight,
+    gap = 31;
+  const cx = rect.left + rect.width / 2,
+    cy = rect.top + rect.height / 2;
+  const left = Math.max(x + 10, Math.min(cx - width / 2, x + w - width - 10));
+  const top = Math.max(y + 10, Math.min(cy - height / 2, y + h - height - 10));
+  const candidates: [string, number, number, number][] = [
+    ["down", left, rect.top - gap - height, cx - left],
+    ["up", left, rect.bottom + gap, cx - left],
+    ["right", rect.left - gap - width, top, cy - top],
+    ["left", rect.right + gap, top, cy - top],
+  ];
+  for (const [direction, l, t, anchor] of candidates) {
+    if (
+      l < x + 8 ||
+      t < y + 8 ||
+      l + width > x + w - 8 ||
+      t + height > y + h - 8
+    )
+      continue;
+    if (
+      l < card.right + 8 &&
+      l + width > card.left - 8 &&
+      t < card.bottom + 8 &&
+      t + height > card.top - 8
+    )
+      continue;
+    node.dataset.direction = direction;
+    node.style.setProperty("--anchor", anchor + "px");
+    Object.assign(node.style, {
+      left: l + "px",
+      top: t + "px",
+      visibility: "visible",
+    });
+    return;
+  }
+  node.style.visibility = "hidden";
 }
 export function Coach() {
   const {
@@ -419,7 +460,9 @@ export function Coach() {
   const spot = useRef<HTMLDivElement>(null);
   const saved =
     !!j.taskId && ["field", "priority", "estimate", "add"].includes(step);
+  const { cue, showBack, showNext } = tourControls(step, saved);
   const shown = active && beat;
+  const backFromKeyboard = useEffectEvent(previousStep);
   useLayoutEffect(() => {
     if (!active && step !== "intro") return;
     if (missing) miss(false);
@@ -437,11 +480,23 @@ export function Coach() {
       if (
         box.current?.contains(el) ||
         el.closest?.(".welcome") ||
-        (!saved && actions.includes(step) && target?.contains(el))
+        (cue && target?.contains(el))
       )
         return;
       e.preventDefault();
       e.stopImmediatePropagation();
+      if (cue && e.type === "click") {
+        for (const node of [spot.current, arrow.current]) {
+          node?.animate(
+            [
+              { outline: "0 solid transparent" },
+              { outline: "4px solid #fff1b8" },
+              { outline: "0 solid transparent" },
+            ],
+            { duration: 420 },
+          );
+        }
+      }
     }
     function back(e: Event) {
       const el = document.activeElement;
@@ -452,7 +507,7 @@ export function Coach() {
       }
       if (i <= 0) return;
       e.preventDefault();
-      previousStep();
+      backFromKeyboard();
     }
     function keys(e: KeyboardEvent) {
       if (e.key === "Escape") return back(e);
@@ -462,7 +517,7 @@ export function Coach() {
           ".welcome input,.welcome button,.coach button,.coach select,.coach input",
         ),
       );
-      if (!saved && actions.includes(step) && target)
+      if (cue && target)
         nodes.unshift(
           ...(target.matches("input,button")
             ? [target]
@@ -513,26 +568,36 @@ export function Coach() {
         target = el;
         if (
           !el.closest("nav,header,aside") &&
-          !matchMedia("(prefers-reduced-motion: reduce)").matches &&
-          (el.getBoundingClientRect().top < 70 ||
+          (cue ||
+            el.getBoundingClientRect().top < 70 ||
             el.getBoundingClientRect().bottom > Y + H - 80)
         ) {
-          el.scrollIntoView({ behavior: "smooth", block: "center" });
-          scrollTimer = window.setTimeout(() => {
-            scrollTimer = 0;
-            schedule();
-          }, 550);
+          const reduced = matchMedia(
+            "(prefers-reduced-motion: reduce)",
+          ).matches;
+          el.scrollIntoView({
+            behavior: reduced ? "instant" : "smooth",
+            block: "center",
+          });
+          scrollTimer = window.setTimeout(
+            () => {
+              scrollTimer = 0;
+              schedule();
+            },
+            reduced ? 0 : 550,
+          );
         }
         el.dataset.pointed = "true";
         observer.observe(el);
         observer.observe(b);
+        if (arrow.current) observer.observe(arrow.current);
         observer.observe(document.body);
-        if (!saved && actions.includes(step) && el.matches("input,button"))
+        if (cue && el.matches("input,button"))
           el.focus({ preventScroll: true });
         else b.focus({ preventScroll: true });
       }
       let rect = el.getBoundingClientRect();
-      const bottom = Y + H - (innerWidth < 1024 ? 80 : 12),
+      const bottom = Y + H - (innerWidth < 1024 && H > 480 ? 80 : 12),
         top = Y + 68;
       const narrow = W < 700;
       const side =
@@ -540,7 +605,8 @@ export function Coach() {
         Math.max(rect.left - X, W + X - rect.right) > b.offsetWidth + 32;
       const above = rect.top - Y > Y + H - rect.bottom;
       b.style.maxHeight =
-        Math.max(90, Math.min(H * 0.48, H - rect.height - 44)) + "px";
+        Math.max(90, Math.min(H * 0.48, H - rect.height - (cue ? 112 : 44))) +
+        "px";
       const bh = b.offsetHeight,
         bw = b.offsetWidth;
       const y = side
@@ -583,7 +649,9 @@ export function Coach() {
           width: rect.width + 6 + "px",
           height: rect.height + 6 + "px",
         });
-      if (arrow.current) {
+      if (arrow.current && cue)
+        placeCue(arrow.current, rect, b.getBoundingClientRect(), X, Y, W, H);
+      else if (arrow.current) {
         const right = left > rect.right;
         Object.assign(arrow.current.style, {
           left:
@@ -633,7 +701,7 @@ export function Coach() {
       document.removeEventListener("keydown", keys, true);
       window.removeEventListener("tour-back", back);
     };
-  }, [step, shown, attempt, j.draft, j.estimate, j.priority]);
+  }, [step, shown, attempt, cue, isAr]);
   if (!shown) return null;
   const choice = step === "avatars";
   const chapterIndex = chapters.findIndex((ch) => ch.steps.includes(step)),
@@ -645,14 +713,20 @@ export function Coach() {
   const title = isAr ? chapter.ar : chapter.en;
   return (
     <>
-      <div ref={spot} aria-hidden className="tour-spot" />
-      <span ref={arrow} aria-hidden className="tour-pointer">
-        ▲
+      <div ref={spot} aria-hidden className="tour-spot" data-action={cue} />
+      <span
+        key={step + "-arrow"}
+        ref={arrow}
+        aria-hidden
+        className={cue ? "tour-cue" : "tour-pointer"}
+      >
+        {cue ? copy(cue) : "▲"}
       </span>
       <div
         key={step}
         ref={box}
         className="coach"
+        data-action={cue}
         role="region"
         aria-live="polite"
         tabIndex={-1}
@@ -715,9 +789,7 @@ export function Coach() {
                 ))}
               </select>
             )}
-            {(saved ||
-              !actions.includes(step) ||
-              ["field", "priority", "estimate", "avatars"].includes(step)) && (
+            {showNext && (
               <button
                 disabled={!saved && step === "field" && !j.draft?.trim()}
                 onClick={() => {
@@ -739,10 +811,12 @@ export function Coach() {
             )}
           </>
         )}
-        {i > 0 && (
+        {showBack && (
           <button onClick={previousStep}>{isAr ? "السابق" : c.back}</button>
         )}
-        <button onClick={close}>{c.close}</button>
+        <button className="tour-close" onClick={close}>
+          {c.close}
+        </button>
         <div className="clear-both flex items-center justify-between">
           <select
             aria-label={copy("chapters")}

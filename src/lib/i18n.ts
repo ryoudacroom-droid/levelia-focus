@@ -2953,6 +2953,12 @@ export const journeyCopy = {
 };
 
 export const liveCopy={
+ tapHere:["Tap here","اضغط هنا"],
+ typeHere:["Type here","اكتب هنا"],
+ chooseHere:["Choose here","اختار هنا"],
+ adjustHere:["Adjust here","عدّل هنا"],
+ confirmHere:["Pick & confirm here","اختر وثبّت هنا"],
+ timerHere:["Pause / resume","إيقاف مؤقت / متابعة"],
  needTask:["Create an open task first, then link it for your five-second demo.","أنشئ مهمة الأول، وبعدها اربطها بالمؤقت لتجربة الخمس ثواني."],
  taskInfo:["Daily Tasks keeps your to-do list beside the timer.","هنا قائمة مهامك اليومية جنب المؤقت."],
  goalInfo:["Your daily goal counts completed focus sessions.","هدفك اليومي بيتحسب بعدد جلسات التركيز اللي بتكمّلها."],
@@ -2986,8 +2992,8 @@ export const liveCopy={
  history:["Open history here to review your activity.","من هنا تراجع سجل نشاطك."],
  open:["Tap Daily Tasks to plan something real.","دوس على المهام اليومية عشان نخطط لحاجة عايز تخلصها."],
  field:["Type one thing you want to finish, then tap Next.","اكتب مهمة عايز تخلصها وبعدها دوس التالي."],
- priority:["Choose a priority: now, next, quick or optional.","اختار الأولوية من دلوقتي، الخطوة الجاية، سريع، أو لو فضيت."],
- estimate:["Use + and − to estimate how many sessions you need.","حدّد بعلامات الزيادة والنقص هتحتاج كام جلسة."],
+ priority:["Pick a priority for this task, then tap Next.","اختار أولوية المهمة، وبعدها اضغط «التالي»."],
+ estimate:["Set the session count with + or −, then tap Next.","حدّد عدد الجلسات بعلامة + أو −، وبعدها اضغط «التالي»."],
  add:["Press + to save this task.","دوس على + عشان تحفظ المهمة."],
  list:["List shows your tasks together.","القائمة بتجمع مهامك كلها."],
  matrix:["Matrix groups tasks by priority.","المصفوفة بترتب المهام حسب الأولوية."],
@@ -3003,7 +3009,7 @@ export const liveCopy={
  streak:["Focus for at least {min} minutes daily. Your first qualifying session earns {bonus} bonus XP before caps.","كمّل {min} دقايق على الأقل يوميًا. أول جلسة مؤهلة بتديك {bonus} خبرة إضافية قبل الحد."],
  bank:["Every {unit} minutes earn one base XP. Half now and half later count together.","كل {unit} دقايق بنقطة خبرة أساسية. لو جمعت نصهم دلوقتي والباقي بعدين بيتحسبوا سوا."],
  minutes:["You focused for {minutes} minutes today.","ركّزت {minutes} دقيقة النهارده."],
- goal:["How many real sessions will you aim for each day?","تحب تكمّل كام جلسة حقيقية كل يوم؟"],
+ goal:['How many real focus sessions do you want each day? Pick a number and tap “Set daily goal”.','تحب تكمّل كام جلسة حقيقية كل يوم؟ اختار العدد واضغط «ثبّت هدفك اليومي».'],
  deep:["Deep Focus cancels the whole session after {grace} seconds away.","التركيز العميق بيلغي الجلسة كلها لو خرجت {grace} ثانية."],
  notifications:["Allow notifications here later for timer alerts.","اسمح بالإشعارات من هنا بعدين عشان تنبيه المؤقت."],
  mute:["Toggle timer sounds here.","شغّل صوت المؤقت أو اقفله من هنا."],
@@ -3015,5 +3021,5 @@ export const liveCopy={
  leaderboard:["Compare ranks and review history here.","شوف ترتيبك وسجلك من هنا."],
  timer:["Five-second demo only. It adds no study time.","تجربة خمس ثواني بس. مش هتتحسب وقت مذاكرة."],
  start:["Tap Start for the five-second demo.","دوس ابدأ عشان نجرّب خمس ثواني."],
- pause:["Pause here, then resume when ready.","تقدر توقف مؤقتًا هنا وتكمّل لما تحب."],
+ pause:["Let the timer finish. Tap here to pause or resume.","سيب المؤقت يكمّل. اضغط هنا لو حابب توقفه مؤقتًا أو تكمّل."],
 } as const;

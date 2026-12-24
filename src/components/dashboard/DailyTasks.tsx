@@ -711,7 +711,7 @@ export const DailyTasks = memo(function DailyTasks({
         {(showAddOptions || input.trim().length > 0) && (
           <div className="space-y-2 rounded-xl border border-border-subtle bg-background p-2.5">
             {/* Quadrant Selector Pills */}
-            <div data-tutorial-id="priority" className="flex flex-wrap items-center gap-1.5">
+            <div data-tutorial-id="priority" className="flex w-fit flex-wrap items-center gap-1.5">
               {PRIORITY_ORDER.map((key) => {
                 const style = PRIORITY_STYLES[key];
                 const copy = t.tasks.quadrants[key];
@@ -740,7 +740,7 @@ export const DailyTasks = memo(function DailyTasks({
               })}
             </div>
 
-            <div data-tutorial-id="estimate" className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <span className="text-xs font-medium text-text-secondary">
                 {t.tasks.estimatedLabel}
               </span>
@@ -748,7 +748,7 @@ export const DailyTasks = memo(function DailyTasks({
                 <span className="font-mono text-xs text-accent-primary">
                   {t.tasks.sessionsValue(estimatedSessions, estimatedSessions * 25)}
                 </span>
-                <div className="inline-flex items-center rounded-lg border border-border-subtle bg-surface p-0.5">
+                <div data-tutorial-id="estimate" className="inline-flex items-center rounded-lg border border-border-subtle bg-surface p-0.5">
                   <button
                     type="button"
                     disabled={estimatedSessions <= 1}

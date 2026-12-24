@@ -99,3 +99,23 @@ export function jump(j: Journey, id: string, practice: boolean): Journey {
       : {}),
   };
 }
+
+const cues: Record<string, string> = {
+  open: "tapHere",
+  field: "typeHere",
+  priority: "chooseHere",
+  estimate: "adjustHere",
+  add: "tapHere",
+  goal: "confirmHere",
+  link: "tapHere",
+  start: "tapHere",
+  pause: "timerHere",
+};
+export function tourControls(step: string, saved = false) {
+  const cue = saved ? undefined : cues[step];
+  return {
+    cue,
+    showBack: !cue && steps.indexOf(step) > 0,
+    showNext: !cue || ["field", "priority", "estimate"].includes(step),
+  };
+}
