@@ -1,0 +1,125 @@
+import type { Card, Note, Change } from "./content";
+import type { Schedule } from "./engine";
+import type { StudyEvent } from "./history";
+import type { Batch } from "./queue";
+import { localId, type Id } from "./identity";
+
+export type Tables = {
+  notes: Note; cards: Card; membership: string; references: string[];
+  media: { file: Blob; refs: number }; progress: Schedule; events: StudyEvent;
+  sessions: Batch; preferences: string; changes: Change; cache: Blob;
+};
+export type Table = keyof Tables;
+export const tables: Table[] = ["notes","cards","membership","references","media","progress",
+  "events","sessions","preferences","changes","cache"];
+type Meta = { libraryId: Id<"library">; generation: string; revision: number };
+type Stored<T> = { scope: string; id: string; value: T };
+export function request<T>(r: IDBRequest<T>) {
+  return new Promise<T>((resolve, reject) => {
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+
+function open() {
+  const r = indexedDB.open("levelia_flashcards", 1);
+  r.onupgradeneeded = () => {
+    const db = r.result;
+    db.createObjectStore("libraries");
+    for (const name of tables) {
+      const store = db.createObjectStore(name, { keyPath: ["scope","id"] });
+      const indexes = name === "cards" ? ["note","pack","search"] :
+        name === "progress" ? ["memory.dueAt","dueDay"] : name === "events" ? ["cardId"] : [];
+      for (const key of indexes) store.createIndex(key, ["scope","value." + key]);
+      if (name === "notes") store.createIndex("source", ["scope","source"], { unique: true });
+    }
+  };
+  return request(r);
+}
+
+export class Records {
+  constructor(private readonly tx: IDBTransaction, readonly scope: string) {}
+  async inactiveBytes(table: Table) {
+    const [owner] = JSON.parse(this.scope);
+    const prefix = JSON.stringify([owner]).slice(0,-1) + ",";
+    const store = this.tx.objectStore(table);
+    const ranges = [
+      IDBKeyRange.bound([prefix],[this.scope],false,true),
+      IDBKeyRange.bound([this.scope,[]],[prefix+"\uffff"]),
+    ];
+    let bytes = 0;
+    for (const range of ranges) {
+      await new Promise<void>((resolve,reject)=>{
+        const cursor = store.openCursor(range);
+        cursor.onerror = ()=>reject(cursor.error);
+        cursor.onsuccess = ()=>{
+          const item = cursor.result;
+          if (!item) return resolve();
+          const { value } = item.value;
+          bytes += table === "media" ? value.file.size : table === "cache" ? value.size :
+            new Blob([JSON.stringify(value)]).size;
+          item.continue();
+        };
+      });
+    }
+    return bytes;
+  }
+  async get<K extends Table>(table: K, id: string): Promise<Tables[K] | undefined> {
+    return (await request(this.tx.objectStore(table).get([this.scope,id])))?.value;
+  }
+  put<K extends Table>(table: K, id: string, value: Tables[K], source?: string) {
+    return request(this.tx.objectStore(table).put({ scope: this.scope, id, value, source }));
+  }
+  remove(table: Table, id: string) {
+    return request(this.tx.objectStore(table).delete([this.scope,id]));
+  }
+  async index(table: "cards" | "notes", index: string, key: string) {
+    const store = this.tx.objectStore(table).index(index);
+    return request<Stored<Card | Note>[]>(store.getAll([this.scope,key]));
+  }
+  async page<K extends Table>(table: K, after = "", size = 100): Promise<Stored<Tables[K]>[]> {
+    const range = IDBKeyRange.bound([this.scope,after],[this.scope,[]],true);
+    return request(this.tx.objectStore(table).getAll(range,size));
+  }
+}
+
+// Scope never follows a mutable global auth value. Abort open writes on unmount.
+export class Database {
+  private transactions = new Set<IDBTransaction>();
+  private closed = false;
+  constructor(readonly owner: string) {
+    if (!owner) throw Error("owner");
+  }
+  close() {
+    this.closed = true;
+    for (const tx of this.transactions) {
+      try { tx.abort(); } catch { /* already committed */ }
+    }
+  }
+  async run<T>(write: boolean, work: (r: Records, meta: Meta) => Promise<T>, staging?: string): Promise<T> {
+    const db = await open();
+    if (this.closed) { db.close(); throw Error("closed"); }
+    const tx = db.transaction(["libraries", ...tables], write ? "readwrite" : "readonly");
+    this.transactions.add(tx);
+    db.close();
+    const done = new Promise<void>((resolve,reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? Error("aborted"));
+    });
+    try {
+      const store = tx.objectStore("libraries");
+      const meta: Meta = await request(store.get(this.owner)) ?? {
+        libraryId: localId(this.owner,"library","default"), generation: "initial", revision: 0,
+      };
+      const scope = JSON.stringify([this.owner, staging ?? meta.generation]);
+      const result = await work(new Records(tx,scope),meta);
+      if (write && !staging) await request(store.put({ ...meta, revision: meta.revision + 1 },this.owner));
+      await done;
+      return result;
+    } catch (error) {
+      try { tx.abort(); } catch { /* request already aborted */ }
+      await done.catch(() => {});
+      throw error;
+    } finally { this.transactions.delete(tx); }
+  }
+}
