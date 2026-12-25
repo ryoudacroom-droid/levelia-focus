@@ -4,7 +4,7 @@ import type { Id, SourceNote } from "./identity";
 export type Draft = {
   kind: "basic" | "reverse" | "cloze";
   front: string; back: string; tags: string[]; pack: string;
-  media: string[];
+  media: string[]; explanation?: string;
 };
 export type Note = Draft & {
   id: Id<"note">; revision: string; source?: SourceNote; edited: boolean;
@@ -14,7 +14,7 @@ export type Card = {
   id: Id<"card">; note: Note["id"]; slot: string; pack: string;
   question: string; answer: string; search: string;
   favorite?: boolean; flagged?: boolean; suspended?: boolean;
-  buried?: string; deleted?: number; omitted?: boolean;
+  buried?: string; autoBurial?: string; deleted?: number; omitted?: boolean;
 };
 export type Row = { card: Card; schedule: Schedule };
 export const normalize = (s: string) => s.normalize("NFKC").toLowerCase()

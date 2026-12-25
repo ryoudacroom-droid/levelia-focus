@@ -1,13 +1,13 @@
 import type { Card, Note, Change } from "./content";
 import type { Schedule } from "./engine";
 import type { StudyEvent } from "./history";
-import type { Batch } from "./queue";
+import type { Session, Attempt } from "./study";
 import { localId, type Id } from "./identity";
 
 export type Tables = {
   notes: Note; cards: Card; membership: string; references: string[];
-  media: { file: Blob; refs: number }; progress: Schedule; events: StudyEvent;
-  sessions: Batch; preferences: string; changes: Change; cache: Blob;
+  media: { file: Blob; refs: number }; progress: Schedule; events: StudyEvent & { attempt?: Attempt };
+  sessions: Session; preferences: string; changes: Change; cache: Blob;
 };
 export type Table = keyof Tables;
 export const tables: Table[] = ["notes","cards","membership","references","media","progress",
@@ -76,6 +76,10 @@ export class Records {
   async index(table: "cards" | "notes", index: string, key: string) {
     const store = this.tx.objectStore(table).index(index);
     return request<Stored<Card | Note>[]>(store.getAll([this.scope,key]));
+  }
+  async history(card: string): Promise<StudyEvent[]> {
+    const rows = await request(this.tx.objectStore("events").index("cardId").getAll([this.scope,card]));
+    return rows.map(row => row.value);
   }
   async page<K extends Table>(table: K, after = "", size = 100): Promise<Stored<Tables[K]>[]> {
     const range = IDBKeyRange.bound([this.scope,after],[this.scope,[]],true);

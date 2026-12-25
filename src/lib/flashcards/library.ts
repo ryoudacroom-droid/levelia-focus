@@ -122,7 +122,7 @@ export class Library extends Database implements ChangeLog {
         switch (action) {
           case "copyCard":
             await this.writeNote(r,{ front:c.question,back:c.answer,kind:"basic",tags:note.tags,
-              media:note.media,pack:c.pack },new Map());
+              explanation:note.explanation,media:note.media,pack:c.pack },new Map());
             continue;
           case "tagNote":
             if (!pack.trim()) throw Error("invalid");
@@ -130,7 +130,7 @@ export class Library extends Database implements ChangeLog {
             continue;
           case "duplicate": {
             const { front, back, tags, media, kind } = note;
-            await this.writeNote(r,{ front, back, tags, media, kind, pack: c.pack },new Map());
+            await this.writeNote(r,{ front, back, tags, media, kind, explanation:note.explanation,pack: c.pack },new Map());
             continue;
           }
           case "deleteNote": case "restoreNote": {
@@ -145,8 +145,8 @@ export class Library extends Database implements ChangeLog {
           case "delete": c.deleted = at; break;
           case "restore": if (note.deleted) throw Error("restoreNote"); delete c.deleted; break;
           case "reset": await r.put("progress",id,initialSchedule(at)); break;
-          case "bury": c.buried = studyDay(at); break;
-          case "unbury": delete c.buried; break;
+          case "bury": delete c.autoBurial; c.buried = studyDay(at); break;
+          case "unbury": delete c.autoBurial; delete c.buried; break;
           case "resume": c.suspended = false; break;
           case "suspended": c.suspended = true; break;
           case "move": if (!pack.trim()) throw Error("invalid"); c.pack = pack.trim(); break;
