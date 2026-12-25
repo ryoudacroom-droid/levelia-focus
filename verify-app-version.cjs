@@ -67,13 +67,13 @@ try {
       fs.readFileSync(path.join(rootDir, "public", "app-version.json"), "utf8")
     );
     const versionCode = Number(gradle.match(/versionCode\s+(\d+)/)?.[1]);
-    if (APP_VERSION === "1.3.3" && manifestJson.latestVersion === "1.3.2") {
+    if (APP_VERSION === "1.3.4" && manifestJson.latestVersion === "1.3.3") {
       // Only the unchanged, previously published announcement may lag this build.
-      assert.equal(versionCode, 9);
-      assert.equal(manifestJson.versionCode, 8);
+      assert.equal(versionCode, 10);
+      assert.equal(manifestJson.versionCode, 9);
       assert.equal(
         require("node:crypto").createHash("sha256").update(JSON.stringify(manifestJson)).digest("hex"),
-        "925634979e698e8dd775268c62bfc3c6e9b8ba160a6d50d7035da7d8a2468466"
+        "61af98e6a83d990ee07a0f95b67ff9de6c0fedce2d6aef3a8d607d32252710c0"
       );
     } else {
       assert.equal(manifestJson.latestVersion, APP_VERSION);
