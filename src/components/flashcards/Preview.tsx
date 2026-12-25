@@ -3,6 +3,7 @@ import type { Library } from "../../lib/flashcards/library";
 import type { Row, Query } from "../../lib/flashcards/content";
 import { Rich, Media } from "./Editor";
 import { Help } from "./Help";
+import { State } from "../../lib/flashcards/engine";
 
 function Attachments({ db, id, ar }: { db:Library; id:string; ar:boolean }) {
   const [files,set] = useState<Blob[]>([]);
@@ -21,6 +22,7 @@ export function Preview({ db, ar, query, position, total, move, close, edit, shu
 }) {
   const [mode,setMode]=useState("flip");
   const [flipped,setFlipped]=useState(false);
+  const [repeat,setRepeat]=useState<number[]>([]);
   const [rows,setRows]=useState<Row[]>([]);
   const [failed,fail]=useState(false);
   const x=useRef(0);
@@ -66,12 +68,27 @@ export function Preview({ db, ar, query, position, total, move, close, edit, shu
         setShuffle(shuffle.length===total?[]:order);setFlipped(false);
       }}>{t("Shuffle","خلط")}</button>
     </div>
+    {mode==="flip" && <div className="flex flex-wrap items-center gap-1 text-sm">
+      {t("Free practice","التدريب الحر")}<Help ar={ar} term="practice"/>
+      {flipped && <button onClick={()=>{
+        const index=shuffle.length===total?shuffle[position]:position;
+        setRepeat(old=>[...new Set([...old,index])]);step(1);
+      }}>{t("Repeat later","كرّر بعدين")}</button>}
+      {!!repeat.length && <button onClick={()=>{
+        const [index,...rest]=repeat;
+        setRepeat(rest);setFlipped(false);
+        move(shuffle.length===total?Math.max(0,shuffle.indexOf(index)):Math.min(index,total-1));
+      }}>{t("Try again","جرّب تاني")} · {repeat.length}</button>}
+    </div>}
     {failed && <p role="alert">{t("Could not read cards","تعذر قراءة البطاقات")}</p>}
     <div className="space-y-3" onTouchStart={e=>{x.current=e.touches[0].clientX;}}
       onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-x.current;if(Math.abs(dx)>70)step((dx<0)!==ar?1:-1);}}>
-      {rows.map(({card})=><article className="rounded-2xl bg-surface p-5" key={card.id}>
+      {rows.map(({card,schedule})=><article className="rounded-2xl bg-surface p-5" key={card.id}>
         <div className="flex items-center justify-between text-sm"><bdi>{card.pack}</bdi>
           <button onClick={()=>edit(card.note)}>{t("Edit note","تعديل الملاحظة")}</button></div>
+        <p className="text-sm text-text-secondary">{t("Due","مستحق")} · <bdi>{schedule.memory.state===State.New
+          ? t("New","جديد"):schedule.memory.state===State.Review?schedule.dueDay:
+            new Date(schedule.memory.dueAt).toLocaleString(ar?"ar-EG":"en")}</bdi><Help ar={ar} term="due"/></p>
         <div className="my-6 text-xl">{mode==="flip" ?
           <button className="min-h-40 w-full" onClick={()=>setFlipped(!flipped)} aria-label={t("Flip card","اقلب البطاقة")}>
             <Rich text={flipped?card.answer:card.question}/></button> :

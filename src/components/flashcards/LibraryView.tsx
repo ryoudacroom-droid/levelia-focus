@@ -6,6 +6,7 @@ import { filters, type Query } from "../../lib/flashcards/content";
 import { Editor, type Detail } from "./Editor";
 import { Help, type Term } from "./Help";
 import { Preview } from "./Preview";
+import { StudyHome } from "./StudyHome";
 
 const filterNames = ["الكل","جديدة","تعلّم","مراجعة","إعادة تعلّم","مستحقة","مجدولة","صعبة","أخطاء","مفضلة","بعلامة","موقوفة","مؤجلة","السلة"];
 const actions = {
@@ -16,7 +17,7 @@ const actions = {
   delete:["Delete card","حذف البطاقة"], deleteNote:["Delete whole note","حذف الملاحظة بالكامل"],
   restore:["Restore card","استرجاع البطاقة"], restoreNote:["Restore whole note","استرجاع الملاحظة بالكامل"],
 };
-type Props = {owner:string; ar:boolean; back():void};
+type Props = {owner:string; ar:boolean; back():void; effort?(hashes:string[]):void};
 type Page = Awaited<ReturnType<Library["browse"]>> & { offset:number };
 const blank:Query={text:"",pack:"",filter:"all"};
 const height=88;
@@ -31,7 +32,8 @@ export default function LibraryView(props:Props) {
   return db && db.owner===props.owner ? <Browser {...props} db={db}/> : null;
 }
 
-function Browser({ar,back,db}:Props & {db:Library}) {
+function Browser({ar,back,db,effort}:Props & {db:Library}) {
+  const [studying,setStudying]=useState(false);
   const [query,setQuery]=useState(blank);
   const [page,setPage]=useState<Page>();
   const [start,setStart]=useState(0);
@@ -72,7 +74,7 @@ function Browser({ar,back,db}:Props & {db:Library}) {
     else back();
   }
   useEffect(()=>{
-    function android(e:Event){e.preventDefault();leave();}
+    function android(e:Event){if(!studying){e.preventDefault();leave();}}
     window.addEventListener("tour-back",android);
     return ()=>window.removeEventListener("tour-back",android);
   });
@@ -85,7 +87,8 @@ function Browser({ar,back,db}:Props & {db:Library}) {
   function apply(action:Action){
     if(!selection.length)return;
     const label=actions[action][ar?1:0];
-    if(["reset","delete","deleteNote"].includes(action) && !confirm(label+" · "+selection.length+"?"))return;
+    const warning=action==="reset"?t(" Start as new. Past reviews stay archived."," هتبدأ من جديد وسجل المراجعات القديم هيفضل محفوظ."):"";
+    if(["reset","delete","deleteNote"].includes(action) && !confirm(label+" · "+selection.length+"?"+warning))return;
     const pack=action==="move"?prompt(t("Destination pack","المجموعة الجديدة")):
       action==="tagNote"?prompt(t("Tag all cards in the selected notes","وسم كل بطاقات الملاحظات المحددة")):"";
     if(pack===null)return;
@@ -99,9 +102,13 @@ function Browser({ar,back,db}:Props & {db:Library}) {
     [&_label]:block [&_input:not([type=checkbox])]:w-full [&_input]:rounded-xl [&_input]:bg-surface-elevated [&_input]:p-3
     [&_textarea]:w-full [&_textarea]:rounded-xl [&_textarea]:bg-surface-elevated [&_textarea]:p-3
     [&_.primary]:bg-accent-primary [&_.primary]:text-background [&_button:disabled]:opacity-60">
+    {studying ? <StudyHome db={db} ar={ar} effort={effort} browse={(pack,preview)=>{
+      filter({...blank,pack});setStudying(false);refresh(v=>v+1);if(preview)move(0);
+    }}/> : <>
     <header className="flex flex-wrap items-center gap-2">
       <button onClick={leave}>{ar?"→ رجوع":"← Back"}</button>
       <h1 className="text-lg font-bold">{t("Flashcards","البطاقات التعليمية")}</h1>
+      {!editor && position===undefined && !usage && <button onClick={()=>setStudying(true)}>{t("Study","مذاكرة")}</button>}
       {!editor && position===undefined && !usage && <button className="ms-auto" onClick={()=>run(async()=>setUsage(await db.usage()))}>{t("Storage","التخزين")}</button>}
     </header>
     {error && <p role="alert" className="text-danger">{error==="quota"?t("Storage full. Your previous data is safe.","المساحة ممتلئة. بياناتك السابقة محفوظة."):
@@ -133,6 +140,9 @@ function Browser({ar,back,db}:Props & {db:Library}) {
           <option value="">{t("All packs","كل المجموعات")}</option>{page?.packs.map(p=><option key={p}>{p}</option>)}</select>
         <select value={query.filter} aria-label={t("Filter","تصفية")} onChange={e=>filter({filter:e.target.value as Query["filter"]})}>
           {filters.map((f,i)=><option value={f} key={f}>{ar?filterNames[i]:f}</option>)}</select>
+        {query.filter==="difficult" && <Help term="difficult" ar={ar}/>}
+        {query.filter==="due" && <Help term="due" ar={ar}/>}
+        {(query.filter==="learning"||query.filter==="relearning") && <Help term="learning" ar={ar}/>}
         {!!page?.total && !trash && <><button onClick={()=>move(0)}>{t("Quick Preview","معاينة سريعة")}</button><Help term="preview" ar={ar}/></>}
       </div>
       {trash && <p>{t("Recover deleted items for at least 30 days.","استرجع المحذوفات لمدة ٣٠ يوم على الأقل.")}</p>}
@@ -160,6 +170,7 @@ function Browser({ar,back,db}:Props & {db:Library}) {
           </div>)}
         </div>
       </div>}
+    </>}
     </>}
   </section>;
 }

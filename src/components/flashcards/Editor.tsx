@@ -4,7 +4,7 @@ import type { Library } from "../../lib/flashcards/library";
 import { Help } from "./Help";
 
 export type Detail = Awaited<ReturnType<Library["detail"]>>;
-export function Media({ file, ar }: { file: Blob; ar: boolean }) {
+export function Media({ file, ar, ready, failed }: { file: Blob; ar: boolean; ready?():void; failed?():void }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
     const src = URL.createObjectURL(file);
@@ -12,9 +12,9 @@ export function Media({ file, ar }: { file: Blob; ar: boolean }) {
     return () => URL.revokeObjectURL(src);
   },[file]);
   if (!url) return null;
-  return file.type.startsWith("audio/") ? <audio controls preload="none" src={url} className="max-w-full"/> :
+  return file.type.startsWith("audio/") ? <audio controls preload={ready?"auto":"none"} onCanPlay={ready} onError={failed} src={url} className="max-w-full"/> :
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt={ar?"صورة الملاحظة":"Note image"} className="max-h-64 rounded-xl object-contain"/>;
+    <img src={url} onLoad={ready} onError={failed} alt={ar?"صورة الملاحظة":"Note image"} className="max-h-64 rounded-xl object-contain"/>;
 }
 
 export function Rich({ text }: { text: string }) {
@@ -44,7 +44,7 @@ export function Editor({ existing, ar, save, cancel, busy }: {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const get = (key:string) => String(data.get(key) ?? "").trim();
-    const draft = { kind, front:get("front"), back:get("back"), pack:note?.pack ?? get("pack"),
+    const draft = { kind, front:get("front"), back:get("back"), explanation:get("explanation"), pack:note?.pack ?? get("pack"),
       tags:get("tags").split(/[,،]/).map(s=>s.trim()).filter(Boolean), media:[...files.keys()] };
     try {
       const parts = generate(draft);
@@ -63,6 +63,7 @@ export function Editor({ existing, ar, save, cancel, busy }: {
     {kind==="cloze" && <p dir="ltr">{"{{c1::Paris}} → {{c2::France}}"}</p>}
     <label>{t("Question","السؤال")}<textarea dir="auto" name="front" required defaultValue={note?.front}/></label>
     <label>{t("Answer","الإجابة")}<textarea dir="auto" name="back" required={kind!=="cloze"} defaultValue={note?.back}/></label>
+    <label>{t("Explanation (optional)","شرح اختياري")}<textarea dir="auto" name="explanation" defaultValue={note?.explanation}/></label>
     <p dir="ltr" className="text-text-secondary">**{t("bold","عريض")}** · `code` · $x^2 + y^2$</p>
     <div>{t("Tags","الوسوم")} <Help ar={ar} term="tag"/>
       <input aria-label={t("Comma-separated tags","وسوم بفواصل")} dir="auto" name="tags" defaultValue={note?.tags.join(", ")}/></div>

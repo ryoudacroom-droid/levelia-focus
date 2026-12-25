@@ -80,7 +80,7 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
   const [cardsOpen, setCardsOpen] = useState(false);
   const cardsOwner = authMode === "guest" ? "guest" : authMode === "authenticated" ? user?.id : null;
   const isOnline = useOnlineStatus();
-  const { state: gameState, todayKey, pushToast } = useGameStore();
+  const { state: gameState, todayKey, pushToast, recordStudyEffortProgress } = useGameStore();
   const {
     hubState:realHub,
     todayFileIds,
@@ -444,7 +444,8 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
   }
 
   if (cardsOpen && !study.active) return cardsOwner
-    ? <Flashcards key={cardsOwner} owner={cardsOwner} ar={isAr} back={() => setCardsOpen(false)} />
+    ? <Flashcards key={cardsOwner} owner={cardsOwner} ar={isAr} back={() => setCardsOpen(false)}
+        effort={unitHashes => recordStudyEffortProgress({ type: "flashcard", unitHashes })} />
     : <button onClick={() => setCardsOpen(false)}>{isAr ? "رجوع" : "Back"}</button>;
   const BackIcon = isAr ? ArrowRight : ArrowLeft;
   const RowChevron = isAr ? ChevronLeft : ChevronRight;
