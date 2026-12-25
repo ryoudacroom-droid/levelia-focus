@@ -1,0 +1,70 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const fs = require("node:fs");
+const path = require("node:path");
+const os = require("node:os");
+const { pathToFileURL } = require("node:url");
+const { execFileSync } = require("node:child_process");
+const ts = require("typescript");
+
+// Loader for the production TypeScript modules in this isolated web build.
+module.exports = source => ts.transpileModule(source, {
+  compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.ESNext },
+}).outputText;
+
+async function verify() {
+  const { webpack } = require("next/dist/compiled/webpack/webpack");
+  const browser = [
+    path.join(process.env.ProgramFiles, "Google/Chrome/Application/chrome.exe"),
+    path.join(process.env["ProgramFiles(x86)"], "Microsoft/Edge/Application/msedge.exe"),
+  ].find(file => fs.existsSync(file));
+  if (!browser) throw new Error("Install Chrome or Edge to run the offline smoke test");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "levelia-fsrs-"));
+  try {
+    const entry = path.join(dir, "smoke.js");
+    fs.writeFileSync(entry, `
+      import { grade, createCard } from "cards/history";
+      import { Rating, State } from "cards/engine";
+      import { localId } from "cards/identity";
+      import { buildQueue } from "cards/queue";
+      const id = kind => localId("guest", kind, "synthetic");
+      const at = new Date(2026, 5, 1, 10).getTime();
+      const scope = { owner: "guest", libraryId: id("library"), packId: "pack" };
+      const card = createCard({ ...scope, cardId: id("card"), noteId: id("note") }, at);
+      const first = { eventId: id("event"), at, parentRevision: null, sequence: 1, deviceId: "browser" };
+      const saved = JSON.stringify(grade({ ...card, packId: "pack", topics: [] }, first, Rating.Good));
+      const [due] = buildQueue([JSON.parse(saved)], scope, at + 600000).entries;
+      if (due.schedule.memory.dueAt !== at + 600000) throw Error("Bad first step");
+      const resumed = grade(due, { ...first, at: at + 600000, parentRevision: first.eventId,
+        sequence: 2, eventId: localId("guest", "event", "resume") }, Rating.Good);
+      const m = resumed.schedule.memory;
+      if (m.reps === 2 && m.state === State.Review && m.stability > 0)
+        document.body.textContent = "PASS " + resumed.history[1].engine + " reps=2 days=" + m.scheduledDays;
+    `);
+    const stats = await new Promise((resolve, reject) => webpack({
+      mode: "production", target: "web", optimization: { minimize: false }, entry, devtool: false,
+      resolve: { extensions: [".ts", ".js", ".mjs"], alias: { cards: path.resolve("src/lib/flashcards") } },
+      module: { rules: [{ test: /\.ts$/, loader: __filename }] },
+      output: { path: dir, filename: "app.js" },
+    }, (err, result) => err ? reject(err) : resolve(result)));
+    if (stats.hasErrors()) throw Error(stats.toString({ all: false, errors: true }));
+    const bundle = path.join(dir, "app.js");
+    const swc = require("next/dist/build/swc");
+    await swc.loadBindings();
+    const { code } = await swc.minify(fs.readFileSync(bundle, "utf8"), {});
+    fs.writeFileSync(bundle, code);
+    console.log("SWC bytes", Buffer.byteLength(code), "gzip", require("node:zlib").gzipSync(code).length);
+    const page = path.join(dir, "index.html");
+    fs.writeFileSync(page, '<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'"><body><script src="app.js"></script>');
+    const html = execFileSync(browser, ["--headless", "--disable-background-networking", "--no-first-run",
+      "--user-data-dir=" + path.join(dir, "profile"), "--dump-dom", pathToFileURL(page).href],
+    { windowsHide: true, encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "pipe"] });
+    if (!html.includes("PASS ts-fsrs@6.0.1")) throw Error(html);
+    console.log(html, stats.toString({ all: false, assets: true }));
+  } finally {
+    if (path.dirname(dir) === os.tmpdir() && path.basename(dir).startsWith("levelia-fsrs-")) {
+      fs.rmSync(dir, { recursive: true, maxRetries: 5 });
+    }
+  }
+}
+
+if (require.main === module) verify().catch(error => { console.error(error); process.exitCode = 1; });
