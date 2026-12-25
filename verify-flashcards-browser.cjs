@@ -32,9 +32,9 @@ async function runFixture(browser, dir, page) {
       await delay(500);
       socket = new WebSocket(tab.webSocketDebuggerUrl);
       return await new Promise((resolve,reject) => {
-        const timer = setTimeout(() => reject(Error("Browser timeout")),30000);
-        socket.onopen = () => socket.send(JSON.stringify({ id:1, method:"Runtime.evaluate",
-          params:{ expression:"new Promise(resolve=>{const id=setInterval(()=>{if(window.fixture){clearInterval(id);resolve(window.fixture)}},20);setTimeout(()=>resolve(document.body.innerText),10000)})", awaitPromise:true, returnByValue:true } }));
+        const timer = setTimeout(() => reject(Error("Browser timeout")),120000);
+        socket.onopen = () => { socket.send(JSON.stringify({id:2,method:"Emulation.setDeviceMetricsOverride",params:{width:360,height:740,deviceScaleFactor:1,mobile:false}})); socket.send(JSON.stringify({ id:1, method:"Runtime.evaluate",
+          params:{ expression:"new Promise(resolve=>{const id=setInterval(()=>{if(window.fixture){clearInterval(id);resolve(window.fixture)}},20);setTimeout(()=>resolve(document.body.innerText),10000)})", awaitPromise:true, returnByValue:true } })); };
         socket.onmessage = event => {
           const data = JSON.parse(event.data);
           if (data.id !== 1) return;
@@ -81,12 +81,12 @@ async function verify() {
       if (m.reps === 2 && m.state === State.Review && m.stability > 0)
         document.body.textContent = "PASS " + resumed.history[1].engine + " reps=2 days=" + m.scheduledDays;
       import { verifyLibrary } from "fixture";
-      window.fixture = verifyLibrary().then(()=>document.body.innerText+" LIBRARY_OK").catch(e=>"FAILED "+e.stack);
+      import { verifyStudy } from "studyFixture"; window.fixture = verifyLibrary().then(verifyStudy).then(result=>document.body.innerText+" LIBRARY_OK"+result).catch(e=>"FAILED "+e.stack);
     `);
     const stats = await new Promise((resolve, reject) => webpack({
       mode: "production", target: "web", optimization: { minimize: false }, entry, devtool: false,
       resolve: { extensions: [".ts", ".tsx", ".js", ".mjs"], alias: {
-        cards: path.resolve("src/lib/flashcards"), fixture: path.resolve("verify-flashcards-library.ts") } },
+        cards: path.resolve("src/lib/flashcards"), fixture: path.resolve("verify-flashcards-library.ts"), studyFixture:path.resolve("verify-flashcards-study.ts") } },
       module: { rules: [{ test: /\.tsx?$/, loader: __filename }] },
       output: { path: dir, filename: "app.js" },
     }, (err, result) => err ? reject(err) : resolve(result)));
@@ -98,9 +98,16 @@ async function verify() {
     fs.writeFileSync(bundle, code);
     console.log("SWC bytes", Buffer.byteLength(code), "gzip", require("node:zlib").gzipSync(code).length);
     const page = path.join(dir, "index.html");
-    fs.writeFileSync(page, '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src \'none\'"><body><script src="app.js"></script>');
+    const css=fs.readFileSync("src/app/globals.css","utf8").replace('@import "tailwindcss";',
+      fs.readFileSync(require.resolve("tailwindcss/index.css"),"utf8"));
+    const compiler=await require("tailwindcss").compile(css);
+    const folder="src/components/flashcards";
+    const candidates=fs.readdirSync(folder).filter(f=>f.endsWith(".tsx")).flatMap(f=>
+      fs.readFileSync(path.join(folder,f),"utf8").split(/[\s"'`{}]+/));
+    fs.writeFileSync(path.join(dir,"style.css"),compiler.build(candidates));
+    fs.writeFileSync(page, '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src \'none\'"><link rel="stylesheet" href="style.css"><body><script src="app.js"></script>');
     const html = await runFixture(browser,dir,page);
-    if (!html.includes("PASS ts-fsrs@6.0.1") || !html.includes("LIBRARY_OK")) throw Error(html.slice(0,1000));
+    if (!html.includes("PASS ts-fsrs@6.0.1") || !html.includes("LIBRARY_OK") || !html.includes("STUDY_OK")) throw Error(html.slice(0,1000));
     console.log(html, stats.toString({ all: false, assets: true }));
   } finally {
     if (path.dirname(dir) === os.tmpdir() && path.basename(dir).startsWith("levelia-fsrs-")) {
