@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import {
   ArrowLeft,
   ArrowRight,
@@ -63,6 +64,7 @@ import type { StudyFileRecord, StudyFolder } from "@/types/study";
 
 import {SampleViewer,type StudyTour} from "../guide/Journey";
 import {inRange,studyLibrary} from "@/lib/study-tour";
+const Flashcards = dynamic(() => import("../flashcards/LibraryView"));
 interface StudyHubViewProps {
  study:StudyTour;
   onNavigate?: (view: NavView) => void;
@@ -74,7 +76,9 @@ type StatusFilter = "all" | "not_started" | "in_progress" | "completed";
 type SortOrder = "recent" | "name" | "progress";
 
 export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
-  const { mode: authMode } = useAuth();
+  const { mode: authMode, user } = useAuth();
+  const [cardsOpen, setCardsOpen] = useState(false);
+  const cardsOwner = authMode === "guest" ? "guest" : authMode === "authenticated" ? user?.id : null;
   const isOnline = useOnlineStatus();
   const { state: gameState, todayKey, pushToast } = useGameStore();
   const {
@@ -175,6 +179,7 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
    : originalType;
  const statusFilter = study.active ? "all" : originalStatus;
  const occupied = !!(
+   cardsOpen ||
    activeFileId ||
    importModalState.open ||
    activeSubView !== "library" ||
@@ -438,6 +443,9 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
     );
   }
 
+  if (cardsOpen && !study.active) return cardsOwner
+    ? <Flashcards key={cardsOwner} owner={cardsOwner} ar={isAr} back={() => setCardsOpen(false)} />
+    : <button onClick={() => setCardsOpen(false)}>{isAr ? "رجوع" : "Back"}</button>;
   const BackIcon = isAr ? ArrowRight : ArrowLeft;
   const RowChevron = isAr ? ChevronLeft : ChevronRight;
   const hasAnyLibraryItems =
@@ -633,6 +641,12 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
         </div>
       </div>
 
+      {!study.active && cardsOwner && !currentFolder && (
+        <button type="button" className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border-subtle bg-surface px-4 font-bold text-accent-primary"
+          onClick={() => setCardsOpen(true)}>
+          <BookOpen size={18}/>{isAr ? "البطاقات التعليمية" : "Flashcards"}<RowChevron className="ms-auto" size={16}/>
+        </button>
+      )}
       {/* 2. Compact Study Rewards Card + Prominent Today's Study Row (Root only) */}
       {!currentFolder && (
         <section className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">

@@ -5,7 +5,7 @@ import { initialSchedule, studyDay } from "./engine";
 import { validateGeneration } from "./generation";
 
 export type Action = "favorite" | "flagged" | "suspended" | "bury" | "unbury" | "resume" |
-  "move" | "delete" | "restore" | "reset" | "duplicate" | "deleteNote" | "restoreNote";
+  "move" | "delete" | "restore" | "reset" | "duplicate" | "copyCard" | "tagNote" | "deleteNote" | "restoreNote";
 type Files = Map<string, Blob>;
 function change(r: Records, operation: string, targets: string[]) {
   const id = crypto.randomUUID();
@@ -120,6 +120,14 @@ export class Library extends Database implements ChangeLog {
           visited.add(note.id);
         }
         switch (action) {
+          case "copyCard":
+            await this.writeNote(r,{ front:c.question,back:c.answer,kind:"basic",tags:note.tags,
+              media:note.media,pack:c.pack },new Map());
+            continue;
+          case "tagNote":
+            if (!pack.trim()) throw Error("invalid");
+            await this.writeNote(r,{ ...note,tags:[...new Set([...note.tags,pack.trim()])] },new Map(),note);
+            continue;
           case "duplicate": {
             const { front, back, tags, media, kind } = note;
             await this.writeNote(r,{ front, back, tags, media, kind, pack: c.pack },new Map());

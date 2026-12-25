@@ -3,13 +3,54 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const { pathToFileURL } = require("node:url");
-const { execFileSync } = require("node:child_process");
+const { spawn } = require("node:child_process");
+const { setTimeout: delay } = require("node:timers/promises");
 const ts = require("typescript");
 
 // Loader for the production TypeScript modules in this isolated web build.
 module.exports = source => ts.transpileModule(source, {
-  compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.ESNext },
+  fileName: "entry.tsx",
+  compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
+
+async function runFixture(browser, dir, page) {
+  const profile = path.join(dir, "profile");
+  const child = spawn(browser, ["--headless", "--disable-background-networking", "--no-first-run",
+    "--user-data-dir=" + profile, "--remote-debugging-port=0", pathToFileURL(page).href],
+    { windowsHide: true, stdio: "ignore" });
+  const exited = new Promise(resolve => child.on("exit", resolve));
+  let socket;
+  try {
+    for (let i = 0; i < 100; i++) {
+      await delay(100);
+      const portFile = path.join(profile, "DevToolsActivePort");
+      if (!fs.existsSync(portFile)) continue;
+      const port = Number(fs.readFileSync(portFile,"utf8").split("\n")[0]);
+      const tabs = await fetch("http://127.0.0.1:" + port + "/json/list").then(r => r.json());
+      const tab = tabs.find(t => t.url === pathToFileURL(page).href);
+      if (!tab) continue;
+      await delay(500);
+      socket = new WebSocket(tab.webSocketDebuggerUrl);
+      return await new Promise((resolve,reject) => {
+        const timer = setTimeout(() => reject(Error("Browser timeout")),30000);
+        socket.onopen = () => socket.send(JSON.stringify({ id:1, method:"Runtime.evaluate",
+          params:{ expression:"new Promise(resolve=>{const id=setInterval(()=>{if(window.fixture){clearInterval(id);resolve(window.fixture)}},20);setTimeout(()=>resolve(document.body.innerText),10000)})", awaitPromise:true, returnByValue:true } }));
+        socket.onmessage = event => {
+          const data = JSON.parse(event.data);
+          if (data.id !== 1) return;
+          clearTimeout(timer);
+          resolve(data.result?.result?.value ?? JSON.stringify(data));
+        };
+      });
+    }
+    throw Error("Local fixture did not open");
+  } finally {
+    if (socket?.readyState === 1) socket.send(JSON.stringify({ id:2,method:"Browser.close" }));
+    await Promise.race([exited,delay(2000)]);
+    if (child.exitCode === null) child.kill();
+    await exited;
+  }
+}
 
 async function verify() {
   const { webpack } = require("next/dist/compiled/webpack/webpack");
@@ -39,11 +80,14 @@ async function verify() {
       const m = resumed.schedule.memory;
       if (m.reps === 2 && m.state === State.Review && m.stability > 0)
         document.body.textContent = "PASS " + resumed.history[1].engine + " reps=2 days=" + m.scheduledDays;
+      import { verifyLibrary } from "fixture";
+      window.fixture = verifyLibrary().then(()=>document.body.innerText+" LIBRARY_OK").catch(e=>"FAILED "+e.stack);
     `);
     const stats = await new Promise((resolve, reject) => webpack({
       mode: "production", target: "web", optimization: { minimize: false }, entry, devtool: false,
-      resolve: { extensions: [".ts", ".js", ".mjs"], alias: { cards: path.resolve("src/lib/flashcards") } },
-      module: { rules: [{ test: /\.ts$/, loader: __filename }] },
+      resolve: { extensions: [".ts", ".tsx", ".js", ".mjs"], alias: {
+        cards: path.resolve("src/lib/flashcards"), fixture: path.resolve("verify-flashcards-library.ts") } },
+      module: { rules: [{ test: /\.tsx?$/, loader: __filename }] },
       output: { path: dir, filename: "app.js" },
     }, (err, result) => err ? reject(err) : resolve(result)));
     if (stats.hasErrors()) throw Error(stats.toString({ all: false, errors: true }));
@@ -54,11 +98,9 @@ async function verify() {
     fs.writeFileSync(bundle, code);
     console.log("SWC bytes", Buffer.byteLength(code), "gzip", require("node:zlib").gzipSync(code).length);
     const page = path.join(dir, "index.html");
-    fs.writeFileSync(page, '<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'"><body><script src="app.js"></script>');
-    const html = execFileSync(browser, ["--headless", "--disable-background-networking", "--no-first-run",
-      "--user-data-dir=" + path.join(dir, "profile"), "--dump-dom", pathToFileURL(page).href],
-    { windowsHide: true, encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "pipe"] });
-    if (!html.includes("PASS ts-fsrs@6.0.1")) throw Error(html);
+    fs.writeFileSync(page, '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src \'none\'"><body><script src="app.js"></script>');
+    const html = await runFixture(browser,dir,page);
+    if (!html.includes("PASS ts-fsrs@6.0.1") || !html.includes("LIBRARY_OK")) throw Error(html.slice(0,1000));
     console.log(html, stats.toString({ all: false, assets: true }));
   } finally {
     if (path.dirname(dir) === os.tmpdir() && path.basename(dir).startsWith("levelia-fsrs-")) {
