@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { AvatarFrame } from "@/components/AvatarFrame";
+import { AuraShowcaseModal } from "@/components/avatar/AuraShowcasePanel";
 import { LiveCountdown } from "@/components/LiveCountdown";
 import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
@@ -34,6 +35,13 @@ import { CosmeticPreviewModal } from "@/components/views/CosmeticPreviewModal";
 import { CrateRevealModal } from "@/components/views/CrateRevealModal";
 import { SeasonPassTrack } from "@/components/views/SeasonPassTrack";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import {
+  getBoostAuraMeta,
+  getEffectiveBoostAuraTier,
+  getEquippedAuraSelection,
+  getMaxUnlockedBoostAuraTier,
+  MAX_BOOST_AURA_TIER,
+} from "@/lib/avatars";
 import {
   EXCLUSIVE_TRIOS,
   formatTop3CountLabel,
@@ -43,7 +51,7 @@ import {
   isExclusiveGroupUnlocked,
   resolveCatalogItem,
 } from "@/lib/items-catalog";
-import { RARITY_CONFIG } from "@/lib/rarity";
+import { RARITY_CONFIG, toRoman } from "@/lib/rarity";
 import {
   DAY_MS,
   EXP_PER_LEVEL,
@@ -383,6 +391,7 @@ export function SeasonCratesView({
   const [showEvolutionGuide, setShowEvolutionGuide] = useState(false);
   const [showRedeemModal, setShowRedeemModal] = useState(false);
   const [showCrateMenu, setShowCrateMenu] = useState(false);
+  const [showAurasModal, setShowAurasModal] = useState(false);
   const [openLocker, setOpenLocker] = useState<LockerCategory | null>(null);
   const [recentDrop, setRecentDrop] = useState<CrateDropResult | null>(null);
   const [haulDrops, setHaulDrops] = useState<CrateDropResult[] | null>(null);
@@ -1110,6 +1119,88 @@ export function SeasonCratesView({
               </button>
             );
           })}
+
+          {/* Dedicated Boost Auras Wardrobe Card */}
+          {(() => {
+            const maxUnlockedAuras = getMaxUnlockedBoostAuraTier(
+              state.general.boost
+            );
+            const equippedSelection = getEquippedAuraSelection(state);
+            const effectiveAura = getEffectiveBoostAuraTier(state);
+            const effectiveMeta = getBoostAuraMeta(effectiveAura);
+            const auraPct = Math.min(
+              100,
+              (maxUnlockedAuras / MAX_BOOST_AURA_TIER) * 100
+            );
+            const activeStatusText =
+              maxUnlockedAuras <= 0
+                ? t.avatar.auraStatusLocked
+                : effectiveMeta
+                ? `${
+                    equippedSelection === null
+                      ? `${t.avatar.auraStatusActiveAuto} · `
+                      : ""
+                  }Boost ${toRoman(effectiveMeta.tier)} · ${
+                    isAr ? effectiveMeta.nameAr : effectiveMeta.nameEn
+                  }`
+                : `${t.avatar.auraPillLabel} · ${t.avatar.auraOffShort}`;
+
+            return (
+              <button
+                type="button"
+                onClick={() => setShowAurasModal(true)}
+                className="group relative col-span-2 flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface p-3.5 text-start transition-colors hover:border-accent-primary/55 hover:bg-surface-elevated sm:p-4"
+              >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-background text-accent-primary"
+                      style={
+                        effectiveMeta
+                          ? {
+                              borderColor: `${effectiveMeta.accentHex}66`,
+                              backgroundImage: `radial-gradient(circle at center, ${effectiveMeta.accentHex}29 0%, transparent 72%)`,
+                            }
+                          : undefined
+                      }
+                    >
+                      <Sparkles
+                        className="h-4.5 w-4.5"
+                        style={
+                          effectiveMeta
+                            ? { color: effectiveMeta.accentHex }
+                            : undefined
+                        }
+                      />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-extrabold text-foreground">
+                        {t.avatar.auraSectionTitle}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs font-medium text-text-secondary">
+                        {sc.unlockedFraction(
+                          maxUnlockedAuras,
+                          MAX_BOOST_AURA_TIER
+                        )}
+                        <span className="mx-1.5 text-text-muted">·</span>
+                        <span className="text-accent-primary">
+                          {activeStatusText}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-colors group-hover:text-foreground rtl:rotate-180" />
+                </div>
+
+                <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-border-subtle">
+                  <div
+                    className="h-full rounded-full bg-accent-primary transition-all duration-300"
+                    style={{ width: `${auraPct}%` }}
+                  />
+                </div>
+              </button>
+            );
+          })()}
         </div>
       </section>
 
@@ -1747,6 +1838,7 @@ export function SeasonCratesView({
             firstTrialOpen={firstTrialOpen}
             username={state.profile.username}
             boost={state.general.boost}
+            auraTier={getEffectiveBoostAuraTier(state)}
             equippedTitle={equippedTitle}
             equippedTitleCount={equippedTitleCount}
             equippedFrame={equippedFrame}
@@ -1758,6 +1850,12 @@ export function SeasonCratesView({
           />
         );
       })()}
+
+      {/* Dedicated Boost Auras Showcase & Equip Modal */}
+      <AuraShowcaseModal
+        open={showAurasModal}
+        onClose={() => setShowAurasModal(false)}
+      />
     </div>
   );
 }

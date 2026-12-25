@@ -1,4 +1,8 @@
-import { LEGACY_AVATAR_ID_MAP, normalizeAvatarId } from "./avatars";
+import {
+  LEGACY_AVATAR_ID_MAP,
+  normalizeAvatarId,
+  normalizeEquippedAuraTier,
+} from "./avatars";
 import {
   awardGeneralExp,
   createEmptyDailyLog,
@@ -979,6 +983,49 @@ export function mergeGameStates(
       }
     }
 
+    // Merge equipped Boost Aura preference deterministically by auraUpdatedAt
+    // (preserves explicit `0` = Off and `null` = Auto, backward-compatible with legacy saves)
+    const lAuraTs =
+      typeof la?.auraUpdatedAt === "number" && Number.isFinite(la.auraUpdatedAt)
+        ? la.auraUpdatedAt
+        : null;
+    const rAuraTs =
+      typeof ra?.auraUpdatedAt === "number" && Number.isFinite(ra.auraUpdatedAt)
+        ? ra.auraUpdatedAt
+        : null;
+    const lHasAura = la?.equippedAuraTier !== undefined;
+    const rHasAura = ra?.equippedAuraTier !== undefined;
+    const hasAuraChoice =
+      lHasAura || rHasAura || lAuraTs !== null || rAuraTs !== null;
+
+    let equippedAuraTier: number | null | undefined;
+    let auraUpdatedAt: number | null | undefined;
+    if (hasAuraChoice) {
+      if ((lAuraTs ?? -1) > (rAuraTs ?? -1)) {
+        equippedAuraTier = normalizeEquippedAuraTier(la?.equippedAuraTier);
+        auraUpdatedAt = lAuraTs;
+      } else if ((rAuraTs ?? -1) > (lAuraTs ?? -1)) {
+        equippedAuraTier = normalizeEquippedAuraTier(ra?.equippedAuraTier);
+        auraUpdatedAt = rAuraTs;
+      } else {
+        if (lHasAura && !rHasAura) {
+          equippedAuraTier = normalizeEquippedAuraTier(la?.equippedAuraTier);
+        } else if (rHasAura && !lHasAura) {
+          equippedAuraTier = normalizeEquippedAuraTier(ra?.equippedAuraTier);
+        } else if (localMod !== remoteMod) {
+          equippedAuraTier = normalizeEquippedAuraTier(
+            newer.avatar?.equippedAuraTier
+          );
+        } else {
+          // Exact millisecond tie: deterministic symmetric comparison
+          const lNorm = normalizeEquippedAuraTier(la?.equippedAuraTier);
+          const rNorm = normalizeEquippedAuraTier(ra?.equippedAuraTier);
+          equippedAuraTier = (lNorm ?? -1) >= (rNorm ?? -1) ? lNorm : rNorm;
+        }
+        auraUpdatedAt = lAuraTs ?? rAuraTs;
+      }
+    }
+
     mergedAvatar = {
       selectedId: normalizeAvatarId(selectedId),
       hasPickedInitial,
@@ -991,6 +1038,14 @@ export function mergeGameStates(
         : {}),
       ownedIds: Array.from(ownedSet).sort(),
       ...(la?.lowPowerMode !== undefined ? { lowPowerMode: la.lowPowerMode } : {}),
+      ...(hasAuraChoice
+        ? {
+            equippedAuraTier: equippedAuraTier ?? null,
+            ...(auraUpdatedAt !== null && auraUpdatedAt !== undefined
+              ? { auraUpdatedAt }
+              : {}),
+          }
+        : {}),
     };
   }
 

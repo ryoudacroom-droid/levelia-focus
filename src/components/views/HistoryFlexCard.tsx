@@ -18,6 +18,7 @@ import {
 import { AvatarFrame } from "@/components/AvatarFrame";
 import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
+import { getBoostAuraMeta, getEffectiveBoostAuraTier } from "@/lib/avatars";
 import { exportHistoryFlexCardPng } from "@/lib/history-flex-export";
 import { resolveCatalogItem } from "@/lib/items-catalog";
 import { toRoman } from "@/lib/rarity";
@@ -133,6 +134,8 @@ export function HistoryFlexCard() {
     : 1;
 
   const currentPomoStreak = state.streaks.pomodoro.current;
+  const effectiveAuraTier = getEffectiveBoostAuraTier(state);
+  const effectiveAuraMeta = getBoostAuraMeta(effectiveAuraTier);
   const exportDateStr = todayKey || formatDateKey(Date.now());
 
   const handleDownloadCard = async () => {
@@ -258,6 +261,22 @@ export function HistoryFlexCard() {
               <span className="inline-flex items-center gap-1 rounded-full border border-accent-primary/45 bg-accent-primary/10 px-2.5 py-0.5 font-mono text-xs font-bold text-accent-primary">
                 <Crown className="h-3 w-3" />
                 {t.common.boost} {toRoman(state.general.boost)}
+              </span>
+            )}
+            {effectiveAuraMeta && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-background px-2.5 py-0.5 text-xs font-bold text-foreground">
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{
+                    backgroundColor: effectiveAuraMeta.accentHex,
+                    boxShadow: `0 0 8px ${effectiveAuraMeta.accentHex}`,
+                  }}
+                />
+                <span>
+                  {lang === "ar"
+                    ? effectiveAuraMeta.nameAr
+                    : effectiveAuraMeta.nameEn}
+                </span>
               </span>
             )}
             {currentPomoStreak > 0 && (

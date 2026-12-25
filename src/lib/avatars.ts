@@ -58,6 +58,9 @@ export function normalizeAvatarId(id: string | null | undefined): string | null 
 
 export const AVATAR_SWITCH_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000;
 export const MAX_BOOST_AURA_TIER = 10;
+export const EXP_PER_BOOST_AURA = 1000;
+
+export type AuraSelection = number | null;
 
 export interface BoostAuraMeta {
   tier: number;
@@ -80,6 +83,133 @@ export const BOOST_AURAS: readonly BoostAuraMeta[] = [
   { tier: 9, nameEn: "Royal Ember", nameAr: "اللهب الملكي", descEn: "Crimson & molten-gold crown halo with dual shockwaves", descAr: "تاج لهب قرمزي وذهبي مع موجات صدمية مزدوجة", accentHex: "#f43f5e" },
   { tier: 10, nameEn: "Mythic Sovereign", nameAr: "الأسطوري", descEn: "Tri-color celestial concentric halos & stardust vortex", descAr: "هالات سماوية ثلاثية الألوان ودوامة غبار نجمي", accentHex: "#fde047" },
 ];
+
+export function getMaxUnlockedBoostAuraTier(
+  boost: number | null | undefined
+): number {
+  if (typeof boost !== "number" || !Number.isFinite(boost)) return 0;
+  return Math.min(MAX_BOOST_AURA_TIER, Math.max(0, Math.floor(boost)));
+}
+
+export function getBoostAuraMeta(
+  tier: number | null | undefined
+): BoostAuraMeta | undefined {
+  if (typeof tier !== "number" || !Number.isInteger(tier)) return undefined;
+  return BOOST_AURAS.find((a) => a.tier === tier);
+}
+
+/**
+ * Normalizes a persisted equippedAuraTier value:
+ * - `null` / `undefined` / invalid -> `null` (Auto: highest unlocked)
+ * - `0` -> `0` (Off / None)
+ * - integer `1..MAX_BOOST_AURA_TIER` -> that tier
+ */
+export function normalizeEquippedAuraTier(raw: unknown): AuraSelection {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
+  const floored = Math.floor(raw);
+  if (floored >= 0 && floored <= MAX_BOOST_AURA_TIER) {
+    return floored;
+  }
+  return null;
+}
+
+export function getEquippedAuraSelection(
+  state: Pick<GameState, "avatar">
+): AuraSelection {
+  return normalizeEquippedAuraTier(state.avatar?.equippedAuraTier);
+}
+
+export function isBoostAuraUnlocked(
+  boost: number | null | undefined,
+  tier: AuraSelection
+): boolean {
+  if (tier === null || tier === 0) return true;
+  if (!Number.isInteger(tier) || tier < 1 || tier > MAX_BOOST_AURA_TIER) {
+    return false;
+  }
+  return getMaxUnlockedBoostAuraTier(boost) >= tier;
+}
+
+/**
+ * Resolves the effective visual Aura tier (0..10) to render on 3D stages & previews:
+ * - Legacy saves (`equippedAuraTier === undefined`) and explicit Auto (`null`): highest unlocked tier
+ * - Explicit `0`: hidden (0)
+ * - Explicit `1..10`: clamped safely to `maxUnlocked` so locked tiers never render
+ */
+export function getEffectiveBoostAuraTier(
+  state: Pick<GameState, "general" | "avatar">
+): number {
+  const maxUnlocked = getMaxUnlockedBoostAuraTier(state.general?.boost);
+  const selection = getEquippedAuraSelection(state);
+  if (selection === null) return maxUnlocked;
+  if (selection === 0) return 0;
+  return Math.min(selection, maxUnlocked);
+}
+
+export function equipBoostAuraState(
+  state: GameState,
+  targetTier: AuraSelection,
+  now: number = Date.now()
+): {
+  ok: boolean;
+  state: GameState;
+  reason?: "INVALID_TIER" | "LOCKED" | "ALREADY_EQUIPPED";
+  effectiveTier: number;
+} {
+  const currentEffective = getEffectiveBoostAuraTier(state);
+
+  if (
+    targetTier !== null &&
+    (typeof targetTier !== "number" ||
+      !Number.isInteger(targetTier) ||
+      targetTier < 0 ||
+      targetTier > MAX_BOOST_AURA_TIER)
+  ) {
+    return {
+      ok: false,
+      state,
+      reason: "INVALID_TIER",
+      effectiveTier: currentEffective,
+    };
+  }
+
+  if (!isBoostAuraUnlocked(state.general?.boost, targetTier)) {
+    return {
+      ok: false,
+      state,
+      reason: "LOCKED",
+      effectiveTier: currentEffective,
+    };
+  }
+
+  const currentSelection = getEquippedAuraSelection(state);
+  if (currentSelection === targetTier) {
+    return {
+      ok: false,
+      state,
+      reason: "ALREADY_EQUIPPED",
+      effectiveTier: currentEffective,
+    };
+  }
+
+  const currentAvatar = state.avatar ?? createDefaultAvatarState();
+  const safeNow = Number.isFinite(now) ? now : Date.now();
+  const nextState: GameState = {
+    ...state,
+    avatar: {
+      ...currentAvatar,
+      equippedAuraTier: targetTier,
+      auraUpdatedAt: safeNow,
+    },
+  };
+
+  return {
+    ok: true,
+    state: nextState,
+    effectiveTier: getEffectiveBoostAuraTier(nextState),
+  };
+}
 
 export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
   // Male Starters (unlocked by default — upgraded 3D models replacing legacy male_scholar/guardian/sage)

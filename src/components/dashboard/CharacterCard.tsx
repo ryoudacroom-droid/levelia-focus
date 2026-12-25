@@ -20,12 +20,22 @@ import {
   Zap,
 } from "lucide-react";
 import { Avatar3DViewer } from "@/components/avatar/Avatar3DViewer";
-import { CharacterDrawer } from "@/components/avatar/CharacterDrawer";
+import {
+  CharacterDrawer,
+  type DrawerMode,
+} from "@/components/avatar/CharacterDrawer";
 import { AvatarFrame } from "@/components/AvatarFrame";
 import { LiveCountdown } from "@/components/LiveCountdown";
 import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
-import { BOOST_AURAS, getAvatarById } from "@/lib/avatars";
+import {
+  getAvatarById,
+  getBoostAuraMeta,
+  getEffectiveBoostAuraTier,
+  getEquippedAuraSelection,
+  getMaxUnlockedBoostAuraTier,
+  type AuraSelection,
+} from "@/lib/avatars";
 import { prefetchGlbUrls } from "@/lib/glb-cache";
 import { resolveCatalogItem } from "@/lib/items-catalog";
 import { toRoman } from "@/lib/rarity";
@@ -58,7 +68,6 @@ export const CharacterCard = memo(function CharacterCard({
     todayTasks,
     setUsername,
     toggleAvatarLowPower,
-    pushToast,
   } = useGameStore();
   const { mode, accountBadges } = useAuth();
   const { isAr, t } = useLanguage();
@@ -66,7 +75,10 @@ export const CharacterCard = memo(function CharacterCard({
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [drawerMode, setDrawerMode] = useState<DrawerMode>("characters");
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [previewAuraSelection, setPreviewAuraSelection] =
+    useState<AuraSelection>(null);
   const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
 
   const selectedAvatar = getAvatarById(state.avatar?.selectedId);
@@ -74,6 +86,16 @@ export const CharacterCard = memo(function CharacterCard({
   const previewAvatar = getAvatarById(activePreviewId);
   const lowPowerMode = Boolean(state.avatar?.lowPowerMode);
   const isOwner = mode === "authenticated" && accountBadges.role === "owner";
+
+  const maxUnlockedAura = getMaxUnlockedBoostAuraTier(state.general.boost);
+  const equippedAuraSelection = getEquippedAuraSelection(state);
+  const effectiveAuraTier = getEffectiveBoostAuraTier(state);
+  const effectiveAuraMeta = getBoostAuraMeta(effectiveAuraTier);
+  const previewAuraTier =
+    previewAuraSelection === null ? maxUnlockedAura : previewAuraSelection;
+  const stageAuraTier =
+    isDrawerOpen && drawerMode === "auras" ? previewAuraTier : effectiveAuraTier;
+  const stageAuraMeta = getBoostAuraMeta(stageAuraTier);
 
   useEffect(() => {
     prefetchGlbUrls([selectedAvatar.glbUrl], 1);
@@ -115,14 +137,17 @@ export const CharacterCard = memo(function CharacterCard({
   );
   const isDailyCapped = todayLog.generalExpEarned >= DAILY_GENERAL_EXP_CAP;
 
-  const openDrawer = () => {
+  const openDrawer = (initialMode: DrawerMode = "characters") => {
     setPreviewId(selectedAvatar.id);
+    setPreviewAuraSelection(equippedAuraSelection);
+    setDrawerMode(initialMode);
     setIsDrawerOpen(true);
   };
 
   const closeDrawer = () => {
     setIsDrawerOpen(false);
     setPreviewId(null);
+    setPreviewAuraSelection(equippedAuraSelection);
   };
 
   const startEdit = () => {
@@ -156,28 +181,7 @@ export const CharacterCard = memo(function CharacterCard({
   };
 
   const handleAuraClick = () => {
-    if (state.general.boost <= 0) {
-      pushToast({
-        title: isAr ? "الهالات مقفلة" : "Aura Locked",
-        description: isAr
-          ? "تُفتح مع Boost الشخصية (Character Boost)"
-          : "Unlocks with Character Boost",
-        tone: "info",
-      });
-      return;
-    }
-    const meta = BOOST_AURAS.find((a) => a.tier === state.general.boost);
-    pushToast({
-      title: `Boost ${toRoman(state.general.boost)} · ${
-        meta ? (isAr ? meta.nameAr : meta.nameEn) : "Aura"
-      }`,
-      description: meta
-        ? isAr
-          ? meta.descAr
-          : meta.descEn
-        : t.avatar.auraTierLabel(state.general.boost),
-      tone: "info",
-    });
+    openDrawer("auras");
   };
 
   const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -379,8 +383,9 @@ export const CharacterCard = memo(function CharacterCard({
               : "relative mx-auto h-72 w-full max-w-md cursor-pointer overflow-hidden rounded-2xl border border-border-subtle bg-background [contain:layout_style_paint] sm:h-80"
           }
           style={{
-            backgroundImage:
-              "radial-gradient(ellipse 68% 48% at 50% 8%, rgba(229,169,60,0.09), transparent 68%), radial-gradient(ellipse 90% 85% at 50% 50%, transparent 55%, rgba(6,7,10,0.55) 100%)",
+            backgroundImage: stageAuraMeta
+              ? `radial-gradient(ellipse 68% 52% at 50% 42%, ${stageAuraMeta.accentHex}1F, transparent 68%), radial-gradient(ellipse 90% 85% at 50% 50%, transparent 55%, rgba(6,7,10,0.55) 100%)`
+              : "radial-gradient(ellipse 68% 48% at 50% 8%, rgba(229,169,60,0.09), transparent 68%), radial-gradient(ellipse 90% 85% at 50% 50%, transparent 55%, rgba(6,7,10,0.55) 100%)",
           }}
         >
           {/* Subtle static grounding shadow under pedestal */}
@@ -396,12 +401,48 @@ export const CharacterCard = memo(function CharacterCard({
           {isDrawerOpen && (
             <div className="flex shrink-0 items-center justify-between px-4 pb-1 pt-[max(0.75rem,env(safe-area-inset-top))]">
               <div className="min-w-0">
-                <p className="truncate text-sm font-extrabold text-foreground">
-                  {isAr ? previewAvatar.nameAr : previewAvatar.nameEn}
-                </p>
-                <p className="truncate text-xs text-text-secondary">
-                  {isAr ? previewAvatar.roleAr : previewAvatar.roleEn}
-                </p>
+                {drawerMode === "auras" ? (
+                  <>
+                    <p className="flex items-center gap-1.5 truncate text-sm font-extrabold text-foreground">
+                      {stageAuraMeta && (
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{
+                            backgroundColor: stageAuraMeta.accentHex,
+                            boxShadow: `0 0 8px ${stageAuraMeta.accentHex}`,
+                          }}
+                        />
+                      )}
+                      <span className="truncate">
+                        {stageAuraMeta
+                          ? `Boost ${toRoman(stageAuraMeta.tier)} · ${
+                              isAr ? stageAuraMeta.nameAr : stageAuraMeta.nameEn
+                            }`
+                          : previewAuraSelection === 0
+                          ? t.avatar.auraNoneTitle
+                          : t.avatar.auraAutoTitle}
+                      </span>
+                    </p>
+                    <p className="truncate text-xs text-text-secondary">
+                      {stageAuraMeta
+                        ? isAr
+                          ? stageAuraMeta.descAr
+                          : stageAuraMeta.descEn
+                        : previewAuraSelection === 0
+                        ? t.avatar.auraNoneDesc
+                        : t.avatar.auraAutoDesc}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="truncate text-sm font-extrabold text-foreground">
+                      {isAr ? previewAvatar.nameAr : previewAvatar.nameEn}
+                    </p>
+                    <p className="truncate text-xs text-text-secondary">
+                      {isAr ? previewAvatar.roleAr : previewAvatar.roleEn}
+                    </p>
+                  </>
+                )}
               </div>
               <button
                 type="button"
@@ -418,7 +459,7 @@ export const CharacterCard = memo(function CharacterCard({
           <div data-tutorial-id="character" className={isDrawerOpen ? "relative min-h-0 flex-1 w-full" : "h-full w-full"}>
             <Avatar3DViewer
               avatarId={activePreviewId}
-              boost={state.general.boost}
+              boost={stageAuraTier}
               lowPowerMode={isDrawerOpen ? false : lowPowerMode}
               paused={false}
             />
@@ -427,22 +468,34 @@ export const CharacterCard = memo(function CharacterCard({
           {/* Inline-mode corner controls */}
           {!isDrawerOpen && (
             <>
-              {/* Subtle Aura pill */}
+              {/* Subtle Aura pill (1-tap entry to Aura Tiers & Equip view) */}
               <button
                 type="button"
                 data-tutorial-id="aura" onClick={handleAuraClick}
-                className="absolute start-3 top-3 inline-flex items-center gap-1 rounded-full border border-border-subtle bg-background/90 px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:border-accent-primary/60"
+                className="absolute start-3 top-3 inline-flex max-w-[68%] items-center gap-1.5 rounded-full border border-border-subtle bg-background/90 px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:border-accent-primary/60"
               >
-                <Sparkles className="h-3 w-3 text-accent-primary" />
-                <span>
-                  {state.general.boost > 0
-                    ? `${t.common.boost} ${toRoman(state.general.boost)}`
-                    : isAr
-                    ? "الهالة"
-                    : "Aura"}
+                {effectiveAuraMeta ? (
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{
+                      backgroundColor: effectiveAuraMeta.accentHex,
+                      boxShadow: `0 0 8px ${effectiveAuraMeta.accentHex}`,
+                    }}
+                  />
+                ) : (
+                  <Sparkles className="h-3 w-3 shrink-0 text-accent-primary" />
+                )}
+                <span className="truncate">
+                  {maxUnlockedAura <= 0
+                    ? t.avatar.auraPillLabel
+                    : effectiveAuraMeta
+                    ? `${t.common.boost} ${toRoman(effectiveAuraMeta.tier)} · ${
+                        isAr ? effectiveAuraMeta.nameAr : effectiveAuraMeta.nameEn
+                      }`
+                    : `${t.avatar.auraPillLabel} · ${t.avatar.auraOffShort}`}
                 </span>
-                {state.general.boost <= 0 && (
-                  <Lock className="h-3 w-3 text-text-muted" />
+                {maxUnlockedAura <= 0 && (
+                  <Lock className="h-3 w-3 shrink-0 text-text-muted" />
                 )}
               </button>
 
@@ -470,7 +523,7 @@ export const CharacterCard = memo(function CharacterCard({
                 </div>
                 <button
                   type="button"
-                  data-tutorial-id="avatars" onClick={()=>{const picker=document.querySelector<HTMLSelectElement>(".coach select");if(picker)picker.focus();else openDrawer()}}
+                  data-tutorial-id="avatars" onClick={()=>{const picker=document.querySelector<HTMLSelectElement>(".coach select");if(picker)picker.focus();else openDrawer("characters")}}
                   className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-xs font-bold text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface-elevated"
                 >
                   <UserRound className="h-3.5 w-3.5" />
@@ -591,12 +644,16 @@ export const CharacterCard = memo(function CharacterCard({
         </div>
       </div>
 
-      {/* New Matte Character Drawer (Bottom Sheet) */}
+      {/* New Matte Character & Aura Drawer (Bottom Sheet) */}
       <CharacterDrawer
         open={isDrawerOpen}
         onClose={closeDrawer}
+        mode={drawerMode}
+        onModeChange={setDrawerMode}
         previewId={activePreviewId}
         onSelectPreview={setPreviewId}
+        previewAuraSelection={previewAuraSelection}
+        onSelectPreviewAura={setPreviewAuraSelection}
         onNavigateToTreasury={() => onOpenStore?.("treasury")}
       />
     </section>

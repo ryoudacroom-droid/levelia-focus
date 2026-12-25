@@ -12,9 +12,11 @@ import {
   type ReactNode,
 } from "react";
 import {
+  equipBoostAuraState,
   purchaseAvatarWithPointsState,
   selectAvatarState,
   toggleAvatarLowPowerState,
+  type AuraSelection,
 } from "@/lib/avatars";
 import {
   awardStudyCompletionFocusPoints,
@@ -116,6 +118,11 @@ interface GameContextValue {
   openSingleCrate: (crateId?: string) => CrateDropResult | null;
   openAllUnopenedCrates: () => CrateDropResult[];
   equipCosmetic: (itemId: string | null, slot: ItemSlot) => void;
+  equipBoostAura: (tier: AuraSelection) => {
+    ok: boolean;
+    reason?: "INVALID_TIER" | "LOCKED" | "ALREADY_EQUIPPED";
+    effectiveTier: number;
+  };
   selectAvatar: (
     avatarId: string,
     pricing?: StorePricingConfig
@@ -802,6 +809,29 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [accountBadges, commit]
   );
 
+  const equipBoostAura = useCallback(
+    (tier: AuraSelection) => {
+      const now = Date.now();
+      const preview = equipBoostAuraState(stateRef.current, tier, now);
+      if (!preview.ok) {
+        return {
+          ok: false,
+          reason: preview.reason,
+          effectiveTier: preview.effectiveTier,
+        };
+      }
+      commit((prev) => {
+        const res = equipBoostAuraState(prev, tier, now);
+        return res.ok ? res.state : prev;
+      });
+      return {
+        ok: true,
+        effectiveTier: preview.effectiveTier,
+      };
+    },
+    [commit]
+  );
+
   const isAdminOrOwner =
     accountBadges.role === "owner" || accountBadges.role === "admin";
 
@@ -1082,6 +1112,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openSingleCrate,
       openAllUnopenedCrates,
       equipCosmetic,
+      equipBoostAura,
       selectAvatar,
       updateDeepFocusConfig,
       purchaseAvatarWithPoints,
@@ -1118,6 +1149,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openSingleCrate,
       openAllUnopenedCrates,
       equipCosmetic,
+      equipBoostAura,
       selectAvatar,
       updateDeepFocusConfig,
       purchaseAvatarWithPoints,

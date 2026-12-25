@@ -772,7 +772,14 @@ const todayKey = formatDateKey(t0);
 const {
   AVATAR_CATALOG,
   AVATAR_SWITCH_COOLDOWN_MS,
+  BOOST_AURAS,
+  equipBoostAuraState,
   getAvatarById,
+  getEffectiveBoostAuraTier,
+  getEquippedAuraSelection,
+  getMaxUnlockedBoostAuraTier,
+  isBoostAuraUnlocked,
+  MAX_BOOST_AURA_TIER,
   purchaseAvatarWithPointsState,
   isFreeAvatar,
   selectAvatarState,
@@ -1153,6 +1160,144 @@ const { WEEKLY_SEASON_REWARD_BRACKETS } = require(path.join(outDir, "lib", "rpg-
   assert.equal(pruned.deletedFileIds, undefined, "Tombstones older than 30d must be pruned");
   assert.equal(pruned.deletedFolderIds, undefined, "Folder tombstones older than 30d must be pruned");
   console.log("Scenario 19 passed: Study Hub tombstones prevent zombie resurrection & prune after 30 days");
+}
+
+// Scenario 20: Boost Aura tier unlocking, manual equip (incl. lower tiers, Off=0, Auto=null), locked rejection, legacy fallback & sync round-trip
+{
+  assert.equal(BOOST_AURAS.length, 10, "Must have 10 ordered Boost Aura tiers");
+  assert.deepEqual(
+    BOOST_AURAS.map((a) => a.tier),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    "Aura tiers must be strictly ordered 1..10"
+  );
+
+  // 1. Legacy save without equippedAuraTier falls back safely to Auto (highest unlocked)
+  const legacyBoost0 = createInitialGameState(t0);
+  delete legacyBoost0.avatar.equippedAuraTier;
+  delete legacyBoost0.avatar.auraUpdatedAt;
+  assert.equal(getEquippedAuraSelection(legacyBoost0), null);
+  assert.equal(getEffectiveBoostAuraTier(legacyBoost0), 0);
+  assert.equal(isBoostAuraUnlocked(0, null), true);
+  assert.equal(isBoostAuraUnlocked(0, 0), true);
+  assert.equal(isBoostAuraUnlocked(0, 1), false);
+
+  const legacyBoost3 = {
+    ...legacyBoost0,
+    general: { ...legacyBoost0.general, boost: 3 },
+  };
+  assert.equal(getMaxUnlockedBoostAuraTier(3), 3);
+  assert.equal(getMaxUnlockedBoostAuraTier(15), MAX_BOOST_AURA_TIER);
+  assert.equal(getEffectiveBoostAuraTier(legacyBoost3), 3, "Legacy boost 3 save defaults to Auto (tier 3)");
+
+  // 2. Reject locked & invalid tiers cleanly without mutating state
+  const lockedAt0 = equipBoostAuraState(legacyBoost0, 1, t0 + 100);
+  assert.equal(lockedAt0.ok, false);
+  assert.equal(lockedAt0.reason, "LOCKED");
+  assert.equal(lockedAt0.state, legacyBoost0);
+
+  const lockedAt3 = equipBoostAuraState(legacyBoost3, 4, t0 + 100);
+  assert.equal(lockedAt3.ok, false);
+  assert.equal(lockedAt3.reason, "LOCKED");
+  assert.equal(lockedAt3.effectiveTier, 3);
+
+  const invalidNeg = equipBoostAuraState(legacyBoost3, -1, t0 + 100);
+  assert.equal(invalidNeg.ok, false);
+  assert.equal(invalidNeg.reason, "INVALID_TIER");
+
+  const invalidHigh = equipBoostAuraState(legacyBoost3, 11, t0 + 100);
+  assert.equal(invalidHigh.ok, false);
+  assert.equal(invalidHigh.reason, "INVALID_TIER");
+
+  // 3. Equipping an unlocked lower tier (Tier 1 while at Boost 3) succeeds & preserves Prestige Boost
+  const eq1 = equipBoostAuraState(legacyBoost3, 1, t0 + 1000);
+  assert.equal(eq1.ok, true);
+  assert.equal(eq1.state.general.boost, 3, "Prestige Boost must stay 3");
+  assert.equal(eq1.state.avatar.equippedAuraTier, 1);
+  assert.equal(eq1.state.avatar.auraUpdatedAt, t0 + 1000);
+  assert.equal(getEffectiveBoostAuraTier(eq1.state), 1);
+
+  // Re-equipping same tier reports ALREADY_EQUIPPED
+  const dup1 = equipBoostAuraState(eq1.state, 1, t0 + 1100);
+  assert.equal(dup1.ok, false);
+  assert.equal(dup1.reason, "ALREADY_EQUIPPED");
+
+  // 4. Equipping Off (0) hides visual aura while preserving Boost
+  const eqOff = equipBoostAuraState(eq1.state, 0, t0 + 2000);
+  assert.equal(eqOff.ok, true);
+  assert.equal(eqOff.state.avatar.equippedAuraTier, 0);
+  assert.equal(getEffectiveBoostAuraTier(eqOff.state), 0);
+
+  // 5. Switching back to Auto (null) resolves dynamically to highest unlocked (including future boosts)
+  const eqAuto = equipBoostAuraState(eqOff.state, null, t0 + 3000);
+  assert.equal(eqAuto.ok, true);
+  assert.equal(eqAuto.state.avatar.equippedAuraTier, null);
+  assert.equal(eqAuto.state.avatar.auraUpdatedAt, t0 + 3000);
+  assert.equal(getEffectiveBoostAuraTier(eqAuto.state), 3);
+  const afterBoost4 = { ...eqAuto.state, general: { ...eqAuto.state.general, boost: 4 } };
+  assert.equal(getEffectiveBoostAuraTier(afterBoost4), 4);
+
+  // Integrity clamp: tampered/stale save with equippedAuraTier > boost clamps safely
+  const clamped = {
+    ...legacyBoost3,
+    avatar: { ...legacyBoost3.avatar, equippedAuraTier: 8, auraUpdatedAt: t0 + 100 },
+  };
+  assert.equal(getEffectiveBoostAuraTier(clamped), 3);
+
+  // 6. Cross-device sync merge round-trip:
+  //    - Device A equips Tier 2 at t0+2000
+  //    - Device B adds a task at t0+4000 without touching Aura (higher lastModifiedAt, no auraUpdatedAt)
+  //    -> Merge preserves Device A's Tier 2 AND Device B's task, commutatively and idempotently!
+  const devA = stampGameChange(
+    legacyBoost3,
+    equipBoostAuraState(legacyBoost3, 2, t0 + 2000).state,
+    t0 + 2000
+  );
+  const devB = stampGameChange(
+    legacyBoost3,
+    {
+      ...legacyBoost3,
+      tasksByDate: {
+        [todayKey]: [{ id: "aura-task-1", title: "Focus task", completed: false, createdAt: t0 + 4000 }],
+      },
+    },
+    t0 + 4000
+  );
+  const mergedAB = mergeGameStates(devA, devB, t0 + 5000);
+  const mergedBA = mergeGameStates(devB, devA, t0 + 5000);
+  assert.equal(stableStringify(mergedAB), stableStringify(mergedBA), "Aura merge must be commutative");
+  assert.equal(mergedAB.avatar.equippedAuraTier, 2, "Newer unrelated edit on B must not wipe A's Aura choice");
+  assert.equal(mergedAB.avatar.auraUpdatedAt, t0 + 2000);
+  assert.ok((mergedAB.tasksByDate[todayKey] || []).some((t) => t.id === "aura-task-1"));
+  assert.equal(
+    stableStringify(mergeGameStates(mergedAB, mergedAB, t0 + 5000)),
+    stableStringify(mergedAB),
+    "Aura merge must be idempotent"
+  );
+
+  // 7. Later Off (0) beats earlier Tier 2; later Auto (null) beats earlier Off (0)
+  const devOff = stampGameChange(
+    mergedAB,
+    equipBoostAuraState(mergedAB, 0, t0 + 6000).state,
+    t0 + 6000
+  );
+  const mOff1 = mergeGameStates(devA, devOff, t0 + 6500);
+  const mOff2 = mergeGameStates(devOff, devA, t0 + 6500);
+  assert.equal(stableStringify(mOff1), stableStringify(mOff2));
+  assert.equal(mOff1.avatar.equippedAuraTier, 0, "Explicit 0 (Off) must be preserved through merge");
+  assert.equal(getEffectiveBoostAuraTier(mOff1), 0);
+
+  const devBackAuto = stampGameChange(
+    mOff1,
+    equipBoostAuraState(mOff1, null, t0 + 7000).state,
+    t0 + 7000
+  );
+  const mAuto1 = mergeGameStates(devOff, devBackAuto, t0 + 7500);
+  const mAuto2 = mergeGameStates(devBackAuto, devOff, t0 + 7500);
+  assert.equal(stableStringify(mAuto1), stableStringify(mAuto2));
+  assert.equal(mAuto1.avatar.equippedAuraTier, null, "Switching back to Auto (null) must beat stale Off (0)");
+  assert.equal(getEffectiveBoostAuraTier(mAuto1), 3);
+
+  console.log("Scenario 20 passed: Boost Aura unlock, equip, locked rejection, legacy fallback & cross-device sync verified");
 }
 
 console.log("ALL SYNC SIMULATIONS PASSED");

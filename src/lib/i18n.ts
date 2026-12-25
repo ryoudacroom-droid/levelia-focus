@@ -775,6 +775,39 @@ export interface Translations {
     switchedToastDesc: (name: string) => string;
     cooldownToastTitle: string;
     cooldownToastDesc: (time: string) => string;
+    tabCharacters: string;
+    tabAuras: string;
+    auraSectionTitle: string;
+    auraSectionSubtitle: string;
+    auraPillLabel: string;
+    auraOffShort: string;
+    auraAutoTitle: string;
+    auraAutoDesc: string;
+    auraNoneTitle: string;
+    auraNoneDesc: string;
+    auraStatusEquipped: string;
+    auraStatusActiveAuto: string;
+    auraStatusUnlocked: string;
+    auraStatusLocked: string;
+    auraEquipBtn: string;
+    auraEquipShort: string;
+    auraEquippedBtn: string;
+    auraUseAutoBtn: string;
+    auraDisableBtn: string;
+    auraLockedBtn: (roman: string) => string;
+    auraReqLabel: (roman: string, expTotal: string) => string;
+    auraProgressNext: (nextRoman: string, currentExp: number) => string;
+    auraAllUnlocked: string;
+    auraHowToUnlockNote: string;
+    auraEquippedToastTitle: string;
+    auraEquippedToastAuto: (roman: string, name: string) => string;
+    auraEquippedToastAutoPending: string;
+    auraEquippedToastOff: string;
+    auraEquippedToastTier: (roman: string, name: string) => string;
+    auraLockedToastTitle: string;
+    auraLockedToastDesc: (roman: string) => string;
+    auraComingSoonTitle: string;
+    auraComingSoonDesc: string;
   };
 }
 
@@ -1819,6 +1852,51 @@ export const I18N: Record<Language, Translations> = {
       cooldownToastTitle: "Weekly Cooldown Active",
       cooldownToastDesc: (time) =>
         `You can switch characters again in ${time}.`,
+      tabCharacters: "Characters",
+      tabAuras: "Auras",
+      auraSectionTitle: "Boost Auras",
+      auraSectionSubtitle:
+        "Preview all 10 prestige tiers live and equip any unlocked Aura.",
+      auraPillLabel: "Aura",
+      auraOffShort: "Off",
+      auraAutoTitle: "Auto (Highest)",
+      auraAutoDesc:
+        "Always equips your highest unlocked Aura automatically as you boost.",
+      auraNoneTitle: "None (Off)",
+      auraNoneDesc:
+        "Hide the 3D Aura effect while keeping your Boost rank badge.",
+      auraStatusEquipped: "Equipped",
+      auraStatusActiveAuto: "Active · Auto",
+      auraStatusUnlocked: "Unlocked",
+      auraStatusLocked: "Locked",
+      auraEquipBtn: "Equip Aura",
+      auraEquipShort: "Equip",
+      auraEquippedBtn: "Equipped",
+      auraUseAutoBtn: "Use Auto (Highest)",
+      auraDisableBtn: "Hide Aura (Off)",
+      auraLockedBtn: (roman) => `Locked · Requires Boost ${roman}`,
+      auraReqLabel: (roman, expTotal) =>
+        `Requires Boost ${roman} · ${expTotal} General EXP`,
+      auraProgressNext: (nextRoman, currentExp) =>
+        `Next tier: Boost ${nextRoman} (${currentExp}/1,000 EXP)`,
+      auraAllUnlocked: "All 10 Boost Auras unlocked!",
+      auraHowToUnlockNote:
+        "Auras unlock strictly through Character Boost progression (every 100 General Levels) and are never sold.",
+      auraEquippedToastTitle: "Aura Updated",
+      auraEquippedToastAuto: (roman, name) =>
+        `Auto mode active — showing Boost ${roman} · ${name}.`,
+      auraEquippedToastAutoPending:
+        "Auto mode active — your Aura will appear as soon as you reach Boost I.",
+      auraEquippedToastOff:
+        "3D Aura hidden (your Boost rank stays visible).",
+      auraEquippedToastTier: (roman, name) =>
+        `Now wearing Boost ${roman} · ${name}.`,
+      auraLockedToastTitle: "Aura Locked",
+      auraLockedToastDesc: (roman) =>
+        `Reach Character Boost ${roman} to unlock and equip this Aura.`,
+      auraComingSoonTitle: "Coming Soon · Boost XI+",
+      auraComingSoonDesc:
+        "New celestial prestige auras are in development for future updates.",
     },
   },
   ar: {
@@ -2851,6 +2929,51 @@ export const I18N: Record<Language, Translations> = {
       switchedToastDesc: (name) => `تم اختيار ${name} بنجاح.`,
       cooldownToastTitle: "فترة الانتظار الأسبوعية نشطة",
       cooldownToastDesc: (time) => `يمكنك تبديل شخصيتك مجدداً بعد ${time}.`,
+      tabCharacters: "الشخصيات",
+      tabAuras: "الهالات",
+      auraSectionTitle: "هالات البوست",
+      auraSectionSubtitle:
+        "عاين جميع المستويات الـ10 مباشرة وجهّز أي هالة مفتوحة.",
+      auraPillLabel: "الهالة",
+      auraOffShort: "متوقفة",
+      auraAutoTitle: "تلقائي (الأعلى)",
+      auraAutoDesc:
+        "يُجهّز أعلى هالة مفتوحة لديك تلقائياً مع كل Boost جديد.",
+      auraNoneTitle: "بدون هالة",
+      auraNoneDesc:
+        "إخفاء تأثير الهالة ثلاثية الأبعاد مع الاحتفاظ بشارة البوست.",
+      auraStatusEquipped: "مُجهّزة",
+      auraStatusActiveAuto: "نشطة · تلقائي",
+      auraStatusUnlocked: "مفتوحة",
+      auraStatusLocked: "مقفلة",
+      auraEquipBtn: "تجهيز الهالة",
+      auraEquipShort: "تجهيز",
+      auraEquippedBtn: "مُجهّزة حالياً",
+      auraUseAutoBtn: "تفعيل التلقائي (الأعلى)",
+      auraDisableBtn: "إخفاء الهالة",
+      auraLockedBtn: (roman) => `مقفلة · تتطلب Boost ${roman}`,
+      auraReqLabel: (roman, expTotal) =>
+        `تتطلب Boost ${roman} · ${expTotal} خبرة عامة`,
+      auraProgressNext: (nextRoman, currentExp) =>
+        `المستوى القادم: Boost ${nextRoman} (${currentExp}/1,000 خبرة)`,
+      auraAllUnlocked: "تم فتح جميع هالات البوست الـ10!",
+      auraHowToUnlockNote:
+        "تُفتح الهالات حصرياً عبر تقدّم Character Boost (كل 100 مستوى عام) ولا تُباع في المتجر.",
+      auraEquippedToastTitle: "تم تحديث الهالة",
+      auraEquippedToastAuto: (roman, name) =>
+        `الوضع التلقائي نشط — يعرض Boost ${roman} · ${name}.`,
+      auraEquippedToastAutoPending:
+        "الوضع التلقائي نشط — ستظهر هالتك تلقائياً فور وصولك إلى Boost I.",
+      auraEquippedToastOff:
+        "تم إخفاء الهالة ثلاثية الأبعاد (تبقى رتبة البوست ظاهرة).",
+      auraEquippedToastTier: (roman, name) =>
+        `تم تجهيز هالة Boost ${roman} · ${name}.`,
+      auraLockedToastTitle: "الهالة مقفلة",
+      auraLockedToastDesc: (roman) =>
+        `صل إلى Character Boost ${roman} لفتح هذه الهالة وتجهيزها.`,
+      auraComingSoonTitle: "قريباً · Boost XI+",
+      auraComingSoonDesc:
+        "هالات أسطورية جديدة قيد التصميم لتحديثات قادمة.",
     },
   },
 };

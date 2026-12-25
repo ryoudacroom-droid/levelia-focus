@@ -6,12 +6,13 @@ import { Check, Crown, Eye, Lock, Sparkles, X } from "lucide-react";
 import { AvatarFrame } from "@/components/AvatarFrame";
 import { getNameColorClass } from "@/components/NameColorText";
 import { TitleBadge } from "@/components/TitleBadge";
+import { getBoostAuraMeta } from "@/lib/avatars";
 import {
   formatTop3CountLabel,
   getTop3Tier,
   resolveCatalogItem,
 } from "@/lib/items-catalog";
-import { getBoostAuraStyle, RARITY_CONFIG } from "@/lib/rarity";
+import { getBoostAuraStyle, RARITY_CONFIG, toRoman } from "@/lib/rarity";
 import {
   getCosmeticEvolutionProgress,
   getCosmeticEvolutionTier,
@@ -45,6 +46,7 @@ interface CosmeticPreviewModalProps {
   firstTrialOpen: boolean;
   username: string;
   boost: number;
+  auraTier?: number;
   equippedTitle: CatalogItem | undefined;
   equippedTitleCount: number;
   equippedFrame: CatalogItem | undefined;
@@ -64,6 +66,7 @@ export function CosmeticPreviewModal({
   firstTrialOpen,
   username,
   boost,
+  auraTier,
   equippedTitle,
   equippedTitleCount,
   equippedFrame,
@@ -73,7 +76,7 @@ export function CosmeticPreviewModal({
   onEquip,
   onClose,
 }: CosmeticPreviewModalProps) {
-  const { dir, t } = useLanguage();
+  const { isAr, dir, t } = useLanguage();
   const ci = t.cosmeticInspector;
 
   const isCrateCosmetic = !item.exclusive;
@@ -125,7 +128,9 @@ export function CosmeticPreviewModal({
     item.slot === "frame" ? resolvedInspected : equippedFrame;
   const previewNameColor =
     item.slot === "nameColor" ? resolvedInspected : equippedNameColor;
-  const boostAura = getBoostAuraStyle(boost);
+  const resolvedAuraTier = typeof auraTier === "number" ? auraTier : boost;
+  const boostAura = getBoostAuraStyle(resolvedAuraTier);
+  const auraMeta = getBoostAuraMeta(resolvedAuraTier);
 
   const slotLabel =
     item.slot === "title"
@@ -285,6 +290,24 @@ export function CosmeticPreviewModal({
                     {t.seasonCrates.tierLabel(selectedTier)}
                     {selectedTier === 5 ? " • MAX" : ""}
                   </p>
+                )}
+                {auraMeta && (
+                  <div className="mt-2 flex justify-center sm:justify-start">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-background px-2.5 py-0.5 text-xs font-bold text-foreground">
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor: auraMeta.accentHex,
+                          boxShadow: `0 0 8px ${auraMeta.accentHex}`,
+                        }}
+                      />
+                      <span dir="ltr" className="font-mono text-accent-primary">
+                        Boost {toRoman(auraMeta.tier)}
+                      </span>
+                      <span className="text-text-muted">·</span>
+                      <span>{isAr ? auraMeta.nameAr : auraMeta.nameEn}</span>
+                    </span>
+                  </div>
                 )}
               </div>
             </div>

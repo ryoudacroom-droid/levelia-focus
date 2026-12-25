@@ -9,6 +9,7 @@ import {
   formatAvatarCooldown,
   getAvatarById,
   getAvatarEquipEligibility,
+  getEffectiveBoostAuraTier,
   isAvatarAdminOnly,
   isAvatarUnlocked,
   type AvatarCatalogItem,
@@ -444,7 +445,7 @@ export function StoreAvatarsSection({
                   >
                     <Avatar3DViewer
                       avatarId={selectedItem.id}
-                      boost={state.general.boost}
+                      boost={getEffectiveBoostAuraTier(state)}
                       lowPowerMode={Boolean(state.avatar?.lowPowerMode)}
                     />
                     {selectedItem.lockRotation && (

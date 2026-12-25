@@ -2,16 +2,32 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Clock, Coins, Lock, ShieldAlert, X } from "lucide-react";
+import {
+  Check,
+  Clock,
+  Coins,
+  Lock,
+  ShieldAlert,
+  Sparkles,
+  UserRound,
+  X,
+} from "lucide-react";
+import {
+  AuraEquipFooter,
+  AuraShowcaseList,
+} from "@/components/avatar/AuraShowcasePanel";
 import {
   AVATAR_CATALOG,
   formatAvatarCooldown,
   getAvatarById,
   getAvatarEquipEligibility,
+  getBoostAuraMeta,
   isAvatarAdminOnly,
   isAvatarUnlocked,
+  type AuraSelection,
 } from "@/lib/avatars";
 import { prefetchGlbUrls } from "@/lib/glb-cache";
+import { toRoman } from "@/lib/rarity";
 import { fetchStoreSettings } from "@/lib/storage";
 import { DEFAULT_STORE_PRICING, getPackagePrice } from "@/lib/topup-catalog";
 import { useAuth } from "@/store/useAuthStore";
@@ -20,20 +36,29 @@ import { useLanguage } from "@/store/useLanguageStore";
 import type { StorePricingConfig } from "@/types/game";
 
 export type DrawerCategory = "owned" | "male" | "female" | "anime";
+export type DrawerMode = "characters" | "auras";
 
 interface CharacterDrawerProps {
   open: boolean;
   onClose: () => void;
+  mode: DrawerMode;
+  onModeChange: (mode: DrawerMode) => void;
   previewId: string;
   onSelectPreview: (id: string) => void;
+  previewAuraSelection: AuraSelection;
+  onSelectPreviewAura: (selection: AuraSelection) => void;
   onNavigateToTreasury: () => void;
 }
 
 export function CharacterDrawer({
   open,
   onClose,
+  mode,
+  onModeChange,
   previewId,
   onSelectPreview,
+  previewAuraSelection,
+  onSelectPreviewAura,
   onNavigateToTreasury,
 }: CharacterDrawerProps) {
   const { accountBadges } = useAuth();
@@ -41,6 +66,7 @@ export function CharacterDrawer({
     state,
     effectiveNow,
     selectAvatar,
+    equipBoostAura,
     purchaseAvatarWithPoints,
     pushToast,
   } = useGameStore();
@@ -233,6 +259,50 @@ export function CharacterDrawer({
     });
   };
 
+  const handleEquipAura = (target: AuraSelection) => {
+    const res = equipBoostAura(target);
+    if (!res.ok) {
+      if (res.reason === "LOCKED" && typeof target === "number" && target > 0) {
+        pushToast({
+          title: av.auraLockedToastTitle,
+          description: av.auraLockedToastDesc(toRoman(target)),
+          tone: "warning",
+        });
+      }
+      return;
+    }
+
+    if (target === null) {
+      const meta = getBoostAuraMeta(res.effectiveTier);
+      pushToast({
+        title: av.auraEquippedToastTitle,
+        description: meta
+          ? av.auraEquippedToastAuto(
+              toRoman(meta.tier),
+              isAr ? meta.nameAr : meta.nameEn
+            )
+          : av.auraEquippedToastAutoPending,
+        tone: "level",
+      });
+    } else if (target === 0) {
+      pushToast({
+        title: av.auraEquippedToastTitle,
+        description: av.auraEquippedToastOff,
+        tone: "info",
+      });
+    } else {
+      const meta = getBoostAuraMeta(target);
+      pushToast({
+        title: av.auraEquippedToastTitle,
+        description: av.auraEquippedToastTier(
+          toRoman(target),
+          meta ? (isAr ? meta.nameAr : meta.nameEn) : `Boost ${toRoman(target)}`
+        ),
+        tone: "level",
+      });
+    }
+  };
+
   const tabs: Array<{ key: DrawerCategory; label: string }> = [
     { key: "owned", label: isAr ? "المملوكة" : "Owned" },
     { key: "male", label: isAr ? "ذكور" : "Male" },
@@ -245,7 +315,7 @@ export function CharacterDrawer({
       className="fixed inset-x-0 bottom-0 z-[95] mx-auto flex h-[56dvh] w-full max-w-2xl flex-col rounded-t-2xl border-x border-t border-border-subtle bg-surface shadow-2xl"
       role="dialog"
       aria-modal="true"
-      aria-label={isAr ? "تخصيص الشخصية" : "Character Drawer"}
+      aria-label={mode === "auras" ? av.auraSectionTitle : isAr ? "تخصيص الشخصية" : "Character Drawer"}
     >
       {/* Grabber + Header */}
       <div className="shrink-0 px-4 pb-2.5 pt-2">
@@ -256,10 +326,16 @@ export function CharacterDrawer({
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="truncate text-sm font-extrabold text-foreground">
-              {isAr ? "تبديل الشخصية" : "Characters"}
+              {mode === "auras"
+                ? av.auraSectionTitle
+                : isAr
+                ? "تبديل الشخصية"
+                : "Characters"}
             </h2>
             <p className="truncate text-xs text-text-muted">
-              {isAr
+              {mode === "auras"
+                ? av.auraSectionSubtitle
+                : isAr
                 ? "اضغط على أي شخصية للمعاينة الحية"
                 : "Tap any avatar to preview live above"}
             </p>
@@ -280,37 +356,81 @@ export function CharacterDrawer({
           </div>
         </div>
 
-        {/* Exact 4 Category Tabs (No All Tab) */}
+        {/* Primary Mode Switcher: Characters | Auras */}
         <div
           role="tablist"
-          aria-label="Avatar categories"
-          className="mt-3 grid grid-cols-4 gap-1 rounded-xl border border-border-subtle bg-background p-1"
+          aria-label={isAr ? "تخصيص الشخصية والهالات" : "Character and Aura customization"}
+          className="mt-2.5 grid grid-cols-2 gap-1 rounded-xl border border-border-subtle bg-background p-1"
         >
-          {tabs.map((tab) => {
-            const active = category === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setCategory(tab.key)}
-                className={`rounded-lg py-1.5 text-xs font-bold transition-colors ${
-                  active
-                    ? "bg-accent-primary text-background"
-                    : "text-text-secondary hover:text-foreground"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "characters"}
+            onClick={() => onModeChange("characters")}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-extrabold transition-colors ${
+              mode === "characters"
+                ? "bg-accent-primary text-background"
+                : "text-text-secondary hover:text-foreground"
+            }`}
+          >
+            <UserRound className="h-3.5 w-3.5" />
+            <span>{av.tabCharacters}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "auras"}
+            onClick={() => onModeChange("auras")}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-extrabold transition-colors ${
+              mode === "auras"
+                ? "bg-accent-primary text-background"
+                : "text-text-secondary hover:text-foreground"
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>{av.tabAuras}</span>
+          </button>
         </div>
+
+        {/* Exact 4 Category Tabs (Characters mode only) */}
+        {mode === "characters" && (
+          <div
+            role="tablist"
+            aria-label="Avatar categories"
+            className="mt-2 grid grid-cols-4 gap-1 rounded-xl border border-border-subtle bg-background p-1"
+          >
+            {tabs.map((tab) => {
+              const active = category === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setCategory(tab.key)}
+                  className={`rounded-lg py-1.5 text-xs font-bold transition-colors ${
+                    active
+                      ? "bg-accent-primary text-background"
+                      : "text-text-secondary hover:text-foreground"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* 3-Column Scrollable Grid */}
+      {/* Scrollable Body: Characters Grid OR Boost Auras Showcase */}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 pt-1">
-        {visibleAvatars.length === 0 ? (
+        {mode === "auras" ? (
+          <AuraShowcaseList
+            previewSelection={previewAuraSelection}
+            onSelectPreview={onSelectPreviewAura}
+            onEquipSelection={handleEquipAura}
+          />
+        ) : visibleAvatars.length === 0 ? (
           <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-border-subtle bg-background p-6 text-center text-xs text-text-muted">
             {isAr
               ? "لا توجد شخصيات في هذا القسم حالياً"
@@ -434,73 +554,82 @@ export function CharacterDrawer({
 
       {/* Sticky Bottom Action Bar */}
       <div className="shrink-0 border-t border-border-subtle bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-        {isBlockedByCooldown && (
-          <p className="mb-2 flex items-center justify-center gap-1.5 text-center text-xs font-medium leading-snug text-accent-primary">
-            <Clock className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              {isAr
-                ? `مقفل لمدة ${formatAvatarCooldown(equipElig.remainingMs, true)} — يمكنك تجهيز ${lockedFreeLabel} أو أي شخصية من نقاط التركيز`
-                : `Locked for ${formatAvatarCooldown(equipElig.remainingMs, false)} — You can still equip ${lockedFreeLabel} or any Focus Points avatar`}
-            </span>
-          </p>
-        )}
-
-        {previewIsAdminOnly && !isAdminOrOwner ? (
-          <button
-            type="button"
-            disabled
-            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface-elevated text-xs font-bold text-text-muted"
-          >
-            <ShieldAlert className="h-4 w-4" />
-            {isAr ? "حصرية للإدارة فقط" : "Admin / Owner Only"}
-          </button>
-        ) : isCurrentEquipped ? (
-          <button
-            type="button"
-            disabled
-            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface-elevated text-xs font-bold text-text-muted"
-          >
-            <Check className="h-4 w-4 text-accent-primary" />
-            {isAr ? "مُفعّلة حالياً" : "Equipped"}
-          </button>
-        ) : previewUnlocked ? (
-          <button
-            type="button"
-            disabled={!canEquip}
-            onClick={handleEquip}
-            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {isBlockedByCooldown
-              ? isAr
-                ? `مقفل · ${formatAvatarCooldown(equipElig.remainingMs, true)}`
-                : `Locked · ${formatAvatarCooldown(equipElig.remainingMs, false)}`
-              : isAr
-              ? "تجهيز"
-              : "Equip"}
-          </button>
-        ) : canAfford ? (
-          <button
-            type="button"
-            onClick={handleUnlock}
-            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90"
-          >
-            <Coins className="h-3.5 w-3.5" />
-            {isAr
-              ? `فتح · ${previewPointsCost.toLocaleString()} نقطة`
-              : `Unlock · ${previewPointsCost.toLocaleString()} pts`}
-          </button>
+        {mode === "auras" ? (
+          <AuraEquipFooter
+            previewSelection={previewAuraSelection}
+            onEquipSelection={handleEquipAura}
+          />
         ) : (
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onNavigateToTreasury();
-            }}
-            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-accent-primary/60 bg-surface-elevated text-xs font-extrabold text-accent-primary transition-colors hover:bg-accent-primary/10"
-          >
-            <Coins className="h-3.5 w-3.5" />
-            {isAr ? "احصل على نقاط تركيز" : "Get Focus Points"}
-          </button>
+          <>
+            {isBlockedByCooldown && (
+              <p className="mb-2 flex items-center justify-center gap-1.5 text-center text-xs font-medium leading-snug text-accent-primary">
+                <Clock className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {isAr
+                    ? `مقفل لمدة ${formatAvatarCooldown(equipElig.remainingMs, true)} — يمكنك تجهيز ${lockedFreeLabel} أو أي شخصية من نقاط التركيز`
+                    : `Locked for ${formatAvatarCooldown(equipElig.remainingMs, false)} — You can still equip ${lockedFreeLabel} or any Focus Points avatar`}
+                </span>
+              </p>
+            )}
+
+            {previewIsAdminOnly && !isAdminOrOwner ? (
+              <button
+                type="button"
+                disabled
+                className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface-elevated text-xs font-bold text-text-muted"
+              >
+                <ShieldAlert className="h-4 w-4" />
+                {isAr ? "حصرية للإدارة فقط" : "Admin / Owner Only"}
+              </button>
+            ) : isCurrentEquipped ? (
+              <button
+                type="button"
+                disabled
+                className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface-elevated text-xs font-bold text-text-muted"
+              >
+                <Check className="h-4 w-4 text-accent-primary" />
+                {isAr ? "مُفعّلة حالياً" : "Equipped"}
+              </button>
+            ) : previewUnlocked ? (
+              <button
+                type="button"
+                disabled={!canEquip}
+                onClick={handleEquip}
+                className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {isBlockedByCooldown
+                  ? isAr
+                    ? `مقفل · ${formatAvatarCooldown(equipElig.remainingMs, true)}`
+                    : `Locked · ${formatAvatarCooldown(equipElig.remainingMs, false)}`
+                  : isAr
+                  ? "تجهيز"
+                  : "Equip"}
+              </button>
+            ) : canAfford ? (
+              <button
+                type="button"
+                onClick={handleUnlock}
+                className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90"
+              >
+                <Coins className="h-3.5 w-3.5" />
+                {isAr
+                  ? `فتح · ${previewPointsCost.toLocaleString()} نقطة`
+                  : `Unlock · ${previewPointsCost.toLocaleString()} pts`}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onNavigateToTreasury();
+                }}
+                className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-accent-primary/60 bg-surface-elevated text-xs font-extrabold text-accent-primary transition-colors hover:bg-accent-primary/10"
+              >
+                <Coins className="h-3.5 w-3.5" />
+                {isAr ? "احصل على نقاط تركيز" : "Get Focus Points"}
+              </button>
+            )}
+          </>
         )}
       </div>
     </div>,

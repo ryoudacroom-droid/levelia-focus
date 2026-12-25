@@ -12,6 +12,11 @@ require.extensions[".ts"] = (mod, file) => {
 const provider = {};
 require.cache[require.resolve("./src/lib/supabase.ts")] = { exports: { supabase: provider } };
 const s = require("./src/lib/storage.ts");
+const {
+  equipBoostAuraState,
+  getEffectiveBoostAuraTier,
+  getEquippedAuraSelection,
+} = require("./src/lib/avatars.ts");
 const { createInitialGameState } = require("./src/lib/rpg-engine.ts");
 const { mergeGameStates } = require("./src/lib/sync-merge.ts");
 const email = require("./src/lib/email-verification.ts");
@@ -378,4 +383,46 @@ test("AuthProvider handles mocked resume, provider events, UID change and logout
   assert.ok(adapter.load("two"));
   assert.equal(s.getActiveStorageOwner(), "guest");
   cleanups.forEach(fn => fn?.());
+});
+
+test("equipped Boost Aura persists per UID, preserves Off (0), handles legacy saves and quota recovery", () => {
+  // Legacy save without equippedAuraTier loads cleanly and defaults to Auto (highest unlocked)
+  const legacy = { ...game(), general: { ...game().general, boost: 4 } };
+  delete legacy.avatar.equippedAuraTier;
+  delete legacy.avatar.auraUpdatedAt;
+  assert.equal(adapter.save(legacy, "aura_u1"), true);
+  const loadedLegacy = adapter.load("aura_u1");
+  assert.equal(getEquippedAuraSelection(loadedLegacy), null);
+  assert.equal(getEffectiveBoostAuraTier(loadedLegacy), 4);
+
+  // Reject locked tier 5 while at boost 4
+  const rejected = equipBoostAuraState(loadedLegacy, 5, now + 100);
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.reason, "LOCKED");
+
+  // Equip unlocked lower tier 2 for aura_u1 — isolated from aura_u2
+  const equipped2 = equipBoostAuraState(loadedLegacy, 2, now + 200);
+  assert.equal(equipped2.ok, true);
+  assert.equal(adapter.save(equipped2.state, "aura_u1"), true);
+  assert.equal(adapter.save(game(), "aura_u2"), true);
+  assert.equal(adapter.load("aura_u1").avatar.equippedAuraTier, 2);
+  assert.equal(getEffectiveBoostAuraTier(adapter.load("aura_u1")), 2);
+  assert.equal(getEquippedAuraSelection(adapter.load("aura_u2")), null);
+
+  // Explicit 0 (Off) survives failed write (quota) -> pending cache -> retry flush -> reload
+  const off = equipBoostAuraState(equipped2.state, 0, now + 300);
+  assert.equal(off.ok, true);
+  const key = s.getGameStorageKey("aura_u1");
+  blocked = key;
+  try {
+    assert.equal(adapter.save(off.state, "aura_u1"), false);
+    assert.equal(adapter.load("aura_u1").avatar.equippedAuraTier, 0);
+    assert.equal(getEffectiveBoostAuraTier(adapter.load("aura_u1")), 0);
+  } finally {
+    blocked = null;
+  }
+  s.retryPendingStorage("aura_u1");
+  assert.equal(s.hasPendingStorage("aura_u1"), false);
+  assert.equal(JSON.parse(disk.get(key)).avatar.equippedAuraTier, 0);
+  assert.equal(getEffectiveBoostAuraTier(adapter.load("aura_u1")), 0);
 });

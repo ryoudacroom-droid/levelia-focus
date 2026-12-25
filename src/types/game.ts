@@ -551,6 +551,15 @@ export interface AvatarState {
   freeAvatarCooldownUntil?: number | null;
   ownedIds: string[];
   lowPowerMode?: boolean;
+  /**
+   * Equipped Boost Aura preference:
+   * - `null` / `undefined`: Auto (always display highest unlocked Boost Aura)
+   * - `0`: Off / None (hide 3D aura while keeping Prestige Boost rank)
+   * - `1..10`: Specific unlocked Boost Aura tier
+   */
+  equippedAuraTier?: number | null;
+  /** UTC epoch ms when equippedAuraTier was last explicitly changed (for deterministic sync merge) */
+  auraUpdatedAt?: number | null;
 }
 
 export interface LiveLeaderboardResponse<TEntry = Record<string, unknown>> {
