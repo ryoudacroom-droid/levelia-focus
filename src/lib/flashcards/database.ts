@@ -73,6 +73,9 @@ export class Records {
   remove(table: Table, id: string) {
     return request(this.tx.objectStore(table).delete([this.scope,id]));
   }
+  clearStaging(table:Table){
+    return request(this.tx.objectStore(table).delete(IDBKeyRange.bound([this.scope],[this.scope,[]])));
+  }
   async index(table: "cards" | "notes", index: string, key: string) {
     const store = this.tx.objectStore(table).index(index);
     return request<Stored<Card | Note>[]>(store.getAll([this.scope,key]));
@@ -89,6 +92,13 @@ export class Records {
 
 // Scope never follows a mutable global auth value. Abort open writes on unmount.
 export class Database {
+  async discard(generation:string){
+    if(!generation || generation==="initial")throw Error("generation");
+    await this.run(true,async (r,m)=>{
+      if(m.generation===generation)return;
+      for(const table of tables)await r.clearStaging(table);
+    },generation);
+  }
   private transactions = new Set<IDBTransaction>();
   private closed = false;
   constructor(readonly owner: string) {

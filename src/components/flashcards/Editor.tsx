@@ -45,6 +45,7 @@ export function Editor({ existing, ar, save, cancel, busy }: {
     const data = new FormData(e.currentTarget);
     const get = (key:string) => String(data.get(key) ?? "").trim();
     const draft = { kind, front:get("front"), back:get("back"), explanation:get("explanation"), pack:note?.pack ?? get("pack"),
+      originals:kind===note?.kind?note.originals:undefined,
       tags:get("tags").split(/[,،]/).map(s=>s.trim()).filter(Boolean), media:[...files.keys()] };
     try {
       const parts = generate(draft);

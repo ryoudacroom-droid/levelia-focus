@@ -38,6 +38,10 @@ export class Library extends Database implements ChangeLog {
       ...draft, id: previous?.id ?? localId(this.owner,"note"), revision: crypto.randomUUID(),
       source: source ?? previous?.source, edited: !source, media: [...new Set(draft.media)],
     };
+    if(previous?.originals && note.originals){
+      const incoming=new Set(note.originals.map(s=>s.slot));
+      note.originals=[...note.originals,...previous.originals.filter(s=>!incoming.has(s.slot))];
+    }
     const slots = generate(note);
     const old = await siblings(r,note.id);
     await media(r,note,files);
@@ -45,7 +49,10 @@ export class Library extends Database implements ChangeLog {
     for (const part of slots) {
       const prior = old.find(c => c.slot === part.slot);
       const id = prior?.id ?? localId(this.owner,"card");
-      await saveCard(r,{ id, note: note.id, pack: draft.pack, ...prior, ...part, omitted: false });
+      const origin=note.originals?.find(s=>s.slot===part.slot);
+      await saveCard(r,{ id, note: note.id, ...prior, ...part, omitted: false,tags:note.tags,
+        pack:(source?origin?.pack:undefined)??prior?.pack??draft.pack,originalDeck:origin?.deck??prior?.originalDeck,
+        ordinal:origin?.ordinal??prior?.ordinal });
       if (!prior) await r.put("progress",id,initialSchedule(Date.now()));
     }
     for (const c of old) {
@@ -162,13 +169,19 @@ export class Library extends Database implements ChangeLog {
   }
 
   // Copy a consistent base in bounded transactions. Any concurrent edit prevents activation.
-  async importNotes(input: AsyncIterable<{ source: SourceNote; draft: Draft; files: Files }>) {
-    const generation = crypto.randomUUID();
+  async importNotes(input: AsyncIterable<{ source: SourceNote; draft: Draft; files: Files }>,
+    options:{job?:string;signal?:AbortSignal;revision?:number;phase?:(s:string)=>void}={}) {
+    const generation = options.job??crypto.randomUUID();
     const revision = await this.run(false,async (_,m) => m.revision);
+    if(options.revision!==undefined && options.revision!==revision)throw Error("stale");
+    const check=()=>options.signal?.throwIfAborted();
+    let applied=0;
+    try {
     for (const table of tables) {
       if (table === "cache") continue;
       let after = "";
       for (;;) {
+        check();
         const page = await this.run(false,r => r.page(table,after,table === "media" ? 1 : 100));
         if (!page.length) break;
         await this.run(true,async r => {
@@ -178,20 +191,46 @@ export class Library extends Database implements ChangeLog {
         after = page[page.length - 1].id;
       }
     }
-    for await (const { source,draft,files } of input) {
+    type Input={source:SourceNote;draft:Draft;files:Files};
+    const batch:Input[]=[];
+    const flush=async()=>{
+      check();
+      if(!batch.length)return;
+      await this.run(true,async r=>{
+        for(const {source,draft,files} of batch){
+          check();
+          const prior=(await r.index("notes","source",sourceKey(source)))[0]?.value as Note|undefined;
+          if(!prior?.edited && !prior?.deleted){
+            await this.writeNote(r,draft,files,prior,source);
+            applied+=generate(draft).length;
+          }
+        }
+      },generation);
+      batch.length=0;
+    };
+    for await (const item of input) {
+      const {files}=item;
       for (const [id,file] of files) {
         if ((await attachment(file)).id !== id) throw Error("invalid digest");
       }
-      await this.run(true,async r => {
-        const prior = (await r.index("notes","source",sourceKey(source)))[0]?.value as Note | undefined;
-        if (!prior?.edited && !prior?.deleted) await this.writeNote(r,draft,files,prior,source);
-      },generation);
+      batch.push(item);
+      if(batch.length>=80||files.size)await flush();
     }
-    await validateGeneration(this,generation);
+    await flush();
+    options.phase?.("validation");
+    await validateGeneration(this,generation,check);
+    check();
+    options.phase?.("saving");
     await this.run(true,async (_,meta) => {
+      check();
       if (meta.revision !== revision) throw Error("stale");
       meta.generation = generation;
     });
+    return applied;
+    }catch(error){
+      await this.discard(generation);
+      throw error;
+    }
   }
   async *pending() {
     let after = "";

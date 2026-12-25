@@ -49,6 +49,9 @@ export function study(db:Library,pack:string,action:"start"|"more"|"refresh"="re
     const scope={owner:db.owner,libraryId:meta.libraryId,packId:pack};
     const raw=(await r.index("cards","pack",pack)).map(c=>c.value as Card);
     const cards=await loadCards(r,db.owner,meta.libraryId,raw);
+    if(await r.get("preferences","no-new:"+pack)){
+      for(const card of cards)if(card.schedule.memory.state===State.New)card.suspended=true;
+    }
     let session=await r.get("sessions",pack);
     if(!session || action==="more"){
       if(action==="refresh")throw Error("missing batch");

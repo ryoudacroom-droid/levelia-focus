@@ -5,6 +5,7 @@ export type Draft = {
   kind: "basic" | "reverse" | "cloze";
   front: string; back: string; tags: string[]; pack: string;
   media: string[]; explanation?: string;
+  originals?: { slot:string; ordinal:number; deck:string; pack:string }[];
 };
 export type Note = Draft & {
   id: Id<"note">; revision: string; source?: SourceNote; edited: boolean;
@@ -12,7 +13,7 @@ export type Note = Draft & {
 };
 export type Card = {
   id: Id<"card">; note: Note["id"]; slot: string; pack: string;
-  question: string; answer: string; search: string;
+  question: string; answer: string; search: string; originalDeck?:string; ordinal?:number; tags?:string[];
   favorite?: boolean; flagged?: boolean; suspended?: boolean;
   buried?: string; autoBurial?: string; deleted?: number; omitted?: boolean;
 };
@@ -21,6 +22,14 @@ export const normalize = (s: string) => s.normalize("NFKC").toLowerCase()
   .replace(/[\u064b-\u065f\u0670ـ]/g, "").replace(/[أإآ]/g, "ا").trim();
 
 export function generate(note: Draft) {
+  const parts=allSlots(note);
+  if(!note.originals)return parts;
+  const selected=parts.filter(p=>note.originals!.some(s=>s.slot===p.slot));
+  if(!selected.length)throw Error("missing generated card");
+  return selected;
+}
+
+function allSlots(note: Draft) {
   const { front, back, kind } = note;
   if (!note.pack.trim() || !front.trim() || (kind !== "cloze" && !back.trim())) throw Error("invalid");
   const pair = (slot: string, question: string, answer: string) => ({
@@ -33,6 +42,7 @@ export function generate(note: Draft) {
   }
   const pattern = /\{\{c([1-9]\d*)::([^{}]+?)\}\}/g;
   const ids = new Set(Array.from(front.matchAll(pattern), m => m[1]));
+  if(ids.size>100 || ids.size*front.length>2000000)throw Error("cloze limit");
   if (!ids.size || front.replace(pattern, "").includes("{{c")) throw Error("invalid");
   return [...ids].map(id => pair("c" + id,
     front.replace(pattern, (_, n, text) => n === id ? "[…]" : text),
@@ -45,8 +55,10 @@ export type Query = { text: string; pack: string; filter: typeof filters[number]
 export function matches({ card, schedule }: Row, query: Query, at: number) {
   const { memory, dueDay } = schedule;
   const today = studyDay(at);
+  const text=normalize(query.text);
+  const found=text.startsWith("tag:")?card.tags?.some(tag=>normalize(tag)===text.slice(4).trim()):card.search.includes(text);
   if (!!card.deleted !== (query.filter === "trash") || card.omitted ||
-      (query.pack && query.pack !== card.pack) || !card.search.includes(normalize(query.text))) return false;
+      (query.pack && query.pack !== card.pack) || !found) return false;
   const buried = !!card.buried && card.buried >= today;
   const due = memory.state === State.Review ? dueDay <= today : memory.dueAt <= at;
   switch (query.filter) {

@@ -6,6 +6,7 @@ import { filters, type Query } from "../../lib/flashcards/content";
 import { Editor, type Detail } from "./Editor";
 import { Help, type Term } from "./Help";
 import { Preview } from "./Preview";
+import { ImportPanel } from "./ImportPanel";
 import { StudyHome } from "./StudyHome";
 
 const filterNames = ["الكل","جديدة","تعلّم","مراجعة","إعادة تعلّم","مستحقة","مجدولة","صعبة","أخطاء","مفضلة","بعلامة","موقوفة","مؤجلة","السلة"];
@@ -33,6 +34,7 @@ export default function LibraryView(props:Props) {
 }
 
 function Browser({ar,back,db,effort}:Props & {db:Library}) {
+  const [importing,setImporting]=useState(false);
   const [studying,setStudying]=useState(false);
   const [query,setQuery]=useState(blank);
   const [page,setPage]=useState<Page>();
@@ -68,7 +70,8 @@ function Browser({ar,back,db,effort}:Props & {db:Library}) {
   }
   function leave(){
     if(busy)return;
-    if(editor){if(confirm(t("Discard unsaved changes?","تجاهل التغييرات؟")))setEditor(undefined);}
+    if(importing){setImporting(false);filter(blank);refresh(v=>v+1);}
+    else if(editor){if(confirm(t("Discard unsaved changes?","تجاهل التغييرات؟")))setEditor(undefined);}
     else if(usage)setUsage(undefined);
     else if(position!==undefined){move(undefined);setShuffle([]);}
     else back();
@@ -102,7 +105,7 @@ function Browser({ar,back,db,effort}:Props & {db:Library}) {
     [&_label]:block [&_input:not([type=checkbox])]:w-full [&_input]:rounded-xl [&_input]:bg-surface-elevated [&_input]:p-3
     [&_textarea]:w-full [&_textarea]:rounded-xl [&_textarea]:bg-surface-elevated [&_textarea]:p-3
     [&_.primary]:bg-accent-primary [&_.primary]:text-background [&_button:disabled]:opacity-60">
-    {studying ? <StudyHome db={db} ar={ar} effort={effort} browse={(pack,preview)=>{
+    {importing?<ImportPanel owner={db.owner} ar={ar} close={leave}/> : studying ? <StudyHome db={db} ar={ar} effort={effort} browse={(pack,preview)=>{
       filter({...blank,pack});setStudying(false);refresh(v=>v+1);if(preview)move(0);
     }}/> : <>
     <header className="flex flex-wrap items-center gap-2">
@@ -131,9 +134,10 @@ function Browser({ar,back,db,effort}:Props & {db:Library}) {
         move={move} close={leave} edit={edit} shuffle={shuffle} setShuffle={setShuffle}/> : <>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-bold">{t("Library","المكتبة")} · {page?.total ?? "…"}</h2><Help ar={ar} term="card"/>
+        <button onClick={()=>setImporting(true)}>{t("Import","استيراد")}</button>
         <button className="primary ms-auto" onClick={()=>setEditor("new")}>{t("+ Create note","+ ملاحظة جديدة")}</button>
       </div>
-      <input type="search" aria-label={t("Search","بحث")} placeholder={t("Search questions, answers or tags","ابحث في الأسئلة والإجابات والوسوم")}
+      <input type="search" aria-label={t("Search","بحث")} placeholder={t("Question, answer or tag:Biology","سؤال، إجابة أو tag:أحياء")}
         value={query.text} onChange={e=>filter({text:e.target.value})}/>
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label={t("Pack","المجموعة")} value={query.pack} onChange={e=>filter({pack:e.target.value})}>

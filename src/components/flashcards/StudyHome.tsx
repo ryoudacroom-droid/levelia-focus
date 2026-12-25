@@ -61,6 +61,13 @@ export function StudyHome({db,ar,effort,browse}:Props) {
         {p ? <>
           <progress className="w-full accent-accent-primary" value={total-p.states[0]} max={total}/>
           <p>{t("Seen at least once, not mastery","اتعرضت عليك مرة على الأقل، مش مقياس للإتقان")} · {total-p.states[0]} / {total}</p>
+          <label><input type="checkbox" checked={!data.paused} onChange={e=>{
+            const enable=e.target.checked;
+            void db.run(true,async r=>{
+              if(enable)await r.remove("preferences","no-new:"+p.pack);
+              else await r.put("preferences","no-new:"+p.pack,"1");
+            }).then(()=>reload(v=>v+1)).catch(()=>fail(true));
+          }}/> {t("Introduce new cards here · reviews stay available","ابدأ بطاقات جديدة هنا · المراجعات متاحة دايمًا")}</label>
           <div className="grid grid-cols-2 gap-2">{p.states.map((n,i)=><span key={i}>
             {(ar?["جديد","تعلّم","مراجعة","إعادة تعلّم"]:["New","Learning","Review","Relearning"])[i]} · {n}
             {i===1 && <Help term="learning" ar={ar}/>}</span>)}</div>

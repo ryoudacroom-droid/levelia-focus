@@ -39,6 +39,7 @@ export function overview(db:Library,pack?:string,now=Date.now()){
     }
     const list=[...packs.values()].sort((a,b)=>b.touched-a.touched || a.pack.localeCompare(b.pack));
     return {list,selected:pack?packs.get(pack):undefined,config:await settings(r,pack),
+      paused:pack && await r.get("preferences","no-new:"+pack),
       exported:await r.get("preferences","lastExport")};
   });
 }

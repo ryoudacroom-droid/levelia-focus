@@ -46,15 +46,16 @@ export async function restore(db: Database, manifest: Manifest, entries: AsyncIt
   });
 }
 
-export async function validateGeneration(db: Database,generation: string) {
+export async function validateGeneration(db: Database,generation: string,check=()=>{}) {
   const refs = new Map<string,number>();
   const version = initialSchedule(Date.now());
   for (const table of ["notes","cards","events","media"] as const) {
     let after = "";
     for (;;) {
+      check();
       const last = await db.run(false,async r=>{
         const page = await r.page(table,after,50);
-        for (const { id } of page) {
+        await Promise.all(page.map(async ({ id })=>{
           if (table === "notes") {
             const note = (await r.get("notes",id))!;
             const links = await r.get("references",id);
@@ -77,7 +78,7 @@ export async function validateGeneration(db: Database,generation: string) {
             if ((await r.get("media",id))?.refs!==refs.get(id)) throw Error("reference count");
             refs.delete(id);
           }
-        }
+        }));
         return page.at(-1)?.id;
       },generation);
       if (!last) break;
