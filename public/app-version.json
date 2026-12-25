@@ -1,20 +1,18 @@
 {
-  "latestVersion": "1.3.3",
-  "versionCode": 9,
+  "latestVersion": "1.3.4",
+  "versionCode": 10,
   "minSupportedVersion": "1.1.0",
   "forceUpdate": false,
   "downloadUrl": "https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk",
   "releaseNotesEn": [
-    "Stronger save and cloud sync reliability to protect offline progress across tabs, devices, and account switches.",
-    "Safer Study Hub imports with strict pack validation and atomic saves so incomplete imports never corrupt your library.",
-    "More accurate Focus timer deadlines, daily streak transitions, and reward protection during clock changes or recovery.",
-    "Improved Android stability, WebGL fallback recovery, and hardened release security defaults."
+    "New Boost Auras showcase displaying all 10 prestige Aura tiers, unlock progress, and clear Equipped / Unlocked / Locked status badges.",
+    "Live 3D Aura preview on your equipped character, reachable in one tap from the Dashboard Aura pill, Character Drawer, or Wardrobe.",
+    "Manual Aura equip flow: switch freely between any unlocked Aura tier (including lower tiers), Auto (Highest), or None (Off) with automatic cloud sync."
   ],
   "releaseNotesAr": [
-    "موثوقية أعلى للحفظ والمزامنة السحابية لحماية تقدّمك الأوفلاين بين التبويبات والأجهزة وعند تبديل الحساب.",
-    "استيراد أكثر أماناً لملفات Study Hub مع فحص دقيق وحفظ متكامل يمنع تلف مكتبتك عند أي خطأ.",
-    "دقة أعلى لمؤقّت التركيز وحساب السلاسل اليومية وحماية المكافآت عند تغيّر الوقت أو استعادة الجلسة.",
-    "تحسينات في استقرار تطبيق أندرويد ومعالجة أخطاء العرض 3D وتشديد إعدادات الأمان في الإصدار."
+    "واجهة هالات البوست الجديدة لعرض جميع مستويات الهالات الـ10 مع تقدّم الفتح وشارات الحالة (مُجهّزة / مفتوحة / مقفلة).",
+    "معاينة ثلاثية الأبعاد مباشرة لكل هالة على شخصيتك، مع وصول سريع من زر الهالة في الرئيسية أو درج الشخصيات أو خزانة المظهر.",
+    "تجهيز يدوي كامل للهالات: بدّل بحرية بين أي هالة مفتوحة (بما فيها المستويات الأقل) أو الوضع التلقائي (الأعلى) أو إخفاء الهالة مع مزامنة تلقائية."
   ],
   "artifactAvailable": true
 }
