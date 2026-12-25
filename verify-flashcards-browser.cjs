@@ -13,10 +13,11 @@ module.exports = source => ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
 
-async function runFixture(browser, dir, page) {
+async function runFixture(browser, dir, page, timeout=120000) {
+  const address=page.startsWith("http://127.0.0.1:")?page:pathToFileURL(page).href;
   const profile = path.join(dir, "profile");
   const child = spawn(browser, ["--headless", "--disable-background-networking", "--no-first-run",
-    "--user-data-dir=" + profile, "--remote-debugging-port=0", pathToFileURL(page).href],
+    "--user-data-dir=" + profile, "--remote-debugging-port=0", address],
     { windowsHide: true, stdio: "ignore" });
   const exited = new Promise(resolve => child.on("exit", resolve));
   let socket;
@@ -27,12 +28,12 @@ async function runFixture(browser, dir, page) {
       if (!fs.existsSync(portFile)) continue;
       const port = Number(fs.readFileSync(portFile,"utf8").split("\n")[0]);
       const tabs = await fetch("http://127.0.0.1:" + port + "/json/list").then(r => r.json());
-      const tab = tabs.find(t => t.url === pathToFileURL(page).href);
+      const tab = tabs.find(t => t.url === address);
       if (!tab) continue;
       await delay(500);
       socket = new WebSocket(tab.webSocketDebuggerUrl);
       return await new Promise((resolve,reject) => {
-        const timer = setTimeout(() => reject(Error("Browser timeout")),120000);
+        const timer = setTimeout(() => reject(Error("Browser timeout")),timeout);
         socket.onopen = () => { socket.send(JSON.stringify({id:2,method:"Emulation.setDeviceMetricsOverride",params:{width:360,height:740,deviceScaleFactor:1,mobile:false}})); socket.send(JSON.stringify({ id:1, method:"Runtime.evaluate",
           params:{ expression:"new Promise(resolve=>{const id=setInterval(()=>{if(window.fixture){clearInterval(id);resolve(window.fixture)}},20);setTimeout(()=>resolve(document.body.innerText),10000)})", awaitPromise:true, returnByValue:true } })); };
         socket.onmessage = event => {
@@ -52,6 +53,7 @@ async function runFixture(browser, dir, page) {
   }
 }
 
+module.exports.runFixture=runFixture;
 async function verify() {
   const { webpack } = require("next/dist/compiled/webpack/webpack");
   const browser = [
