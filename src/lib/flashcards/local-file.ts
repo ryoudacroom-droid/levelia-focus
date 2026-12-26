@@ -16,7 +16,18 @@ export function nativeAndroid(){
 }
 export async function androidDocuments(){
   const {registerPlugin}=await import("@capacitor/core");
-  return registerPlugin<Documents>("LocalBackup");
+  return documentMethods(registerPlugin<Documents>("LocalBackup"));
+}
+
+// A Capacitor proxy synthesizes a method for any property, including "then".
+// Expose only the document API before an async return can assimilate the proxy.
+export function documentMethods(plugin:Documents):Documents{
+  return {
+    choose:options=>plugin.choose(options),
+    read:ticket=>plugin.read(ticket),
+    write:block=>plugin.write(block),
+    finish:ticket=>plugin.finish(ticket),
+  };
 }
 
 async function* blocks(input:AsyncIterable<Uint8Array>,limit:number){

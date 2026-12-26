@@ -3,7 +3,7 @@ import { backupStatus,reason,day } from "./src/lib/flashcards/reminders";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import BackupPanel from "./src/components/flashcards/BackupPanel";
-import { LocalFileBackup,type Documents } from "./src/lib/flashcards/local-file";
+import { documentMethods,LocalFileBackup,type Documents } from "./src/lib/flashcards/local-file";
 import { packedSize } from "./src/lib/flashcards/archive";
 import { Library } from "./src/lib/flashcards/library";
 import { inspect,metadata,saveBackup,type Kind } from "./src/lib/flashcards/backup";
@@ -32,7 +32,12 @@ async function providerTests(){
     async write({data}){check(data.length<=65536,"bridge block");chunks.push(data);},
     async finish(){finished++;}
   };
-  const file=new LocalFileBackup({native});
+  const plugin=new Proxy(native,{get(target,key){
+    if(key==="then")throw Error("Capacitor proxy treated as promise");
+    return Reflect.get(target,key);
+  }});
+  const bridge=await Promise.resolve(documentMethods(plugin));
+  const file=new LocalFileBackup({native:bridge});
   async function* bytes(){yield new Uint8Array(130000).fill(23);}
   await file.write(bytes());
   let length=0;
