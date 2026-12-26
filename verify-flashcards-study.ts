@@ -1,3 +1,4 @@
+import { verifyBackup } from "./verify-flashcards-backup";
 import { activity } from "./verify-flashcards-activity";
 import { Presentation, shortcut } from "./src/lib/flashcards/presentation";
 import { Library } from "./src/lib/flashcards/library";
@@ -194,12 +195,13 @@ export async function verifyStudy(){
   XMLHttpRequest.prototype.send=()=>{calls.push("xhr");throw Error("xhr");};
   window.WebSocket=new Proxy(socket,{construct(){calls.push("socket");throw Error("realtime");}});
   try{
+    await verifyBackup();
     await activity();
     await rollback();
     await waiting();
     const count=await rounds();
     await screen(false);await screen(true);
     check(!calls.length,"transport");
-    return " STUDY_OK grades="+count+" requests="+calls.length+" width="+innerWidth;
+    return " BACKUP_OK STUDY_OK grades="+count+" requests="+calls.length+" width="+innerWidth;
   }finally{window.fetch=original;XMLHttpRequest.prototype.send=send;window.WebSocket=socket;}
 }

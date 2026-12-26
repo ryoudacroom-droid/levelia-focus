@@ -12,7 +12,11 @@ export type Tables = {
 export type Table = keyof Tables;
 export const tables: Table[] = ["notes","cards","membership","references","media","progress",
   "events","sessions","preferences","changes","cache"];
-type Meta = { libraryId: Id<"library">; generation: string; revision: number };
+type Meta = { libraryId: Id<"library">; generation: string; revision: number;
+  recovery?:{generation:string;libraryId:Id<"library">};
+  receipt?:{at:number;revision:number;kind:string;fullRevision?:number};
+  applied?:{hash:string;revision:number};
+};
 type Stored<T> = { scope: string; id: string; value: T };
 export function request<T>(r: IDBRequest<T>) {
   return new Promise<T>((resolve, reject) => {
@@ -141,7 +145,7 @@ export class Database {
   async discard(generation:string){
     if(!generation || generation==="initial")throw Error("generation");
     await this.run(true,async (r,m)=>{
-      if(m.generation===generation)return;
+      if(m.generation===generation||m.recovery?.generation===generation)return;
       for(const table of tables)await r.clearStaging(table);
     },generation);
   }
