@@ -26,16 +26,10 @@ export function overview(db:Library,pack?:string,now=Date.now()){
       }
     }
     for(const p of packs.values())p.touched=(await r.get("sessions",p.pack))?.touched??0;
-    after="";
-    for(;;){
-      const page=await r.page("events",after);
-      if(!page.length)break;
-      for(const {id,value:e} of page){
-        after=id;
-        if(e.day!==day || e.kind!=="grade" || !e.attempt || e.attempt.reversed)continue;
-        const p=packs.get(e.attempt.pack);
-        if(p)p.today++;
-      }
+    for(const e of await r.onDay(day)){
+      if(e.kind!=="grade" || !e.attempt || e.attempt.reversed)continue;
+      const p=packs.get(e.attempt.pack);
+      if(p)p.today++;
     }
     const list=[...packs.values()].sort((a,b)=>b.touched-a.touched || a.pack.localeCompare(b.pack));
     return {list,selected:pack?packs.get(pack):undefined,config:await settings(r,pack),

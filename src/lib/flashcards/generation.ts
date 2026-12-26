@@ -33,7 +33,10 @@ export async function restore(db: Database, manifest: Manifest, entries: AsyncIt
     }
     await db.run(true,async r=>{
       if (await r.get(entry.table,entry.id) !== undefined) throw Error("duplicate");
-      await r.put(entry.table,entry.id,entry.value,
+      // Imported history is not a fresh reward. Leave the decoded backup untouched.
+      const value=entry.table==="events" && entry.value.attempt?.unit
+        ? {...entry.value,attempt:{...entry.value.attempt,unit:undefined}} : entry.value;
+      await r.put(entry.table,entry.id,value,
         entry.table === "notes" && entry.value.source ? sourceKey(entry.value.source) : undefined);
     },generation);
   }

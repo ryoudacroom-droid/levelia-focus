@@ -21,16 +21,37 @@ export function request<T>(r: IDBRequest<T>) {
   });
 }
 
+function activeDay(event:Tables["events"]){
+  return event.kind==="grade" && event.attempt && !event.attempt.reversed ? event.day : undefined;
+}
+function addIndexes(events:IDBObjectStore){
+  events.createIndex("day",["scope","value.day"]);
+  events.createIndex("activity",["scope","activeDay","value.attempt.pack"]);
+}
+
 function open() {
-  const r = indexedDB.open("levelia_flashcards", 1);
+  const r = indexedDB.open("levelia_flashcards", 2);
   r.onupgradeneeded = () => {
     const db = r.result;
+    if(db.objectStoreNames.contains("libraries")){
+      const events=r.transaction!.objectStore("events");
+      addIndexes(events);
+      const cursor=events.openCursor();
+      cursor.onsuccess=()=>{
+        const row=cursor.result;
+        if(!row)return;
+        row.update({...row.value,activeDay:activeDay(row.value.value)});
+        row.continue();
+      };
+      return;
+    }
     db.createObjectStore("libraries");
     for (const name of tables) {
       const store = db.createObjectStore(name, { keyPath: ["scope","id"] });
       const indexes = name === "cards" ? ["note","pack","search"] :
         name === "progress" ? ["memory.dueAt","dueDay"] : name === "events" ? ["cardId"] : [];
       for (const key of indexes) store.createIndex(key, ["scope","value." + key]);
+      if(name==="events")addIndexes(store);
       if (name === "notes") store.createIndex("source", ["scope","source"], { unique: true });
     }
   };
@@ -68,7 +89,8 @@ export class Records {
     return (await request(this.tx.objectStore(table).get([this.scope,id])))?.value;
   }
   put<K extends Table>(table: K, id: string, value: Tables[K], source?: string) {
-    return request(this.tx.objectStore(table).put({ scope: this.scope, id, value, source }));
+    const day=table==="events"?activeDay(value as Tables["events"]):undefined;
+    return request(this.tx.objectStore(table).put({ scope: this.scope, id, value, source, activeDay:day }));
   }
   remove(table: Table, id: string) {
     return request(this.tx.objectStore(table).delete([this.scope,id]));
@@ -80,7 +102,31 @@ export class Records {
     const store = this.tx.objectStore(table).index(index);
     return request<Stored<Card | Note>[]>(store.getAll([this.scope,key]));
   }
-  async history(card: string): Promise<StudyEvent[]> {
+  async onDay(day:string):Promise<Tables["events"][]>{
+    const index=this.tx.objectStore("events").index("day");
+    return (await request(index.getAll([this.scope,day]))).map(r=>r.value);
+  }
+  activity(pack:string){
+    const counts=new Map<string,number>(),packs=new Set<string>();
+    const index=this.tx.objectStore("events").index("activity");
+    const cursor=index.openKeyCursor(IDBKeyRange.bound([this.scope],[this.scope,[]]),"nextunique");
+    return new Promise<{counts:Map<string,number>;packs:Set<string>}>((resolve,reject)=>{
+      cursor.onerror=()=>reject(cursor.error);
+      cursor.onsuccess=()=>{
+        const row=cursor.result;
+        if(!row)return resolve({counts,packs});
+        const [,day,name]=row.key as string[];
+        packs.add(name);
+        if(!pack||pack===name){
+          const grades=index.count(row.key);
+          grades.onsuccess=()=>counts.set(day,(counts.get(day)??0)+grades.result);
+          grades.onerror=()=>reject(grades.error);
+        }
+        row.continue();
+      };
+    });
+  }
+  async history(card: string): Promise<Tables["events"][]> {
     const rows = await request(this.tx.objectStore("events").index("cardId").getAll([this.scope,card]));
     return rows.map(row => row.value);
   }
