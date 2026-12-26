@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Bundled Capacitor assets and SAF only. No network access to production. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <application android:usesCleartextTraffic="false" />
+</manifest>
