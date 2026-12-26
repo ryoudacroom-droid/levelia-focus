@@ -57,7 +57,7 @@ export default function BackupPanel({owner,ar}:{owner:string;ar:boolean}){
     });
   }
   const header=plan?.header??snapshot?.header;
-  return <section className="space-y-3 break-words rounded-xl bg-surface-elevated p-3 text-sm" dir={ar?"rtl":"ltr"}>
+  return <section style={{minWidth:0,gridTemplateColumns:"minmax(0,1fr)",overflowWrap:"anywhere"}} className="space-y-3 break-words rounded-xl bg-surface-elevated p-3 text-sm" dir={ar?"rtl":"ltr"}>
     <h3 className="font-bold">{t("Flashcards · Backup & Restore","البطاقات · النسخ الاحتياطي والاستعادة")} <Help term="backup" ar={ar}/></h3>
     <p>{owner==="guest"?t("Guest","ضيف"):t("Current account","الحساب الحالي")} · {t("Last export","آخر تصدير")} {meta.receipt?date(meta.receipt.at):"—"}</p>
     <Reminders db={db} ar={ar} settings revision={meta.revision}/>
@@ -66,7 +66,7 @@ export default function BackupPanel({owner,ar}:{owner:string;ar:boolean}){
     {meta.receipt?.kind==="progress"&&<p>{t("Last export covered progress only. Back up content separately.","آخر تصدير للتقدّم بس. احفظ المحتوى في نسخة كاملة.")}</p>}
     <p>{t("Files contain personal study data. Choose a private location. Cloud delivery is not verified.","الملفات فيها بيانات مذاكرتك الشخصية. اختار مكان خاص. التطبيق مش بيتحقق من الرفع للسحابة.")}</p>
     <p role="status">{message}</p>
-    {!busy && !header && <div className="grid gap-2">
+    {!busy && !header && <div className="grid grid-cols-1 gap-2">
       {(["full","progress"] as const).map(kind=><button key={kind} onClick={()=>run(async()=>{
         preview(await inspect(db,kind));status("");
       })}>{kind==="full"?t("Full library backup","نسخة المكتبة الكاملة"):t("Progress only","التقدّم بس")}</button>)}
