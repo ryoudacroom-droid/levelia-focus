@@ -57,10 +57,10 @@ export async function validateGeneration(db: Database,generation: string,check=(
     for (;;) {
       check();
       const last = await db.run(false,async r=>{
-        const page = await r.page(table,after,50);
-        await Promise.all(page.map(async ({ id })=>{
+        const page = await r.page(table,after,table==="media"?1:50);
+        await Promise.all(page.map(async ({ id,value })=>{
           if (table === "notes") {
-            const note = (await r.get("notes",id))!;
+            const note = value as Tables["notes"];
             const links = await r.get("references",id);
             if (!links || JSON.stringify(links)!==JSON.stringify(note.media)) throw Error("links");
             for (const key of links) refs.set(key,(refs.get(key)??0)+1);
@@ -69,16 +69,16 @@ export async function validateGeneration(db: Database,generation: string,check=(
               if (cards.filter(c=>c.slot===part.slot && !c.omitted).length!==1) throw Error("slot");
             }
           } else if (table === "cards") {
-            const card = (await r.get("cards",id))!;
+            const card = value as Tables["cards"];
             const state = await r.get("progress",id);
             if (!await r.get("notes",card.note) || await r.get("membership",id)!==card.pack ||
                 state?.engine!==version.engine || state.policyVersion!==version.policyVersion ||
                 !Number.isFinite(state.memory.dueAt)) throw Error("incomplete card");
           } else if (table === "events") {
-            const event = (await r.get("events",id))!;
+            const event = value as Tables["events"];
             if (!await r.get("cards",event.cardId)) throw Error("event target");
           } else {
-            if ((await r.get("media",id))?.refs!==refs.get(id)) throw Error("reference count");
+            if ((value as Tables["media"]).refs!==refs.get(id)) throw Error("reference count");
             refs.delete(id);
           }
         }));

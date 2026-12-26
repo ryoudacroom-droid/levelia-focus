@@ -192,10 +192,17 @@ export async function apkg(file:Blob){
     }else for(const [index,name] of Object.entries(JSON.parse(decoder.decode(bytes))))link(name as string,index);
   }
   const sql=await init({locateFile:()=>new URL("sql.js/dist/sql-wasm-browser.wasm",import.meta.url).href});
-  const db=new sql.Database(await extract(dbEntry,modern,96*MiB));
+  const database=await extract(dbEntry,modern,96*MiB).catch(error=>{
+    if(["entry size","expanded limit","zstd size"].includes(error.message))throw Error("SQLite 96 MiB");
+    throw error;
+  });
+  const db=new sql.Database(database);
   try{parse(db,source);}finally{db.close();}
   source.read=async name=>{
-    const data=await extract(media.get(name)!,modern,24*MiB);
+    const data=await extract(media.get(name)!,modern,24*MiB).catch(error=>{
+      if(["entry size","expanded limit","zstd size"].includes(error.message))throw Error("Attachment 24 MiB: "+name);
+      throw error;
+    });
     requireValid(data.length===source.sizes.get(name),"media size");
     return new Blob([data as Uint8Array<ArrayBuffer>]);
   };

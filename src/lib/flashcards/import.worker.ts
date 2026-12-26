@@ -99,16 +99,18 @@ async function analyze(req:Request){
 }
 function groups(){
   // Include earlier imports and local cards when allocating remaining capacity.
-  const used=new Map(occupied);
+  const used=new Map(occupied),next=new Map<string,number>();
   for(const item of source.items){
     const key=sourceKey(item.source);
     const prior=previousPacks.get(key+"/"+item.slot);
     if(prior===item.pack || edited.has(key))continue;
     const base=item.pack;
-    let i=1;
+    let i=prior?1:next.get(base)??1;
+    if(i>1)item.pack=base+" · "+String(i).padStart(2,"0");
     while((used.get(item.pack)??0)>=100 && item.pack!==prior){
       item.pack=base+" · "+String(++i).padStart(2,"0");
     }
+    if(!prior)next.set(base,i);
     if(item.pack!==prior)used.set(item.pack,(used.get(item.pack)??0)+1);
   }
   const map=new Map<string,number>();
@@ -121,7 +123,9 @@ async function review(quality:Quality){
   send({phase:"extraction"});
   const unique=new Set<string>(),bad=new Set<string>();
   let before:Blob|undefined,after:Blob|undefined,total=0,original=0,converted=0;
-  for(const name of new Set(selected.flatMap(c=>c.refs))){
+  const names=new Set<string>();
+  for(const item of selected)for(const ref of item.refs)names.add(ref);
+  for(const name of names){
     stop.signal.throwIfAborted();
     let media;
     try{media=await prepareMedia(await source.read(name),quality);}

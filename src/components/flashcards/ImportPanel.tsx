@@ -142,6 +142,9 @@ export function ImportPanel({owner,ar,close}:{owner:string;ar:boolean;close():vo
       if(!report.last)send("next");
     }}>{t("Download part","تنزيل الجزء")} {report.index!+1} {report.last?t("(last)","(الأخير)"):""}</button>}
     {phase==="done"&&<p>{t("Cards processed","بطاقات تم حفظها")} · {report.applied}</p>}
-    {phase==="error"&&<p role="alert">{t("Reopen the importer and reselect your local source.","افتح الاستيراد تاني واختار الملف المحلي من جديد.")} <bdi>{report.error}</bdi></p>}
+    {phase==="error"&&<p role="alert">{report.error?.startsWith("Attachment")?t("Compress this file or exclude its topic.","اضغط المرفق ده أو استبعد موضوعه."):
+      /SQLite|note volume|card limit/.test(report.error??"")?t("Export a smaller subdeck from Anki, then retry.","صدّر مجموعة أصغر من Anki وجرب تاني."):
+      /quota|space/i.test(report.error??"")?t("Free up space or select fewer topics.","وفّر مساحة أو اختار مواضيع أقل."):
+      t("Reopen the importer and reselect your local source.","افتح الاستيراد تاني واختار الملف المحلي من جديد.")} <bdi>{report.error}</bdi></p>}
   </div>;
 }
