@@ -24,6 +24,8 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this);
 
         if (this.bridge != null) {
+            // Bridge.Builder installs its listener list after loading the plugins.
+            ((LocalBackupPlugin) bridge.getPlugin("LocalBackup").getInstance()).watchNavigation();
             this.bridge.setWebViewClient(new BridgeWebViewClient(this.bridge) {
                 @Override
                 public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {

@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.util.Base64;
+import android.webkit.WebView;
+import com.getcapacitor.WebViewListener;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -22,21 +24,39 @@ public class LocalBackupPlugin extends Plugin {
     private InputStream input;
     private OutputStream output;
     private String ticket;
-    private boolean choosing;
+    private PluginCall pending;
+    private boolean destroyed;
+
+    void watchNavigation() {
+        bridge.addWebViewListener(new WebViewListener() {
+            @Override
+            public void onPageStarted(WebView view) {
+                // The old JS context can no longer consume a ticket.
+                execute(() -> abandon(false));
+            }
+        });
+    }
+
+    private synchronized void abandon(boolean destroy) {
+        destroyed |= destroy;
+        if (pending != null) bridge.releaseCall(pending);
+        pending = null;
+        release();
+    }
 
     @PluginMethod
     public synchronized void choose(PluginCall call) {
-        if (choosing || ticket != null) { call.reject("busy"); return; }
+        if (destroyed || pending != null || ticket != null) { call.reject("busy"); return; }
         boolean save = Boolean.TRUE.equals(call.getBoolean("save"));
         Intent intent = new Intent(save ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(save ? "application/octet-stream" : "*/*");
         if (save) intent.putExtra(Intent.EXTRA_TITLE, "Levelia-" + System.currentTimeMillis() + ".lvbackup");
-        choosing = true;
+        pending = call;
         try {
             startActivityForResult(call, intent, "selected");
         } catch (RuntimeException e) {
-            choosing = false;
+            pending = null;
             call.reject("picker unavailable");
         }
     }
@@ -47,13 +67,17 @@ public class LocalBackupPlugin extends Plugin {
     }
 
     private synchronized void openDocument(PluginCall call, ActivityResult result) {
-        choosing = false;
-        if (call == null) return;
+        // A restored or repeated result must never open/truncate a document.
+        if (destroyed || call == null || pending != call) return;
+        pending = null;
         Uri uri = result.getData() == null ? null : result.getData().getData();
-        if (result.getResultCode() != Activity.RESULT_OK || uri == null) {
+        if (result.getResultCode() == Activity.RESULT_CANCELED) {
             call.reject("cancelled"); return;
         }
-        if (!"content".equals(uri.getScheme())) { call.reject("provider"); return; }
+        if (result.getResultCode() != Activity.RESULT_OK || uri == null ||
+            !"content".equals(uri.getScheme()) || uri.getAuthority() == null) {
+            call.reject("provider"); return;
+        }
         try {
             if (Boolean.TRUE.equals(call.getBoolean("save"))) {
                 output = getContext().getContentResolver().openOutputStream(uri, "wt");
@@ -129,5 +153,5 @@ public class LocalBackupPlugin extends Plugin {
     }
 
     @Override
-    protected void handleOnDestroy() { release(); }
+    protected void handleOnDestroy() { abandon(true); }
 }
