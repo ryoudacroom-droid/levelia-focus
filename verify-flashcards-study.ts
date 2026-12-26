@@ -1,3 +1,4 @@
+import { activity } from "./verify-flashcards-activity";
 import { Presentation, shortcut } from "./src/lib/flashcards/presentation";
 import { Library } from "./src/lib/flashcards/library";
 import { checkpoint, commitStudy, configure, defaults, savePrompt, study } from "./src/lib/flashcards/study";
@@ -193,6 +194,7 @@ export async function verifyStudy(){
   XMLHttpRequest.prototype.send=()=>{calls.push("xhr");throw Error("xhr");};
   window.WebSocket=new Proxy(socket,{construct(){calls.push("socket");throw Error("realtime");}});
   try{
+    await activity();
     await rollback();
     await waiting();
     const count=await rounds();

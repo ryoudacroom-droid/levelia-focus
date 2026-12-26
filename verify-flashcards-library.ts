@@ -1,3 +1,4 @@
+import { upgrade } from "./verify-flashcards-activity";
 import { Library } from "./src/lib/flashcards/library";
 import { attachment, generate, type BackupReader, type BackupWriter, type Draft, type Query } from "./src/lib/flashcards/content";
 import { createRoot } from "react-dom/client";
@@ -22,6 +23,7 @@ async function waitFor(test:()=>boolean) {
 }
 
 export async function verifyLibrary(){
+  await upgrade();
   const bytes:number[]=[];
   const reader:BackupReader={async *read(){yield Uint8Array.of(1);yield Uint8Array.of(2,3);}};
   const writer:BackupWriter={async write(stream){for await(const chunk of stream)bytes.push(...chunk);}};
