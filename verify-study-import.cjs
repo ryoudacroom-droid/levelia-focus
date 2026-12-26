@@ -8,7 +8,7 @@ const { renderToStaticMarkup } = require("react-dom/server");
 
 const hub = {};
 const mocks = {
-  react: { ...React, useEffect() {}, useMemo: fn => fn(), useCallback: fn => fn,
+  react: { ...React, useEffect() {}, useEffectEvent: fn => fn, useMemo: fn => fn(), useCallback: fn => fn,
     useRef: current => ({ current }),
     useState: init => [typeof init === "function" ? init() : init, () => {}] },
   "@/store/useStudyHubStore": { useStudyHub: () => hub },

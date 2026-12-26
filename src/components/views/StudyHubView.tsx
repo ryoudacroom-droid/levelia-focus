@@ -160,15 +160,16 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
 
   // Project a temporary folder through the existing library. The user's view state stays mounted.
  const samples = inRange(study.step, "path", "readerBack");
+ const shortcut = study.text("shortcut");
  const hubState = useMemo(
-   () => studyLibrary(realHub, study.p, study.text("shortcut")),
-   [realHub, study.p, lang],
+   () => studyLibrary(realHub, study.p, shortcut),
+   [realHub, study.p, shortcut],
  );
  const currentFolderId = study.active
    ? samples
      ? "guide:samples"
      : null
-   : originalFolder;
+   : hubState.folders.some(f => f.id === originalFolder) ? originalFolder : null;
  const searchQuery = study.active ? "" : originalSearch;
  const typeFilter = study.active
    ? study.step === "quizCard"
@@ -196,10 +197,11 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
    resetFileDialog ||
    syncingLibrary
  );
+ const setSafe = study.setSafe;
  useEffect(() => {
-   study.setSafe(!occupied);
-   return () => study.setSafe(false);
- }, [occupied, study.setSafe]);
+   setSafe(!occupied);
+   return () => setSafe(false);
+ }, [occupied, setSafe]);
  const liveViewer = study.quiz || study.reader;
  const activeFile = useMemo(
     () =>
@@ -216,16 +218,6 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
       onFocusModeChange?.(false);
     };
   }, [liveViewer,activeFile,importModalState.open, onFocusModeChange]);
-
-  // If current folder was deleted, return safely to root
-  useEffect(() => {
-    if (
-      currentFolderId &&
-      !hubState.folders.some((f) => f.id === currentFolderId)
-    ) {
-      setCurrentFolderId(null);
-    }
-  }, [currentFolderId, hubState.folders]);
 
   const rootLabel = isAr ? "مكتبتي" : "My Library";
   const todayIdSet = useMemo(() => new Set(todayFileIds), [todayFileIds]);
