@@ -69,6 +69,10 @@ export async function inventory(db:Library,gen:string){
 export async function inspect(db:Library,kind:Kind){
   const m=await metadata(db);
   await validateGeneration(db,m.generation);
+  if(kind==="full")for await(const page of pages(db,"media",m.generation)){
+    const {file}=page[0].value;
+    requireValid(file.size<=32*1024*1024,"attachment exceeds 32 MiB");
+  }
   const state=initialSchedule(Date.now());
   const header:Header={format:"LeveliaBackup",version:1,kind,at:Date.now(),account:await account(db.owner),
     library:m.libraryId.split("/").at(-1)!,engine:state.engine,policy:state.policyVersion,...await inventory(db,m.generation)};
@@ -125,7 +129,7 @@ export async function saveBackup(db:Library,snapshot:Snapshot,writer:BackupWrite
   await db.run(true,async(r,m)=>{
     requireValid(m.revision===snapshot.revision,"stale");
     const at=Date.now(),kind=snapshot.header.kind;
-    m.receipt={at,kind,revision:m.revision+1,fullRevision:kind==="full"?m.revision+1:m.receipt?.fullRevision};
+    m.receipt={at,kind,revision:m.revision+1,fullFingerprint:kind==="full"?snapshot.header.fingerprint:m.receipt?.fullFingerprint};
     await r.put("preferences","lastExport",new Date(at).toISOString());
   });
 }

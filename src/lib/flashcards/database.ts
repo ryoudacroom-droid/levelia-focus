@@ -14,7 +14,7 @@ export const tables: Table[] = ["notes","cards","membership","references","media
   "events","sessions","preferences","changes","cache"];
 type Meta = { libraryId: Id<"library">; generation: string; revision: number;
   recovery?:{generation:string;libraryId:Id<"library">};
-  receipt?:{at:number;revision:number;kind:string;fullRevision?:number};
+  receipt?:{at:number;revision:number;kind:string;fullFingerprint?:string};
   applied?:{hash:string;revision:number};
 };
 type Stored<T> = { scope: string; id: string; value: T };

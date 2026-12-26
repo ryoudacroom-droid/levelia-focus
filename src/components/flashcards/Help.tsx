@@ -2,6 +2,7 @@ import { createContext, useContext, useRef } from "react";
 
 export const HelpPause = createContext<(open:boolean)=>void>(()=>{});
 const terms = {
+  backup:["Backup","A backup captures your library at export time. If you study afterwards, export a newer copy.","النسخة الاحتياطية","النسخة الاحتياطية بتحفظ حالتك وقت التصدير. لو ذاكرت بعدها، صدّر نسخة أحدث."],
   statistics:["Study activity","Three grades on one card count as one card and three attempts. Undo keeps active time but removes the grade. Streaks count consecutive days with grades.","نشاط المذاكرة","لو ذاكرت نفس الكارت 3 مرات، ده كارت واحد و3 محاولات. التراجع بيلغي التقييم وبيحافظ على الوقت النشط. السلسلة بتحسب الأيام المتتالية اللي فيها تقييمات."],
   measured:["Review recall","First due Review per card on the selected day. Hard, Good and Easy pass. Again fails even if you succeed later. At least five samples are needed. Past results do not guarantee recall.","تذكّر المراجعة","بنحسب أول مراجعة مستحقة لكل كارت في اليوم. بصعوبة وجيد وسهل نجاح، ونسيت إخفاق حتى لو نجحت بعدها. النسبة بتظهر من ٥ مراجعات ومش ضمان للمستقبل."],
   quick:["Quick review","For familiar facts, Good goes straight to review. Forget a word and it comes back for practice.","مراجعة سريعة","لو المعلومة مألوفة، «جيد» ينقلك للمراجعات الجاية. لو نسيتها هنرجّعهالك."],

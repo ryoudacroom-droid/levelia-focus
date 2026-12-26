@@ -1,3 +1,7 @@
+import { createElement } from "react";
+import { createRoot } from "react-dom/client";
+import BackupPanel from "./src/components/flashcards/BackupPanel";
+import { LocalFileBackup,type Documents } from "./src/lib/flashcards/local-file";
 import { Library } from "./src/lib/flashcards/library";
 import { inspect,metadata,saveBackup,type Kind } from "./src/lib/flashcards/backup";
 import { prepareRestore,rollback } from "./src/lib/flashcards/recover";
@@ -16,7 +20,77 @@ async function save(db:Library,kind:Kind){
   await saveBackup(db,await inspect(db,kind),{async write(stream){for await(const b of stream)chunks.push(b);}});
   return {chunks,async *read(){for(const b of chunks)for(let i=0;i<b.length;i+=137)yield b.subarray(i,i+137);}};
 }
+async function providerTests(){
+  const chunks:string[]=[];
+  let finished=0;
+  const native:Documents={
+    async choose(){return {ticket:"test"};},
+    async read(){return {data:chunks.shift()??""};},
+    async write({data}){check(data.length<=65536,"bridge block");chunks.push(data);},
+    async finish(){finished++;}
+  };
+  const file=new LocalFileBackup({native});
+  async function* bytes(){yield new Uint8Array(130000).fill(23);}
+  await file.write(bytes());
+  let length=0;
+  for await(const block of file.read()){check(block.every(b=>b===23),"bridge data");length+=block.length;}
+  check(length===130000 && finished===2,"sequential SAF");
+  for(const message of ["cancelled","picker unavailable"]){
+    const provider=new LocalFileBackup({native:{...native,choose:async()=>{throw Error(message);}}});
+    await rejects(()=>provider.write(bytes()));
+    await rejects(()=>provider.read().next());
+  }
+  await rejects(()=>new LocalFileBackup({native:{...native,read:async()=>{throw Error("revoked");}}}).read().next());
+  check(finished===3,"closed on revoked grant");
+  const web:Uint8Array[]=[];
+  await new LocalFileBackup({picker:async()=>({createWritable:async()=>new WritableStream({write(b){web.push(b);}})})}).write(bytes());
+  check(web[0].length===130000,"web stream");
+  const reader=new LocalFileBackup({files:[new File(["2"],"test-00002.lvbackup"),new File(["1"],"test-00001.lvbackup")]});
+  const parts=await Array.fromAsync(reader.read());
+  check(parts.length===2 && parts[0][0]===49,"ordered files");
+}
+async function panel(owner:string,ar:boolean){
+  const target=document.createElement("div");
+  document.body.append(target);
+  const root=createRoot(target);
+  const old=Object.getOwnPropertyDescriptor(window,"showSaveFilePicker");
+  const chunks:Uint8Array<ArrayBuffer>[]=[];
+  Object.defineProperty(window,"showSaveFilePicker",{configurable:true,value:async()=>({
+    createWritable:async()=>new WritableStream<Uint8Array>({write(b){chunks.push(b.slice());}})
+  })});
+  const button=(s:string)=>[...target.querySelectorAll("button")].find(b=>b.textContent===s);
+  async function wait(test:()=>unknown){
+    for(let i=0;i<600;i++){if(test())return;await new Promise(r=>setTimeout(r,10));}
+    throw Error("panel "+target.innerText.slice(-200));
+  }
+  async function click(s:string){await wait(()=>button(s));button(s)!.click();}
+  try{
+    root.render(createElement(BackupPanel,{ar,owner}));
+    await wait(()=>target.querySelector("button[aria-haspopup]"));
+    const help=target.querySelector<HTMLButtonElement>("button[aria-haspopup]")!;
+    check(help.getAttribute("aria-label")?.includes(ar?"النسخة":"Backup"),"help label");
+    help.click();
+    const dialog=target.querySelector("dialog")!;
+    dialog.dispatchEvent(new Event("cancel",{cancelable:true}));
+    await wait(()=>document.activeElement===help);
+    await click(ar?"نسخة المكتبة الكاملة":"Full library backup");
+    await click(ar?"اختار مكان الحفظ أو نزّل الملف":"Choose save location or download");
+    await wait(()=>target.querySelector("input[type=file]"));
+    check(chunks.length>0,"export UI");
+    const input=target.querySelector("input")!;
+    Object.defineProperty(input,"files",{value:[new File(chunks,"test.lvbackup")]});
+    input.dispatchEvent(new Event("change",{bubbles:true}));
+    await wait(()=>button(ar?"استعادة للضيف":"Restore for guest"));
+    await click(ar?"رجوع":"Back");
+    await wait(()=>target.querySelector("input[type=file]"));
+  }finally{
+    root.unmount();target.remove();
+    if(old)Object.defineProperty(window,"showSaveFilePicker",old);
+    else Reflect.deleteProperty(window,"showSaveFilePicker");
+  }
+}
 export async function verifyBackup(){
+  await providerTests();
   // Simulate separate browser profiles in the disposable test origin only.
   const open=indexedDB.open.bind(indexedDB);
   let profile="A";
@@ -84,6 +158,7 @@ export async function verifyBackup(){
     const stale=await prepareRestore(a,full);
     await a.act([before.rows[1].card.id],"flagged");
     await rejects(()=>stale.apply(a.owner));await stale.cancel();
+    await panel(a.owner,false);await panel(a.owner,true);
     a.close();b.close();other.close();dest.close();
   }finally{indexedDB.open=open;}
 }
