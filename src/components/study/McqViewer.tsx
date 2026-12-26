@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,7 +21,10 @@ import { useLanguage } from "@/store/useLanguageStore";
 import { useStudyHub } from "@/store/useStudyHubStore";
 import type { McqFileRecord, McqQuestion, McqSessionMode } from "@/types/study";
 
+const QuizCards = lazy(()=>import("../flashcards/QuizCards").catch(()=>({default:()=>null})));
+
 interface McqViewerProps {
+  cardsOwner?:string|null;
   file: McqFileRecord;
   isInToday: boolean;
   onBack: () => void;
@@ -40,6 +43,7 @@ function shuffleIds(ids: string[]): string[] {
 }
 
 export function McqViewer({
+  cardsOwner,
   file,
   isInToday,
   onBack,
@@ -59,17 +63,18 @@ export function McqViewer({
   const { isAr } = useLanguage();
   const isOnline = useOnlineStatus();
 
-  const [rawQuestions, setQuestions] = useState<McqQuestion[]>(
-    () => file.questions ?? []
-  );
+  const [retryCount, setRetryCount] = useState(0);
+  const [loaded, setLoaded] = useState<{id:string; retry:number; questions:McqQuestion[]}>();
+  const embedded = file.questions.length > 0;
+  const body = loaded?.id === file.id && loaded.retry === retryCount ? loaded : undefined;
+  const rawQuestions = embedded ? file.questions : body?.questions;
   const questions = useMemo(
-    () => normalizeStudyBody(file.id, "mcq", { questions: rawQuestions }, 0)?.questions ?? [],
+    () => normalizeStudyBody(file.id, "mcq", { questions: rawQuestions ?? [] }, 0)?.questions ?? [],
     [file.id, rawQuestions]
   );
-  const [loadingBody, setLoadingBody] = useState(file.questions.length === 0);
-  const [retryCount, setRetryCount] = useState(0);
+  const loadingBody = !embedded && !body;
   const [viewMode, setViewMode] = useState<"single" | "list">("single");
-  const [activeIndex, setActiveIndex] = useState(() =>
+  const [requestedIndex, setActiveIndex] = useState(() =>
     Math.max(0, file.lastQuestionIndex ?? 0)
   );
   const [navigatorOpen, setNavigatorOpen] = useState(false);
@@ -77,6 +82,7 @@ export function McqViewer({
   const [confirmReset, setConfirmReset] = useState(false);
 
   // Retry wrong answers (local ephemeral session — 0 duplicate rewards!)
+  const [retryKey,setRetryKey]=useState("");
   const [retryIds, setRetryIds] = useState<string[] | null>(null);
   const [retryAttempts, setRetryAttempts] = useState<Record<string, number>>({});
 
@@ -88,25 +94,20 @@ export function McqViewer({
   const isExamActive = sessionMode === "exam" && !file.examSubmitted && !retryIds;
   const canRevealFeedback = !isExamActive;
 
+  const opened = useEffectEvent(() => markMaterialOpened(file.id));
+  const load = useEffectEvent(() => loadMaterialBody(file.id));
+  useEffect(() => { opened(); }, [file.id, retryCount]);
   useEffect(() => {
-    markMaterialOpened(file.id);
-    if (file.questions.length > 0) {
-      setQuestions(file.questions);
-      setLoadingBody(false);
-      return;
-    }
+    if (embedded) return;
     let active = true;
-    setLoadingBody(true);
-    void loadMaterialBody(file.id).then((body) => {
+    void load().then((body) => {
       if (!active) return;
-      setQuestions(body?.questions ?? []);
-      setLoadingBody(false);
+      setLoaded({id:file.id, retry:retryCount, questions:body?.questions ?? []});
     });
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file.id, retryCount]);
+  }, [file.id, retryCount, embedded]);
 
   const questionMap = useMemo(
     () => new Map(questions.map((q) => [q.id, q])),
@@ -137,12 +138,7 @@ export function McqViewer({
     return questions;
   }, [retryIds, file.shuffledOrder, questionMap, questions]);
 
-  useEffect(() => {
-    if (orderedQuestions.length === 0) return;
-    setActiveIndex((prev) =>
-      Math.max(0, Math.min(orderedQuestions.length - 1, prev))
-    );
-  }, [orderedQuestions.length]);
+  const activeIndex = Math.max(0, Math.min(orderedQuestions.length - 1, requestedIndex));
 
   const flaggedSet = useMemo(
     () => new Set(file.flaggedQuestionIds ?? []),
@@ -232,6 +228,7 @@ export function McqViewer({
       )
       .map((q) => q.id);
     if (wrong.length === 0) return;
+    setRetryKey(crypto.randomUUID());
     setRetryIds(wrong);
     setRetryAttempts({});
     setActiveIndex(0);
@@ -692,6 +689,10 @@ export function McqViewer({
             )}
 
             <div className="flex flex-col gap-2">
+              {cardsOwner && incorrectCount>0 && (!unansweredCount || (!retryIds && file.examSubmitted)) && !isExamActive &&
+                <Suspense fallback={null}><QuizCards owner={cardsOwner} ar={isAr} questions={orderedQuestions}
+                  answers={activeAttempts} collection={file.contentHash || file.id}
+                  attempt={JSON.stringify([file.id,file.progressResetAt??file.createdAt,retryIds?retryKey:""])}/></Suspense>}
               {!retryIds && incorrectCount > 0 && (
                 <button
                   type="button"

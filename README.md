@@ -25,5 +25,5 @@ Levelia Focus builds as a static export (`output: "export"`) for **Cloudflare Pa
 - **Project name:** `levelia-focus`
 - **Build command:** `npm run build` (or `npm run build:cf`)
 - **Build output directory:** `out`
-- **Environment variables:** Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NODE_VERSION=20` in the Cloudflare Pages project settings (values are baked in at build time).
+- **Environment variables:** Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NODE_VERSION=24` in the Cloudflare Pages project settings. The flashcard scheduler requires Node.js 24 or later at build time.
 - **Direct deploy via Wrangler:** `npm run deploy:cf`

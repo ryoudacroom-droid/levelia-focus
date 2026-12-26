@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import {
   ArrowLeft,
   ArrowRight,
@@ -63,6 +64,7 @@ import type { StudyFileRecord, StudyFolder } from "@/types/study";
 
 import {SampleViewer,type StudyTour} from "../guide/Journey";
 import {inRange,studyLibrary} from "@/lib/study-tour";
+const Flashcards = dynamic(() => import("../flashcards/LibraryView"));
 interface StudyHubViewProps {
  study:StudyTour;
   onNavigate?: (view: NavView) => void;
@@ -74,9 +76,11 @@ type StatusFilter = "all" | "not_started" | "in_progress" | "completed";
 type SortOrder = "recent" | "name" | "progress";
 
 export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
-  const { mode: authMode } = useAuth();
+  const { mode: authMode, user } = useAuth();
+  const [cardsOpen, setCardsOpen] = useState(false);
+  const cardsOwner = authMode === "guest" ? "guest" : authMode === "authenticated" ? user?.id : null;
   const isOnline = useOnlineStatus();
-  const { state: gameState, todayKey, pushToast } = useGameStore();
+  const { state: gameState, todayKey, pushToast, recordStudyEffortProgress } = useGameStore();
   const {
     hubState:realHub,
     todayFileIds,
@@ -156,15 +160,16 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
 
   // Project a temporary folder through the existing library. The user's view state stays mounted.
  const samples = inRange(study.step, "path", "readerBack");
+ const shortcut = study.text("shortcut");
  const hubState = useMemo(
-   () => studyLibrary(realHub, study.p, study.text("shortcut")),
-   [realHub, study.p, lang],
+   () => studyLibrary(realHub, study.p, shortcut),
+   [realHub, study.p, shortcut],
  );
  const currentFolderId = study.active
    ? samples
      ? "guide:samples"
      : null
-   : originalFolder;
+   : hubState.folders.some(f => f.id === originalFolder) ? originalFolder : null;
  const searchQuery = study.active ? "" : originalSearch;
  const typeFilter = study.active
    ? study.step === "quizCard"
@@ -175,6 +180,7 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
    : originalType;
  const statusFilter = study.active ? "all" : originalStatus;
  const occupied = !!(
+   cardsOpen ||
    activeFileId ||
    importModalState.open ||
    activeSubView !== "library" ||
@@ -191,10 +197,11 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
    resetFileDialog ||
    syncingLibrary
  );
+ const setSafe = study.setSafe;
  useEffect(() => {
-   study.setSafe(!occupied);
-   return () => study.setSafe(false);
- }, [occupied, study.setSafe]);
+   setSafe(!occupied);
+   return () => setSafe(false);
+ }, [occupied, setSafe]);
  const liveViewer = study.quiz || study.reader;
  const activeFile = useMemo(
     () =>
@@ -211,16 +218,6 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
       onFocusModeChange?.(false);
     };
   }, [liveViewer,activeFile,importModalState.open, onFocusModeChange]);
-
-  // If current folder was deleted, return safely to root
-  useEffect(() => {
-    if (
-      currentFolderId &&
-      !hubState.folders.some((f) => f.id === currentFolderId)
-    ) {
-      setCurrentFolderId(null);
-    }
-  }, [currentFolderId, hubState.folders]);
 
   const rootLabel = isAr ? "مكتبتي" : "My Library";
   const todayIdSet = useMemo(() => new Set(todayFileIds), [todayFileIds]);
@@ -415,6 +412,8 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
     return (
       <ViewBoundary key={activeFile.id} lang={lang} onBack={handleCloseViewer}>
         <McqViewer
+          key={cardsOwner ?? "offline"}
+          cardsOwner={cardsOwner}
           file={activeFile}
           isInToday={todayIdSet.has(activeFile.id)}
           onBack={handleCloseViewer}
@@ -438,6 +437,10 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
     );
   }
 
+  if (cardsOpen && !study.active) return cardsOwner
+    ? <Flashcards key={cardsOwner} owner={cardsOwner} ar={isAr} back={() => setCardsOpen(false)}
+        effort={unitHashes => recordStudyEffortProgress({ type: "flashcard", unitHashes })} />
+    : <button onClick={() => setCardsOpen(false)}>{isAr ? "رجوع" : "Back"}</button>;
   const BackIcon = isAr ? ArrowRight : ArrowLeft;
   const RowChevron = isAr ? ChevronLeft : ChevronRight;
   const hasAnyLibraryItems =
@@ -633,6 +636,12 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
         </div>
       </div>
 
+      {!study.active && cardsOwner && !currentFolder && (
+        <button type="button" className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border-subtle bg-surface px-4 font-bold text-accent-primary"
+          onClick={() => setCardsOpen(true)}>
+          <BookOpen size={18}/>{isAr ? "البطاقات التعليمية" : "Flashcards"}<RowChevron className="ms-auto" size={16}/>
+        </button>
+      )}
       {/* 2. Compact Study Rewards Card + Prominent Today's Study Row (Root only) */}
       {!currentFolder && (
         <section className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">

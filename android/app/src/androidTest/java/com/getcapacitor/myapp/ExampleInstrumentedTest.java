@@ -21,6 +21,12 @@ public class ExampleInstrumentedTest {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
 
-        assertEquals("com.getcapacitor.app", appContext.getPackageName());
+        assertEquals("com.levelia.focus.debug", appContext.getPackageName());
+        assertEquals("Levelia Focus DEV", appContext.getApplicationInfo()
+            .loadLabel(appContext.getPackageManager()).toString());
+        assertEquals(android.content.pm.PackageManager.PERMISSION_DENIED,
+            appContext.checkSelfPermission(android.Manifest.permission.INTERNET));
+        assertNotNull(appContext.getPackageManager().resolveContentProvider(
+            appContext.getPackageName() + ".fileprovider", 0));
     }
 }

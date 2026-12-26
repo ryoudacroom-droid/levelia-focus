@@ -668,7 +668,7 @@ export function awardStudyEffortUnitsFocusPoints(
   dateKey: string,
   isoWeekKey: string,
   params: {
-    type: "study" | "mcq";
+    type: "study" | "mcq" | "flashcard";
     unitHashes: string[];
     isSample?: boolean;
   }
@@ -738,7 +738,7 @@ export function awardStudyEffortUnitsFocusPoints(
       (params.type === "study" ? uniqueNew.length : 0),
     studyBonusQuestions:
       Math.max(0, Math.floor(ledger.studyBonusQuestions ?? 0)) +
-      (params.type === "mcq" ? uniqueNew.length : 0),
+      (params.type === "study" ? 0 : uniqueNew.length),
     studyHubOverLimitPoints: nextBonus,
   };
 

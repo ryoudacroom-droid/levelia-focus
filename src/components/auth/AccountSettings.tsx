@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   EMAIL_REDIRECT_URL,
   getPendingVerificationEmail,
@@ -20,6 +20,8 @@ import {
 } from "@/lib/storage";
 import { Sheet } from "../guide/Journey";
 
+const BackupPanel=lazy(()=>import("../flashcards/BackupPanel"));
+
 export function AccountSettings({
   exit,
   recovery = false,
@@ -33,6 +35,7 @@ export function AccountSettings({
 }) {
   const {
     user,
+    mode,
     triggerCloudReload,
     syncEmailVerificationStatus,
     verifyEmailOtp,
@@ -51,6 +54,8 @@ export function AccountSettings({
     [msg, status] = useState(""),
     [busy, wait] = useState(false),
     [danger, show] = useState(false);
+  const [backup,openBackup]=useState(false);
+  const owner=mode==="guest"?"guest":mode==="authenticated"?user?.id:null;
   const [checked, reauth] = useState(false);
   const didInitialSyncRef = useRef(false);
   const key = "levelia_mail_" + user?.id;
@@ -279,6 +284,12 @@ export function AccountSettings({
           />
         </label>
       )}
+      {owner && !recovery && !prompt && <>
+        <button aria-expanded={backup} onClick={()=>openBackup(!backup)}>
+          {lang==="ar"?"النسخ الاحتياطي والاستعادة":"Backup & Restore"}
+        </button>
+        {backup&&<Suspense fallback={<p>…</p>}><BackupPanel key={owner} owner={owner} ar={lang==="ar"}/></Suspense>}
+      </>}
       {user && !recovery && (
         <>
           <p>

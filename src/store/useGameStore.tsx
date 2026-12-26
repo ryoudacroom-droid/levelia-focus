@@ -157,7 +157,7 @@ interface GameContextValue {
     isSample?: boolean;
   }) => { pointsEarned: number; streakWeeklyPoints: number; alreadyRewarded: boolean };
   recordStudyEffortProgress: (params: {
-    type: "study" | "mcq";
+    type: "study" | "mcq" | "flashcard";
     unitHashes: string[];
     isSample?: boolean;
   }) => { pointsEarned: number; newUnitsAdded: number; streakWeeklyPoints: number };
@@ -1024,7 +1024,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const recordStudyEffortProgress = useCallback(
     (params: {
-      type: "study" | "mcq";
+      type: "study" | "mcq" | "flashcard";
       unitHashes: string[];
       isSample?: boolean;
     }) => {

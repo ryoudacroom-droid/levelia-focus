@@ -19,10 +19,13 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(LocalBackupPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 
         if (this.bridge != null) {
+            // Bridge.Builder installs its listener list after loading the plugins.
+            ((LocalBackupPlugin) bridge.getPlugin("LocalBackup").getInstance()).watchNavigation();
             this.bridge.setWebViewClient(new BridgeWebViewClient(this.bridge) {
                 @Override
                 public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -31,8 +34,8 @@ public class MainActivity extends BridgeActivity {
                         return false;
                     }
 
-                    String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
-                    String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
+                    String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(java.util.Locale.ROOT) : "";
+                    String host = uri.getHost() != null ? uri.getHost().toLowerCase(java.util.Locale.ROOT) : "";
 
                     // Keep Levelia Focus app pages, localhost, and local offline fallback inside WebView
                     boolean isInternal =
@@ -57,10 +60,10 @@ public class MainActivity extends BridgeActivity {
                     if (request != null && request.isForMainFrame()) {
                         Uri failingUri = request.getUrl();
                         String scheme = failingUri != null && failingUri.getScheme() != null
-                            ? failingUri.getScheme().toLowerCase()
+                            ? failingUri.getScheme().toLowerCase(java.util.Locale.ROOT)
                             : "";
                         String host = failingUri != null && failingUri.getHost() != null
-                            ? failingUri.getHost().toLowerCase()
+                            ? failingUri.getHost().toLowerCase(java.util.Locale.ROOT)
                             : "";
                         boolean isLocalBundled =
                             "file".equals(scheme) ||
