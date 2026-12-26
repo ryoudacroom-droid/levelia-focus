@@ -420,6 +420,8 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
     return (
       <ViewBoundary key={activeFile.id} lang={lang} onBack={handleCloseViewer}>
         <McqViewer
+          key={cardsOwner ?? "offline"}
+          cardsOwner={cardsOwner}
           file={activeFile}
           isInToday={todayIdSet.has(activeFile.id)}
           onBack={handleCloseViewer}

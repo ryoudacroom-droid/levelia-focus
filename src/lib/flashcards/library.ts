@@ -61,6 +61,37 @@ export class Library extends Database implements ChangeLog {
     await change(r,"note",[note.id]);
     return note;
   }
+  // Read matches again inside the confirmation transaction to serialize competing tabs.
+  questions(items:import("./quiz").Candidate[],destination?:string){
+    return this.run(destination!==undefined,async r=>{
+      const key=(front:string,back:string)=>JSON.stringify([front.trim(),back.trim()]);
+      const matches=new Map<string,string>();
+      const wanted=new Set(items.map(i=>key(i.draft.front,i.draft.back)));
+      let after="";
+      for(;;){
+        const page=await r.page("cards",after);
+        if(!page.length)break;
+        for(const {value:c} of page){
+          after=c.id;
+          const k=key(c.question,c.answer);
+          if(wanted.has(k))matches.set(k,c.question+" · "+c.answer);
+        }
+      }
+      const result=[];
+      for(const item of items){
+        const {source,draft}=item;
+        const prior=(await r.index("notes","source",sourceKey(source)))[0]?.value as Note|undefined;
+        const k=key(draft.front,draft.back);
+        const existing=prior?prior.front+" · "+prior.back:matches.get(k);
+        if(destination!==undefined && item.selected && !existing){
+          await this.writeNote(r,{...draft,pack:destination.trim()},new Map(),undefined,source);
+          matches.set(k,draft.front);
+        }
+        result.push({...item,existing,selected:!existing && item.selected});
+      }
+      return result;
+    });
+  }
   save(draft: Draft, files: Files, previous?: Note) {
     return this.run(true,async r => {
       if (previous && (await r.get("notes",previous.id))?.revision !== previous.revision) throw Error("stale");
