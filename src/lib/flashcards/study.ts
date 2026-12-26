@@ -131,6 +131,14 @@ export async function commitStudy(db:Library,view:StudyView,command:Command,at=D
         const automatic=!!command.automatic;
         if(automatic && (!view.options.timer || !view.options.auto || command.rating!==Rating.Again))throw Error("timer");
         result=grade(target,stamp,command.rating,view.options.preset);
+        // Keep the original effort digest across edits and retry loops. Event IDs
+        // still control delivery and undo. Focus Timer alone writes focus minutes.
+        if(unit){
+          const key="effort:"+id;
+          const known=await r.get("preferences",key);
+          if(known)unit=known;
+          else await r.put("preferences",key,unit);
+        }
         attempt={...command.times,pack,automatic,reading:0,burials:[],unit};
         if(view.options.siblings){
           const siblings=(await r.index("cards","note",card.note)).map(s=>s.value as Card);
@@ -202,7 +210,7 @@ export async function checkpoint(db:Library,pack:string,deliver:(hashes:string[]
       if(!page.length)return items;
       for(const {id,value:{attempt:a}} of page){
         after=id;
-        if(id!==last && a?.pack===pack && a.unit && !a.reversed && !a.delivered)items.push({id,unit:a.unit});
+        if(id!==last && a?.pack===pack && !a.automatic && a.unit && !a.reversed && !a.delivered)items.push({id,unit:a.unit});
       }
     }
   });
@@ -211,7 +219,7 @@ export async function checkpoint(db:Library,pack:string,deliver:(hashes:string[]
     const hashes=new Set<string>();
     for(const {id,unit} of pending){
       const event=await r.get("events",id);
-      if(!event?.attempt || event.attempt.reversed || event.attempt.delivered || event.attempt.unit!==unit)continue;
+      if(!event?.attempt || event.attempt.automatic || event.attempt.reversed || event.attempt.delivered || event.attempt.unit!==unit)continue;
       hashes.add(unit);
       event.attempt.delivered=true;
       await r.put("events",id,event);

@@ -1,3 +1,5 @@
+import { createInitialGameState } from "./src/lib/rpg-engine";
+import { awardStudyEffortUnitsFocusPoints,STUDY_HUB_OVERLIMIT_CAP } from "./src/lib/focus-points";
 import { verifyBackup } from "./verify-flashcards-backup";
 import { activity } from "./verify-flashcards-activity";
 import { Presentation, shortcut } from "./src/lib/flashcards/presentation";
@@ -122,6 +124,12 @@ async function rounds(){
   }
   check(grades===400 && (await overview(db,pack,at)).selected?.today===400,"grade count");
   check(new Set(sent).size===200,"checkpoint digests");
+  const state=createInitialGameState(at);
+  state.focusSessions=[{id:"timer",date:"2026-09-01",minutes:25,completedAt:at+1500000,startedAt:at}];
+  const grant=(g:typeof state)=>awardStudyEffortUnitsFocusPoints(g,"2026-09-01","2026-W36",{type:"flashcard",unitHashes:sent});
+  const paid=grant(state),replay=grant(paid.state);
+  check(paid.state.focusSessions===state.focusSessions && paid.state.focusSessions?.[0].minutes===25,"focus overlap");
+  check(paid.pointsEarned<=STUDY_HUB_OVERLIMIT_CAP && replay.state===paid.state && !replay.newUnitsAdded,"effort cap and replay");
   db.close();
   return grades;
 }
