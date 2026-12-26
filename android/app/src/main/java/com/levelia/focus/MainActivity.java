@@ -34,8 +34,8 @@ public class MainActivity extends BridgeActivity {
                         return false;
                     }
 
-                    String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
-                    String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
+                    String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(java.util.Locale.ROOT) : "";
+                    String host = uri.getHost() != null ? uri.getHost().toLowerCase(java.util.Locale.ROOT) : "";
 
                     // Keep Levelia Focus app pages, localhost, and local offline fallback inside WebView
                     boolean isInternal =
@@ -60,10 +60,10 @@ public class MainActivity extends BridgeActivity {
                     if (request != null && request.isForMainFrame()) {
                         Uri failingUri = request.getUrl();
                         String scheme = failingUri != null && failingUri.getScheme() != null
-                            ? failingUri.getScheme().toLowerCase()
+                            ? failingUri.getScheme().toLowerCase(java.util.Locale.ROOT)
                             : "";
                         String host = failingUri != null && failingUri.getHost() != null
-                            ? failingUri.getHost().toLowerCase()
+                            ? failingUri.getHost().toLowerCase(java.util.Locale.ROOT)
                             : "";
                         boolean isLocalBundled =
                             "file".equals(scheme) ||
