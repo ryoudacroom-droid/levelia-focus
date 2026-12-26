@@ -39,6 +39,7 @@ export class LocalFileBackup implements BackupReader,BackupWriter{
     signal?.throwIfAborted();
     if(native){
       const ticket=await native.choose({save:true});
+      let failed=false;
       try{
         for await(const chunk of blocks(input,49152)){
           signal?.throwIfAborted();
@@ -46,7 +47,8 @@ export class LocalFileBackup implements BackupReader,BackupWriter{
           for(let i=0;i<chunk.length;i+=4096)data+=String.fromCharCode(...chunk.subarray(i,i+4096));
           await native.write({...ticket,data:btoa(data)});
         }
-      }finally{await native.finish(ticket);}
+      }catch(error){failed=true;throw error;}
+      finally{await native.finish(ticket).catch(error=>{if(!failed)throw error;});}
       return;
     }
     const name="Levelia-"+Date.now();
@@ -75,6 +77,7 @@ export class LocalFileBackup implements BackupReader,BackupWriter{
     signal?.throwIfAborted();
     if(native){
       const ticket=await native.choose({save:false});
+      let failed=false;
       try{
         for(;;){
           signal?.throwIfAborted();
@@ -82,7 +85,8 @@ export class LocalFileBackup implements BackupReader,BackupWriter{
           if(!data)return;
           yield Uint8Array.from(atob(data),c=>c.charCodeAt(0));
         }
-      }finally{await native.finish(ticket);}
+      }catch(error){failed=true;throw error;}
+      finally{await native.finish(ticket).catch(error=>{if(!failed)throw error;});}
     }
     requireValid(files?.length,"select files");
     for(const file of [...files].sort((a,b)=>a.name.localeCompare(b.name))){

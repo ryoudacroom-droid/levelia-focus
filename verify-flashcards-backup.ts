@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import BackupPanel from "./src/components/flashcards/BackupPanel";
 import { LocalFileBackup,type Documents } from "./src/lib/flashcards/local-file";
+import { packedSize } from "./src/lib/flashcards/archive";
 import { Library } from "./src/lib/flashcards/library";
 import { inspect,metadata,saveBackup,type Kind } from "./src/lib/flashcards/backup";
 import { prepareRestore,rollback } from "./src/lib/flashcards/recover";
@@ -42,6 +43,21 @@ async function providerTests(){
   }
   await rejects(()=>new LocalFileBackup({native:{...native,read:async()=>{throw Error("revoked");}}}).read().next());
   check(finished===3,"closed on revoked grant");
+  const cap=16*1024**3;
+  check(packedSize(cap-82,500000,2,0)===cap-72,"exact archive boundary");
+  await rejects(async()=>packedSize(cap-82,500000,2,1));
+  await rejects(async()=>packedSize(0,500001,2,0));
+  await rejects(async()=>packedSize(0,1,2,32*1024**2+1));
+  let writes=0,closes=0;
+  const broken=new LocalFileBackup({native:{...native,
+    async write(){if(++writes===2)throw Error("disk full");},
+    async read(){throw Error("read failed");},
+    async finish(){closes++;throw Error("closed");}
+  }});
+  check(await broken.write(bytes()).catch(e=>e.message)==="disk full" && writes===2,"partial write");
+  check(await broken.read().next().catch(e=>e.message)==="read failed" && closes===2,"original error");
+  await rejects(()=>broken.write(bytes()));
+  check(closes===3,"close failure");
   const web:Uint8Array[]=[];
   await new LocalFileBackup({picker:async()=>({createWritable:async()=>new WritableStream({write(b){web.push(b);}})})}).write(bytes());
   check(web[0].length===130000,"web stream");
