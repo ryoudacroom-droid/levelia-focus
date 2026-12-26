@@ -1,3 +1,4 @@
+import {verifyRemote} from "./verify-flashcards-remote";
 import { backupStatus,reason,day } from "./src/lib/flashcards/reminders";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -113,6 +114,7 @@ export async function verifyBackup(){
   let profile="A";
   indexedDB.open=(name,v)=>open(name+"-backup-"+profile,v);
   try{
+    profile="remote";await verifyRemote();profile="A";
     const a=new Library("guest"),pack="Test";
     const asset=await attachment(new Blob(["LOCAL_MEDIA"],{type:"audio/wav"}));
     const draft={kind:"reverse" as const,pack,front:"PRIVATE_QUESTION",back:"PRIVATE_ANSWER",tags:["review"],media:[asset.id]};
