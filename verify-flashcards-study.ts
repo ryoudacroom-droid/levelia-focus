@@ -141,7 +141,7 @@ async function screen(ar:boolean){
   const target=document.createElement("div");document.body.append(target);
   const root=createRoot(target);
   root.render(createElement(LibraryView,{owner:db.owner,ar,back:()=>{}}));
-  const button=(text:string)=>Array.from(document.querySelectorAll("button")).find(b=>b.textContent===text);
+  const button=(text:string)=>Array.from(document.querySelectorAll("button")).find(b=>b.textContent===text||(b.closest("[data-tutorial-id=fc-rating]")&&b.firstChild?.textContent===text));
   async function wait(fn:()=>unknown){
     for(let i=0;i<400;i++){if(fn())return;await new Promise(r=>setTimeout(r,10));}
     throw Error("round timeout "+document.body.innerText.slice(-250));
@@ -187,6 +187,7 @@ async function screen(ar:boolean){
     }else{
       key();
       await wait(()=>button("Good"));
+      check(["Again","Hard","Good","Easy"].every(s=>/^\d+ (min|d)$/.test(button(s)?.querySelector("bdi")?.textContent??"")),"scheduled intervals");
       check(["Again","Hard","Good","Easy"].every(s=>fits(button(s)!)),"narrow ratings");
       key();
       await wait(()=>button("Undo")&&!button("Undo")!.disabled);

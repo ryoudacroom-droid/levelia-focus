@@ -5,6 +5,7 @@ import { Library } from "../../lib/flashcards/library";
 import { inspect,metadata,saveBackup,type Snapshot } from "../../lib/flashcards/backup";
 import { prepareRestore,rollback } from "../../lib/flashcards/recover";
 import { androidDocuments,LocalFileBackup,nativeAndroid } from "../../lib/flashcards/local-file";
+import { Reminders } from "./Reminders";
 import { Help } from "./Help";
 
 type Restore=Awaited<ReturnType<typeof prepareRestore>>;
@@ -59,6 +60,8 @@ export default function BackupPanel({owner,ar}:{owner:string;ar:boolean}){
   return <section className="space-y-3 break-words rounded-xl bg-surface-elevated p-3 text-sm" dir={ar?"rtl":"ltr"}>
     <h3 className="font-bold">{t("Flashcards · Backup & Restore","البطاقات · النسخ الاحتياطي والاستعادة")} <Help term="backup" ar={ar}/></h3>
     <p>{owner==="guest"?t("Guest","ضيف"):t("Current account","الحساب الحالي")} · {t("Last export","آخر تصدير")} {meta.receipt?date(meta.receipt.at):"—"}</p>
+    <Reminders db={db} ar={ar} settings revision={meta.revision}/>
+    <p>{t("Device only. Signing in won’t restore decks. Clearing app data can erase them. Exports are unencrypted. Store them privately.","الكروت على الجهاز ده بس. تسجيل الدخول مش هيرجّعها، ومسح بيانات التطبيق ممكن يضيّعها. الملفات مش مشفّرة، احفظها في مكان خاص.")}</p>
     <p>{t("Local revisions since export","تعديلات محلية من آخر تصدير")} · {meta.revision-(meta.receipt?.revision??0)}</p>
     {meta.receipt?.kind==="progress"&&<p>{t("Last export covered progress only. Back up content separately.","آخر تصدير للتقدّم بس. احفظ المحتوى في نسخة كاملة.")}</p>}
     <p>{t("Files contain personal study data. Choose a private location. Cloud delivery is not verified.","الملفات فيها بيانات مذاكرتك الشخصية. اختار مكان خاص. التطبيق مش بيتحقق من الرفع للسحابة.")}</p>

@@ -5,6 +5,7 @@ import { Help } from "./Help";
 
 export type Detail = Awaited<ReturnType<Library["detail"]>>;
 export function Media({ file, ar, ready, failed }: { file: Blob; ar: boolean; ready?():void; failed?():void }) {
+  const [expanded,expand]=useState(false);
   const [url, setUrl] = useState("");
   useEffect(() => {
     const src = URL.createObjectURL(file);
@@ -13,12 +14,13 @@ export function Media({ file, ar, ready, failed }: { file: Blob; ar: boolean; re
   },[file]);
   if (!url) return null;
   return file.type.startsWith("audio/") ? <audio controls preload={ready?"auto":"none"} onCanPlay={ready} onError={failed} src={url} className="max-w-full"/> :
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} onLoad={ready} onError={failed} alt={ar?"صورة الملاحظة":"Note image"} className="max-h-64 rounded-xl object-contain"/>;
+    <button type="button" aria-pressed={expanded} aria-label={ar?"تكبير أو تصغير الصورة":"Toggle image zoom"} className="block max-w-full overflow-auto mx-auto" onClick={()=>expand(!expanded)}>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={url} onLoad={ready} onError={failed} alt={ar?"صورة الملاحظة":"Note image"} className={expanded?"max-w-none min-w-full":"max-h-64 rounded-xl object-contain"}/></button>;
 }
 
 export function Rich({ text }: { text: string }) {
-  return <div dir="auto" className="whitespace-pre-wrap break-words leading-relaxed">
+  return <div dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext] leading-relaxed">
     {text.split(/(\*\*[^*]+\*\*|`[^`]+`|\$[^$]+\$)/g).map((s,i) => {
       if (!(i%2)) return s;
       if (s.startsWith("**")) return <strong key={i}>{s.slice(2,-2)}</strong>;

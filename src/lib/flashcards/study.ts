@@ -131,6 +131,7 @@ export async function commitStudy(db:Library,view:StudyView,command:Command,at=D
         const automatic=!!command.automatic;
         if(automatic && (!view.options.timer || !view.options.auto || command.rating!==Rating.Again))throw Error("timer");
         result=grade(target,stamp,command.rating,view.options.preset);
+        await r.put("preferences","dirty-grade:"+stamp.eventId,"1");
         // Keep the original effort digest across edits and retry loops. Event IDs
         // still control delivery and undo. Focus Timer alone writes focus minutes.
         if(unit){
@@ -160,6 +161,7 @@ export async function commitStudy(db:Library,view:StudyView,command:Command,at=D
           const sibling=await r.get("cards",key);
           if(sibling?.autoBurial===previous.eventId)await r.put("cards",key,{...sibling,buried,autoBurial:undefined});
         }
+        await r.remove("preferences","dirty-grade:"+previous.eventId);
         previous.attempt.reversed=true;
         await r.put("events",previous.eventId,previous);
         delete session.last;

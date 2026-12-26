@@ -129,7 +129,9 @@ export async function saveBackup(db:Library,snapshot:Snapshot,writer:BackupWrite
   await db.run(true,async(r,m)=>{
     requireValid(m.revision===snapshot.revision,"stale");
     const at=Date.now(),kind=snapshot.header.kind;
-    m.receipt={at,kind,revision:m.revision+1,fullFingerprint:kind==="full"?snapshot.header.fingerprint:m.receipt?.fullFingerprint};
+    await r.clearMarkers("dirty-grade:");
+    if(kind==="full")await r.clearMarkers("dirty-card:");
+    m.receipt={at,kind,fullAt:kind==="full"?at:m.receipt?.fullAt??(m.receipt?.kind==="full"?m.receipt.at:undefined),revision:m.revision+1,fullFingerprint:kind==="full"?snapshot.header.fingerprint:m.receipt?.fullFingerprint};
     await r.put("preferences","lastExport",new Date(at).toISOString());
   });
 }

@@ -146,6 +146,7 @@ export async function prepareRestore(db:Library,reader:BackupReader){
           meta.recovery={generation:m.generation,libraryId:m.libraryId};
           meta.generation=gen;
           meta.libraryId=localId(db.owner,"library",decodeURIComponent(h.library));
+          delete meta.receipt;
           meta.applied={hash,revision:meta.revision+1};
         });
       }};
@@ -161,6 +162,7 @@ export function rollback(db:Library,revision:number){
     const old=m.recovery;
     m.recovery={generation:m.generation,libraryId:m.libraryId};
     m.generation=old.generation;m.libraryId=old.libraryId;
+    delete m.receipt;
     delete m.applied;
   });
 }

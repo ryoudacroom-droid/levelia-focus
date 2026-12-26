@@ -1,3 +1,4 @@
+import { backupStatus,reason,day } from "./src/lib/flashcards/reminders";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import BackupPanel from "./src/components/flashcards/BackupPanel";
@@ -124,7 +125,16 @@ export async function verifyBackup(){
     const schedules=async(db:Library)=>JSON.stringify((await db.browse(all,0,3)).rows.map(r=>[r.card.id,r.schedule,r.card.favorite]));
     const original=await schedules(a);
     const device=await a.run(false,r=>r.get("preferences","device"));
+    const fresh=await backupStatus(a);
+    check(fresh.cards===2&&fresh.reviews===1&&!fresh.full,"first backup");
+    check(reason(2,1,2,Infinity,false)==="first"&&reason(100,0,100,0,false)==="import"&&
+      reason(0,50,1,0,false)==="activity"&&reason(0,0,1,14*day,false)==="age"&&
+      reason(0,0,1,0,true)==="storage"&&!reason(0,0,1,0,false),"reminder thresholds");
+    await rejects(async()=>saveBackup(a,await inspect(a,"full"),{async write(bytes){for await(const chunk of bytes)if(chunk.length)throw Error("interrupted");}}));
+    check(!(await backupStatus(a)).full&&await schedules(a)===original,"failed export preserves library");
     const full=await save(a,"full");
+    const clean=await backupStatus(a);
+    check(!clean.cards&&!clean.reviews&&clean.full,"full receipt");
     check(!new TextDecoder().decode(Uint8Array.from(full.chunks.flatMap(b=>[...b]))).includes(device!),"device leak");
     profile="B";
     const b=new Library("guest");
@@ -137,7 +147,9 @@ export async function verifyBackup(){
     await commitStudy(b,await study(b,pack,"refresh",later),{kind:"undo"},later+1);
     await commitStudy(b,await study(b,pack,"refresh",later+2),{...grade,rating:Rating.Easy},later+2);
     const expected=await schedules(b);
+    check((await backupStatus(b)).reviews===1,"undo marker");
     const progress=await save(b,"progress");
+    check(!(await backupStatus(b)).full,"progress cannot cover media");
     const text=new TextDecoder().decode(Uint8Array.from(progress.chunks.flatMap(b=>[...b])));
     check(!/PRIVATE_|LOCAL_MEDIA/.test(text),"progress leaked content");
     profile="A";

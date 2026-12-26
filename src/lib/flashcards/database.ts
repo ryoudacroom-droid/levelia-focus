@@ -14,7 +14,7 @@ export const tables: Table[] = ["notes","cards","membership","references","media
   "events","sessions","preferences","changes","cache"];
 type Meta = { libraryId: Id<"library">; generation: string; revision: number;
   recovery?:{generation:string;libraryId:Id<"library">};
-  receipt?:{at:number;revision:number;kind:string;fullFingerprint?:string};
+  receipt?:{at:number;revision:number;kind:string;fullAt?:number;fullFingerprint?:string};
   applied?:{hash:string;revision:number};
 };
 type Stored<T> = { scope: string; id: string; value: T };
@@ -64,6 +64,12 @@ function open() {
 
 export class Records {
   constructor(private readonly tx: IDBTransaction, readonly scope: string) {}
+  count(table:Table,prefix=""){
+    return request(this.tx.objectStore(table).count(IDBKeyRange.bound([this.scope,prefix],[this.scope,prefix+"\uffff"])));
+  }
+  clearMarkers(prefix:"dirty-card:"|"dirty-grade:"){
+    return request(this.tx.objectStore("preferences").delete(IDBKeyRange.bound([this.scope,prefix],[this.scope,prefix+"\uffff"])));
+  }
   async inactiveBytes(table: Table) {
     const [owner] = JSON.parse(this.scope);
     const prefix = JSON.stringify([owner]).slice(0,-1) + ",";

@@ -3,6 +3,7 @@ import type { Library } from "../../lib/flashcards/library";
 import { overview } from "../../lib/flashcards/overview";
 import { configure, study, type Settings, type StudyView } from "../../lib/flashcards/study";
 import { Help } from "./Help";
+import { Reminders } from "./Reminders";
 import { StudyRound } from "./StudyRound";
 
 type Props={ db:Library; ar:boolean; effort?(hashes:string[]):void; browse(pack:string,preview?:boolean):void };
@@ -49,10 +50,12 @@ export function StudyHome({db,ar,effort,browse}:Props) {
       <h2 className="min-w-0 flex-1 truncate text-lg font-bold" dir="auto">{pack||t("Study","مذاكرة")}</h2>
       {!config && <button onClick={()=>edit(true)}>{t("Settings","الإعدادات")}</button>}
     </header>
+    {!config&&!pack&&<Reminders db={db} ar={ar}/>}
     {config ? <Options ar={ar} config={data.config} pack={pack} save={value=>{
       configure(db,pack,value).then(()=>{set(undefined);edit(false);reload(v=>v+1);}).catch(()=>fail(true));
     }}/> : <>
       <div className="space-y-3 rounded-2xl border border-border-subtle bg-surface p-5">
+        <p className="text-sm text-text-secondary">{t("Study schedules your next review. Preview and free practice leave dates unchanged.","المذاكرة بتحدد ميعاد المراجعة الجاية. المعاينة والتدريب الحر مش بيغيّروا المواعيد.")}</p>
         <h3 className="text-sm text-text-secondary">{t("Today","النهارده")}</h3>
         <div className="flex flex-wrap items-center gap-2 text-lg font-bold">
           {sum("today")} {t("answers","إجابة")} · {sum("due")} {t("due","مستحق")}<Help term="due" ar={ar}/>

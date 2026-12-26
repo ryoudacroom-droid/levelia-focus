@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
-import { State, Rating, type Grade } from "../../lib/flashcards/engine";
+import { transition, State, Rating, type Grade } from "../../lib/flashcards/engine";
 import { category, checkpoint, commitStudy, savePrompt, study, type StudyView } from "../../lib/flashcards/study";
 import { Presentation, shortcut } from "../../lib/flashcards/presentation";
 import type { Library } from "../../lib/flashcards/library";
@@ -18,10 +18,19 @@ export function StudyRound(props:Props){
 function Prompt({db,ar,effort,exit,view:v,update}:Props & {view:StudyView;update(v:StudyView):void}){
   const t=(en:string,arabic:string)=>ar?arabic:en;
   const {card,session,options,pack,schedule}=v;
+  const answerArea=useRef<HTMLDivElement>(null);
+  const [previewAt,setPreviewAt]=useState(()=>Date.now());
+  function interval(rating:Grade){
+    if(!schedule)return "";
+    const next=transition(schedule,previewAt,rating,options.preset).after.memory;
+    const minutes=Math.max(1,Math.round((next.dueAt-previewAt)/60000));
+    return next.scheduledDays>0?next.scheduledDays+t(" d"," يوم"):minutes+t(" min"," د");
+  }
   const pending=!!session.pending;
   const saved=session.pausedPrompt?.cardId===card?.id?session.pausedPrompt:undefined;
   const [clock]=useState(()=>new Presentation(undefined,saved));
   const [shown,reveal]=useState(pending||!!saved?.revealed);
+  useLayoutEffect(()=>{if(shown)answerArea.current?.scrollIntoView({block:"start"});},[shown]);
   const [seconds,tick]=useState(Math.max(0,60-Math.floor((saved?.recall??0)/1000)));
   const [paused,pause]=useState(false);
   const [menu,more]=useState(false);
@@ -65,7 +74,7 @@ function Prompt({db,ar,effort,exit,view:v,update}:Props & {view:StudyView;update
   }
   function answer(){
     if(blocked||pending||timeout())return;
-    if(clock.reveal())reveal(true);
+    if(clock.reveal()){setPreviewAt(Date.now());reveal(true);}
   }
   function action(kind:"next"|"undo"){
     if(kind==="undo"&&!session.last)return;
@@ -201,7 +210,7 @@ function Prompt({db,ar,effort,exit,view:v,update}:Props & {view:StudyView;update
         {tours[tour-1]} <button onClick={()=>tour<3?guide(tour+1):finishTour()}>{tour<3?t("Next","التالي"):t("Start","ابدأ")}</button>
         {tour<3 && <button className="tour-close" onClick={finishTour}>{t("Skip","تخطّي")}</button>}
       </aside>}
-      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col overflow-auto px-4 py-3">
+      <div className="mx-auto flex w-full max-w-3xl min-h-0 flex-1 flex-col overflow-auto px-3 py-3">
         {v.hint && <p>{t("Repeated lapses · Try a clearer question","تكرار النسيان · جرّب سؤال أوضح")}<Help term="difficult" ar={ar}/></p>}
         {card ? <article className="my-auto space-y-5 rounded-3xl bg-surface p-5 text-center" data-tutorial-id="fc-prompt"
           style={{fontSize:zoom*1.35+"rem",outline:tour===1?"2px solid var(--accent-primary)":undefined}}>
@@ -212,7 +221,7 @@ function Prompt({db,ar,effort,exit,view:v,update}:Props & {view:StudyView;update
             failed={()=>{brokenMedia(true);loaded(prev=>new Set(prev).add(i));}}
             ready={()=>loaded(prev=>new Set(prev).add(i))}/>)}
           {broken && <p className="text-sm">{t("Media unavailable · Timer off","المرفق مش متاح · المؤقت متوقف")}</p>}
-          {shown && <div className="border-t border-border-subtle pt-5 text-accent-primary" aria-live="polite">
+          {shown && <div ref={answerArea} className="border-t border-border-subtle pt-5 text-accent-primary" aria-live="polite">
             <Rich text={card.answer}/>
             {v.explanation && <div className="mt-4 text-base text-text-secondary"><Rich text={v.explanation}/></div>}
           </div>}
@@ -237,11 +246,11 @@ function Prompt({db,ar,effort,exit,view:v,update}:Props & {view:StudyView;update
         <p className="text-xs text-text-secondary">{t("Saved on device","محفوظ على الجهاز")}</p>
         {pending?<><p role="status">{t("Time ran out · Again recorded","الوقت خلص · سجّلنا نسيت")}</p>
           <button className="primary w-full" disabled={busy} onClick={()=>action("next")}>{t("Next","التالي")}</button></>:
-          shown?<><span>{t("Rate your recall","التقييم")}</span><Help ar={ar} term="ratings"/>
+          shown?<><span>{t("Next review if rated now","المراجعة الجاية حسب تقييمك")}</span><Help ar={ar} term="ratings"/>
             <div className="grid grid-cols-4 gap-1 text-sm">
               {(ar?["نسيت","بصعوبة","جيد","سهل"]:["Again","Hard","Good","Easy"]).map((label,i)=>
                 <button disabled={blocked} key={i} className={i===2?"primary":"bg-surface-elevated"}
-                  onClick={()=>submit((i+1) as Grade)}>{label}</button>)}
+                  onClick={()=>submit((i+1) as Grade)}>{label}<bdi className="block text-xs font-medium">{interval((i+1) as Grade)}</bdi></button>)}
             </div></>:<button data-reveal className="primary w-full" disabled={blocked} onClick={answer}>{t("Reveal answer","كشف الإجابة")}</button>}
       </footer>}
       </>}

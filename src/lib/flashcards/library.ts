@@ -17,6 +17,7 @@ async function siblings(r: Records, note: string): Promise<Card[]> {
 async function saveCard(r: Records, card: Card) {
   await r.put("cards",card.id,card);
   await r.put("membership",card.id,card.pack);
+  await r.put("preferences","dirty-card:"+card.id,"1");
 }
 async function media(r: Records, note: Note, files: Files) {
   const before = await r.get("references",note.id) ?? [];
