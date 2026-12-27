@@ -1,0 +1,106 @@
+/* Normal variable wght subsets from @fontsource-variable. OFL files live beside the fonts. */
+@font-face {
+  font-family: Cairo;
+  src: url("/fonts/cairo-arabic.woff2") format("woff2");
+  font-weight: 200 1000;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+  /* Leave Western digits to the same Inter face used by the dial and XP. */
+  unicode-range: U+0000-002F, U+003A-10FFFF;
+}
+@font-face {
+  font-family: Inter;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --type-ui: Cairo, "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+  --type-numeric: Inter, Cairo, system-ui, sans-serif;
+  --type-label: .8125rem;
+  --type-control: clamp(.9375rem, 1.1vw, 1rem);
+  --type-title: clamp(1.375rem, 1.9vw, 1.75rem);
+  --type-leading: 1.5;
+}
+html[lang="ar"] {
+  --type-label: .875rem;
+  --type-leading: 1.65;
+}
+
+@layer base {
+  body {
+    font-weight: 500;
+    line-height: var(--type-leading);
+    font-variant-numeric: tabular-nums;
+  }
+  button { font-weight: 600; }
+  :is(button, select, input) { scroll-margin-block: 5rem; }
+  h1 { font-weight: 800; }
+  h2, h3 { font-weight: 700; }
+  :is(code, pre, kbd, samp) { font-family: ui-monospace, monospace; }
+}
+
+.brand-wordmark { font-family: Inter, sans-serif; }
+.text-xs:not(.brand-wordmark *), html[lang="ar"] .brand-wordmark .text-xs { font-size: var(--type-label); }
+.font-mono { font-variant-numeric: tabular-nums; }
+.font-mono[dir="ltr"], bdi { unicode-bidi: isolate; }
+h1.text-xl, .app-header p.text-xl { font-size: var(--type-title); }
+h2.text-base, h3.text-base { font-size: 1.125rem; }
+:where(p, li).text-sm.leading-relaxed:not([dir="auto"]) { font-size: .9375rem; }
+html[lang="ar"] :where([class*="tracking-"]:not(.brand-wordmark *, [dir="ltr"])) {
+  letter-spacing: normal;
+}
+html[lang="ar"] :where(.text-xs, .text-sm, .truncate, button, h1, h2, h3):not(.brand-wordmark *, .font-mono, [dir="ltr"]) {
+  line-height: 1.55;
+}
+html[lang="ar"] :where(p.leading-relaxed, p.leading-snug, .coach, .welcome) {
+  line-height: 1.7;
+}
+.header-actions > button, .header-actions > div > button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.header-actions [data-tutorial-id="fp"] {
+  color: #ffca58;
+  font-size: var(--type-control);
+  white-space: nowrap;
+}
+.header-actions [data-tutorial-id="fp"] svg { width: 1.15em; height: 1.15em; }
+.dashboard-controls [data-tutorial-id="goal"] :is(button, input),
+.dashboard-controls [role="group"] button,
+.dashboard-controls [data-tutorial-id="priority"] button,
+.dashboard-controls [data-tutorial-id="estimate"] button,
+.dashboard-controls [data-tutorial-id="field"],
+button:is([data-tutorial-id="hub-guide"], [data-tutorial-id="hub-addMenu"], [data-tutorial-id="hub-folder"],
+  [data-tutorial-id="hub-dismiss"], [data-tutorial-id="hub-mode"], [data-tutorial-id="hub-preview"],
+  [data-tutorial-id="hub-questions"], [data-tutorial-id="hub-lectures"], [data-tutorial-id="hub-flag"],
+  [data-tutorial-id="hub-quizBack"], [data-tutorial-id="hub-readerBack"], [data-tutorial-id="hub-turn"],
+  [data-tutorial-id="hub-settingsOpen"], [data-tutorial-id="hub-settingsClose"], [data-tutorial-id="hub-mark"]) {
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 639px) {
+  .app-header { padding-bottom: 6px; padding-top: max(6px, env(safe-area-inset-top)); }
+  main:has(.dashboard) { padding-top: 9px; }
+}
+@media (max-width: 400px) {
+  .app-header {
+    padding-inline: 8px;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .app-header [aria-label="Levelia Focus Home"] { gap: 4px; }
+  .header-actions { gap: 2px; }
+  .header-actions [data-tutorial-id="fp"] { padding-inline: 6px; gap: 3px; }
+}
+@media (max-width: 355px) {
+  .app-header { gap: 2px; padding-inline: 6px; }
+  .header-actions [data-tutorial-id="fp"] { font-size: .8125rem; padding-inline: 4px; }
+  .dashboard-controls [role="group"] button { padding-inline: 6px; }
+}

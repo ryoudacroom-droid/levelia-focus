@@ -1,5 +1,6 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import {
   useCallback,
   useEffect,
@@ -556,6 +557,7 @@ export function TopUpView({
                               ? pkgMeta.nameAr
                               : pkgMeta.nameEn
                             : o.package_id}
+                          {(o.points_amount ?? 0) > 0 && <FocusPointsIcon className="ms-1 inline-block" />}
                           {o.points_amount && o.points_amount > 0
                             ? ` (${o.points_amount.toLocaleString()} ${isAr ? "نقطة" : "pts"})`
                             : ""}
@@ -810,6 +812,7 @@ export function TopUpView({
                     {tp.checkoutTitle}
                   </h3>
                   <p className="text-xs text-accent-primary">
+                    {selectedPkg.kind === "points" && <FocusPointsIcon className="me-1 inline-block align-[-0.12em]" />}
                     {isAr ? selectedPkg.nameAr : selectedPkg.nameEn}
                     {selectedPkg.kind === "points"
                       ? ` (${(

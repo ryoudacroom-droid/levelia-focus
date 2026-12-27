@@ -8,6 +8,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { FocusPointsIcon } from "./FocusPointsIcon";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import type { ToastMessage } from "@/types/game";
@@ -65,7 +66,7 @@ export function ToastStack() {
     >
       {toasts.map((toast) => {
         const style = TONE_STYLES[toast.tone];
-        const Icon = style.Icon;
+        const Icon = toast.focusPointsIcon ? FocusPointsIcon : style.Icon;
         return (
           <div
             key={toast.id}

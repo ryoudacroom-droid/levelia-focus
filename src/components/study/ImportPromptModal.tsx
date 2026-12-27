@@ -1,5 +1,6 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -931,6 +932,7 @@ export function ImportPromptModal({guide,
                     dir="ltr"
                     className="shrink-0 rounded-full bg-accent-primary/15 px-2.5 py-0.5 font-mono text-xs font-bold text-accent-primary"
                   >
+                    <FocusPointsIcon className="me-1 inline-block align-[-0.12em]" />
                     +{rewardProjection.projectedPoints} FP
                   </span>
                 )}

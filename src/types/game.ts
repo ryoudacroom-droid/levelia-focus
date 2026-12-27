@@ -290,6 +290,7 @@ export interface ExpGrantSummary {
 }
 
 export interface ToastMessage {
+  focusPointsIcon?: boolean;
   id: string;
   title: string;
   description?: string;

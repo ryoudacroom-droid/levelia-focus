@@ -362,7 +362,7 @@ export function Goal() {
         save({ goal, ...(step === "goal" ? { tour: "focus" } : {}) });
       }}
     >
-      <bdi>
+      <bdi dir="ltr">
         {todayLog.pomodoroSessions} / {j.goal ?? 4}
       </bdi>
       <span data-tutorial-id="goal" className="inline-flex items-center gap-1">
@@ -627,8 +627,13 @@ export function Coach({ study }: { study?: StudyTour }) {
         !narrow &&
         Math.max(rect.left - X, W + X - rect.right) > b.offsetWidth + gap + 8;
       const above = rect.top - Y > Y + H - rect.bottom;
+      // Leave room for tall targets (e.g. a multi-line quiz explanation)
+      // between the coach and the sticky navigation on short screens.
+      const available = H - rect.height - (cue ? 112 : 44);
+      const oppositeInset = above ? Y + H - bottom : top - Y;
       b.style.maxHeight =
-        Math.max(90, Math.min(H * 0.48, H - rect.height - (cue ? 112 : 44))) +
+        Math.max(90, Math.min(H * 0.48, available,
+          side ? Infinity : H - rect.height - oppositeInset - 36)) +
         "px";
       const bh = b.offsetHeight,
         bw = b.offsetWidth;

@@ -1,0 +1,328 @@
+/* Local to the dashboard controls so store themes and semantic colors stay intact. */
+.dashboard-controls {
+  --focus-bg: #0e0f14;
+  --focus-panel: #12141b;
+  --focus-card: #191c25;
+  --focus-raised: #20232d;
+  --focus-border: #2b303b;
+  --focus-gold: #f8bc42;
+  --focus-highlight: #ffd36a;
+  --focus-deep: #d99a25;
+  --focus-text-gold: #ffca58;
+  --focus-text: #f7f8fa;
+  --focus-secondary: #b5bdcb;
+  --focus-muted: #929bac;
+}
+.dashboard-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-inline: auto;
+  max-width: 42rem;
+  padding: 3px;
+  border-radius: 15px;
+  background: var(--focus-panel);
+  border: 1px solid var(--focus-border);
+}
+.dashboard-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  font-weight: 700;
+  font-size: var(--type-control);
+  color: var(--focus-secondary);
+}
+.dashboard-tabs svg, .focus-tools svg { width: 19px; height: 19px; }
+.dashboard-tabs button[aria-selected="true"] {
+  border-color: var(--focus-gold);
+  background: var(--focus-raised);
+  color: var(--focus-text-gold);
+}
+.tab-range {
+  font-size: .9em;
+  white-space: nowrap;
+}
+.focus-card {
+  --ring-light: #ffe29a;
+  --ring: #ffc247;
+  --ring-deep: #d99520;
+  --inset: clamp(10px, 2vw, 16px);
+  container-type: inline-size;
+  padding: var(--inset);
+  border-radius: 19px;
+  border: 1px solid var(--focus-border);
+  background: var(--focus-bg);
+  color: var(--focus-text);
+}
+.focus-card[data-mode="rest"] {
+  --ring-light: #fff9e9;
+  --ring: #ffe8b8;
+  --ring-deep: #dcba84;
+  --focus-highlight: var(--ring-light);
+  --focus-gold: var(--ring);
+}
+.focus-card button {
+  min-height: 44px;
+  min-width: 44px;
+  touch-action: manipulation;
+}
+.focus-toolbar, .focus-tools, .focus-options, .focus-task, .focus-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.focus-toolbar button, .focus-presets button {
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: var(--type-control);
+  font-weight: 700;
+  color: var(--focus-secondary);
+  transition: background-color .16s, color .16s;
+}
+.focus-tools button, .focus-actions button, .focus-presets button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--focus-card);
+  border: 1px solid var(--focus-border);
+  color: var(--focus-text);
+  padding: 0;
+}
+.focus-tools button { border-radius: 50%; }
+.focus-toolbar [aria-pressed="true"], .focus-presets [aria-pressed="true"] {
+  background: var(--focus-gold);
+  border-color: transparent;
+  color: var(--focus-bg);
+}
+.focus-options, .focus-task, .focus-stats {
+  background: var(--focus-panel);
+  border: 1px solid var(--focus-border);
+  border-radius: 12px;
+  padding-inline: 10px;
+}
+.focus-options, .focus-task { margin-top: 8px; }
+.focus-task select { height: 44px; }
+.focus-options { padding-block: 6px; }
+.focus-options p { color: var(--focus-secondary); }
+.focus-options [data-tutorial-id="notifications"] { height: auto; }
+.focus-switch {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.focus-switch span {
+  display: flex;
+  width: 38px;
+  padding: 3px;
+  border-radius: 18px;
+  background: var(--focus-border);
+}
+.focus-switch span::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--focus-secondary);
+}
+.focus-switch[aria-checked="true"] span { background: var(--focus-gold); justify-content: flex-end; }
+.focus-switch[aria-checked="true"] span::before { background: var(--focus-bg); }
+
+/* The artwork fills only the space allocated to the dial, separate from the rail. */
+.focus-stage {
+  display: flex;
+  flex-direction: column;
+  margin-block: 6px 12px;
+}
+.focus-scene {
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
+  margin-inline: calc(-1 * var(--inset));
+  padding-block: 10px 24px;
+}
+.focus-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(var(--focus-bg), transparent 23% 85%, var(--focus-bg)),
+    url("/focus-giza.webp") center bottom / 100% 100% no-repeat;
+}
+.focus-dial {
+  position: relative;
+  width: clamp(178px, 59cqi, 278px);
+  aspect-ratio: 1;
+  container-type: inline-size;
+  border-radius: 50%;
+  background: radial-gradient(circle, #08090df5 10%, #0c0b0be6 39%, #170f0ba8 63%, transparent 68%);
+}
+.focus-dial::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  background: radial-gradient(circle, transparent 44%, rgba(255,184,55,.12) 50%, rgba(255,184,55,.28) 54%, rgba(255,184,55,.09) 58%, transparent 68%);
+}
+.focus-dial > svg { position: relative; width: 100%; height: 100%; }
+.focus-dial[data-status="paused"]::before,
+.focus-dial[data-status="paused"] > svg { opacity: .62; }
+.focus-label, .focus-time, .focus-lock {
+  position: absolute;
+  inset-inline: 0;
+  text-align: center;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+.focus-label {
+  top: 22%;
+  font-size: 9.5cqi;
+  font-weight: 800;
+  color: var(--ring);
+}
+.focus-time {
+  top: 41%;
+  font: 760 24cqi/1.1 var(--type-numeric);
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+  color: #fafafa;
+}
+.focus-time[data-long="true"] { font-size: 20cqi; top: 43%; }
+.focus-lock {
+  top: 70%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: max(12px, 5.5cqi);
+  color: var(--focus-secondary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .focus-card[data-low-power="false"] [data-status="running"] .focus-progress {
+    transition: stroke-dashoffset .2s linear;
+  }
+  .focus-card[data-low-power="false"] [data-status="complete"]::after {
+    content: "";
+    position: absolute;
+    inset: 2%;
+    border: 2px solid #ffe29a;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: focus-finish .7s ease-out both;
+  }
+  .focus-card[data-low-power="false"] .focus-start { transition: transform .12s; }
+  .focus-card[data-low-power="false"] .focus-start:active { transform: scale(.98); }
+}
+@keyframes focus-finish {
+  from { opacity: 1; transform: scale(.95); }
+  to { opacity: 0; transform: scale(1.16); }
+}
+.focus-stats {
+  justify-content: center;
+  gap: 12px;
+  padding-block: 8px;
+}
+.focus-stats .text-text-muted { color: var(--focus-muted); }
+.focus-stats .font-mono { white-space: nowrap; }
+.focus-actions, .focus-presets {
+  display: grid;
+  gap: 8px;
+  margin-inline: auto;
+}
+.focus-actions {
+  grid-template-columns: 2fr 1fr;
+  max-width: 27rem;
+}
+.focus-actions button {
+  height: 48px;
+  gap: 7px;
+  font-size: var(--type-control);
+  border-radius: 13px;
+}
+.focus-actions .focus-start {
+  font-weight: 700;
+  font-size: 1.0625rem;
+  color: var(--focus-bg);
+  background: linear-gradient(160deg, var(--focus-highlight), var(--focus-gold) 70%);
+  border-color: var(--focus-deep);
+  box-shadow: inset 0 1px #fff5, 0 3px 12px #e195151a;
+}
+.focus-actions svg { width: 19px; height: 19px; }
+.focus-presets {
+  margin-top: 12px;
+  grid-template-columns: repeat(4, 1fr) 1.35fr;
+}
+.focus-presets button { background-color: var(--focus-raised); white-space: nowrap; }
+.focus-presets [aria-expanded="true"] { color: var(--focus-gold); border-color: currentColor; }
+.focus-custom input[type="number"] { min-height: 44px; }
+.focus-custom input[type="range"] {
+  height: 44px;
+  background: linear-gradient(var(--focus-border), var(--focus-border)) center / 100% 8px no-repeat;
+  accent-color: var(--focus-gold);
+}
+@media (hover: hover) {
+  .focus-card button:hover:not(:disabled), .dashboard-tabs button:hover {
+    box-shadow: inset 0 0 0 1px var(--focus-gold);
+  }
+}
+@media (min-width: 640px) {
+  .focus-stage { flex-direction: row; gap: 10px; margin-block: 10px 12px; }
+  .focus-scene { flex: 1; margin-inline-end: 0; border-radius: 12px; }
+  .focus-stats { flex-direction: column; width: 86px; gap: 7px; }
+}
+@media (min-width: 1024px) and (max-height: 800px) {
+  .focus-card { padding-block: 8px; }
+  .focus-stage { margin-block: 5px 8px; }
+  .focus-scene { padding-block: 4px 12px; }
+  .focus-dial { max-width: 240px; }
+  .focus-stats { gap: 4px; padding-block: 4px; }
+  .focus-presets { margin-top: 8px; }
+}
+@media (max-width: 639px) {
+  .dashboard-controls > .dashboard-tabs,
+  .dashboard-controls [role="tabpanel"] > .dashboard-tabs { margin-bottom: 7px; }
+  .focus-stage { margin-block: 3px 8px; }
+  .focus-scene { padding-block: 6px 17px; }
+  .focus-options, .focus-task, .focus-presets { margin-top: 6px; }
+  .focus-options { padding-block: 4px; }
+  .focus-options p { font-size: .8125rem; line-height: 1.5; }
+  .focus-stats { padding-block: 5px; }
+}
+@container (max-width: 480px) {
+  .focus-options [data-tutorial-id="notifications"] { justify-content: center; }
+  .focus-options [data-tutorial-id="notifications"] svg { width: 18px; height: 18px; }
+  .focus-options [data-tutorial-id="notifications"] span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .focus-presets { gap: 5px; }
+  .focus-presets svg { display: none; }
+}
+@container (max-width: 335px) {
+  .focus-tools, .focus-toolbar, .focus-options, .focus-presets { gap: 3px; }
+  .focus-toolbar button, .focus-presets button { font-size: .8125rem; }
+  .focus-toolbar [aria-pressed] { padding-inline: 7px; }
+  .focus-options, .focus-stats { padding-inline: 5px; }
+  .focus-stats { gap: 6px; }
+  .focus-stats [data-tutorial-id="bank"] span { width: 4px; }
+  .focus-actions button { gap: 4px; font-size: .9375rem; }
+}
+@media (max-width: 420px) {
+  .dashboard-tabs button { gap: 4px; font-size: .875rem; }
+  .dashboard-tabs svg { width: 16px; height: 16px; }
+  [role="tabpanel"] > .dashboard-tabs { grid-template-columns: 42fr 58fr; }
+}
+@media (max-width: 355px) {
+  .dashboard-tabs button { font-size: .8125rem; }
+  .dashboard-tabs button:has(.font-mono) svg { display: none; }
+}

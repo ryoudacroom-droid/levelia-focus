@@ -1,5 +1,6 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -728,7 +729,7 @@ export function StudyGroupView({
           <button
             type="button"
             onClick={() => openAuthModal("signin")}
-            className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-accent-primary px-5 text-xs font-extrabold text-background hover:bg-accent-primary"
+            className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-accent-primary px-5 text-sm font-extrabold text-background hover:bg-accent-primary"
           >
             <LogIn className="h-4 w-4 rtl:rotate-180" />
             <span>{isAr ? "تسجيل الدخول" : "Sign In"}</span>
@@ -1001,9 +1002,11 @@ export function StudyGroupView({
                   : `Session counted ✓ (${lastCompletedSummary.minutes}m · ${lastCompletedSummary.partnerCount} partners)`}
               </p>
               <p className="mt-0.5 text-xs text-text-secondary">
-                {isAr
-                  ? `+${lastCompletedSummary.grantedGeneralExp} EXP · +${lastCompletedSummary.fpEarned} نقطة تركيز`
-                  : `+${lastCompletedSummary.grantedGeneralExp} EXP · +${lastCompletedSummary.fpEarned} FP`}
+                <bdi dir="ltr">+{lastCompletedSummary.grantedGeneralExp} EXP</bdi>
+                {" · "}
+                <FocusPointsIcon className="me-1 inline-block align-[-0.12em]" />
+                <bdi dir="ltr">+{lastCompletedSummary.fpEarned}</bdi>{" "}
+                {isAr ? "نقطة تركيز" : "FP"}
                 {lastCompletedSummary.linkedTaskTitle
                   ? isAr
                     ? ` · المهمة: ${lastCompletedSummary.linkedTaskTitle}`

@@ -1,5 +1,6 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
@@ -373,6 +374,7 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
   const handleImported = (file: StudyFileRecord, planningFp: number) => {
     pushToast({
       tone: planningFp > 0 ? "exp" : "info",
+      focusPointsIcon: planningFp > 0,
       title:
         planningFp > 0
           ? isAr
@@ -459,8 +461,8 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
     >
       {study.pending&&<p role="status">{study.text("pending")}</p>}
       {/* 1. Compact Header Actions Row */}
-      <div className="flex items-center justify-between gap-2.5">
-        <div data-tutorial-id="hub-path" className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div data-tutorial-id="hub-path" className="min-w-24 flex-1">
           {currentFolder ? (
             <>
               {/* Mobile compact back + current folder name */}
@@ -668,6 +670,7 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
                 </button>
               </div>
               <span dir="ltr" className="font-mono text-xs font-bold text-foreground">
+                <FocusPointsIcon className="me-1 inline-block align-[-0.12em]" />
                 {dailySummary.studyBase} / {dailySummary.studyBaseCap}
                 <span className="ms-1 text-xs font-semibold text-text-secondary">
                   FP
@@ -1442,6 +1445,7 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
                                 const res = addToTodayStudy(file.id);
                                 if (res.planningPointsEarned > 0) {
                                   pushToast({
+                                    focusPointsIcon: true,
                                     tone: "exp",
                                     title: isAr
                                       ? `+${res.planningPointsEarned} نقطة تركيز`

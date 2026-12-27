@@ -1,10 +1,10 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Check,
-  Coins,
   Eye,
   Loader2,
   RefreshCw,
@@ -219,7 +219,7 @@ export function OwnerTopUpOrdersSection({
                       )}
                       {isPointsPack && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-accent-primary/40 bg-accent-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-accent-primary">
-                          <Coins className="h-2.5 w-2.5" />
+                          <FocusPointsIcon className="h-2.5 w-2.5" />
                           {(o.points_amount ?? 0).toLocaleString()}{" "}
                           {isAr ? "نقطة" : "pts"}
                         </span>

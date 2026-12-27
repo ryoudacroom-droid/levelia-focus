@@ -1,5 +1,6 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -633,6 +634,7 @@ export function StudyMaterialViewer({guide,
                     earnedCompletionFp > 0 ? "text-accent-primary" : "text-text-muted"
                   }`}
                 >
+                  <FocusPointsIcon className="me-1 inline-block align-[-0.12em]" />
                   {earnedCompletionFp > 0 ? `+${earnedCompletionFp}` : "0"}
                 </span>
               </div>
@@ -646,6 +648,7 @@ export function StudyMaterialViewer({guide,
                     earnedEffortFp > 0 ? "text-accent-positive" : "text-text-muted"
                   }`}
                 >
+                  <FocusPointsIcon className="me-1 inline-block align-[-0.12em]" />
                   {earnedEffortFp > 0 ? `+${earnedEffortFp}` : "0"}
                 </span>
               </div>

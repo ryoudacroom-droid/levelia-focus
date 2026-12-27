@@ -1,12 +1,12 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   Check,
   ChevronDown,
   ChevronUp,
-  Coins,
   Gift,
   Loader2,
   Plus,
@@ -265,7 +265,7 @@ export function OwnerPromoCodesSection({
 
   const chipDefs: Array<{ key: PromoRewardChip; label: string; Icon: typeof Gift }> = [
     { key: "crates", label: isAr ? "+ صناديق" : "+ Crates", Icon: Gift },
-    { key: "points", label: isAr ? "+ نقاط التركيز" : "+ Focus Points", Icon: Coins },
+    { key: "points", label: isAr ? "+ نقاط التركيز" : "+ Focus Points", Icon: FocusPointsIcon },
     { key: "avatar", label: isAr ? "+ شخصية" : "+ Avatar", Icon: User },
     {
       key: "standardPass",

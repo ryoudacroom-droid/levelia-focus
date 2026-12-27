@@ -13,8 +13,8 @@
   --color-foreground: #F3F4F6;
   --color-text-secondary: #A1A8B8;
   --color-text-muted: #A1A8B8;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-sans: var(--type-ui);
+  --font-mono: var(--type-numeric);
 }
 
 :root {
@@ -28,10 +28,6 @@
   --foreground: #F3F4F6;
   --text-secondary: #A1A8B8;
   --text-muted: #A1A8B8;
-}
-
-html[lang="ar"] {
-  --font-sans: var(--font-cairo), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
@@ -764,7 +760,6 @@ button:is(.bg-danger,.bg-accent-primary,.bg-accent-positive) {color:var(--backgr
 button.bg-surface-elevated[aria-current=page]{color:var(--foreground);border-inline-start:3px solid var(--accent-primary)}
 .journey [data-tutorial-id]{outline:1px solid var(--accent-primary);outline-offset:5px;border-radius:.75rem}
 :focus-visible{outline: 2px solid var(--accent-primary)!important; outline-offset: 3px}
-html[lang=ar] .text-xs{font-size:.875rem}
 [role=progressbar]{background-color:#232836}
 .journey{margin:auto; width:min(92vw,26rem);max-height:92dvh;overflow:auto;background:var(--surface);color:var(--foreground);padding:1.25rem;border:1px solid var(--border-subtle);border-radius:1.25rem;font-size:1rem}
 .journey::backdrop{background:#0D0F14}
@@ -781,7 +776,7 @@ html[lang=ar] .text-xs{font-size:.875rem}
 
 .welcome,.coach{border:1px solid var(--border-subtle);background:var(--surface);padding:14px;border-radius:18px;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
 .welcome{max-width:32rem;margin-inline:auto;display:grid;gap:10px}
-.welcome button,.coach button,.coach select{background:var(--surface-elevated);font-weight:650;border-radius:10px;min-height:40px;padding:7px 12px;margin:4px}
+.welcome button,.coach button,.coach select{background:var(--surface-elevated);font-weight:650;border-radius:10px;min-height:44px;padding:7px 12px;margin:4px}
 .welcome button:not([type=button]),.welcome button[aria-pressed=true],.coach button:first-of-type:not(.restart):not(.tour-close){background:var(--accent-primary);color:var(--background)}
 .welcome button:disabled,.coach button:disabled{opacity:.58}
 .coach{position:fixed;z-index:160;visibility:hidden;width:min(340px,calc(100vw - 22px));border-color:var(--accent-primary);overflow:auto;padding:10px 12px;box-shadow:0 4px 12px #0004}
@@ -791,7 +786,7 @@ html[lang=ar] .text-xs{font-size:.875rem}
 .tour-pointer{position:fixed;z-index:161;color:var(--accent-primary);pointer-events:none;font-size:17px;line-height:16px;animation:point 1s ease-in-out infinite alternate}
 @keyframes point{to{scale:.82}}
 .tour-spot{position:fixed;z-index:150;pointer-events:none;border:2px solid #F5B942;border-radius:9px;box-shadow:0 0 0 200vmax rgba(6,8,12,.78)}
-.coach .restart,.coach .clear-both select{font-size:12px;padding:4px 6px;min-height:36px;margin:1px}
+.coach .restart,.coach .clear-both select{font-size:12px;padding:4px 6px;min-height:44px;margin:1px}
 .coach .clear-both select{width:38%}
 .coach .restart{color:#F5B942;background:transparent}
 .tour-win{animation:tour-win .65s ease}
@@ -811,7 +806,7 @@ body:has(.coach) main{padding-bottom:50vh}
 .coach img{transform:scale(2.2);transform-origin:50% 15%}
 
 .coach[data-action] .tour-close,.coach[data-action] .restart,.coach[data-action] .clear-both select{
-  background:transparent;color:var(--text-secondary);font-size:12px;font-weight:500;margin:0;padding:4px 6px;min-height:36px
+  background:transparent;color:var(--text-secondary);font-size:12px;font-weight:500;margin:0;padding:4px 6px;min-height:44px
 }
 .coach[data-action] .clear-both{clear:none;gap:4px}
 .coach[data-action] .clear-both select{width:44%}
