@@ -105,7 +105,7 @@ export async function textSource(file:File,map?:Mapping){
 }
 
 const metadata=/^(?:#?(?:source|status|flag|marked|suspended|difficulty|year|priority|anking|unused|metadata)|\d{4})(?:$|::)/i;
-export const pathParts=(path:string)=>path.split(/::|\u001f| › /).map(x=>x.trim()).filter(Boolean);
+export const pathParts=(path:string)=>path.split(/::|\u001f|›/).map(x=>x.trim()).filter(Boolean);
 export function organize(items:Item[],mode:Mode){
   const count=new Map<string,number>(),pairs=new Map<string,number>();
   const tags=(item:Item)=>item.draft.tags.filter(t=>!metadata.test(t)).slice(0,12);

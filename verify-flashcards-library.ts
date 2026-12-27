@@ -5,6 +5,8 @@ import { createRoot } from "react-dom/client";
 import { createElement } from "react";
 import LibraryView from "./src/components/flashcards/LibraryView";
 import { restore } from "./src/lib/flashcards/generation";
+import { rollback } from "./src/lib/flashcards/recover";
+import { deckPath } from "./src/components/flashcards/DeckTree";
 import { tables } from "./src/lib/flashcards/database";
 
 function check(ok:unknown, name:string) {
@@ -24,6 +26,8 @@ async function waitFor(test:()=>boolean) {
 
 export async function verifyLibrary(){
   await upgrade();
+  check(deckPath("Internal Medicine::Allam Clinical\u001f05 Neurology›09").join("/")===
+    "Internal Medicine/Allam Clinical/05 Neurology/09","mixed Anki paths");
   const bytes:number[]=[];
   const reader:BackupReader={async *read(){yield Uint8Array.of(1);yield Uint8Array.of(2,3);}};
   const writer:BackupWriter={async write(stream){for await(const chunk of stream)bytes.push(...chunk);}};
@@ -69,8 +73,19 @@ export async function verifyLibrary(){
   }
   await rejects(()=>db.importNotes(input(true)));
   check((await db.browse(q,0,5)).total===4,"interrupted");
+  const active=()=>db.run(false,async(_,m)=>m.generation);
+  const original=await active();
+  await rejects(()=>db.importNotes(input(),{phase:phase=>{
+    if(phase==="saving")throw new DOMException("simulated full disk","QuotaExceededError");
+  }}));
+  check(await active()===original && (await db.usage()).inactive===0,"rollback before activation");
   await db.importNotes(input());
   check((await db.browse(q,0,10)).total===6,"source collision");
+  const revert=async()=>rollback(db,await db.run(false,async(_,m)=>m.revision));
+  await revert();
+  check(await active()===original && (await db.browse(q,0,10)).total===4,"import recovery");
+  await revert();
+  check((await db.browse(q,0,10)).total===6,"reopen import");
   const imported=(await db.browse(q,0,10)).rows.find(row=>row.card.note!==note.id && row.card.id!==ids[0] &&
     row.card.id!==ids[1] && row.card.search.includes("hello"));
   check(imported,"imported");
@@ -108,6 +123,9 @@ export async function verifyLibrary(){
   let left=false;
   root.render(createElement(LibraryView,{owner:"guest",ar:false,back:()=>{left=true;}}));
   const button=(s:string)=>Array.from(target.querySelectorAll("button")).find(b=>b.textContent===s);
+  await waitFor(()=>!!button("Browse cards"));
+  check(!button("Quick Preview")&&!target.querySelector('input[type=search]'),"deck home hides cards");
+  button("Browse cards")!.click();
   await waitFor(()=>!!button("Quick Preview"));
   button("Quick Preview")!.click();
   await waitFor(()=>!!button("Next") && !!target.querySelector('[aria-label="Flip card"]'));
@@ -119,8 +137,10 @@ export async function verifyLibrary(){
   await waitFor(()=>!modal.open && document.activeElement===help);
   button("Next")!.click();
   button("Library")!.click();
-  await waitFor(()=>!!button("Storage"));
+  await waitFor(()=>!!button("← Back")&&!!button("Quick Preview"));
   button("← Back")!.click();
+  await waitFor(()=>!!button("Storage"));
+  button("Back")!.click();
   check(left && JSON.stringify(await db.browse(q,0,10))===before,"neutral navigation");
   await db.act(ids,"tagNote","batchTag");
   check((await db.browse({...q,text:"batchTag"},0,10)).total===2,"bulk tag");

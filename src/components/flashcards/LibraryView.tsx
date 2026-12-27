@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Layers3, ChartColumn, HardDrive, Plus, Upload, Eye } from "lucide-react";
 import { Library, type Action } from "../../lib/flashcards/library";
 import { filters, type Query } from "../../lib/flashcards/content";
 import { Editor, type Detail } from "./Editor";
@@ -8,6 +9,7 @@ import { Help, type Term } from "./Help";
 import { Statistics } from "./Statistics";
 import { Preview } from "./Preview";
 import { ImportPanel } from "./ImportPanel";
+import { Reminders } from "./Reminders";
 import { StudyHome } from "./StudyHome";
 
 const filterNames = ["الكل","جديدة","تعلّم","مراجعة","إعادة تعلّم","مستحقة","مجدولة","صعبة","أخطاء","مفضلة","بعلامة","موقوفة","مؤجلة","السلة"];
@@ -37,7 +39,7 @@ export default function LibraryView(props:Props) {
 function Browser({ar,back,db,effort}:Props & {db:Library}) {
   const [stats,setStats]=useState(false);
   const [importing,setImporting]=useState(false);
-  const [studying,setStudying]=useState(false);
+  const [studying,setStudying]=useState(true);
   const [query,setQuery]=useState(blank);
   const [page,setPage]=useState<Page>();
   const [start,setStart]=useState(0);
@@ -54,6 +56,7 @@ function Browser({ar,back,db,effort}:Props & {db:Library}) {
   const t=(en:string,arabic:string)=>ar?arabic:en;
   const trash=query.filter==="trash";
   useEffect(()=>{
+    if(studying)return;
     let active=true;
     db.browse(query,start,16).then(data=>{
       if(!active)return;
@@ -62,7 +65,7 @@ function Browser({ar,back,db,effort}:Props & {db:Library}) {
       if(!data.total)move(undefined);
     }).catch(()=>{if(active)setError("read");});
     return ()=>{active=false;};
-  },[db,query,start,version]);
+  },[db,query,start,version,studying]);
   useLayoutEffect(()=>{if(list.current)list.current.scrollTop=scroll.current;},[editor,position,usage]);
   async function run(fn:()=>Promise<void>) {
     if(busy)return;
@@ -77,10 +80,11 @@ function Browser({ar,back,db,effort}:Props & {db:Library}) {
     else if(editor){if(confirm(t("Discard unsaved changes?","تجاهل التغييرات؟")))setEditor(undefined);}
     else if(usage)setUsage(undefined);
     else if(position!==undefined){move(undefined);setShuffle([]);}
+    else if(!studying){filter(blank);setStudying(true);}
     else back();
   }
   useEffect(()=>{
-    function android(e:Event){if(!studying){e.preventDefault();leave();}}
+    function android(e:Event){if(!studying||stats||importing||editor||usage){e.preventDefault();leave();}}
     window.addEventListener("tour-back",android);
     return ()=>window.removeEventListener("tour-back",android);
   });
@@ -103,30 +107,37 @@ function Browser({ar,back,db,effort}:Props & {db:Library}) {
   const terms:Partial<Record<Action,Term>>={bury:"bury",suspended:"suspend",reset:"reset",delete:"delete"};
   return <section dir={ar?"rtl":"ltr"} className="mx-auto max-w-4xl space-y-4 pb-12 text-foreground
     [&_button]:rounded-xl [&_button]:px-3 [&_button]:py-2 [&_button]:font-semibold [&_button]:min-h-11
-    [&_button:hover]:bg-surface-elevated [&_button[aria-pressed=true]]:text-accent-primary
+    [&_button:hover]:brightness-125 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-amber-300 [&_button[aria-pressed=true]]:text-accent-primary
     [&_select]:max-w-full [&_select]:rounded-xl [&_select]:bg-surface-elevated [&_select]:p-3
     [&_label]:block [&_input:not([type=checkbox])]:w-full [&_input]:rounded-xl [&_input]:bg-surface-elevated [&_input]:p-3
     [&_textarea]:w-full [&_textarea]:rounded-xl [&_textarea]:bg-surface-elevated [&_textarea]:p-3
     [&_.primary]:bg-accent-primary [&_.primary]:text-background [&_button:disabled]:opacity-60">
-    {stats?<Statistics db={db} ar={ar} close={leave}/>:importing?<ImportPanel owner={db.owner} ar={ar} close={leave}/> : studying ? <StudyHome db={db} ar={ar} effort={effort} browse={(pack,preview)=>{
-      filter({...blank,pack});setStudying(false);refresh(v=>v+1);if(preview)move(0);
-    }}/> : <>
-    <header className="flex flex-wrap items-center gap-2">
-      <button onClick={leave}>{ar?"→ رجوع":"← Back"}</button>
-      <h1 className="text-lg font-bold">{t("Flashcards","البطاقات التعليمية")}</h1>
-      {!editor && position===undefined && !usage && <button onClick={()=>setStudying(true)}>{t("Study","مذاكرة")}</button>}
-      {!editor && position===undefined && !usage && <button className="ms-auto" onClick={()=>run(async()=>setUsage(await db.usage()))}>{t("Storage","التخزين")}</button>}
-    </header>
     {error && <p role="alert" className="text-danger">{error==="quota"?t("Storage full. Your previous data is safe.","المساحة ممتلئة. بياناتك السابقة محفوظة."):
       error==="restoreNote"?t("Restore the whole note first.","استرجع الملاحظة بالكامل الأول."):
       error==="restoreCard"?t("Use Restore card for individually deleted cards.","استخدم استرجاع البطاقة للبطاقات المحذوفة لوحدها."):
       t("Could not complete this action. Check local storage and reopen the library.","تعذر تنفيذ العملية. راجع التخزين وافتح المكتبة تاني.")}</p>}
+    {stats?<Statistics db={db} ar={ar} close={leave}/>:importing?<ImportPanel owner={db.owner} ar={ar} close={leave}/> : studying && !editor && !usage ? <StudyHome exit={back} db={db} ar={ar} effort={effort} browse={(pack,preview)=>{
+      filter({...blank,pack});setStudying(false);refresh(v=>v+1);if(preview)move(0);
+    }}>
+        <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4 [&_button]:flex [&_button]:items-center [&_button]:justify-center [&_button]:gap-2 [&_svg]:shrink-0">
+          <button className="bg-emerald-400/15 text-emerald-300" onClick={()=>setEditor("new")}><Plus size={18}/>{t("New card","بطاقة جديدة")}</button>
+          <button className="bg-sky-400/15 text-sky-300" onClick={()=>setImporting(true)}><Upload size={18}/>{t("Import","استيراد")}</button>
+          <button className="bg-violet-400/15 text-violet-300" onClick={()=>setStats(true)}><ChartColumn size={18}/>{t("Statistics","الإحصائيات")}</button>
+          <button className="bg-rose-400/15 text-rose-200" onClick={()=>run(async()=>setUsage(await db.usage()))}><HardDrive size={18}/>{t("Storage","التخزين")}</button>
+        </div>
+    </StudyHome> : <>
+    <header className="flex flex-wrap items-center gap-2">
+      <button className="bg-surface-elevated text-sm" onClick={leave}>{ar?"→ رجوع":"← Back"}</button>
+      <h1 className="flex items-center gap-2 text-lg font-bold"><Layers3 className="text-amber-300" size={21}/>{t("Flashcards","البطاقات التعليمية")}</h1>
+    </header>
     {editor ? <Editor ar={ar} existing={editor==="new"?undefined:editor} busy={busy} cancel={leave}
       save={(draft,files)=>run(async()=>{
         await db.save(draft,files,editor==="new"?undefined:editor.note);
         if(editor==="new")filter(blank);
         setEditor(undefined);refresh(v=>v+1);
       })}/> : usage ? <div className="space-y-4 rounded-xl bg-surface p-5">
+      <p>{t("For backups and recovery, open Account settings → Backup & Restore.","للنسخ الاحتياطي والرجوع لنسخة سابقة، افتح إعدادات الحساب ← النسخ الاحتياطي والاستعادة.")} <Help term="backup" ar={ar}/></p>
+      <Reminders db={db} ar={ar} settings/>
       <h2>{t("Local payload sizes","حجم البيانات المحلية")}</h2>
       {Object.entries(usage).map(([key,size],i)=><p key={key} className="flex justify-between">
         {ar?["المحتوى","الوسائط","التقدم","ذاكرة مؤقتة","نسخ سابقة ومؤقتة"][i]:key==="inactive"?"Previous and staged copies":key}<bdi>{size.toLocaleString()} B</bdi></p>)}
@@ -135,11 +146,9 @@ function Browser({ar,back,db,effort}:Props & {db:Library}) {
     </div> : position!==undefined && page?.total ?
       <Preview db={db} query={query} ar={ar} total={page.total} position={Math.min(position,page.total-1)}
         move={move} close={leave} edit={edit} shuffle={shuffle} setShuffle={setShuffle}/> : <>
-      <div className="flex flex-wrap items-center gap-2">
+
+      <div className="flex items-center">
         <h2 className="font-bold">{t("Library","المكتبة")} · {page?.total ?? "…"}</h2><Help ar={ar} term="card"/>
-        <button onClick={()=>setStats(true)}>{t("Statistics","الإحصائيات")}</button>
-        <button onClick={()=>setImporting(true)}>{t("Import","استيراد")}</button>
-        <button className="primary ms-auto" onClick={()=>setEditor("new")}>{t("+ Create note","+ ملاحظة جديدة")}</button>
       </div>
       <input type="search" aria-label={t("Search","بحث")} placeholder={t("Question, answer or tag:Biology","سؤال، إجابة أو tag:أحياء")}
         value={query.text} onChange={e=>filter({text:e.target.value})}/>
@@ -151,7 +160,7 @@ function Browser({ar,back,db,effort}:Props & {db:Library}) {
         {query.filter==="difficult" && <Help term="difficult" ar={ar}/>}
         {query.filter==="due" && <Help term="due" ar={ar}/>}
         {(query.filter==="learning"||query.filter==="relearning") && <Help term="learning" ar={ar}/>}
-        {!!page?.total && !trash && <><button onClick={()=>move(0)}>{t("Quick Preview","معاينة سريعة")}</button><Help term="preview" ar={ar}/></>}
+        {!!page?.total && !trash && <><button className="inline-flex items-center gap-2 bg-cyan-400/10 text-cyan-200" onClick={()=>move(0)}><Eye size={17}/>{t("Quick Preview","معاينة سريعة")}</button><Help term="preview" ar={ar}/></>}
       </div>
       {trash && <p>{t("Recover deleted items for at least 30 days.","استرجع المحذوفات لمدة ٣٠ يوم على الأقل.")}</p>}
       {!!selection.length && <div className="flex flex-wrap items-center gap-1 rounded-xl bg-surface p-2 text-sm">
@@ -161,8 +170,7 @@ function Browser({ar,back,db,effort}:Props & {db:Library}) {
           {terms[a] && <Help term={terms[a]} ar={ar}/>}</span>)}</div>}
       {page && !page.total && <div className="rounded-2xl border border-border-subtle bg-surface p-8 text-center">
         {query.text||query.pack||query.filter!=="all"?<button onClick={()=>filter(blank)}>{t("No matches · Clear filters","مفيش نتائج · امسح الفلاتر")}</button>:
-        <><h3 className="mb-2 font-bold text-accent-primary">{t("Create your first card","اعمل أول بطاقة")}</h3>
-        <p>{t("Start with a question and answer. Your library stays on this device.","ابدأ بسؤال وإجابة. مكتبتك بتفضل على الجهاز ده.")}</p></>}</div>}
+        <p className="text-sm text-text-secondary">{t("No cards","لا توجد بطاقات")}</p>}</div>}
       {!!page?.total && <div ref={list} className="max-h-[min(50vh,880px)] overflow-auto" onScroll={e=>{
         scroll.current=e.currentTarget.scrollTop;setStart(Math.max(0,Math.floor(scroll.current/height)-2));
       }}>
@@ -174,7 +182,7 @@ function Browser({ar,back,db,effort}:Props & {db:Library}) {
             <button className="min-w-0 flex-1 text-start" onClick={()=>trash?select([card.id]):move(page.offset+i)}>
               <span dir="auto" className="block truncate">{card.favorite?"★ ":""}{card.flagged?"⚑ ":""}{card.question}</span>
               <span dir="auto" className="block truncate text-sm text-text-secondary">{card.pack} · {card.answer}</span></button>
-            {!trash && <button onClick={()=>edit(card.note)}>{t("Edit","تعديل")}</button>}
+            {!trash && <button className="text-sky-300" onClick={()=>edit(card.note)}>{t("Edit","تعديل")}</button>}
           </div>)}
         </div>
       </div>}

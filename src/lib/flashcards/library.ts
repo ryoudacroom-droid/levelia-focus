@@ -202,12 +202,12 @@ export class Library extends Database implements ChangeLog {
 
   // Copy a consistent base in bounded transactions. Any concurrent edit prevents activation.
   async importNotes(input: AsyncIterable<{ source: SourceNote; draft: Draft; files: Files }>,
-    options:{job?:string;signal?:AbortSignal;revision?:number;phase?:(s:string)=>void}={}) {
+    options:{job?:string;signal?:AbortSignal;revision?:number;phase?:(s:string,processed?:number)=>void}={}) {
     const generation = options.job??crypto.randomUUID();
     const revision = await this.run(false,async (_,m) => m.revision);
     if(options.revision!==undefined && options.revision!==revision)throw Error("stale");
     const check=()=>options.signal?.throwIfAborted();
-    let applied=0;
+    let applied=0,copied=0;
     try {
     for (const table of tables) {
       if (table === "cache") continue;
@@ -217,9 +217,11 @@ export class Library extends Database implements ChangeLog {
         const page = await this.run(false,r => r.page(table,after,table === "media" ? 1 : 100));
         if (!page.length) break;
         await this.run(true,async r => {
-          for (const row of page) await r.put(table,row.id,row.value,
-            table === "notes" && (row.value as Note).source ? sourceKey((row.value as Note).source!) : undefined);
+          await Promise.all(page.map(row=>r.put(table,row.id,row.value,
+            table === "notes" && (row.value as Note).source ? sourceKey((row.value as Note).source!) : undefined)));
         },generation);
+        copied+=page.length;
+        if(copied%500<page.length)options.phase?.("copying",copied);
         after = page[page.length - 1].id;
       }
     }
@@ -229,6 +231,18 @@ export class Library extends Database implements ChangeLog {
       check();
       if(!batch.length)return;
       await this.run(true,async r=>{
+        // Independent new text notes share no media counters or prior records.
+        // Queue their IDB requests together, still in this single staging transaction.
+        const keys=batch.map(item=>sourceKey(item.source));
+        if(batch.every(item=>!item.draft.media.length) && new Set(keys).size===batch.length){
+          const matches=await Promise.all(keys.map(key=>r.index("notes","source",key)));
+          if(matches.every(rows=>!rows.length)){
+            check();
+            await Promise.all(batch.map(({source,draft,files})=>this.writeNote(r,draft,files,undefined,source)));
+            for(const {draft} of batch)applied+=generate(draft).length;
+            return;
+          }
+        }
         for(const {source,draft,files} of batch){
           check();
           const prior=(await r.index("notes","source",sourceKey(source)))[0]?.value as Note|undefined;
@@ -250,17 +264,18 @@ export class Library extends Database implements ChangeLog {
     }
     await flush();
     options.phase?.("validation");
-    await validateGeneration(this,generation,check);
+    await validateGeneration(this,generation,check,n=>options.phase?.("validation",n));
     check();
     options.phase?.("saving");
     await this.run(true,async (_,meta) => {
       check();
       if (meta.revision !== revision) throw Error("stale");
+      meta.recovery = {generation:meta.generation,libraryId:meta.libraryId};
       meta.generation = generation;
     });
     return applied;
     }catch(error){
-      await this.discard(generation);
+      await this.discard(generation).catch(()=>{});
       throw error;
     }
   }
@@ -275,22 +290,26 @@ export class Library extends Database implements ChangeLog {
   acknowledge(ids: string[]) {
     return this.run(true,async r => { for (const id of ids) await r.remove("changes",id); });
   }
-  usage() {
+  usage(includeInactive=true,progress?:(n:number)=>void) {
     return this.run(false,async r => {
+      let processed=0;
+      const encoder=new TextEncoder();
       const sizes = { content: 0, media: 0, progress: 0, cache: 0, inactive: 0 };
       for (const table of tables) {
-        sizes.inactive += await r.inactiveBytes(table);
+        if(includeInactive)sizes.inactive += await r.inactiveBytes(table);
         let after = "";
         for (;;) {
-          const page = await r.page(table,after,20);
+          const page = await r.page(table,after,table==="media"||table==="cache"?20:100);
           if (!page.length) break;
+          processed+=page.length;
+          if(processed%1000<page.length)progress?.(processed);
           for (const row of page) {
             after = row.id;
             if (table === "media") sizes.media += (row.value as { file: Blob }).file.size;
             else if (table === "cache") sizes.cache += (row.value as Blob).size;
             else {
               const key = ["progress","events","sessions","changes"].includes(table) ? "progress" : "content";
-              sizes[key] += new Blob([JSON.stringify(row.value)]).size;
+              sizes[key] += encoder.encode(JSON.stringify(row.value)).length;
             }
           }
         }

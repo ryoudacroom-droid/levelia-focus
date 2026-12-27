@@ -122,27 +122,7 @@ export function useStudyTour(
     locked.current = false;
     store(saved ? { ...prior, paused: false } : at("greet"), completed);
   }
-  useEffect(() => {
-    if (!enabled) {
-      set(null);
-      return;
-    }
-    if (menuOpen || !safe || active || completed || j?.paused === "study")
-      return;
-    try {
-      if (localStorage.getItem(key)) return;
-    } catch {
-      return;
-    }
-    let timer: number;
-    function reveal() {
-      if (document.querySelector('dialog[open],[aria-modal="true"]'))
-        timer = window.setTimeout(reveal, 850);
-      else store(at("greet"), false);
-    }
-    timer = window.setTimeout(reveal, 850);
-    return () => clearTimeout(timer);
-  }, [key, safe, active, enabled, completed, j?.paused, menuOpen]);
+  if (!enabled && session) set(null);
   useEffect(() => {
     if (!ready || !pending) return;
     locked.current = true;

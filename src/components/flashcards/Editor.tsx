@@ -56,7 +56,7 @@ export function Editor({ existing, ar, save, cancel, busy }: {
       save(draft,files);
     } catch { setError(true); }
   }}>
-    <h2 className="font-bold">{note ? t("Edit note","تعديل الملاحظة") : t("New note","ملاحظة جديدة")} <Help ar={ar} term="note"/></h2>
+    <h2 className="font-bold">{note ? t("Edit note","تعديل الملاحظة") : t("New card","بطاقة جديدة")} <Help ar={ar} term="note"/></h2>
     {note && <p>{t("Linked cards affected","البطاقات اللي هتتأثر")} · {affected.length}</p>}
     <select aria-label={t("Type","النوع")} value={kind} onChange={e=>setKind(e.target.value as Draft["kind"])}>
       <option value="basic">{t("Basic","عادية")}</option><option value="reverse">{t("Both directions","الاتجاهين")}</option>

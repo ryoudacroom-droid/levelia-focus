@@ -7,10 +7,12 @@ const {ZipWriter,Uint8ArrayReader}=require("@zip.js/zip.js/index-native.js");
 const {Writable}=require("node:stream");
 const ts=require("typescript");
 
-function fixture(modern,count){
+const answer=(length,i)=>(i+" نهاية").padStart(length,"A");
+function fixture(modern,count,answerLength=0,cloze=false){
   const db=new DatabaseSync(":memory:");
   db.exec("CREATE TABLE cards(id INTEGER PRIMARY KEY,nid,did,ord); CREATE TABLE notes(id INTEGER PRIMARY KEY,guid,mid,tags,flds);");
   const model={flds:[{name:"Front"},{name:"Back"}],tmpls:[{qfmt:"{{Front}}",afmt:"{{FrontSide}}<hr>{{Back}}"}]};
+  if(cloze)model.tmpls[0]={qfmt:"{{cloze:Front}}",afmt:"{{cloze:Front}}<hr>{{Back}}"};
   if(modern){
     db.exec("CREATE TABLE decks(id INTEGER PRIMARY KEY,name);CREATE TABLE templates(ntid,ord,config);CREATE TABLE fields(ntid,ord,name);INSERT INTO fields VALUES(1,0,'Front'),(1,1,'Back'); INSERT INTO decks VALUES(1,'English'||char(31)||'Travel');");
     const {qfmt,afmt}=model.tmpls[0];
@@ -22,7 +24,11 @@ function fixture(modern,count){
   const n=db.prepare("INSERT INTO notes VALUES(?,?,1,?,?)"),c=db.prepare("INSERT INTO cards VALUES(?,?,1,0)");
   for(let i=0;i<count;i++){
     const ref=i===2?"missing.wav":(i<2?"0.wav":i+".wav");
-    n.run(i+1,"guid"+i,i%2?"English::Travel::Airport":"Electrical_Circuits::DC::Ohm", "Q"+i+"[sound:"+ref+"]\x1fA"+i);
+    if(cloze){
+      n.run(1,"shared","医学","{{c1::قلب}} {{c2::心}}<img src='heart.png'>\x1fشرح");
+      db.exec("INSERT INTO cards VALUES(2,1,1,1)");
+    }else if(answerLength)n.run(i+1,"guid"+i,"Medicine::Clinical","Q"+i+"\x1f"+answer(answerLength,i));
+    else n.run(i+1,"guid"+i,i%2?"English::Travel::Airport":"Electrical_Circuits::DC::Ohm", "Q"+i+"[sound:"+ref+"]\x1fA"+i);
     c.run(i+1,i+1);
   }
   const bytes=db.serialize();db.close();return bytes;
@@ -49,7 +55,15 @@ async function archive(filename,modern,large=false){
   await write("media",modern?Buffer.concat(proto):Buffer.from(JSON.stringify(map)));
   await zip.close();
 }
-module.exports={archive};
+async function longArchive(file,modern=false,count=11000,length=4000){
+  const zip=new ZipWriter(Writable.toWeb(fs.createWriteStream(file)),{useWebWorkers:false});
+  const bytes=fixture(modern,count,length);
+  await zip.add(modern?"collection.anki21b":"collection.anki2",
+    new Uint8ArrayReader(modern?zstdCompressSync(bytes):bytes),{level:modern?0:6});
+  await zip.close();
+  return bytes.length;
+}
+module.exports={archive,longArchive};
 async function verify(){
   const core=await import("@zip.js/zip.js/lib/zip-core-native.js");
   const binary=fs.readFileSync(require.resolve("sql.js/dist/sql-wasm-browser.wasm"));
@@ -64,10 +78,62 @@ async function verify(){
   await init({wasmBinary:binary});
   const {apkg}=require("./src/lib/flashcards/apkg");
   const {prepareMedia,optimize}=require("./src/lib/flashcards/import-media");
-  const {parts,portable}=require("./src/lib/flashcards/portable");
+  const {parts,portable,portableProblem}=require("./src/lib/flashcards/portable");
+  const {NotePages}=require("./src/lib/flashcards/note-pages");
   const {organize,add,empty,textSource,plain,safeName}=require("./src/lib/flashcards/sources");
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"levelia-archive-"));
   try{
+    if(process.argv.includes("--long-notes")){
+      for(const modern of [false,true]){
+        const count=11000,length=modern?9400:4000;
+        const file=path.join(dir,"long-"+modern+".apkg");
+        const sqliteBytes=await longArchive(file,modern,count,length);
+        const pages=new NotePages();
+        let processed=0;
+        const source=await apkg(await fs.openAsBlob(file),{pages,progress:n=>{processed=n;}});
+        assert.equal(processed,count);
+        assert.equal(source.items.length,count);
+        assert.deepEqual(source.issues,[]);
+        organize(source.items,"deck");
+        for(const i of [0,512,10999,1]){
+          const item=source.items[i];
+          assert.ok(pages.bytes(item.draft)>=length);
+          const draft=await pages.read(item.draft);
+          assert.equal(draft.front,"Q"+i);
+          assert.equal(draft.back,answer(length,i));
+          assert.deepEqual(draft.tags,["Medicine::Clinical"]);
+        }
+        const files=[];
+        assert.equal(portableProblem(source.items,pages),modern?"data volume":undefined);
+        if(modern)await assert.rejects(parts(source.items,source.read,pages).next(),/data volume/);
+        const selected=modern?source.items.slice(-6000):source.items;
+        for await(const part of parts(selected,source.read,pages))files.push(part.file);
+        const readPages=new NotePages();
+        const restored=await portable(files.reverse(),readPages);
+        assert.equal(restored.items.length,selected.length);
+        for(const index of [0,512,selected.length-1]){
+          const item=restored.items[index],i=count-selected.length+index;
+          assert.equal(item.source.noteId,"guid"+i);
+          assert.equal((await readPages.read(item.draft)).back,answer(length,i));
+        }
+        console.log({modern,count,length,sqliteBytes,processed,restored:restored.items.length,parts:files.length,peakRssKiB:process.resourceUsage().maxRSS});
+      }
+    }
+    {
+      const file=path.join(dir,"cloze.apkg");
+      const zip=new ZipWriter(Writable.toWeb(fs.createWriteStream(file)),{useWebWorkers:false});
+      const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","base64");
+      for(const [name,data] of [["collection.anki2",fixture(false,1,0,true)],["media",Buffer.from('{"0":"heart.png"}')],["0",png]])
+        await zip.add(name,new Uint8ArrayReader(data));
+      await zip.close();
+      const pages=new NotePages();
+      const source=await apkg(await fs.openAsBlob(file),{pages,progress:()=>{}});
+      assert.deepEqual(source.items.map(i=>i.slot),["c1","c2"]);
+      assert.equal(source.items[0].draft,source.items[1].draft);
+      assert.equal(source.items[0].draft.front,"");
+      assert.equal((await pages.read(source.items[1].draft)).front,"{{c1::قلب}} {{c2::心}}");
+      assert.equal((await prepareMedia(await source.read("heart.png"),"original")).file.type,"image/png");
+    }
     for(const mode of process.argv.includes("--large")?["large"]:["legacy","modern"]){
       const file=path.join(dir,mode+".apkg");
       await archive(file,mode==="modern",mode==="large");
@@ -86,6 +152,11 @@ async function verify(){
         assert.equal(restored.items.length,2);assert.equal(restored.sizes.size,1);
         const media=await prepareMedia(await restored.read("0.wav"),"balanced");
         assert.equal(media.file.type,"audio/wav");
+        const providerFile=await restored.read("0.wav");
+        Object.defineProperty(providerFile,"slice",{value:()=>{throw Error("provider-backed slice");}});
+        const detached=await prepareMedia(providerFile,"original");
+        assert.equal(detached.id,media.id);
+        assert.deepEqual(await detached.file.arrayBuffer(),await providerFile.arrayBuffer());
         await assert.rejects(()=>portable([new Blob([all[0].slice(0,-1)])]));
         console.log({mode,bytes:input.size,ms:Math.round(performance.now()-start),peakRSS:peak,beats,entries:source.sizes.size,
           selected:2,uniqueMedia:restored.sizes.size,portableBytes:all[0].size});

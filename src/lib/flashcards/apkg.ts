@@ -1,7 +1,8 @@
+import type { NotePages } from "./note-pages";
 import { BlobReader, ZipReader, type FileEntry } from "@zip.js/zip.js/lib/zip-core-native.js";
 import { Decompress } from "fzstd";
 import init from "sql.js/dist/sql-wasm-browser.js";
-import { add, decoder, empty, MiB, plain, requireValid, safeName, type Source } from "./sources";
+import { add, decoder, empty, encode, MiB, plain, requireValid, safeName, type Source } from "./sources";
 
 class LimitedReader extends BlobReader {
   override readUint8Array(offset:number,length:number){
@@ -12,6 +13,7 @@ class LimitedReader extends BlobReader {
 
 // Accept one bounded Zstandard frame. Validate the window before fzstd allocates it.
 function expand(input:Uint8Array,limit:number){
+  requireValid(input.length>=6,"zstd");
   const view=new DataView(input.buffer,input.byteOffset,input.length);
   requireValid(view.getUint32(0,true)===0xfd2fb528 && !(input[4]&11),"zstd");
   const single=!!(input[4]&32),flag=input[4]>>6;
@@ -21,23 +23,30 @@ function expand(input:Uint8Array,limit:number){
   let size=flag===1?256:0;
   for(let i=0;i<width;i++)size+=input[pos++]*256**i;
   requireValid(size<=limit,"zstd size");
-  let last=false;
+  let last=false,blocks=0;
   while(!last){
     requireValid(pos+3<=input.length,"zstd block");
     const header=input[pos]|input[pos+1]<<8|input[pos+2]<<16;
+    requireValid(++blocks<=131072,"zstd blocks");
+    requireValid((header&6)!==6 && (header>>>3)<=128*1024,"zstd block");
     pos+=3+((header&6)===2?1:header>>>3);
     last=!!(header&1);
   }
   requireValid(pos+(input[4]&4)===input.length,"zstd length");
+  const output=width?new Uint8Array(size):undefined;
   const chunks:Uint8Array[]=[];
   let bytes=0;
   const stream=new Decompress(part=>{
     bytes+=part.length;
     requireValid(bytes<=limit,"expanded limit");
-    chunks.push(part);
+    if(output){
+      requireValid(bytes<=size,"zstd size");
+      output.set(part,bytes-part.length);
+    }else if(part.length)chunks.push(part);
   });
   stream.push(input,true);
   requireValid(!width||bytes===size,"zstd truncated");
+  if(output)return output;
   const result=new Uint8Array(bytes);
   let offset=0;
   for(const part of chunks){result.set(part,offset);offset+=part.length;}
@@ -87,8 +96,9 @@ function* query(db:DB,sql:string){
   try{while(stmt.step())yield stmt.get();}
   finally{stmt.free();}
 }
-function parse(db:DB,source:Source){
-  db.run("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; PRAGMA temp_store=MEMORY;");
+type Paging={pages:NotePages; progress(n:number):void};
+function parse(db:DB,source:Source,paging?:Paging){
+  db.run("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; PRAGMA cache_size=-2048; PRAGMA temp_store=MEMORY;");
   const schema=new Set<string>();
   for(const [name,type,sql] of query(db,"SELECT name,type,sql FROM sqlite_master")){
     if(type==="table" && /^CREATE TABLE/i.test(String(sql)))schema.add(String(name));
@@ -124,16 +134,23 @@ function parse(db:DB,source:Source){
     if(map.has(Number(ord)))source.issues.push(key+": duplicate ordinal");
     map.set(Number(ord),decks.get(String(did))||"Anki");cards.set(key,map);
   }
-  let volume=0;
+  let processed=0,tagVolume=0,inlineVolume=0;
   for(const [id,guid,mid,tagText,values] of query(db,"SELECT id,guid,mid,tags,flds FROM notes ORDER BY id")){
     const ords=cards.get(String(id));
     if(!ords)continue;
-    volume+=String(values).length+String(tagText).length;
-    requireValid(volume<=40*MiB,"note volume");
+    if(++processed%500===0)paging?.progress(processed);
+    tagVolume+=encode(String(tagText)).length;
+    requireValid(tagVolume<=40*MiB,"tag volume");
+    // Callers without a page store retain the entire draft in memory.
+    if(!paging){
+      inlineVolume+=String(values).length+String(tagText).length;
+      requireValid(inlineVolume<=40*MiB,"note volume");
+    }
+    const before=source.items.length;
     try{
       const model=models.get(String(mid));
       requireValid(model?.tmpls[0] && typeof guid==="string" && guid,"unsupported model");
-      const raw=String(values).split("\u001f"),refs:string[]=[];
+      const raw=String(values).split("\u001f",256),refs:string[]=[];
       const names=model.flds.map(f=>f.name);
       const get=(s:string)=>Array.from(s.matchAll(/\{\{([^{}]+)\}\}/g),m=>m[1]).filter(v=>v!=="FrontSide");
       const q=get(model.tmpls[0].qfmt),a=get(model.tmpls[0].afmt);
@@ -152,15 +169,19 @@ function parse(db:DB,source:Source){
       const extra=a.filter(v=>names.includes(v) && names.indexOf(v)!==back);
       if(extra.length)draft.back+="\n"+extra.map(v=>plain(raw[names.indexOf(v)],refs)).join("\n");
       for(const ref of refs)requireValid(source.sizes.has(ref),"missing media "+ref);
-      const before=source.items.length;
+
       add(source,{namespace:"anki",collectionId:"guid",noteId:guid},draft,refs,ords);
       const excluded=ords.size-(source.items.length-before);
       if(excluded)source.issues.push(id+": unsupported ordinal ×"+excluded);
     }catch(e){source.issues.push(id+": "+(e as Error).message+" ×"+ords.size);}
+    // Sibling cards share one draft. Paging errors abort the whole import.
+    if(source.items.length>before)paging?.pages.put(source.items[before].draft);
   }
+  paging?.pages.flush();
+  if(processed)paging?.progress(processed);
 }
 
-export async function apkg(file:Blob){
+export async function apkg(file:Blob,paging?:Paging){
   const zip=new ZipReader(new LimitedReader(file),{useWebWorkers:false,maxAppendedDataSize:0});
   const entries=new Map<string,FileEntry>();
   let total=0;
@@ -183,7 +204,10 @@ export async function apkg(file:Blob){
     media.set(name,entry);source.sizes.set(name,size??entry.uncompressedSize);
   }
   if(entries.has("media")){
-    const bytes=await extract(entries.get("media")!,modern,16*MiB);
+    const bytes=await extract(entries.get("media")!,modern,16*MiB).catch(error=>{
+      if(["entry size","expanded limit","zstd size"].includes(error.message))throw Error("media index");
+      throw error;
+    });
     if(modern){
       for(const [i,item] of (fields(bytes).get(1)??[]).entries()){
         const f=fields(item as Uint8Array);
@@ -192,12 +216,13 @@ export async function apkg(file:Blob){
     }else for(const [index,name] of Object.entries(JSON.parse(decoder.decode(bytes))))link(name as string,index);
   }
   const sql=await init({locateFile:()=>new URL("sql.js/dist/sql-wasm-browser.wasm",import.meta.url).href});
-  const database=await extract(dbEntry,modern,96*MiB).catch(error=>{
-    if(["entry size","expanded limit","zstd size"].includes(error.message))throw Error("SQLite 96 MiB");
+  const database=await extract(dbEntry,modern,(paging?160:96)*MiB).catch(error=>{
+    if(["entry size","expanded limit","zstd size"].includes(error.message))throw Error(paging?"SQLite 160 MiB":"SQLite 96 MiB");
     throw error;
   });
+  requireValid(decoder.decode(database.subarray(0,16))==="SQLite format 3\0","schema");
   const db=new sql.Database(database);
-  try{parse(db,source);}finally{db.close();}
+  try{parse(db,source,paging);}finally{db.close();}
   source.read=async name=>{
     const data=await extract(media.get(name)!,modern,24*MiB).catch(error=>{
       if(["entry size","expanded limit","zstd size"].includes(error.message))throw Error("Attachment 24 MiB: "+name);

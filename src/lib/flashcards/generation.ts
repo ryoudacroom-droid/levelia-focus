@@ -49,7 +49,8 @@ export async function restore(db: Database, manifest: Manifest, entries: AsyncIt
   });
 }
 
-export async function validateGeneration(db: Database,generation: string,check=()=>{}) {
+export async function validateGeneration(db: Database,generation: string,check=()=>{},progress?:(n:number)=>void) {
+  let processed=0;
   const refs = new Map<string,number>();
   const version = initialSchedule(Date.now());
   for (const table of ["notes","cards","events","media"] as const) {
@@ -82,6 +83,8 @@ export async function validateGeneration(db: Database,generation: string,check=(
             refs.delete(id);
           }
         }));
+        processed+=page.length;
+        if(processed%500<page.length)progress?.(processed);
         return page.at(-1)?.id;
       },generation);
       if (!last) break;

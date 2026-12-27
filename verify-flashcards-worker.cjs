@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const fs=require("node:fs"),path=require("node:path"),os=require("node:os");
 const {webpack}=require("next/dist/compiled/webpack/webpack");
-const {archive}=require("./verify-flashcards-import.cjs");
+const {archive,longArchive}=require("./verify-flashcards-import.cjs");
 const {runFixture}=require("./verify-flashcards-browser.cjs");
 
 async function browserTest(Library,study,commitStudy,createWorker,large){
@@ -109,36 +109,47 @@ async function browserTest(Library,study,commitStudy,createWorker,large){
 
 async function test(){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"levelia-worker-"));
+  const ui=process.argv.includes("--ui");
   let server;
   try{
     const entry=path.join(dir,"test.js");
-    fs.writeFileSync(entry,`
+    fs.writeFileSync(entry,ui?`
+      import {verifyImportUI} from "ui";
+      window.fixture=verifyImportUI(location.search.includes("ar")).catch(e=>"FAILED "+e.stack+" "+document.body.innerText.slice(0,250));`:`
       import {Library} from "cards/library";
       import {study,commitStudy} from "cards/study";
       const test=${browserTest.toString()};
       window.fixture=test(Library,study,commitStudy,()=>new Worker(new URL("cards/import-entry.js",import.meta.url),{type:"module"}),${process.argv.includes("--many")}).catch(e=>"FAILED "+e.stack);`);
     const stats=await new Promise((resolve,reject)=>webpack({
       mode:"production",target:"web",entry,optimization:{minimize:false},devtool:false,
-      resolve:{extensions:[".ts",".js",".mjs"],alias:{cards:path.resolve("src/lib/flashcards")}},
-      module:{rules:[{test:/\.ts$/,loader:require.resolve("./verify-flashcards-browser.cjs")}]},
+      resolve:{extensions:[".ts",".tsx",".js",".mjs"],alias:{cards:path.resolve("src/lib/flashcards"),ui:path.resolve("verify-flashcards-ui.ts")}},
+      module:{rules:[{test:/\.tsx?$/,loader:require.resolve("./verify-flashcards-browser.cjs")}]},
       output:{path:dir,filename:"app.js"}
     },(err,out)=>err?reject(err):resolve(out)));
     if(stats.hasErrors())throw Error(stats.toString({all:false,errors:true}));
     await archive(path.join(dir,"legacy.apkg"),false);await archive(path.join(dir,"modern.apkg"),true);
-    fs.writeFileSync(path.join(dir,"index.html"),'<meta charset="utf-8"><body><script src="app.js"></script>');
+    if(ui){
+      await longArchive(path.join(dir,"long.apkg"));
+      await longArchive(path.join(dir,"long-modern.apkg"),true,11000,9400);
+      const css=path.join("out","_next","static","chunks");
+      fs.writeFileSync(path.join(dir,"style.css"),fs.readdirSync(css).filter(f=>f.endsWith(".css")).map(f=>fs.readFileSync(path.join(css,f),"utf8")).join("\n"));
+    }
+    fs.writeFileSync(path.join(dir,"index.html"),'<meta charset="utf-8">'+(ui?'<link rel="stylesheet" href="style.css">':'')+'<body><script src="app.js"></script>');
     const allowed=new Set(fs.readdirSync(dir).filter(s=>s!=="test.js"));
     server=require("node:http").createServer((req,res)=>{
-      const name=req.url.slice(1);
+      const name=req.url.slice(1).split("?")[0];
       if(!allowed.has(name)){res.writeHead(404);res.end();return;}
-      res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'");
-      res.setHeader("Content-Type",name.endsWith(".js")?"text/javascript":name.endsWith(".wasm")?"application/wasm":name.endsWith(".html")?"text/html":"application/octet-stream");
+      res.setHeader("Content-Security-Policy","default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'");
+      res.setHeader("Content-Type",name.endsWith(".css")?"text/css":name.endsWith(".js")?"text/javascript":name.endsWith(".wasm")?"application/wasm":name.endsWith(".html")?"text/html":"application/octet-stream");
       fs.createReadStream(path.join(dir,name)).pipe(res);
     });
     await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
-    const result=await runFixture(path.join(process.env.ProgramFiles,"Google/Chrome/Application/chrome.exe"),dir,
-      "http://127.0.0.1:"+server.address().port+"/index.html",process.argv.includes("--many")?600000:120000);
-    if(!result.startsWith("WORKER_OK"))throw Error(result);
-    console.log(result);
+    for(const width of ui?[1366,360]:[360]){
+      const result=await runFixture(path.join(process.env.ProgramFiles,"Google/Chrome/Application/chrome.exe"),dir,
+        "http://127.0.0.1:"+server.address().port+"/index.html"+(ui&&width===360?"?ar":""),ui||process.argv.includes("--many")?600000:120000,width);
+      if(!result.startsWith(ui?"UI_OK":"WORKER_OK"))throw Error(result);
+      console.log(result);
+    }
   }finally{
     server?.close();
     if(path.dirname(dir)===os.tmpdir()&&path.basename(dir).startsWith("levelia-worker-"))fs.rmSync(dir,{recursive:true,maxRetries:5});

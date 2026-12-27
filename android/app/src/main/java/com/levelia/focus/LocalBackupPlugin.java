@@ -51,7 +51,13 @@ public class LocalBackupPlugin extends Plugin {
         Intent intent = new Intent(save ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(save ? "application/octet-stream" : "*/*");
-        if (save) intent.putExtra(Intent.EXTRA_TITLE, "Levelia-" + System.currentTimeMillis() + ".lvbackup");
+        if (save) {
+            String name = call.getString("portableName");
+            if (name == null || !name.matches("Levelia-[a-f0-9]{8}-[0-9]{1,4}\\.levelia")) {
+                name = "Levelia-" + System.currentTimeMillis() + ".lvbackup";
+            }
+            intent.putExtra(Intent.EXTRA_TITLE, name);
+        }
         pending = call;
         try {
             startActivityForResult(call, intent, "selected");

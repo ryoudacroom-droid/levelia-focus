@@ -97,6 +97,7 @@ export async function activity(){
   await click("Library");
   const revision=()=>db.run(false,async(_,m)=>m.revision);
   const rev=await revision();
+  await click("Browse cards");
   await click("Quick Preview");await wait(()=>rootNode.querySelector('[aria-label="Flip card"]'));
   check(!button("Remembered"),"plain preview");
   await click("Free practice");await click("Start practice");await click("Show answer");await click("Try again");

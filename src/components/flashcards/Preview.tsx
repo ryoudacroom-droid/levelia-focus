@@ -78,9 +78,9 @@ export function Preview({ db, ar, query, position, total, move, close, edit, shu
           <button onClick={()=>edit(card.note)}>{t("Edit note","تعديل الملاحظة")}</button></div>
         {card.originalDeck && <p className="break-words text-sm">{t("Original deck","المجموعة الأصلية")} · <bdi>{card.originalDeck}</bdi></p>}
         {!!card.tags?.length && <p dir="auto" className="break-words text-sm">{card.tags.join(" · ")}</p>}
-        <p className="text-sm text-text-secondary">{t("Due","مستحق")} · <bdi>{schedule.memory.state===State.New
+        <div className="text-sm text-text-secondary">{t("Due","مستحق")} · <bdi>{schedule.memory.state===State.New
           ? t("New","جديد"):schedule.memory.state===State.Review?schedule.dueDay:
-            new Date(schedule.memory.dueAt).toLocaleString(ar?"ar-EG":"en")}</bdi><Help ar={ar} term="due"/></p>
+            new Date(schedule.memory.dueAt).toLocaleString(ar?"ar-EG":"en")}</bdi><Help ar={ar} term="due"/></div>
         <div className="my-6 text-xl">{mode==="flip" ?
           <button className="min-h-40 w-full" onClick={()=>setFlipped(!flipped)} aria-label={t("Flip card","اقلب البطاقة")}>
             <Rich text={flipped?card.answer:card.question}/></button> :

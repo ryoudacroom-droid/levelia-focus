@@ -2,6 +2,7 @@ import { createContext, useContext, useRef } from "react";
 
 export const HelpPause = createContext<(open:boolean)=>void>(()=>{});
 const terms = {
+  decks:["Flashcards","Create cards or import a deck. Expand a folder, then choose Study. Reveal the answer and rate your recall to schedule the next review. Browse cards to search or edit.","البطاقات التعليمية","أنشئ بطاقة أو استورد مجموعة. افتح المجلد واضغط «ذاكر». اكشف الإجابة وقيّم تذكّرك عشان تحدد موعد المراجعة. للبحث والتعديل افتح «تصفّح البطاقات»."],
   backup:["Backup","A backup captures your library at export time. If you study afterwards, export a newer copy.","النسخة الاحتياطية","النسخة الاحتياطية بتحفظ حالتك وقت التصدير. لو ذاكرت بعدها، صدّر نسخة أحدث."],
   statistics:["Study activity","Three grades on one card count as one card and three attempts. Undo keeps active time but removes the grade. Streaks count consecutive days with grades.","نشاط المذاكرة","لو ذاكرت نفس الكارت 3 مرات، ده كارت واحد و3 محاولات. التراجع بيلغي التقييم وبيحافظ على الوقت النشط. السلسلة بتحسب الأيام المتتالية اللي فيها تقييمات."],
   measured:["Review recall","First due Review per card on the selected day. Hard, Good and Easy pass. Again fails even if you succeed later. At least five samples are needed. Past results do not guarantee recall.","تذكّر المراجعة","بنحسب أول مراجعة مستحقة لكل كارت في اليوم. بصعوبة وجيد وسهل نجاح، ونسيت إخفاق حتى لو نجحت بعدها. النسبة بتظهر من ٥ مراجعات ومش ضمان للمستقبل."],
@@ -41,7 +42,7 @@ export function Help({ term, ar }: { term: Term; ar: boolean }) {
         box.style.setProperty("--left", Math.max(12,Math.min(innerWidth-332,rect.left-140))+"px");
         box.style.setProperty("--top", Math.max(12,Math.min(innerHeight-220,rect.bottom+6))+"px");
         pause(true); box.showModal();
-      }}>ⓘ</button>
+      }}>{term==="decks"?(ar?"؟":"?"):"ⓘ"}</button>
     <dialog ref={dialog} aria-label={title} onCancel={e => {e.preventDefault(); dialog.current?.close();}}
       onClose={() => {pause(false); trigger.current?.focus();}} onClick={e => {if(e.target === dialog.current) dialog.current.close();}}
       className="fixed inset-auto bottom-0 left-0 m-0 w-full max-w-full rounded-t-2xl bg-surface-elevated text-foreground backdrop:bg-black/60 sm:bottom-auto sm:left-[var(--left)] sm:top-[var(--top)] sm:w-80 sm:rounded-2xl">

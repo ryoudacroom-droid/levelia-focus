@@ -13,9 +13,9 @@ module.exports = source => ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
 
-async function runFixture(browser, dir, page, timeout=120000) {
+async function runFixture(browser, dir, page, timeout=120000, width=360) {
   const address=page.startsWith("http://127.0.0.1:")?page:pathToFileURL(page).href;
-  const profile = path.join(dir, "profile");
+  const profile = path.join(dir, "profile-"+width);
   const child = spawn(browser, ["--headless", "--disable-background-networking", "--no-first-run",
     "--user-data-dir=" + profile, "--remote-debugging-port=0", address],
     { windowsHide: true, stdio: "ignore" });
@@ -34,7 +34,7 @@ async function runFixture(browser, dir, page, timeout=120000) {
       socket = new WebSocket(tab.webSocketDebuggerUrl);
       return await new Promise((resolve,reject) => {
         const timer = setTimeout(() => reject(Error("Browser timeout")),timeout);
-        socket.onopen = () => { socket.send(JSON.stringify({id:2,method:"Emulation.setDeviceMetricsOverride",params:{width:360,height:740,deviceScaleFactor:1,mobile:false}})); socket.send(JSON.stringify({ id:1, method:"Runtime.evaluate",
+        socket.onopen = () => { socket.send(JSON.stringify({id:2,method:"Emulation.setDeviceMetricsOverride",params:{width,height:width>800?900:740,deviceScaleFactor:1,mobile:false}})); socket.send(JSON.stringify({ id:1, method:"Runtime.evaluate",
           params:{ expression:"new Promise(resolve=>{const id=setInterval(()=>{if(window.fixture){clearInterval(id);resolve(window.fixture)}},20);setTimeout(()=>resolve(document.body.innerText),10000)})", awaitPromise:true, returnByValue:true } })); };
         socket.onmessage = event => {
           const data = JSON.parse(event.data);

@@ -3,7 +3,7 @@ import { MiB,requireValid } from "./sources";
 
 type Ticket={ticket:string};
 export type Documents={
-  choose(o:{save:boolean}):Promise<Ticket>;
+  choose(o:{save:boolean;portableName?:string}):Promise<Ticket>;
   read(o:Ticket):Promise<{data:string}>;
   write(o:Ticket & {data:string}):Promise<void>;
   finish(o:Ticket):Promise<void>;
@@ -44,12 +44,12 @@ async function* blocks(input:AsyncIterable<Uint8Array>,limit:number){
 }
 
 export class LocalFileBackup implements BackupReader,BackupWriter{
-  constructor(private options:{native?:Documents;files?:File[];download?:Download;signal?:AbortSignal;picker?:FilePicker}){}
+  constructor(private options:{native?:Documents;files?:File[];download?:Download;signal?:AbortSignal;picker?:FilePicker;portableName?:string}){}
   async write(input:AsyncIterable<Uint8Array>){
     const {native,signal,download}=this.options;
     signal?.throwIfAborted();
     if(native){
-      const ticket=await native.choose({save:true});
+      const ticket=await native.choose({save:true,portableName:this.options.portableName});
       let failed=false;
       try{
         for await(const chunk of blocks(input,49152)){

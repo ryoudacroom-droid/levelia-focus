@@ -64,7 +64,9 @@ export async function prepareMedia(blob:Blob,quality:Quality){
   requireValid(blob.size<=24*MiB && blob.size>=12,"media limit");
   const bytes=new Uint8Array(await blob.arrayBuffer());
   const {type}=identify(bytes);
-  const original=blob.slice(0,blob.size,type);
+  // WebView cannot persist slices backed by a content:// picker grant in
+  // IndexedDB (InvalidBlob). The bounded bytes are already here for hashing.
+  const original=new Blob([bytes],{type});
   if(type.startsWith("image/") && typeof createImageBitmap==="function"){
     const bitmap=await createImageBitmap(original).catch(()=>undefined);
     requireValid(bitmap,"unsupported media");

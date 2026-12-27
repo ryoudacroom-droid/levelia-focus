@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Layers3,
   Calendar,
   CalendarCheck,
   Check,
@@ -63,6 +64,7 @@ import type { NavView } from "@/types/game";
 import type { StudyFileRecord, StudyFolder } from "@/types/study";
 
 import {SampleViewer,type StudyTour} from "../guide/Journey";
+import { Help } from "../flashcards/Help";
 import {inRange,studyLibrary} from "@/lib/study-tour";
 const Flashcards = dynamic(() => import("../flashcards/LibraryView"));
 interface StudyHubViewProps {
@@ -637,10 +639,15 @@ export function StudyHubView({ study,onFocusModeChange }: StudyHubViewProps) {
       </div>
 
       {!study.active && cardsOwner && !currentFolder && (
-        <button type="button" className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border-subtle bg-surface px-4 font-bold text-accent-primary"
+          <div className="flex items-center gap-1">
+        <button type="button" className="flex w-full items-center gap-3 rounded-2xl border border-amber-400/40 bg-linear-to-l from-amber-400/15 to-surface p-4 text-start hover:border-amber-300"
           onClick={() => setCardsOpen(true)}>
-          <BookOpen size={18}/>{isAr ? "البطاقات التعليمية" : "Flashcards"}<RowChevron className="ms-auto" size={16}/>
+          <span className="rounded-xl bg-amber-400 p-3 text-slate-950"><Layers3 size={23}/></span>
+          <span><strong className="block text-amber-300">{isAr ? "البطاقات التعليمية" : "Flashcards"}</strong>
+          </span><RowChevron className="ms-auto" size={16}/>
         </button>
+          <Help term="decks" ar={isAr}/>
+          </div>
       )}
       {/* 2. Compact Study Rewards Card + Prominent Today's Study Row (Root only) */}
       {!currentFolder && (

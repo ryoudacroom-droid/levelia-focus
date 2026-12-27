@@ -147,11 +147,9 @@ async function screen(ar:boolean){
     throw Error("round timeout "+document.body.innerText.slice(-250));
   }
   const click=async(s:string)=>{await wait(()=>button(s));button(s)!.click();};
-  await click(ar?"مذاكرة":"Study");
   await wait(()=>target.querySelector("bdi")?.textContent===pack);
-  target.querySelector("bdi")!.parentElement!.click();
-  await click(ar?"مذاكرة":"Study");
-  await click(ar?"تخطّي":"Skip");
+  check(!target.innerText.includes("Question 0"),"no question on deck home");
+  await click(ar?"ذاكر":"Study");
   const reveal=ar?"كشف الإجابة":"Reveal answer";
   await wait(()=>button(reveal)&&!button(reveal)!.disabled);
   function fits(b:HTMLButtonElement){
@@ -164,10 +162,14 @@ async function screen(ar:boolean){
   performance.now=()=>time;
   try{
     time+=59000;
-    document.querySelector<HTMLButtonElement>('[data-tutorial-id="fc-tools"] + div button')!.click();
+    await click(ar?"المزيد":"More");
+    await wait(()=>document.querySelector("button[aria-haspopup=dialog]"));
+    document.querySelector<HTMLButtonElement>("button[aria-haspopup=dialog]")!.click();
     await wait(()=>document.querySelector("dialog[open]"));
     time+=65000;
     document.querySelector("dialog[open]")!.dispatchEvent(new Event("cancel",{cancelable:true}));
+    await wait(()=>!document.querySelector("dialog[open]") && document.activeElement?.getAttribute("aria-haspopup")==="dialog");
+    Array.from(document.querySelectorAll("button")).find(b=>!b.closest("dialog")&&b.textContent===(ar?"إغلاق":"Close"))!.click();
     await wait(()=>button(reveal)&&!button(reveal)!.disabled);
     Object.defineProperty(document,"hidden",{configurable:true,value:true});
     document.dispatchEvent(new Event("visibilitychange"));
