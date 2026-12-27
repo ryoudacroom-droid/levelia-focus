@@ -45,7 +45,7 @@ export function StudyHome({db,ar,effort,browse,exit,children}:Props) {
   return <>
     <header className="flex flex-wrap items-center gap-2">
       <button className="flex items-center gap-1 bg-surface-elevated text-sm" onClick={back}>{t("Back","رجوع")}</button>
-      <h2 className="min-w-0 flex-1 truncate text-lg font-bold" dir="auto">{pack?deckPath(pack).at(-1):t("Flashcards","البطاقات التعليمية")}</h2>
+      <h2 className="min-w-0 flex-1 text-lg font-bold wrap-anywhere" dir="auto">{pack?deckPath(pack).at(-1):t("Flashcards","البطاقات التعليمية")}</h2>
       {!config && <button className="flex items-center gap-1 text-sm text-violet-300" onClick={()=>edit(true)}><Settings2 size={16}/>{t("Settings","الإعدادات")}</button>}
     </header>
     {config ? <Options ar={ar} config={data.config} pack={pack} save={value=>{

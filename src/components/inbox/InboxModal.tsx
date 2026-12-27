@@ -1,11 +1,11 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Award,
   Check,
-  Coins,
   CreditCard,
   Gift,
   Info,
@@ -185,7 +185,7 @@ export function InboxModal() {
           ? `+${p.focusPoints!.toLocaleString()} نقطة تركيز`
           : `+${p.focusPoints!.toLocaleString()} Focus Points`,
         cls: "border-accent-primary/50 bg-accent-primary/10 text-accent-primary",
-        Icon: Coins,
+        Icon: FocusPointsIcon,
       });
     }
     if (Array.isArray(p.unlockAvatarIds) && p.unlockAvatarIds.length > 0) {

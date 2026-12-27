@@ -1,8 +1,9 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Coins, Lock, ShieldAlert, Sparkles, X } from "lucide-react";
+import { Check, Lock, ShieldAlert, X } from "lucide-react";
 import { Avatar3DViewer } from "@/components/avatar/Avatar3DViewer";
 import {
   AVATAR_CATALOG,
@@ -188,7 +189,7 @@ export function StoreAvatarsSection({
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border-subtle bg-surface px-3.5 py-2.5">
         <div className="flex items-center gap-2">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-accent-primary/35 bg-accent-primary/10 text-accent-primary">
-            <Coins className="h-3.5 w-3.5" />
+            <FocusPointsIcon className="h-3.5 w-3.5" />
           </span>
           <div className="leading-tight">
             <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">
@@ -209,9 +210,9 @@ export function StoreAvatarsSection({
         <button
           type="button"
           onClick={onGetFocusPoints}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent-primary px-3 text-xs font-extrabold text-background transition-opacity hover:opacity-90"
+          className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-accent-primary px-3 text-xs font-extrabold text-background transition-opacity hover:opacity-90"
         >
-          <Sparkles className="h-3 w-3" />
+          <FocusPointsIcon className="h-3 w-3" />
           <span>{isAr ? "احصل على نقاط التركيز" : "Get Focus Points"}</span>
         </button>
       </div>
@@ -352,7 +353,7 @@ export function StoreAvatarsSection({
                     dir="ltr"
                     className="inline-flex items-center gap-1 font-mono text-xs font-extrabold text-accent-primary"
                   >
-                    <Coins className="h-3 w-3 shrink-0" />
+                    <FocusPointsIcon className="h-3 w-3 shrink-0" />
                     <span>
                       {cost.toLocaleString()} {isAr ? "نقطة" : "pts"}
                     </span>
@@ -465,7 +466,7 @@ export function StoreAvatarsSection({
                         dir="ltr"
                         className="inline-flex items-center gap-1 font-mono font-extrabold text-foreground"
                       >
-                        <Coins className="h-3.5 w-3.5 text-accent-primary" />
+                        <FocusPointsIcon className="h-3.5 w-3.5 text-accent-primary" />
                         {focusPoints.toLocaleString()} {isAr ? "نقطة" : "pts"}
                       </span>
                     </div>
@@ -551,7 +552,7 @@ export function StoreAvatarsSection({
                           onClick={() => setConfirmUnlock(true)}
                           className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90"
                         >
-                          <Coins className="h-4 w-4" />
+                          <FocusPointsIcon className="h-4 w-4" />
                           <span dir="ltr">
                             {isAr
                               ? `فتح · ${cost.toLocaleString()} نقطة`
@@ -574,7 +575,7 @@ export function StoreAvatarsSection({
                           }}
                           className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90"
                         >
-                          <Sparkles className="h-4 w-4" />
+                          <FocusPointsIcon className="h-4 w-4" />
                           {isAr ? "احصل على نقاط التركيز" : "Get Focus Points"}
                         </button>
                       </div>

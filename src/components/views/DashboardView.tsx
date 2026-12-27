@@ -138,26 +138,22 @@ export function DashboardView({
       }
     >
       <Welcome />
-      <div className="space-y-4">
+      <div className="dashboard-controls min-w-0 space-y-3">
         {/* Centered Segmented Switcher: Focus Timer | Daily Tasks */}
         <div
           role="tablist"
           aria-label={isAr ? "قسم التركيز والمهام" : "Focus and Tasks"}
-          className="mx-auto grid w-full max-w-md grid-cols-2 gap-1 rounded-xl border border-border-subtle bg-surface p-1"
+          className="dashboard-tabs"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "focus"}
             onClick={() => setActiveTab("focus")}
-            className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg text-xs font-bold transition-colors ${
-              activeTab === "focus"
-                ? "bg-accent-primary text-background"
-                : "text-text-secondary hover:text-foreground"
-            }`}
+            className="transition-colors disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Timer className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">
+            <span>
               {isAr ? "مؤقت التركيز" : "Focus Timer"}
             </span>
             {activeTab !== "focus" && timerStatus?.isRunning && (
@@ -183,14 +179,10 @@ export function DashboardView({
               if (tour.step === "open") tour.next();
               else setActiveTab("tasks");
             }}
-            className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg text-xs font-bold transition-colors ${
-              activeTab === "tasks"
-                ? "bg-accent-primary text-background"
-                : "text-text-secondary hover:text-foreground"
-            }`}
+            className="transition-colors disabled:cursor-not-allowed disabled:opacity-45"
           >
             <ClipboardList className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">
+            <span>
               {isAr ? "المهام اليومية" : "Daily Tasks"}
             </span>
           </button>
@@ -214,7 +206,7 @@ export function DashboardView({
             <div
               role="tablist"
               aria-label={isAr ? "نوع جلسة التركيز" : "Focus mode"}
-              className="mx-auto grid w-full max-w-sm grid-cols-2 gap-1 rounded-xl border border-border-subtle bg-surface p-1"
+              className="dashboard-tabs"
             >
               <button
                 type="button"
@@ -223,14 +215,10 @@ export function DashboardView({
                 disabled={isGroupRunning || joined}
                 data-tutorial-id="solo"
                 onClick={() => setFocusSubTab("solo")}
-                className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                  focusSubTab === "solo"
-                    ? "bg-accent-primary text-background"
-                    : "text-text-secondary hover:text-foreground"
-                }`}
+                className="transition-colors disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <Timer className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">
+                <span>
                   {isAr ? "تركيز فردي" : "Solo Focus"}
                 </span>
               </button>
@@ -242,24 +230,13 @@ export function DashboardView({
                 disabled={isSoloRunning}
                 data-tutorial-id="group"
                 onClick={() => setFocusSubTab("group")}
-                className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                  focusSubTab === "group"
-                    ? "bg-accent-primary text-background"
-                    : "text-text-secondary hover:text-foreground"
-                }`}
+                className="transition-colors disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <Users className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">
+                <span>
                   {isAr ? "مجموعة مذاكرة" : "Study Group"}
                 </span>
-                <span
-                  dir="ltr"
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-xs font-bold ${
-                    focusSubTab === "group"
-                      ? "bg-background/15 text-background"
-                      : "bg-border-subtle text-text-secondary"
-                  }`}
-                >
+                <span dir="ltr" className="tab-range font-mono">
                   2–20
                 </span>
               </button>

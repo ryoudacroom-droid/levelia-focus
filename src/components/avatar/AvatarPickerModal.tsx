@@ -1,12 +1,12 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Award,
   Check,
   Clock,
-  Coins,
   Lock,
   ShieldAlert,
   Sparkles,
@@ -203,6 +203,7 @@ export function AvatarPickerModal({
           ? `تم استلام +${res.pointsAwarded} نقطة!`
           : `Claimed +${res.pointsAwarded} pts!`,
         description: title,
+        focusPointsIcon: true,
         tone: "level",
       });
     }
@@ -265,7 +266,7 @@ export function AvatarPickerModal({
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 font-mono text-xs font-bold text-amber-200">
-              <Coins className="h-3.5 w-3.5" />
+              <FocusPointsIcon className="h-3.5 w-3.5" />
               {focusPoints.toLocaleString()} {isAr ? "نقطة" : "pts"}
             </span>
             <button
@@ -363,7 +364,7 @@ export function AvatarPickerModal({
                   onClick={handleUnlockWithPoints}
                   className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-300 to-orange-400 py-2.5 text-xs font-extrabold text-slate-950 transition hover:from-amber-200 hover:to-orange-300"
                 >
-                  <Coins className="h-3.5 w-3.5" />
+                  <FocusPointsIcon className="h-3.5 w-3.5" />
                   {isAr
                     ? `فتح بـ ${previewPointsCost.toLocaleString()} نقطة`
                     : `Unlock (${previewPointsCost.toLocaleString()} pts)`}
@@ -501,6 +502,7 @@ export function AvatarPickerModal({
                             ) : !itemUnlocked ? (
                               <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 font-mono text-xs font-bold text-amber-200 ring-1 ring-amber-400/35">
                                 <Lock className="h-2.5 w-2.5" />
+                                {cost > 0 && <FocusPointsIcon />}
                                 {cost > 0
                                   ? `${cost.toLocaleString()} ${isAr ? "نقطة" : "pts"}`
                                   : av.lockedBadge}
@@ -622,6 +624,7 @@ export function AvatarPickerModal({
                               {isAr ? ach.titleAr : ach.titleEn}
                             </p>
                             <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-xs font-bold text-amber-200">
+                              <FocusPointsIcon className="me-1 inline-block" />
                               +{ach.points} {isAr ? "نقطة" : "pts"}
                             </span>
                           </div>

@@ -1,11 +1,11 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Check,
   Clock,
-  Coins,
   Lock,
   ShieldAlert,
   Sparkles,
@@ -342,7 +342,7 @@ export function CharacterDrawer({
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-background px-2.5 py-1 font-mono text-xs font-bold text-foreground">
-              <Coins className="h-3 w-3 text-accent-primary" />
+              <FocusPointsIcon className="h-3 w-3 text-accent-primary" />
               <span dir="ltr">{focusPoints.toLocaleString()}</span>
             </span>
             <button
@@ -523,6 +523,7 @@ export function CharacterDrawer({
                     ) : !itemUnlocked ? (
                       <span className="absolute end-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full border border-border-subtle bg-background/90 px-1.5 py-0.5 font-mono text-xs font-bold text-text-secondary">
                         <Lock className="h-2.5 w-2.5 text-accent-primary" />
+                        {cost > 0 && <FocusPointsIcon />}
                         {cost > 0 ? cost.toLocaleString() : ""}
                       </span>
                     ) : itemCooldownBlocked ? (
@@ -611,7 +612,7 @@ export function CharacterDrawer({
                 onClick={handleUnlock}
                 className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-primary text-xs font-extrabold text-background transition-opacity hover:opacity-90"
               >
-                <Coins className="h-3.5 w-3.5" />
+                <FocusPointsIcon className="h-3.5 w-3.5" />
                 {isAr
                   ? `فتح · ${previewPointsCost.toLocaleString()} نقطة`
                   : `Unlock · ${previewPointsCost.toLocaleString()} pts`}
@@ -625,7 +626,7 @@ export function CharacterDrawer({
                 }}
                 className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-accent-primary/60 bg-surface-elevated text-xs font-extrabold text-accent-primary transition-colors hover:bg-accent-primary/10"
               >
-                <Coins className="h-3.5 w-3.5" />
+                <FocusPointsIcon className="h-3.5 w-3.5" />
                 {isAr ? "احصل على نقاط تركيز" : "Get Focus Points"}
               </button>
             )}

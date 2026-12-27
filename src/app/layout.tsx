@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Cairo, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import "./typography.css";
+import "./focus.css";
 import { CloudSyncBridge } from "@/components/CloudSyncBridge";
 import { NativeAndroidBridge } from "@/components/NativeAndroidBridge";
 import { AuthProvider } from "@/store/useAuthStore";
@@ -8,25 +9,6 @@ import { GameProvider } from "@/store/useGameStore";
 import { InboxProvider } from "@/store/useInboxStore";
 import { LanguageProvider } from "@/store/useLanguageStore";
 import { StudyHubProvider } from "@/store/useStudyHubStore";
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const cairo = Cairo({
-  variable: "--font-cairo",
-  subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-jetbrains-mono",
-  subsets: ["latin"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "Levelia Focus — Gamified Daily Organizer & Study OS",
@@ -69,8 +51,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${cairo.variable} ${jetbrainsMono.variable} dark`}
+      className="dark"
     >
+      <head>
+        <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+      </head>
       <body className="min-h-screen bg-background font-sans text-foreground antialiased selection:bg-accent-primary/25 selection:text-foreground">
         <LanguageProvider>
           <AuthProvider>

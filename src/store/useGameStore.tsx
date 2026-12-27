@@ -349,6 +349,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         pushToast(
           {
             title: tt.levelUpFpTitle(levelFp),
+            focusPointsIcon: true,
             tone: "level",
           },
           4500
@@ -362,6 +363,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         pushToast(
           {
             title: tt.prestigeTitle(toRoman(summary.boostsGained)),
+            focusPointsIcon: boostFp > 0 || levelFp > 0,
             description: descParts.join(" • "),
             tone: "level",
           },

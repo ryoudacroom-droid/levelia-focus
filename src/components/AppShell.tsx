@@ -1,5 +1,6 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import {
@@ -7,7 +8,6 @@ import {
   BookOpen,
   Cloud,
   CloudOff,
-  Coins,
   Crown,
   Download,
   Gift,
@@ -319,7 +319,7 @@ export function AppShell() {
         className="h-8 w-auto shrink-0 sm:h-9"
       />
       {showWordmark && (
-        <span className="flex flex-col leading-none">
+        <span className="brand-wordmark flex flex-col leading-none">
           <span className="text-[15px] font-extrabold tracking-tight text-foreground leading-tight sm:text-base">
             Levelia
           </span>
@@ -332,7 +332,7 @@ export function AppShell() {
   );
 
   const renderHeaderControls = () => (
-    <div className="flex items-center gap-2">
+    <div className="header-actions flex items-center gap-2">
       {canGuide && activeView==="dashboard" && !tour.active && tour.step!=="intro" && <button type="button" aria-label={tour.copy("chapters")} onClick={tour.open} className="size-9 rounded-full border border-border-subtle text-accent-primary">?</button>}
       {canGuide&&hub&&study.safe&&!study.active&&<button type="button" className="size-9 rounded-full border border-border-subtle text-accent-primary" aria-label={tour.copy("chapters")} onClick={study.open}>?</button>}
       {/* Focus Points pill */}
@@ -342,7 +342,7 @@ export function AppShell() {
         aria-label={`Focus Points: ${focusPoints.toLocaleString()}`}
         className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 font-mono text-xs font-bold text-foreground transition-colors hover:bg-surface-elevated"
       >
-        <Coins className="h-3.5 w-3.5 text-accent-primary" />
+        <FocusPointsIcon className="h-3.5 w-3.5 text-accent-primary" />
         <span dir="ltr">{focusPoints.toLocaleString()}</span>
       </button>
 
@@ -570,7 +570,7 @@ export function AppShell() {
                   type="button"
                   onClick={() => setActiveView(id)}
                   data-tutorial-id={id} aria-current={active ? "page" : undefined}
-                  className={`group flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+                  className={`group flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-base font-bold transition-colors ${
                     active
                       ? "border border-accent-primary/35 bg-surface-elevated text-accent-primary"
                       : "border border-transparent text-text-secondary hover:bg-surface hover:text-foreground"
@@ -640,10 +640,10 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Minimal Top Header Bar (Mobile & Desktop) */}
         {!isInStudyFocus && (
-          <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border-subtle bg-background px-4 pb-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] lg:h-16 lg:px-8 lg:py-0">
+          <header className="app-header sticky top-0 z-30 flex items-center justify-between border-b border-border-subtle bg-background px-4 pb-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] lg:h-16 lg:px-8 lg:py-0">
             <div className="flex items-center gap-3">
               <div className="lg:hidden">{renderBrand(true)}</div>
-              <p className="hidden text-sm font-bold tracking-tight text-foreground lg:block">
+              <p className="hidden text-xl font-extrabold tracking-tight text-foreground lg:block">
                 {activeView === "streak-history"
                   ? t.nav.streakHistory
                   : (activeNavMeta?.label ?? t.nav.dashboard)}
@@ -765,7 +765,7 @@ export function AppShell() {
                 type="button"
                 onClick={() => setActiveView(id)}
                 data-tutorial-id={id} aria-current={active ? "page" : undefined}
-                className={`relative flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-semibold transition-colors ${
+                className={`relative flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-bold transition-colors ${
                   active
                     ? "text-accent-primary"
                     : "text-text-muted hover:text-text-secondary"
@@ -776,7 +776,7 @@ export function AppShell() {
                     className={isCenter ? "h-[22px] w-[22px]" : "h-5 w-5"}
                   />
                   {showCrateBadge && (
-                    <span className="absolute -end-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-primary px-1 font-mono text-xs font-extrabold text-background">
+                    <span className="absolute -end-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-primary px-1 font-mono text-[11px] leading-none font-extrabold text-background">
                       {crateCount > 9 ? "9+" : crateCount}
                     </span>
                   )}

@@ -1,8 +1,9 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
-import { Coins, Flame, Gift, Sparkles, Star, Trophy, X } from "lucide-react";
+import { Flame, Gift, Sparkles, Star, Trophy, X } from "lucide-react";
 import { getDailyFocusPointsSummary } from "@/lib/focus-points";
 import { useGameStore } from "@/store/useGameStore";
 import { useLanguage } from "@/store/useLanguageStore";
@@ -88,7 +89,7 @@ export function FocusPointsModal({ open, onClose }: FocusPointsModalProps) {
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border-subtle px-5 py-4">
           <div>
             <h2 className="flex items-center gap-2 text-base font-extrabold text-foreground">
-              <Coins className="h-4.5 w-4.5 text-accent-primary" />
+              <FocusPointsIcon className="h-4.5 w-4.5 text-accent-primary" />
               {isAr ? "نقاط التركيز · كيف تكسبها" : "Focus Points · How to Earn"}
             </h2>
             <p className="mt-0.5 text-xs text-text-secondary">

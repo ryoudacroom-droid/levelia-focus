@@ -1,8 +1,8 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import {
   Check,
-  Coins,
   Crown,
   Info,
   Lock,
@@ -48,48 +48,12 @@ interface StoreTreasurySectionProps {
 }
 
 function PointsPackArt({ level }: { level: 1 | 2 | 3 }) {
-  // Progressive static SVG coin-stack art in Warm Amber & Matte Carbon
-  if (level === 1) {
-    return (
-      <svg viewBox="0 0 64 52" className="h-11 w-14" aria-hidden="true">
-        <ellipse cx="32" cy="39" rx="18" ry="6" fill="#7D5817" />
-        <rect x="14" y="31" width="36" height="8" fill="#B98427" />
-        <ellipse cx="32" cy="31" rx="18" ry="6" fill="#F5B942" />
-        <ellipse cx="32" cy="31" rx="12" ry="3.5" fill="none" stroke="#F7D58B" strokeWidth="1.2" opacity="0.7" />
-      </svg>
-    );
-  }
-  if (level === 2) {
-    return (
-      <svg viewBox="0 0 64 52" className="h-11 w-14" aria-hidden="true">
-        {/* Back stack */}
-        <ellipse cx="22" cy="39" rx="14" ry="5" fill="#6E4E15" />
-        <rect x="8" y="25" width="28" height="14" fill="#A87822" />
-        <ellipse cx="22" cy="25" rx="14" ry="5" fill="#D99B2D" />
-        {/* Front taller stack */}
-        <ellipse cx="40" cy="42" rx="15" ry="5.5" fill="#7D5817" />
-        <rect x="25" y="19" width="30" height="23" fill="#C68E2A" />
-        <ellipse cx="40" cy="19" rx="15" ry="5.5" fill="#F5B942" />
-        <ellipse cx="40" cy="19" rx="10" ry="3.2" fill="none" stroke="#F7D58B" strokeWidth="1.3" opacity="0.8" />
-      </svg>
-    );
-  }
   return (
-    <svg viewBox="0 0 68 54" className="h-11 w-16" aria-hidden="true">
-      {/* Left stack */}
-      <ellipse cx="16" cy="43" rx="12" ry="4.5" fill="#6E4E15" />
-      <rect x="4" y="27" width="24" height="16" fill="#A87822" />
-      <ellipse cx="16" cy="27" rx="12" ry="4.5" fill="#D99B2D" />
-      {/* Right stack */}
-      <ellipse cx="52" cy="43" rx="12" ry="4.5" fill="#6E4E15" />
-      <rect x="40" y="24" width="24" height="19" fill="#A87822" />
-      <ellipse cx="52" cy="24" rx="12" ry="4.5" fill="#D99B2D" />
-      {/* Center mega stack */}
-      <ellipse cx="34" cy="46" rx="15" ry="5.5" fill="#7D5817" />
-      <rect x="19" y="14" width="30" height="32" fill="#C68E2A" />
-      <ellipse cx="34" cy="14" rx="15" ry="5.5" fill="#F5B942" />
-      <ellipse cx="34" cy="14" rx="10" ry="3.2" fill="none" stroke="#FFF0C4" strokeWidth="1.4" opacity="0.85" />
-    </svg>
+    <div className="relative grid h-11 w-16 place-items-center">
+      <FocusPointsIcon className="size-10" />
+      {level >= 2 && <FocusPointsIcon className="absolute end-0 top-0 size-4" />}
+      {level === 3 && <FocusPointsIcon className="absolute bottom-1 start-0 size-5" />}
+    </div>
   );
 }
 
@@ -525,7 +489,7 @@ export function StoreTreasurySection({
                     dir="ltr"
                     className="inline-flex items-center gap-1.5 font-mono text-lg font-extrabold text-accent-primary"
                   >
-                    <Coins className="h-4 w-4 shrink-0" />
+                    <FocusPointsIcon className="h-4 w-4 shrink-0" />
                     <span>{ptsAmount.toLocaleString()}</span>
                   </p>
                   <p className="text-xs font-semibold text-text-secondary">

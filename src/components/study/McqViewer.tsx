@@ -1,5 +1,6 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -669,6 +670,7 @@ export function McqViewer({
                       earnedCompletionFp > 0 ? "text-accent-primary" : "text-text-muted"
                     }`}
                   >
+                    <FocusPointsIcon className="me-1 inline-block align-[-0.12em]" />
                     {earnedCompletionFp > 0 ? `+${earnedCompletionFp}` : "0"}
                   </span>
                 </div>
@@ -682,6 +684,7 @@ export function McqViewer({
                       earnedEffortFp > 0 ? "text-accent-positive" : "text-text-muted"
                     }`}
                   >
+                    <FocusPointsIcon className="me-1 inline-block align-[-0.12em]" />
                     {earnedEffortFp > 0 ? `+${earnedEffortFp}` : "0"}
                   </span>
                 </div>

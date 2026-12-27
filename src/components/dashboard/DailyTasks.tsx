@@ -216,7 +216,7 @@ function TaskItemRow({
         type="button"
         data-tutorial-id={pointed?"check":undefined} onClick={onToggle}
         aria-label={task.title}
-        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+        className={`relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors after:absolute after:-inset-3 ${
           task.completed
             ? "border-accent-positive bg-accent-positive text-background"
             : "border-text-muted bg-surface text-transparent hover:border-accent-primary"
@@ -290,7 +290,7 @@ function TaskItemRow({
             type="button"
             data-tutorial-id={pointed?"link":undefined} onClick={onLinkToggle}
             title={isLinked ? t.tasks.linkedTitle : t.tasks.linkTitle}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-bold transition-colors ${
+            className={`inline-flex min-h-11 items-center gap-1 rounded-lg border px-2 py-1 text-xs font-bold transition-colors ${
               isLinked
                 ? "border-accent-primary bg-accent-primary text-background"
                 : "border-border-subtle bg-surface text-accent-primary hover:border-accent-primary/70"
@@ -305,7 +305,7 @@ function TaskItemRow({
           type="button"
           onClick={onDelete}
           aria-label={t.common.delete}
-          className="rounded-lg p-1.5 text-text-muted transition-colors hover:bg-rose-500/15 hover:text-rose-300"
+          className="grid size-11 place-items-center rounded-lg text-text-muted transition-colors hover:bg-rose-500/15 hover:text-rose-300"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
@@ -690,7 +690,7 @@ export const DailyTasks = memo(function DailyTasks({
             aria-expanded={showAddOptions}
             aria-label={isAr ? "خيارات المهمة" : "Task options"}
             title={isAr ? "الأولوية والجلسات" : "Priority & sessions"}
-            className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border transition-colors ${
+            className={`flex size-11 shrink-0 items-center justify-center rounded-xl border transition-colors ${
               showAddOptions
                 ? "border-accent-primary bg-surface-elevated text-accent-primary"
                 : "border-border-subtle bg-background text-text-secondary hover:text-foreground"
@@ -702,7 +702,7 @@ export const DailyTasks = memo(function DailyTasks({
             type="submit"
             disabled={!input.trim()}
             data-tutorial-id="add" aria-label={t.tasks.add}
-            className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl bg-accent-primary text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent-primary text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
           </button>

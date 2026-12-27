@@ -1,12 +1,12 @@
 "use client";
 
+import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Check,
   ChevronDown,
   ChevronUp,
-  Coins,
   Gift,
   Loader2,
   Plus,
@@ -198,7 +198,7 @@ export function OwnerDirectGiftSection({
     {
       key: "points",
       label: isAr ? "+ نقاط التركيز" : "+ Focus Points",
-      Icon: Coins,
+      Icon: FocusPointsIcon,
     },
     { key: "avatar", label: isAr ? "+ شخصية" : "+ Avatar", Icon: User },
     { key: "pass", label: isAr ? "+ باقة 2×" : "+ 2× Pass", Icon: Sparkles },
