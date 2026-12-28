@@ -1,18 +1,14 @@
 {
-  "latestVersion": "1.3.5",
-  "versionCode": 11,
+  "latestVersion": "1.3.6",
+  "versionCode": 12,
   "minSupportedVersion": "1.1.0",
   "forceUpdate": false,
   "downloadUrl": "https://github.com/ryoudacroom-droid/levelia-focus/releases/latest/download/Levelia-Focus.apk",
   "releaseNotesEn": [
-    "The Focus Timer now has a golden progress ring, clearer digits and a sunset over the Giza pyramids.",
-    "New Arabic and English fonts make text easier to read, even offline.",
-    "Look for the new four-point gold star next to Focus Points balances and prices."
+    "Fixed a bug that blocked navigation after choosing Continue as Guest. You can now open the timer, tasks and other sections while the welcome form is visible."
   ],
   "releaseNotesAr": [
-    "مؤقّت تركيز بحلقة تقدّم ذهبية وأرقام أوضح، مع خلفية لأهرامات الجيزة وقت الغروب.",
-    "خطوط جديدة تسهّل القراءة بالعربية والإنجليزية حتى من دون إنترنت.",
-    "نجمة ذهبية رباعية جديدة بجوار رصيد نقاط التركيز والأسعار في المتجر."
+    "أصلحنا مشكلة كانت تمنع التنقّل بعد اختيار «المتابعة كضيف». يمكنك الآن فتح المؤقّت والمهام وباقي الأقسام حتى أثناء ظهور نموذج الترحيب."
   ],
   "artifactAvailable": true
 }
