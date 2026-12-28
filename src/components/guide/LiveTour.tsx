@@ -472,7 +472,8 @@ export function Coach({ study }: { study?: StudyTour }) {
   const shown = active && (!!study || beat);
   const backFromKeyboard = useEffectEvent(previousStep);
   useLayoutEffect(() => {
-    if (!active && step !== "intro") return;
+    // The guest welcome form is inline. Only a guided step owns page input.
+    if (!active) return;
     if (missing) miss(false);
     let target: HTMLElement | undefined,
       id = 0,
@@ -732,7 +733,7 @@ export function Coach({ study }: { study?: StudyTour }) {
       document.removeEventListener("keydown", keys, true);
       window.removeEventListener("tour-back", back);
     };
-  }, [step, shown, attempt, cue, isAr, study?.target]);
+  }, [active, step, shown, attempt, cue, isAr, study?.target]);
   if (!shown) return null;
   const choice = step === "avatars";
   const chapterIndex = groups.findIndex((ch) => ch.steps.includes(step)),
