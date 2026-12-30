@@ -1,10 +1,11 @@
 "use client";
 import {useTour} from "../guide/LiveTour";
 
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { useWisdom } from "@/hooks/useWisdom";
+import { memo, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  Bell,
+  Bell, Feather, ListChecks, Maximize, Minimize, Pencil, Square, Timer, Users,
   Check,
   Flame,
   Info,
@@ -22,7 +23,8 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { FocusDial } from "./FocusDial";
+import { Battle } from "../oasis/Battle";
+import { Sheet, useOasis } from "../oasis/Oasis";
 import { DeepFocusModal } from "@/components/dashboard/DeepFocusModal";
 import {
   clampBreakMinutes,
@@ -89,15 +91,21 @@ export interface TimerStatusSnapshot {
 }
 
 interface PomodoroTimerProps {
+  visible: boolean;
+  onGroup: () => void;
   onTimerStatusChange?: (status: TimerStatusSnapshot | null) => void;
 }
 
 export const PomodoroTimer = memo(function PomodoroTimer({
-  onTimerStatusChange,
-}: PomodoroTimerProps = {}) {
+  onTimerStatusChange, visible, onGroup,
+}: PomodoroTimerProps) {
+  const { panel, show, soundSlot, wide, expand } = useOasis();
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
   const tour=useTour();
   const [seconds, tick] = useState(5);
   const [running, run] = useState(false);
+  const elapsedAtResume = useEffectEvent(() => (5 - seconds) * 1000);
+  const finishDemo = useEffectEvent((elapsed: number) => tour.completeDemo(elapsed));
   useEffect(() => {
     if (tour.step !== "pause") {
       run(false);
@@ -106,14 +114,14 @@ export const PomodoroTimer = memo(function PomodoroTimer({
     }
     if (!running) return;
     const started = performance.now();
-    const previousMs = (5 - seconds) * 1000;
+    const previousMs = elapsedAtResume();
     const handle = setInterval(() => {
       const elapsed = previousMs + performance.now() - started;
       tick(Math.max(0, 5 - elapsed / 1000));
       if (elapsed >= 5000) {
         clearInterval(handle);
         run(false);
-        tour.completeDemo(elapsed);
+        finishDemo(elapsed);
       }
     }, 100);
     return () => clearInterval(handle);
@@ -135,6 +143,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
   const activeTask =
     incompleteTasks.find((tk) => tk.id === activeTaskId) ?? null;
 
+  const [wisdomFinish, setWisdomFinish] = useState("");
   const [mode, setMode] = useState<TimerMode>("focus");
   const [focusMinutes, setFocusMinutes] = useState(DEFAULT_FOCUS_MINUTES);
   const [breakMinutes, setBreakMinutes] = useState(DEFAULT_BREAK_MINUTES);
@@ -291,6 +300,7 @@ export const PomodoroTimer = memo(function PomodoroTimer({
       }
       completedGuardRef.current.add(finished.sessionId);
       markSessionCompleted(finished.sessionId);
+      if (finished.mode === "focus") setWisdomFinish(finished.sessionId);
       clearPersistedTimerSession();
       sessionRef.current = null;
       setHasActiveFocusSession(false);
@@ -863,81 +873,90 @@ export const PomodoroTimer = memo(function PomodoroTimer({
   const previewStudyExp = Math.floor(focusMinutes / 10);
   const previewRemainder = focusMinutes % 10;
 
-  const progress = tour.demo
-    ? 1 - seconds / 5
-    : totalSeconds > 0
-      ? Math.min(1, Math.max(0, 1 - remainingSeconds / totalSeconds))
-      : 0;
   const displayRunning = tour.demo ? running : isRunning;
+  const time = formatTimer(tour.demo ? seconds : remainingSeconds);
+  const fighting = isSessionLocked && mode === "focus";
+  const openSession = () => show("session");
+  const wisdom = useWisdom(prefsHydrated ? user?.id ?? "guest" : "",
+    visible && (!panel || panel === "preferences") && !tour.demo && !activeTask &&
+      !(deepFocusConfig.enabled && mode === "focus"),
+    sessionRef, hasActiveFocusSession || isSessionLocked, mode === "rest",
+    wisdomFinish, isAr ? "ar" : "en");
 
   return (
-    <section
-      className="focus-card"
-      data-mode={mode}
-      data-low-power={Boolean(state.avatar?.lowPowerMode)}
-    >
-      {/* Compact Top Control Bar */}
-      <div className="focus-toolbar">
-        <div className="inline-flex rounded-xl border border-border-subtle bg-background p-0.5">
-          <button
-            type="button"
-            data-tutorial-id="focus" onClick={() => switchMode("focus")}
-            aria-pressed={mode === "focus"}
-          >
-            {isAr ? "تركيز" : "Focus"}
-          </button>
-          <button
-            type="button"
-            data-tutorial-id="rest" onClick={() => switchMode("rest")}
-            aria-pressed={mode === "rest"}
-          >
-            {isAr ? "راحة" : "Rest"}
-          </button>
-        </div>
-
-        <div className="focus-tools">
-          {/* Quick Mute/Unmute */}
-          <button
+    <>
+      {visible && <Battle session={sessionRef} rest={mode === "rest"} target={target} />}
+      {soundSlot && visible && createPortal(<button
             type="button"
             data-tutorial-id="mute" onClick={() => setSoundEnabled((v) => !v)}
             title={soundEnabled ? t.pomodoro.muteChime : t.pomodoro.enableChime}
             aria-label={soundEnabled ? t.pomodoro.muteChime : t.pomodoro.enableChime}
-            className="transition-colors"
+            className="glass round"
           >
             {soundEnabled ? (
               <Volume2 className="h-3.5 w-3.5" />
             ) : (
               <VolumeX className="h-3.5 w-3.5" />
             )}
-          </button>
+          </button>, soundSlot)}
+      <section id="focus">
+        {fighting ? <div id="target" className="glass" ref={setTarget}/> :
+          <div id="tabs" className="glass">
+            <button data-tutorial-id="focus" aria-pressed={mode === "focus"} className={mode === "focus" ? "selected" : ""} onClick={() => switchMode("focus")}>
+              <Timer/>{isAr ? "تركيز" : "Focus"}
+            </button>
+            <button data-tutorial-id="rest" aria-pressed={mode === "rest"} className={mode === "rest" ? "selected" : ""} onClick={() => switchMode("rest")}>
+              {isAr ? "راحة" : "Rest"}
+            </button>
+            <button data-tutorial-id="group" disabled={isSessionLocked} onClick={onGroup}><Users/>{isAr ? "مجموعة مذاكرة" : "Study group"}</button>
+          </div>}
+        <button id="timer" dir="ltr" className={time.length > 5 ? "long" : ""} data-tutorial-id="timer"
+          aria-label={time + " · " + (isAr ? "إعدادات الجلسة" : "Session settings")} onClick={openSession}>
+          <span>{time}</span>{!isSessionLocked && <Pencil/>}
+        </button>
+        <div className="actions">
+          <button className="glass round" aria-label={t.pomodoro.reset} data-tutorial-id="reset" onClick={handleReset}><RotateCcw/></button>
+        <button
+          type="button"
+          data-tutorial-id="start" onClick={()=>{if(!tour.demo)return handleStartPause();if(tour.step==="start")tour.go("pause");run(!running)}}
+          className="primary" id="go"
+        >
+          {displayRunning ? (
+            <>
+              <Pause className="h-4 w-4 fill-current" />
+              {t.pomodoro.pause}
+            </>
+          ) : (
+            <>
+              <Play className="h-4 w-4 fill-current" />
+              {remainingSeconds < totalSeconds - 0.1 && remainingSeconds > 0
+                ? t.pomodoro.resume
+                : mode === "rest"
+                  ? isAr
+                    ? "ابدأ الراحة"
+                    : "Start Rest"
+                  : isAr ? "ابدأ التركيز" : "Start focus"}
+            </>
+          )}
+        </button>
 
-          {/* Timer Settings (Audio Preview + Auto-Start Chaining) */}
-          <button
-            type="button"
-            data-tutorial-id="settings" onClick={() => setShowSettingsModal(true)}
-            title={isAr ? "إعدادات المؤقت والصوت" : "Timer & Sound Settings"}
-            aria-label={isAr ? "إعدادات المؤقت والصوت" : "Timer settings"}
-            className="transition-colors"
-          >
-            <Settings2 className="h-3.5 w-3.5" />
-          </button>
 
-          {/* Rules Info */}
-          <button
-            type="button"
-            onClick={() => setShowInfoModal(true)}
-            title={isAr ? "قواعد التركيز والمكافآت" : "Focus Timer rules & rewards"}
-            aria-label={isAr ? "معلومات مؤقت التركيز" : "Focus Timer info"}
-            className="transition-colors"
-          >
-            <Info className="h-3.5 w-3.5" />
-          </button>
+          <button className="glass round" aria-label={isAr ? "ملء الشاشة" : "Full screen"} aria-pressed={wide} onClick={expand}>{wide ? <Minimize/> : <Maximize/>}</button>
         </div>
-      </div>
-
+        <button id="quote" onClick={openSession}>
+          {deepFocusConfig.enabled ? <Shield/> : <Feather/>}
+          <span>{tour.demo ? tour.c.demo : activeTask?.title ?? (deepFocusConfig.enabled && mode === "focus"
+            ? isAr ? "تركيز عميق" : "Deep focus"
+            : wisdom)}</span>
+        </button>
+      </section>
+      {isSessionLocked && <div id="session"><div className="glass card">
+        <button id="activeTask" onClick={() => show(panel === "tasks" ? null : "tasks")}><ListChecks/><span>{activeTask?.title ?? t.tasks.title}</span></button>
+        <button className="end" onClick={handleReset}><Square/>{isAr ? "إنهاء" : "End"}</button>
+      </div></div>}
       {/* Completion Transition Banner (Focus -> Start Rest, Rest -> Start Focus) */}
       {completedBannerMode && !isRunning && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent-positive/40 bg-background px-3.5 py-2.5">
+        <div data-host="" className="oasis-banner mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent-positive/40 bg-background px-3.5 py-2.5">
           <p className="text-xs font-bold text-foreground">
             {completedBannerMode === "focus"
               ? isAr
@@ -981,215 +1000,33 @@ export const PomodoroTimer = memo(function PomodoroTimer({
         </div>
       )}
 
-      {/* Clean Deep Focus Toggle (locked while a Focus session is running or paused) */}
-      <div className="focus-options">
-        <label
-          className={`flex min-w-0 flex-1 items-start gap-1.5 ${
-            hasActiveFocusSession ? "cursor-not-allowed opacity-75" : "cursor-pointer"
-          }`}
-        >
-          <Shield
-            className={`mt-0.5 h-4 w-4 shrink-0 ${
-              deepFocusConfig.enabled ? "text-accent-primary" : "text-text-muted"
-            }`}
-          />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-foreground">
-                {isAr ? "التركيز العميق" : "Deep Focus"}
-              </span>
-              {hasActiveFocusSession && (
-                <Lock
-                  className="h-3 w-3 shrink-0 text-text-muted"
-                  aria-label={isAr ? "مقفول أثناء الجلسة" : "Locked during session"}
-                />
-              )}
-            </div>
-            <p className="mt-0.5 text-xs leading-snug text-text-secondary">
-              {isAr
-                ? "الخروج من التطبيق لأكثر من 30 ثانية يلغي الجلسة بالكامل."
-                : "Leaving the app for more than 30s cancels the entire session."}
-            </p>
-          </div>
+
+      <Sheet id="session-options" title={isAr ? "إعدادات الجلسة" : "Session settings"} open={panel === "session" || tour.step === "preset" || tour.step === "streak"}>
+        <div data-host="" className="focus-card oasis-options" data-mode={mode}>
+          <div className="focus-tools">
+          {/* Timer Settings (Audio Preview + Auto-Start Chaining) */}
           <button
             type="button"
-            role="switch"
-            aria-checked={deepFocusConfig.enabled}
-            aria-label={isAr ? "تفعيل التركيز العميق" : "Toggle Deep Focus"}
-            disabled={hasActiveFocusSession}
-            data-tutorial-id="deep" onClick={() => handleToggleDeepFocus(!deepFocusConfig.enabled)}
-            className="focus-switch disabled:cursor-not-allowed disabled:opacity-60"
+            data-tutorial-id="settings" onClick={() => {show(null); setShowSettingsModal(true);}}
+            title={isAr ? "إعدادات المؤقت والصوت" : "Timer & Sound Settings"}
+            aria-label={isAr ? "إعدادات المؤقت والصوت" : "Timer settings"}
+            className="transition-colors"
           >
-            <span />
+            <Settings2 className="h-3.5 w-3.5" />
           </button>
-        </label>
-        {notifPerm === "default" && (
+
+          {/* Rules Info */}
           <button
             type="button"
-            title={isAr ? "تفعيل الإشعارات" : "Enable Notifications"}
-            data-tutorial-id="notifications" onClick={() => void handleRequestNotifications()}
-            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs font-bold text-text-secondary transition-colors hover:border-accent-primary/50 hover:text-accent-primary"
+            onClick={() => {show(null); setShowInfoModal(true);}}
+            title={isAr ? "قواعد التركيز والمكافآت" : "Focus Timer rules & rewards"}
+            aria-label={isAr ? "معلومات مؤقت التركيز" : "Focus Timer info"}
+            className="transition-colors"
           >
-            <Bell className="h-3 w-3" />
-            <span>{isAr ? "تفعيل الإشعارات" : "Enable Notifications"}</span>
+            <Info className="h-3.5 w-3.5" />
           </button>
-        )}
-      </div>
 
-      {/* Compact Single-Line Linked Task Selector */}
-      <div className="focus-task">
-        <Link2 className="h-3.5 w-3.5 shrink-0 text-accent-primary" />
-        <select
-          id="pomodoro-active-task"
-          aria-label={t.pomodoro.linkedTaskLabel}
-          value={activeTask?.id ?? ""}
-          onChange={(e) => setActiveTaskId(e.target.value || null)}
-          className="min-w-0 flex-1 bg-transparent text-xs font-medium text-foreground outline-none"
-        >
-          <option value="" className="bg-surface">
-            {t.pomodoro.freeFocusOption}
-          </option>
-          {incompleteTasks.map((task) => {
-            const done = task.completedSessions ?? 0;
-            const est = task.estimatedSessions ?? 1;
-            const remaining = Math.max(0, est - done);
-            return (
-              <option key={task.id} value={task.id} className="bg-surface">
-                {task.title} •{" "}
-                {t.pomodoro.optionSessionsLeft(done, est, remaining, done > est)}
-              </option>
-            );
-          })}
-        </select>
-        {activeTask && (
-          <span
-            dir="ltr"
-            className="shrink-0 rounded-full bg-accent-primary/15 px-2 py-0.5 font-mono text-xs font-bold text-accent-primary"
-          >
-            {activeTask.completedSessions ?? 0}/{activeTask.estimatedSessions ?? 1}
-          </span>
-        )}
-      </div>
-
-      <div className="focus-stage">
-        <FocusDial
-          time={formatTimer(tour.demo ? seconds : remainingSeconds)}
-          progress={progress}
-          running={displayRunning}
-          lockLabel={isSessionLocked ? (isAr ? "مقفول" : "Locked") : undefined}
-          completed={Boolean(completedBannerMode)}
-        >
-          {mode === "focus"
-            ? deepFocusConfig.enabled
-              ? isAr
-                ? "تركيز عميق"
-                : "Deep Focus"
-              : isAr
-                ? "تركيز"
-                : "Focus"
-            : t.pomodoro.restMode}
-        </FocusDial>
-
-        {/* Side Progress Rail */}
-        <div className="focus-stats">
-          <div data-tutorial-id="streak" className="flex items-center gap-1.5 sm:flex-col sm:gap-1 sm:text-center">
-            <Flame
-              className={`h-4 w-4 ${
-                todayLog.pomodoroStreakDone ? "text-accent-positive" : "text-accent-primary"
-              }`}
-            />
-            <span dir="ltr" className="font-mono text-sm font-extrabold text-foreground">
-              {state.streaks.pomodoro.current}
-            </span>
-            <span className="hidden text-xs font-semibold uppercase tracking-wide text-text-muted sm:block">
-              {isAr ? "ستريك" : "Streak"}
-            </span>
-            {todayLog.pomodoroStreakDone && (
-              <Check
-                className="h-3 w-3 text-accent-positive"
-                aria-label={t.pomodoro.dailyStreakSecured}
-              />
-            )}
           </div>
-
-          <div className="h-6 w-px bg-border-subtle sm:h-px sm:w-full" aria-hidden="true" />
-
-          <div className="flex items-center gap-2 sm:flex-col sm:gap-1.5 sm:text-center">
-            <div
-              className="flex flex-row gap-0.5 sm:flex-col-reverse"
-              data-tutorial-id="bank" aria-label={t.pomodoro.bankedCounter(state.bankedMinutes)}
-            >
-              {Array.from({ length: 10 }, (_, idx) => {
-                const filled = idx < state.bankedMinutes;
-                return (
-                  <span
-                    key={idx}
-                    className={`h-2.5 w-1.5 rounded-[2px] sm:h-1 sm:w-6 ${
-                      filled ? "bg-accent-primary" : "bg-border-subtle"
-                    }`}
-                  />
-                );
-              })}
-            </div>
-            <span dir="ltr" className="font-mono text-xs font-bold text-text-secondary">
-              {state.bankedMinutes}/10m
-            </span>
-            <span className="hidden text-xs font-semibold uppercase tracking-wide text-text-muted sm:block">
-              {isAr ? "مدّخرة" : "Banked"}
-            </span>
-          </div>
-
-          <div className="h-6 w-px bg-border-subtle sm:h-px sm:w-full" aria-hidden="true" />
-
-          <div data-tutorial-id="minutes" className="flex items-center gap-1 sm:flex-col sm:gap-0.5 sm:text-center">
-            <span dir="ltr" className="font-mono text-xs font-bold text-foreground">
-              {todayLog.focusedMinutes}m
-            </span>
-            <span className="hidden text-xs font-semibold uppercase tracking-wide text-text-muted sm:block">
-              {t.common.today}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {tour.demo&&<p className="text-center text-sm text-accent-primary">{tour.c.demo}</p>}
-      {/* Primary Timer Actions */}
-      <div className="focus-actions">
-        <button
-          type="button"
-          data-tutorial-id="start" onClick={()=>{if(!tour.demo)return handleStartPause();if(tour.step==="start")tour.go("pause");run(!running)}}
-          className="focus-start"
-        >
-          {displayRunning ? (
-            <>
-              <Pause className="h-4 w-4 fill-current" />
-              {t.pomodoro.pause}
-            </>
-          ) : (
-            <>
-              <Play className="h-4 w-4 fill-current" />
-              {remainingSeconds < totalSeconds - 0.1 && remainingSeconds > 0
-                ? t.pomodoro.resume
-                : mode === "rest"
-                  ? isAr
-                    ? "ابدأ الراحة"
-                    : "Start Rest"
-                  : t.pomodoro.start}
-            </>
-          )}
-        </button>
-
-        <button
-          type="button"
-          data-tutorial-id="reset"
-          onClick={handleReset}
-          className="font-semibold transition-colors"
-        >
-          <RotateCcw className="h-4 w-4" />
-          <span>{t.pomodoro.reset}</span>
-        </button>
-      </div>
-
       {/* Compact Duration Presets Row + Expandable Custom Duration */}
       <div className="focus-presets">
         {presets.map((preset) => {
@@ -1307,6 +1144,162 @@ export const PomodoroTimer = memo(function PomodoroTimer({
           </div>
         </div>
       )}
+
+
+      {/* Clean Deep Focus Toggle (locked while a Focus session is running or paused) */}
+      <div className="focus-options">
+        <label
+          className={`flex min-w-0 flex-1 items-start gap-1.5 ${
+            hasActiveFocusSession ? "cursor-not-allowed opacity-75" : "cursor-pointer"
+          }`}
+        >
+          <Shield
+            className={`mt-0.5 h-4 w-4 shrink-0 ${
+              deepFocusConfig.enabled ? "text-accent-primary" : "text-text-muted"
+            }`}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold text-foreground">
+                {isAr ? "التركيز العميق" : "Deep Focus"}
+              </span>
+              {hasActiveFocusSession && (
+                <Lock
+                  className="h-3 w-3 shrink-0 text-text-muted"
+                  aria-label={isAr ? "مقفول أثناء الجلسة" : "Locked during session"}
+                />
+              )}
+            </div>
+            <p className="mt-0.5 text-xs leading-snug text-text-secondary">
+              {isAr
+                ? "الخروج من التطبيق لأكثر من 30 ثانية يلغي الجلسة بالكامل."
+                : "Leaving the app for more than 30s cancels the entire session."}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={deepFocusConfig.enabled}
+            aria-label={isAr ? "تفعيل التركيز العميق" : "Toggle Deep Focus"}
+            disabled={hasActiveFocusSession}
+            data-tutorial-id="deep" onClick={() => handleToggleDeepFocus(!deepFocusConfig.enabled)}
+            className="focus-switch disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <span />
+          </button>
+        </label>
+        {notifPerm === "default" && (
+          <button
+            type="button"
+            title={isAr ? "تفعيل الإشعارات" : "Enable Notifications"}
+            data-tutorial-id="notifications" onClick={() => void handleRequestNotifications()}
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs font-bold text-text-secondary transition-colors hover:border-accent-primary/50 hover:text-accent-primary"
+          >
+            <Bell className="h-3 w-3" />
+            <span>{isAr ? "تفعيل الإشعارات" : "Enable Notifications"}</span>
+          </button>
+        )}
+      </div>
+
+      {/* Compact Single-Line Linked Task Selector */}
+      <div className="focus-task">
+        <Link2 className="h-3.5 w-3.5 shrink-0 text-accent-primary" />
+        <select
+          id="pomodoro-active-task"
+          aria-label={t.pomodoro.linkedTaskLabel}
+          value={activeTask?.id ?? ""}
+          onChange={(e) => setActiveTaskId(e.target.value || null)}
+          className="min-w-0 flex-1 bg-transparent text-xs font-medium text-foreground outline-none"
+        >
+          <option value="" className="bg-surface">
+            {t.pomodoro.freeFocusOption}
+          </option>
+          {incompleteTasks.map((task) => {
+            const done = task.completedSessions ?? 0;
+            const est = task.estimatedSessions ?? 1;
+            const remaining = Math.max(0, est - done);
+            return (
+              <option key={task.id} value={task.id} className="bg-surface">
+                {task.title} •{" "}
+                {t.pomodoro.optionSessionsLeft(done, est, remaining, done > est)}
+              </option>
+            );
+          })}
+        </select>
+        {activeTask && (
+          <span
+            dir="ltr"
+            className="shrink-0 rounded-full bg-accent-primary/15 px-2 py-0.5 font-mono text-xs font-bold text-accent-primary"
+          >
+            {activeTask.completedSessions ?? 0}/{activeTask.estimatedSessions ?? 1}
+          </span>
+        )}
+      </div>
+
+
+        {/* Side Progress Rail */}
+        <div className="focus-stats">
+          <div data-tutorial-id="streak" className="flex items-center gap-1.5 sm:flex-col sm:gap-1 sm:text-center">
+            <Flame
+              className={`h-4 w-4 ${
+                todayLog.pomodoroStreakDone ? "text-accent-positive" : "text-accent-primary"
+              }`}
+            />
+            <span dir="ltr" className="font-mono text-sm font-extrabold text-foreground">
+              {state.streaks.pomodoro.current}
+            </span>
+            <span className="hidden text-xs font-semibold uppercase tracking-wide text-text-muted sm:block">
+              {isAr ? "ستريك" : "Streak"}
+            </span>
+            {todayLog.pomodoroStreakDone && (
+              <Check
+                className="h-3 w-3 text-accent-positive"
+                aria-label={t.pomodoro.dailyStreakSecured}
+              />
+            )}
+          </div>
+
+          <div className="h-6 w-px bg-border-subtle sm:h-px sm:w-full" aria-hidden="true" />
+
+          <div className="flex items-center gap-2 sm:flex-col sm:gap-1.5 sm:text-center">
+            <div
+              className="flex flex-row gap-0.5 sm:flex-col-reverse"
+              data-tutorial-id="bank" aria-label={t.pomodoro.bankedCounter(state.bankedMinutes)}
+            >
+              {Array.from({ length: 10 }, (_, idx) => {
+                const filled = idx < state.bankedMinutes;
+                return (
+                  <span
+                    key={idx}
+                    className={`h-2.5 w-1.5 rounded-[2px] sm:h-1 sm:w-6 ${
+                      filled ? "bg-accent-primary" : "bg-border-subtle"
+                    }`}
+                  />
+                );
+              })}
+            </div>
+            <span dir="ltr" className="font-mono text-xs font-bold text-text-secondary">
+              {state.bankedMinutes}/10m
+            </span>
+            <span className="hidden text-xs font-semibold uppercase tracking-wide text-text-muted sm:block">
+              {isAr ? "مدّخرة" : "Banked"}
+            </span>
+          </div>
+
+          <div className="h-6 w-px bg-border-subtle sm:h-px sm:w-full" aria-hidden="true" />
+
+          <div data-tutorial-id="minutes" className="flex items-center gap-1 sm:flex-col sm:gap-0.5 sm:text-center">
+            <span dir="ltr" className="font-mono text-xs font-bold text-foreground">
+              {todayLog.focusedMinutes}m
+            </span>
+            <span className="hidden text-xs font-semibold uppercase tracking-wide text-text-muted sm:block">
+              {t.common.today}
+            </span>
+          </div>
+        </div>
+
+        </div>
+      </Sheet>
 
       {/* Timer & Sound Settings Modal */}
       {showSettingsModal &&
@@ -1496,6 +1489,6 @@ export const PomodoroTimer = memo(function PomodoroTimer({
           setShowCancelledModal(false);
         }}
       />
-    </section>
+    </>
   );
 });

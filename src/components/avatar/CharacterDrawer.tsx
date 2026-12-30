@@ -1,4 +1,9 @@
 "use client";
+import { needsStarterChoice } from "@/lib/avatars";
+import { characterBoostEnabled } from "@/lib/base-characters";
+import { BoostLabel } from "@/components/avatar/BoostComingSoon";
+import { avatarPoster } from "@/lib/avatars";
+import { AppearanceGroups } from "../oasis/AppearanceGroups";
 
 import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useEffect, useMemo, useState } from "react";
@@ -26,7 +31,6 @@ import {
   isAvatarUnlocked,
   type AuraSelection,
 } from "@/lib/avatars";
-import { prefetchGlbUrls } from "@/lib/glb-cache";
 import { toRoman } from "@/lib/rarity";
 import { fetchStoreSettings } from "@/lib/storage";
 import { DEFAULT_STORE_PRICING, getPackagePrice } from "@/lib/topup-catalog";
@@ -53,7 +57,7 @@ interface CharacterDrawerProps {
 export function CharacterDrawer({
   open,
   onClose,
-  mode,
+  mode: requestedMode,
   onModeChange,
   previewId,
   onSelectPreview,
@@ -64,6 +68,7 @@ export function CharacterDrawer({
   const { accountBadges } = useAuth();
   const {
     state,
+    displayAvatar,
     effectiveNow,
     selectAvatar,
     equipBoostAura,
@@ -80,7 +85,8 @@ export function CharacterDrawer({
 
   const isAdminOrOwner =
     accountBadges.role === "owner" || accountBadges.role === "admin";
-  const avatarState = state.avatar;
+  const avatarState = displayAvatar;
+  const mode = characterBoostEnabled ? requestedMode : "characters";
   const currentId = getAvatarById(avatarState?.selectedId).id;
 
   useEffect(() => {
@@ -100,11 +106,7 @@ export function CharacterDrawer({
   }, [open]);
 
   // Reset default tab to Owned whenever opened
-  useEffect(() => {
-    if (open) {
-      setCategory("owned");
-    }
-  }, [open]);
+  if (!open && category !== "owned") setCategory("owned");
 
   // Lock body scroll and close on Escape while drawer is open
   useEffect(() => {
@@ -139,16 +141,6 @@ export function CharacterDrawer({
     });
   }, [category, avatarState, isAdminOrOwner, pricing]);
 
-  // Warm the GLB cache gently for the first 4 visible avatars
-  useEffect(() => {
-    if (!open) return;
-    const urls = visibleAvatars
-      .filter((item) => item.id !== previewId && item.glbUrl)
-      .slice(0, 4)
-      .map((item) => item.glbUrl);
-    prefetchGlbUrls(urls, 2);
-  }, [open, visibleAvatars, previewId]);
-
   if (!open || typeof document === "undefined") return null;
 
   const focusPoints = Math.max(0, Math.floor(state.focusPoints ?? 0));
@@ -171,8 +163,8 @@ export function CharacterDrawer({
     pricing,
   });
   const isCurrentEquipped =
-    Boolean(avatarState?.hasPickedInitial) && previewItem.id === currentId;
-  const nowMs = effectiveNow || Date.now();
+    Boolean(avatarState?.hasPickedInitial) && !needsStarterChoice(avatarState) && previewItem.id === currentId;
+  const nowMs = effectiveNow;
   const equipElig = getAvatarEquipEligibility(avatarState, previewItem.id, nowMs, {
     isAdminOrOwner,
     pricing,
@@ -312,7 +304,7 @@ export function CharacterDrawer({
 
   return createPortal(
     <div
-      className="fixed inset-x-0 bottom-0 z-[95] mx-auto flex h-[56dvh] w-full max-w-2xl flex-col rounded-t-2xl border-x border-t border-border-subtle bg-surface shadow-2xl"
+      data-oasis-drawer="" className="fixed inset-x-0 bottom-0 z-[95] mx-auto flex h-[56dvh] w-full max-w-2xl flex-col rounded-t-2xl border-x border-t border-border-subtle bg-surface shadow-2xl"
       role="dialog"
       aria-modal="true"
       aria-label={mode === "auras" ? av.auraSectionTitle : isAr ? "تخصيص الشخصية" : "Character Drawer"}
@@ -337,7 +329,7 @@ export function CharacterDrawer({
                 ? av.auraSectionSubtitle
                 : isAr
                 ? "اضغط على أي شخصية للمعاينة الحية"
-                : "Tap any avatar to preview live above"}
+                : "Select a character to preview"}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -388,7 +380,7 @@ export function CharacterDrawer({
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            <span>{av.tabAuras}</span>
+            {characterBoostEnabled ? <span>{av.tabAuras}</span> : <BoostLabel />}
           </button>
         </div>
 
@@ -423,7 +415,7 @@ export function CharacterDrawer({
       </div>
 
       {/* Scrollable Body: Characters Grid OR Boost Auras Showcase */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 pt-1">
+      <div key={mode + category} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 pt-1">
         {mode === "auras" ? (
           <AuraShowcaseList
             previewSelection={previewAuraSelection}
@@ -437,10 +429,10 @@ export function CharacterDrawer({
               : "No characters in this category yet."}
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-2.5">
-            {visibleAvatars.map((item) => {
+          <div className="oasis-roster grid grid-cols-3 gap-2.5">
+            <AppearanceGroups items={visibleAvatars}>{(item) => {
               const isEquipped =
-                Boolean(avatarState?.hasPickedInitial) &&
+                Boolean(avatarState?.hasPickedInitial) && !needsStarterChoice(avatarState) &&
                 currentId === item.id;
               const isPreviewing = previewItem.id === item.id;
               const itemAdminOnly = isAvatarAdminOnly(item, pricing);
@@ -463,7 +455,8 @@ export function CharacterDrawer({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectPreview(item.id)}
-                  className={`group flex flex-col overflow-hidden rounded-xl border bg-surface-elevated text-start transition-colors ${
+                  aria-pressed={isPreviewing}
+                  className={`group flex min-w-0 flex-col overflow-hidden rounded-xl border bg-surface-elevated text-start transition-colors ${
                     isEquipped
                       ? "border-accent-primary"
                       : isPreviewing
@@ -476,7 +469,7 @@ export function CharacterDrawer({
                     {!thumbFailed ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={`/thumbnails/${item.id}.webp`}
+                        src={avatarPoster(item.id)}
                         alt={name}
                         loading="lazy"
                         onError={() =>
@@ -548,7 +541,7 @@ export function CharacterDrawer({
                   </div>
                 </button>
               );
-            })}
+            }}</AppearanceGroups>
           </div>
         )}
       </div>

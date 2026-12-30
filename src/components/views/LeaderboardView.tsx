@@ -1,5 +1,6 @@
 "use client";
 
+import { avatarPoster } from "@/lib/avatars";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -24,6 +25,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { AVATAR_CATALOG, getAvatarById, normalizeAvatarId } from "@/lib/avatars";
 import { AvatarFrame } from "@/components/AvatarFrame";
 import { LiveCountdown } from "@/components/LiveCountdown";
 import { getNameColorClass } from "@/components/NameColorText";
@@ -70,6 +72,7 @@ import type {
 } from "@/types/game";
 
 interface BoardRow {
+  appearanceId?: string | null;
   id: string;
   isUser: boolean;
   rank: number;
@@ -93,41 +96,38 @@ interface BoardRow {
   pomodoroStreak?: number;
 }
 
-function getRankVisualStyle(rank: number) {
-  if (rank === 1) {
-    return {
-      border: "border-accent-primary",
-      badgeCls: "border-accent-primary/60 bg-accent-primary/15 text-accent-primary",
-      heightCls: "pt-4 pb-3.5 sm:pt-5 sm:pb-4",
-      orderCls: "order-2",
-      Icon: Crown,
-    };
-  }
-  if (rank === 2) {
-    return {
-      border: "border-text-secondary/55",
-      badgeCls: "border-text-secondary/45 bg-surface-elevated text-foreground",
-      heightCls: "pt-3 pb-3 sm:pt-4 sm:pb-3.5",
-      orderCls: "order-1",
-      Icon: Medal,
-    };
-  }
-  if (rank === 3) {
-    return {
-      border: "border-[#B47A4A]/55",
-      badgeCls: "border-[#B47A4A]/45 bg-surface-elevated text-[#D7A274]",
-      heightCls: "pt-3 pb-3 sm:pt-4 sm:pb-3.5",
-      orderCls: "order-3",
-      Icon: Medal,
-    };
-  }
-  return {
-    border: "border-border-subtle",
-    badgeCls: "border-border-subtle bg-surface-elevated text-text-secondary",
-    heightCls: "pt-3 pb-3",
-    orderCls: "order-3",
-    Icon: Trophy,
-  };
+// Only the built-in guest rivals have sample outfits. Live rows use public data only.
+const sampleOutfits: Record<string, string> = {
+  "rival-1": "female_guardian", "rival-2": "azure_sentinel", "rival-3": "hooded_mage",
+  "rival-4": "cyber_runner", "rival-5": "female_sage", "rival-6": "arcane_mage",
+  "rival-7": "female_scholar", "rival-8": "royal_butler", "rival-9": "formal_girl",
+  "rival-10": "kaito",
+};
+
+function publicAppearance(row: RankedCloudProfileRow) {
+  if (typeof row.avatar_id === "string") return getAvatarById(row.avatar_id).id;
+  const legacy = getAvatarById(row.equipped_avatar);
+  return legacy.tier === "starter" ? legacy.id : getAvatarById(null).id;
+}
+
+function RankedCharacter({ row, podium = false }: { row: BoardRow; podium?: boolean }) {
+  const { isAr } = useLanguage();
+  const [failedId, setFailedId] = useState<string | null>(null);
+  const id = normalizeAvatarId(row.appearanceId);
+  const avatar = AVATAR_CATALOG.find(item => item.id === id && item.id !== failedId);
+  const frame = resolveCatalogItem(row.frameId, row.top3Finishes);
+  return (
+    <AvatarFrame item={frame} count={row.frameCount} size={podium ? "lg" : "sm"}
+      className={podium ? "rank-portrait rank-hero" : "rank-portrait"}>
+      {avatar ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={avatarPoster(avatar.id)} alt={isAr ? avatar.nameAr : avatar.nameEn}
+          loading={podium ? "eager" : "lazy"} onError={() => setFailedId(avatar.id)} />
+      ) : (
+        <Shield className="text-slate-300" aria-label={isAr ? "المظهر غير متاح" : "Appearance unavailable"} />
+      )}
+    </AvatarFrame>
+  );
 }
 
 export function LeaderboardView({
@@ -136,7 +136,7 @@ export function LeaderboardView({
   onNavigate?: (view: NavView) => void;
 } = {}) {
   void _onNavigate;
-  const { state, effectiveNow } = useGameStore();
+  const { state, displayAvatar, effectiveNow } = useGameStore();
   const { refreshInbox } = useInbox();
   const { isAr, dir, t } = useLanguage();
   const isOnline = useOnlineStatus();
@@ -151,8 +151,14 @@ export function LeaderboardView({
   } = useAuth();
 
   const [tab, setTab] = useState<LeaderboardType>("weekly_season");
-  const [liveData, setLiveData] =
-    useState<LiveLeaderboardResponse<RankedCloudProfileRow> | null>(null);
+  const [result, setResult] = useState<{
+    viewer: string;
+    data: LiveLeaderboardResponse<RankedCloudProfileRow>;
+  } | null>(null);
+  const viewer = user?.id;
+  const liveData = result?.viewer === viewer && result?.data.board_type === tab
+    ? result.data : null;
+  const requests = useRef({ latest: 0 });
   const [liveLoading, setLiveLoading] = useState(false);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [showRewardsModal, setShowRewardsModal] = useState(false);
@@ -197,25 +203,32 @@ export function LeaderboardView({
   }, [canUseLive, refreshInbox]);
 
   const loadLive = useCallback(async () => {
-    if (!canUseLive) return;
+    if (!canUseLive || !viewer) return;
+    const request = ++requests.current.latest;
     setLiveLoading(true);
     setLiveError(null);
     const res = await fetchLiveLeaderboard(tab);
+    if (request !== requests.current.latest) return;
     if (res.error || !res.response) {
       setLiveError(res.error ?? "Failed to load leaderboard.");
-      setLiveData(null);
+      setResult(null);
     } else {
-      setLiveData(res.response);
+      setResult({ viewer, data: res.response });
     }
     setLiveLoading(false);
-  }, [canUseLive, tab]);
+  }, [canUseLive, tab, viewer]);
 
   useEffect(() => {
-    if (!canUseLive) return;
+    const pending = requests.current;
+    let active = true;
     queueMicrotask(() => {
-      void loadLive();
+      if (active) void loadLive();
     });
-  }, [canUseLive, loadLive, lastSyncedAt]);
+    return () => {
+      active = false;
+      pending.latest++;
+    };
+  }, [loadLive, lastSyncedAt]);
 
   // Modal Escape key & scroll lock
   useEffect(() => {
@@ -286,6 +299,7 @@ export function LeaderboardView({
         return {
           id: p.id,
           isUser: isCurrentUser,
+          appearanceId: publicAppearance(p),
           rank: p.rank,
           score: p.score,
           username: p.display_name?.trim() || p.username,
@@ -317,6 +331,7 @@ export function LeaderboardView({
 
     const baseUser = {
       id: "current-user",
+      appearanceId: getAvatarById(displayAvatar.selectedId).id,
       isUser: true,
       username: state.profile.username,
       boost: state.general.boost,
@@ -340,6 +355,7 @@ export function LeaderboardView({
 
     const rivalItems = SAMPLE_RIVALS.map((r) => ({
       id: r.id,
+      appearanceId: sampleOutfits[r.id],
       isUser: false,
       username: r.username,
       boost: r.boost,
@@ -375,6 +391,7 @@ export function LeaderboardView({
     liveData,
     user,
     state.profile.username,
+    displayAvatar.selectedId,
     state.general.boost,
     state.general.level,
     state.general.exp,
@@ -415,10 +432,7 @@ export function LeaderboardView({
 
   // Observe whether the current user's rendered leaderboard entry is visible in viewport.
   useEffect(() => {
-    if (!hasUserRowInDom) {
-      setIsUserEntryOffscreen(userStanding.rank > 0);
-      return;
-    }
+    if (!hasUserRowInDom) return;
     const el = userEntryRef.current;
     if (!el || typeof IntersectionObserver === "undefined") {
       return;
@@ -434,7 +448,7 @@ export function LeaderboardView({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasUserRowInDom, rows, tab, userStanding.rank]);
+  }, [hasUserRowInDom, rows, tab]);
 
   const activeBrackets =
     tab === "weekly_season"
@@ -479,8 +493,8 @@ export function LeaderboardView({
       ? DAILY_SEASON_LEADERBOARD_CAP
       : DAILY_GENERAL_EXP_CAP;
 
-  const podiumRows = useMemo(() => rows.slice(0, 3), [rows]);
-  const remainingRows = useMemo(() => rows.slice(3), [rows]);
+  const podiumRows = useMemo(() => rows.filter(row => row.rank <= 3), [rows]);
+  const remainingRows = useMemo(() => rows.filter(row => row.rank > 3), [rows]);
 
   // Count occurrences of each rank to detect real ties clearly
   const rankCounts = useMemo(() => {
@@ -493,7 +507,7 @@ export function LeaderboardView({
 
   const anyModalOpen = showRewardsModal || showGuideModal || showHistoryModal;
   const showPinnedYourRank =
-    !anyModalOpen && userStanding.rank > 0 && isUserEntryOffscreen;
+    isOnline && !anyModalOpen && userStanding.rank > 0 && (!hasUserRowInDom || isUserEntryOffscreen);
 
   const scrollToMyRank = () => {
     if (!userEntryRef.current) return;
@@ -505,7 +519,7 @@ export function LeaderboardView({
 
   return (
     <div
-      className={`mx-auto max-w-3xl space-y-4 animate-float-in ${
+      className={`oasis-ranks mx-auto max-w-3xl space-y-4 ${
         showPinnedYourRank ? "pb-16 lg:pb-14" : ""
       }`}
     >
@@ -672,7 +686,7 @@ export function LeaderboardView({
           {/* 3. Top 3 Competitive Podium (Tie-Safe: rank styling uses REAL row.rank, never index+1!) */}
           {podiumRows.length > 0 && (
             <section
-              aria-label="Top 3 Podium"
+              aria-label={isAr ? "المراكز الثلاثة الأولى" : "Top 3 Podium"} dir="ltr"
               className={`grid items-end gap-1.5 sm:gap-3 ${
                 podiumRows.length === 1
                   ? "mx-auto max-w-xs grid-cols-1"
@@ -682,15 +696,10 @@ export function LeaderboardView({
               }`}
             >
               {podiumRows.map((row, idx) => {
-                const visual = getRankVisualStyle(row.rank);
-                const RankIcon = visual.Icon;
+                const RankIcon = row.rank === 1 ? Crown : Medal;
                 const isTied = (rankCounts.get(row.rank) ?? 0) > 1;
                 const titleItem = resolveCatalogItem(
                   row.titleId,
-                  row.top3Finishes
-                );
-                const frameItem = resolveCatalogItem(
-                  row.frameId,
                   row.top3Finishes
                 );
                 const colorItem = resolveCatalogItem(
@@ -713,38 +722,33 @@ export function LeaderboardView({
                   <div
                     key={row.id}
                     ref={row.isUser ? userEntryRef : undefined}
-                    className={`${orderClass} relative flex flex-col items-center rounded-2xl border bg-surface px-1.5 text-center transition-colors sm:px-3 ${
+                    data-place={row.rank} dir={dir}
+                    className={`${orderClass} rank-cover relative flex flex-col items-center rounded-2xl px-1.5 text-center transition-colors sm:px-3 ${
                       isElevatedWinner
-                        ? "border-accent-primary pb-4 pt-4 sm:pb-5 sm:pt-5"
-                        : `${visual.border} ${visual.heightCls}`
+                        ? "pb-4 pt-4 sm:pb-5 sm:pt-5"
+                        : "pt-3 pb-3 sm:pt-4 sm:pb-3.5"
                     } ${row.isUser ? "ring-1 ring-accent-primary/70" : ""}`}
                   >
                     {/* Actual Authoritative Rank Badge */}
-                    <div className="mb-2 flex items-center gap-1">
+                    <div className="mb-2 flex flex-wrap items-center justify-center gap-1">
                       <span
                         dir="ltr"
-                        className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 font-mono text-xs font-extrabold ${visual.badgeCls}`}
+                        className="inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 font-mono text-xs font-extrabold"
                       >
                         <RankIcon className="h-3 w-3" />#{row.rank}
                       </span>
                       {isTied && (
-                        <span className="hidden rounded-full bg-surface-elevated px-1.5 py-0.5 text-xs font-bold uppercase text-text-secondary sm:inline">
+                        <span className="rank-tie rounded-full bg-surface-elevated px-1.5 py-0.5 text-xs font-bold uppercase text-text-secondary">
                           {lb.tiedBadge}
                         </span>
                       )}
                     </div>
 
-                    {/* Authentic Avatar Frame */}
-                    <AvatarFrame
-                      item={frameItem}
-                      count={row.frameCount}
-                      size={isElevatedWinner ? "md" : "sm"}
-                    />
-
                     {/* Authentic Username & Name Color */}
                     <p
                       dir="ltr"
-                      className={`mt-2 max-w-full truncate text-xs font-extrabold sm:text-sm ${getNameColorClass(
+                      title={row.username}
+                      className={`rank-name max-w-full truncate text-xs font-extrabold sm:text-sm ${getNameColorClass(
                         colorItem,
                         row.nameColorCount
                       )}`}
@@ -752,6 +756,7 @@ export function LeaderboardView({
                       {row.username}
                     </p>
 
+                    <RankedCharacter row={row} podium />
                     {/* Authentic Title */}
                     {titleItem && (
                       <div className="mt-1 flex w-full justify-center">
@@ -767,9 +772,7 @@ export function LeaderboardView({
                     {/* Period Score */}
                     <p
                       dir="ltr"
-                      className={`mt-2 font-mono text-xs font-extrabold sm:text-sm ${
-                        isElevatedWinner ? "text-accent-primary" : "text-foreground"
-                      }`}
+                      className="rank-score mt-2 font-mono text-xs font-extrabold sm:text-sm"
                     >
                       {row.score.toLocaleString()} EXP
                     </p>
@@ -777,18 +780,18 @@ export function LeaderboardView({
                     {/* Compact Meta */}
                     <p
                       dir="ltr"
-                      className="mt-0.5 flex items-center justify-center gap-1.5 font-mono text-xs text-text-muted sm:text-xs"
+                      className="rank-meta mt-0.5 flex flex-wrap items-center justify-center gap-1 font-mono text-xs"
                     >
                       <span>
                         Lv.{tab === "weekly_season" ? row.seasonLevel : row.generalLevel}
                       </span>
                       {row.boost > 0 && (
-                        <span className="text-accent-primary">
+                        <span>
                           B{toRoman(row.boost)}
                         </span>
                       )}
                       {!isShowingLive && (row.pomodoroStreak ?? 0) > 0 && (
-                        <span className="hidden items-center gap-0.5 text-text-secondary sm:inline-flex">
+                        <span className="hidden items-center gap-0.5 sm:inline-flex">
                           <Flame className="h-2.5 w-2.5 text-accent-primary" />
                           {row.pomodoroStreak}d
                         </span>
@@ -860,22 +863,18 @@ export function LeaderboardView({
                     row.titleId,
                     row.top3Finishes
                   );
-                  const frameItem = resolveCatalogItem(
-                    row.frameId,
-                    row.top3Finishes
-                  );
                   const colorItem = resolveCatalogItem(
                     row.nameColorId,
                     row.top3Finishes
                   );
                   const isTied = (rankCounts.get(row.rank) ?? 0) > 1;
-                  const isTop3Rank = row.rank <= 3;
 
                   return (
                     <div
                       key={row.id}
                       ref={row.isUser ? userEntryRef : undefined}
-                      className={`flex items-center justify-between gap-2.5 px-3.5 py-3 transition-colors sm:px-4 ${
+                      dir="ltr"
+                      className={`rank-row flex items-center justify-between gap-2 px-2 py-2 transition-colors sm:px-4 ${
                         row.isUser
                           ? "bg-surface-elevated ring-1 ring-inset ring-accent-primary/55"
                           : "hover:bg-surface-elevated/50"
@@ -886,13 +885,7 @@ export function LeaderboardView({
                         <div className="flex w-9 shrink-0 flex-col items-center">
                           <span
                             dir="ltr"
-                            className={`font-mono text-xs font-extrabold sm:text-sm ${
-                              row.rank === 1
-                                ? "text-accent-primary"
-                                : isTop3Rank
-                                ? "text-foreground"
-                                : "text-text-secondary"
-                            }`}
+                            className="font-mono text-xs font-extrabold text-text-secondary sm:text-sm"
                           >
                             #{row.rank}
                           </span>
@@ -903,25 +896,21 @@ export function LeaderboardView({
                           )}
                         </div>
 
-                        {/* Authentic Avatar Frame */}
-                        <AvatarFrame
-                          item={frameItem}
-                          count={row.frameCount}
-                          size="sm"
-                        />
-
                         {/* Player Identity */}
-                        <div className="min-w-0 flex-1">
+                        <div className="rank-identity min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              dir="ltr"
-                              className={`truncate text-sm font-extrabold ${getNameColorClass(
-                                colorItem,
-                                row.nameColorCount
-                              )}`}
-                            >
-                              {row.username}
-                            </span>
+                            <div className="rank-label">
+                              <span
+                                dir="ltr"
+                                title={row.username}
+                                className={`rank-name block truncate text-sm font-extrabold ${getNameColorClass(
+                                  colorItem,
+                                  row.nameColorCount
+                                )}`}
+                              >
+                                {row.username}
+                              </span>
+                            </div>
                             {row.isUser && (
                               <span className="rounded bg-accent-primary px-1.5 py-px font-mono text-xs font-extrabold uppercase text-background">
                                 {t.common.you}
@@ -986,6 +975,7 @@ export function LeaderboardView({
                             : row.generalLevel}
                         </p>
                       </div>
+                      <RankedCharacter row={row} />
                     </div>
                   );
                 })}

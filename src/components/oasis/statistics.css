@@ -1,0 +1,39 @@
+/* Place on existing visible elements. Do not apply these attributes to a share/export canvas. */
+[data-oasis-stats] {
+  --stats-text: #30294e;
+  --stats-purple: #7142dd;
+  --stats-tint: #f6f2fd;
+  color: var(--stats-text);
+  background: linear-gradient(135deg, #fffefbf7, #fffcfff0);
+  border: 1px solid white;
+  border-radius: 26px;
+  box-shadow:
+    0 12px 38px #3c25562b,
+    inset 0 0 9px #fff9;
+  padding: clamp(16px, 4vw, 24px);
+}
+[data-oasis-stats] [data-metrics] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(108px, 100%), 1fr));
+  gap: 9px;
+}
+[data-oasis-stats] [data-metric] {
+  min-width: 0;
+  border-radius: 18px;
+  background: var(--stats-tint);
+  padding: 15px 6px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+[data-oasis-stats] [data-value] {
+  font-size: clamp(20px, 5vw, 26px);
+  color: var(--stats-purple);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+[data-oasis-stats] [data-tools] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}

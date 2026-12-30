@@ -2,7 +2,9 @@
 import { useTour, Welcome, Goal } from "../guide/LiveTour";
 
 import { useCallback, useEffect, useState } from "react";
-import { ClipboardList, Timer, Users } from "lucide-react";
+import { StarterChoice } from "../avatar/StarterChoice";
+import { Timer, X } from "lucide-react";
+import { useOasis } from "../oasis/Oasis";
 import { useGameStore } from "@/store/useGameStore";
 import { CharacterCard } from "@/components/dashboard/CharacterCard";
 import {
@@ -19,12 +21,11 @@ import { useLanguage } from "@/store/useLanguageStore";
 
 const TODO_VIEW_STORAGE_KEY = "levelia_focus_todo_view";
 
-type HomeSectionTab = "focus" | "tasks";
 type FocusSubTab = "solo" | "group";
 
 interface DashboardViewProps {
   onBusy?: (busy: boolean) => void;
-  onHistory?: () => void;
+  visible: boolean;
   onOpenSeasons?: (section: "exclusive" | "titles" | "frames") => void;
   onOpenStore?: (section: "treasury") => void;
   onOpenOwnerPanel?: () => void;
@@ -32,17 +33,16 @@ interface DashboardViewProps {
 
 export function DashboardView({
   onBusy,
-  onHistory,
+  visible,
   onOpenSeasons,
   onOpenStore,
   onOpenOwnerPanel,
-}: DashboardViewProps = {}) {
+}: DashboardViewProps) {
+  const { panel, show } = useOasis();
   const { isAr, t } = useLanguage();
-  const { setActiveTaskId, todayLog, state } = useGameStore();
+  const { setActiveTaskId } = useGameStore();
   const [todoView, setTodoView] = useState<TodoViewMode>("list");
   const tour = useTour();
-  const [tab, setActiveTab] = useState<HomeSectionTab>("focus");
-  const activeTab = tour.active ? (tour.taskTab ? "tasks" : "focus") : tab;
   const [subTab, setFocusSubTab] = useState<FocusSubTab>("solo");
   const focusSubTab = tour.active ? "solo" : subTab;
   const [joined, setJoined] = useState(false);
@@ -68,7 +68,6 @@ export function DashboardView({
           if (clean.length === 6) {
             window.sessionStorage.setItem(PENDING_JOIN_GROUP_KEY, clean);
             setPendingJoinCode(clean);
-            setActiveTab("focus");
             setFocusSubTab("group");
             return;
           }
@@ -80,7 +79,6 @@ export function DashboardView({
           const clean = normalizeRoomCode(savedPending);
           if (clean.length === 6) {
             setPendingJoinCode(clean);
-            setActiveTab("focus");
             setFocusSubTab("group");
           } else {
             window.sessionStorage.removeItem(PENDING_JOIN_GROUP_KEY);
@@ -123,148 +121,51 @@ export function DashboardView({
     }
   }, []);
 
-  const isMatrix = activeTab === "tasks" && todoView === "matrix";
+
   const isSoloRunning = Boolean(timerStatus?.locked);
   useEffect(() => {
     onBusy?.(isSoloRunning || isGroupRunning);
   }, [isSoloRunning, isGroupRunning, onBusy]);
-  const isFocusWide = activeTab === "focus" && focusSubTab === "group";
+
+  const character = panel === "character";
+  const group = focusSubTab === "group" && panel !== "session";
+  const tasksOpen = !isSoloRunning || panel === "tasks" || tour.taskTab;
 
   return (
-    <div
-      className={
-        "dashboard space-y-4 animate-float-in " +
-        (!isMatrix && !isFocusWide ? "split-dashboard" : "")
-      }
-    >
-      <Welcome />
-      <div className="dashboard-controls min-w-0 space-y-3">
-        {/* Centered Segmented Switcher: Focus Timer | Daily Tasks */}
-        <div
-          role="tablist"
-          aria-label={isAr ? "قسم التركيز والمهام" : "Focus and Tasks"}
-          className="dashboard-tabs"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "focus"}
-            onClick={() => setActiveTab("focus")}
-            className="transition-colors disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <Timer className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              {isAr ? "مؤقت التركيز" : "Focus Timer"}
-            </span>
-            {activeTab !== "focus" && timerStatus?.isRunning && (
-              <span
-                dir="ltr"
-                className={`rounded-full px-1.5 py-0.5 font-mono text-xs font-bold ${
-                  timerStatus.mode === "break"
-                    ? "bg-accent-positive/15 text-accent-positive"
-                    : "bg-accent-primary/15 text-accent-primary"
-                }`}
-              >
-                {timerStatus.formatted}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "tasks"}
-            data-tutorial-id="open"
-            onClick={() => {
-              if (tour.step === "open") tour.next();
-              else setActiveTab("tasks");
-            }}
-            className="transition-colors disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <ClipboardList className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              {isAr ? "المهام اليومية" : "Daily Tasks"}
-            </span>
-          </button>
-        </div>
-
-        {/* Single Active Panel (Both stay mounted via CSS hidden to preserve timer & draft task state) */}
-        <div
-          className={
-            isMatrix
-              ? "mx-auto w-full max-w-4xl"
-              : isFocusWide
-                ? "mx-auto w-full max-w-3xl"
-                : "mx-auto w-full max-w-2xl"
-          }
-        >
-          <div
-            role="tabpanel"
-            className={activeTab === "focus" ? "space-y-3" : "hidden"}
-          >
-            {/* Centered 2-Tab Switcher: Solo Focus | Study Group (2–20) */}
-            <div
-              role="tablist"
-              aria-label={isAr ? "نوع جلسة التركيز" : "Focus mode"}
-              className="dashboard-tabs"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={focusSubTab === "solo"}
-                disabled={isGroupRunning || joined}
-                data-tutorial-id="solo"
-                onClick={() => setFocusSubTab("solo")}
-                className="transition-colors disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                <Timer className="h-3.5 w-3.5 shrink-0" />
-                <span>
-                  {isAr ? "تركيز فردي" : "Solo Focus"}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={focusSubTab === "group"}
-                disabled={isSoloRunning}
-                data-tutorial-id="group"
-                onClick={() => setFocusSubTab("group")}
-                className="transition-colors disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                <Users className="h-3.5 w-3.5 shrink-0" />
-                <span>
-                  {isAr ? "مجموعة مذاكرة" : "Study Group"}
-                </span>
-                <span dir="ltr" className="tab-range font-mono">
-                  2–20
-                </span>
-              </button>
-            </div>
-
-            <div className={focusSubTab === "solo" ? "block" : "hidden"}>
-              <PomodoroTimer onTimerStatusChange={setTimerStatus} />
-            </div>
-
-            {(focusSubTab === "group" ||
-              joined ||
-              isGroupRunning ||
-              Boolean(pendingJoinCode)) && (
-              <div className={focusSubTab === "group" ? "block" : "hidden"}>
-                <StudyGroupView
-                  onJoined={setJoined}
-                  embedded
-                  pendingJoinCode={pendingJoinCode}
-                  onPendingJoinConsumed={handlePendingJoinConsumed}
-                  onSessionRunningChange={setIsGroupRunning}
-                />
-              </div>
-            )}
+    <main>
+      {visible && !tour.active && !isSoloRunning && !isGroupRunning && <StarterChoice />}
+      {character && (
+        <section className="card oasis-character">
+          <div className="sheethead">
+            <h2>{isAr ? "الشخصية والتطوير" : "Character & growth"}</h2>
+            <button className="round" aria-label={t.common.close} onClick={() => show(null)}><X/></button>
           </div>
-          <div
-            role="tabpanel"
-            className={activeTab === "tasks" ? "block" : "hidden"}
-          >
+          <div data-host="">
+            <CharacterCard onOpenSeasons={onOpenSeasons} onOpenStore={onOpenStore} onOpenOwnerPanel={onOpenOwnerPanel} />
+          </div>
+        </section>
+      )}
+      <div className="oasis-solo" hidden={character || group}>
+        <PomodoroTimer onTimerStatusChange={setTimerStatus}
+          visible={visible && !character && !group}
+          onGroup={() => setFocusSubTab("group")} />
+      </div>
+      {(group || joined || isGroupRunning || Boolean(pendingJoinCode)) && (
+        <div hidden={!group || character} className="oasis-room" data-host="">
+          {!isGroupRunning && <button data-tutorial-id="solo" disabled={joined} className="oasis-link" onClick={() => setFocusSubTab("solo")}>
+            <Timer size={18}/>{isAr ? "تركيز فردي" : "Solo focus"}
+          </button>}
+          <StudyGroupView onJoined={setJoined} embedded
+            visible={visible && group && !character}
+            pendingJoinCode={pendingJoinCode}
+            onPendingJoinConsumed={handlePendingJoinConsumed}
+            onSessionRunningChange={setIsGroupRunning} />
+        </div>
+      )}
+      <section id="tasks" className="glass card" hidden={character || !tasksOpen || (group && isGroupRunning)}
+        data-expanded={todoView === "matrix"} data-running={isSoloRunning}>
+        <div data-host=""><Welcome /></div>
+        {isSoloRunning && <button className="secondary" onClick={() => show(null)}>{t.common.close}</button>}
             <DailyTasks
               linkTask={(id) => {
                 if (isSoloRunning || isGroupRunning || joined) return;
@@ -274,32 +175,14 @@ export function DashboardView({
                   return;
                 }
                 setActiveTaskId(id);
-                if (id) {
-                  setActiveTab("focus");
-                  setFocusSubTab("solo");
-                }
+                if (id) { show(null); setFocusSubTab("solo"); window.scrollTo(0, 0); }
               }}
               todoView={todoView}
               onTodoViewChange={handleTodoViewChange}
             />
-          </div>
-        </div>
-        <div className="flex flex-wrap justify-between gap-2 text-sm">
-          <button
-            className="rounded-xl bg-surface-elevated p-3"
-            data-tutorial-id="history"
-            onClick={onHistory}
-          >
-            {t.nav.streakHistory}
-          </button>
-          <Goal />
-        </div>
-      </div>
-      <CharacterCard
-        onOpenSeasons={onOpenSeasons}
-        onOpenStore={onOpenStore}
-        onOpenOwnerPanel={onOpenOwnerPanel}
-      />
-    </div>
+
+        <div data-host="" className="oasis-goal"><Goal /></div>
+      </section>
+    </main>
   );
 }

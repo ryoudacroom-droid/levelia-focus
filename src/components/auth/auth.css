@@ -1,0 +1,92 @@
+/* AuthModal portals to body, outside the dashboard's theme and stacking context. */
+.oasis-auth {
+  --art: url("/oasis/oasis.webp");
+  --mobile-art: url("/oasis/mobile.webp");
+  --light: linear-gradient(180deg, #8dceff7a, transparent 55%);
+  --accent: #7142dd;
+  --ink: #30294e;
+  --line: #e2dcf1;
+  --gutter: clamp(17px, 5vw, 28px);
+  color-scheme: light;
+  color: var(--ink);
+  font-family: LVVazir, LVInter, sans-serif;
+  background: var(--light), var(--art) center / 100% 100% no-repeat #ade1ff;
+}
+body:has([data-oasis][data-light="dawn"]) .oasis-auth { --light: none; }
+body:has([data-oasis][data-light="dusk"]) .oasis-auth {
+  --art: url("/oasis/dusk.webp");
+  --mobile-art: url("/oasis/dusk-mobile.webp");
+  --light: none;
+}
+body:has([data-oasis][data-light="night"]) .oasis-auth {
+  --art: url("/oasis/night.webp");
+  --mobile-art: url("/oasis/night-mobile.webp");
+  --light: none;
+}
+@media (max-width: 760px) {
+  .oasis-auth { --art: var(--mobile-art); }
+}
+.oasis-auth .auth-card {
+  border: 1px solid #fff;
+  border-radius: 28px;
+  background: linear-gradient(155deg, #fffffffc, #fffbf9f5);
+  box-shadow: 0 18px 60px #38295638, 0 2px 8px #38295612;
+  backdrop-filter: blur(16px);
+}
+.auth-heading { padding: var(--gutter) var(--gutter) 18px; }
+.oasis-auth .auth-heading h2 { font-family: LVJakarta, sans-serif; width: fit-content; }
+.oasis-auth .auth-heading img { width: 42px; height: 42px; }
+.auth-modes { margin-inline: var(--gutter); }
+.auth-body {
+  padding: 20px var(--gutter) var(--gutter);
+  scrollbar-width: thin;
+  scrollbar-color: #c7b5ed transparent;
+  overflow-wrap: anywhere;
+}
+.oasis-auth .bg-background, .oasis-auth .bg-surface-elevated { background-color: #f2edfc; }
+.oasis-auth .bg-surface { background-color: white; }
+.oasis-auth .bg-border-subtle { background-color: var(--line); }
+.oasis-auth .border-border-subtle { border-color: var(--line); }
+.oasis-auth .text-foreground { color: var(--ink); }
+.oasis-auth .text-text-secondary { color: #554d71; }
+.oasis-auth .text-text-muted, .oasis-auth input::placeholder { color: #736b87; }
+.oasis-auth .text-accent-primary { color: #6734d2; }
+.oasis-auth .border-accent-primary\/40 { border-color: #d9c9ff; }
+.oasis-auth .bg-accent-primary\/10 { background-color: #f2edfc; }
+.oasis-auth :is(.text-rose-200, .text-danger) { color: #a32041; }
+.oasis-auth .auth-modes button,
+.oasis-auth button[type="submit"],
+.oasis-auth .auth-body > button {
+  border-radius: 999px;
+  min-height: 42px;
+  height: auto;
+  padding: 9px 12px;
+}
+.oasis-auth button.bg-accent-primary {
+  background: linear-gradient(120deg, #854de8, #643adc);
+  color: white;
+  box-shadow: 0 4px 12px #6734d22b;
+}
+.oasis-auth button[type="submit"] { min-height: 48px; font-size: 15px; }
+.oasis-auth button:enabled { cursor: pointer; }
+.oasis-auth button:focus-visible { outline: 3px solid #9567ee; outline-offset: 2px; }
+.oasis-auth button.bg-background:hover { background: #e7dffb; color: #5725b7; }
+.oasis-auth input {
+  background: white;
+  color: var(--ink);
+  border-radius: 15px;
+  min-height: 48px;
+  font-size: 16px;
+  outline: none;
+}
+.oasis-auth input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #7142dd1a; }
+/* Login identifiers are LTR even when the surrounding labels are Arabic. */
+.oasis-auth[dir="rtl"] :is(#auth-username, #auth-password) { padding-left: 12px; padding-right: 36px; }
+@media (max-height: 540px) {
+  .auth-heading { padding-block: 10px; }
+  .auth-body { padding-block: 12px; }
+  .oasis-auth .auth-heading p { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oasis-auth .auth-card { animation: none; }
+}

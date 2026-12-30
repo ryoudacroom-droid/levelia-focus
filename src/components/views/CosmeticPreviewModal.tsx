@@ -1,5 +1,6 @@
 "use client";
 
+import { characterBoostEnabled } from "@/lib/base-characters";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Crown, Eye, Lock, Sparkles, X } from "lucide-react";
@@ -128,7 +129,7 @@ export function CosmeticPreviewModal({
     item.slot === "frame" ? resolvedInspected : equippedFrame;
   const previewNameColor =
     item.slot === "nameColor" ? resolvedInspected : equippedNameColor;
-  const resolvedAuraTier = typeof auraTier === "number" ? auraTier : boost;
+  const resolvedAuraTier = !characterBoostEnabled ? 0 : typeof auraTier === "number" ? auraTier : boost;
   const boostAura = getBoostAuraStyle(resolvedAuraTier);
   const auraMeta = getBoostAuraMeta(resolvedAuraTier);
 

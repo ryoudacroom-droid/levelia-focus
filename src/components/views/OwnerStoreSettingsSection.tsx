@@ -1,5 +1,6 @@
 "use client";
 
+import { avatarPoster } from "@/lib/avatars";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Save, Search } from "lucide-react";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
@@ -505,7 +506,7 @@ export function OwnerStoreSettingsSection({
                     {pkg.avatarId && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={`/thumbnails/${pkg.avatarId}.webp`}
+                        src={avatarPoster(pkg.avatarId)}
                         alt={displayName}
                         loading="lazy"
                         className="h-10 w-10 shrink-0 rounded-lg border border-border-subtle bg-background object-contain p-0.5"

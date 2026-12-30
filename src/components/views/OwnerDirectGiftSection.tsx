@@ -1,5 +1,6 @@
 "use client";
 
+import { avatarPoster } from "@/lib/avatars";
 import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -66,11 +67,11 @@ export function OwnerDirectGiftSection({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [sending, setSending] = useState(false);
 
-  useEffect(() => {
-    if (initialRecipientId) {
-      setTargetUserId(initialRecipientId);
-    }
-  }, [initialRecipientId]);
+  const [previousRecipient, rememberRecipient] = useState(initialRecipientId);
+  if (previousRecipient !== initialRecipientId) {
+    rememberRecipient(initialRecipientId);
+    if (initialRecipientId) setTargetUserId(initialRecipientId);
+  }
 
   useEffect(() => {
     onDirtyChange?.(selectedChips.length > 0);
@@ -344,7 +345,7 @@ export function OwnerDirectGiftSection({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={`/thumbnails/${av.id}.webp`}
+                    src={avatarPoster(av.id)}
                     alt={av.nameEn}
                     loading="lazy"
                     className="h-12 w-12 object-contain"

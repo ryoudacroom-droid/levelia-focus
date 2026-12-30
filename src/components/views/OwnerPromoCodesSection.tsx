@@ -1,5 +1,6 @@
 "use client";
 
+import { avatarPoster } from "@/lib/avatars";
 import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
@@ -623,7 +624,7 @@ export function OwnerPromoCodesSection({
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={`/thumbnails/${av.id}.webp`}
+                            src={avatarPoster(av.id)}
                             alt={av.nameEn}
                             loading="lazy"
                             className="h-10 w-10 object-contain"

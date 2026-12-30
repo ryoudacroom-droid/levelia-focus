@@ -543,6 +543,7 @@ export interface DeepFocusConfig {
 }
 
 export interface AvatarState {
+  starterRoster?: 2;
   selectedId: string | null;
   hasPickedInitial: boolean;
   lastChangedAt: number | null;

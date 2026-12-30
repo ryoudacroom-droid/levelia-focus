@@ -1,0 +1,162 @@
+/* The kit controls the scene. Existing forms, tools, and portals retain their own layout. */
+[data-oasis] { color-scheme: light; padding-top: env(safe-area-inset-top); }
+[data-oasis] > header { z-index: 20; padding-inline: max(3.3vw, env(safe-area-inset-left)) max(3.3vw, env(safe-area-inset-right)); }
+[data-oasis] main { width: 100%; padding-top: 0; }
+[data-oasis] dialog { position: fixed; inset: 0; margin: auto; z-index: 40; overflow-y: auto; }
+body:has([data-oasis] dialog:modal) { overflow: hidden; }
+[data-oasis] .oasis-arena {
+  position: fixed; inset: 0 0 auto; pointer-events: none; z-index: -1;
+  height: var(--H); width: 100%;
+}
+[data-oasis] .oasis-arena .actor { display: block; max-width: 32vw; overflow: hidden; text-overflow: ellipsis; }
+[data-oasis] .art-fallback { position: absolute; top: 60%; left: 80%; transform: translateX(-50%); background: white; border-radius: 20px; padding: 8px; }
+[data-oasis] .sound-slot, [data-oasis] .oasis-solo { display: contents; }
+[data-oasis] #quote { max-width: min(92vw, 470px); }
+[data-oasis] #quote span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The offline banner pushes the timer down while the arena stays fixed. */
+@media (max-width: 760px) and (max-height: 850px) {
+  [data-oasis]:has([data-offline-banner]) #timer { margin-block: 4px 8px; }
+  [data-oasis]:has([data-offline-banner]) #quote {
+    max-width: 38vw;
+    margin-top: 8px;
+    gap: 4px;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  [data-oasis]:has([data-offline-banner]) #quote span {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow-wrap: anywhere;
+  }
+}
+[dir=ltr] [data-oasis] #go { direction: ltr; }
+[data-oasis] .taskname { text-align: start; }
+[data-oasis] .play[aria-pressed=true] { background: var(--accent); color: white; }
+[data-oasis] .task-details { display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap; padding-bottom: 12px; font-size: .85rem; }
+.oasis-tasks { display: flex; flex-direction: column; }
+.task-views, .oasis-goal { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+.task-views { order: 3; margin-block: 8px; flex-direction: row-reverse; }
+.task-views [role=group] { flex-wrap: wrap; }
+.task-views button { min-height: 32px; }
+.task-progress { order: 2; margin-block: 4px; }
+.oasis-goal { padding-block: 5px; font-size: 14px; }
+.oasis-goal form { width: 100%; justify-content: space-between; }
+.oasis-goal input { border: 1px solid var(--line); }
+.empty-tasks { border-top: 1px solid var(--line); text-align: center; padding-block: 18px; }
+.oasis-list:not(:empty) { margin-top: 0; }
+[data-oasis] #tasks[data-expanded=true] { width: min(94%, 900px); }
+[data-oasis] #tasks[data-running=true] { position: absolute; top: calc(var(--H) * .935); margin: 0 0 100px; }
+[data-oasis] .oasis-banner { max-width: min(90%, 530px); }
+.oasis-page { width: min(97%, 1080px); margin: 16px auto; padding-bottom: 100px; }
+.oasis-surface, .oasis-character, .oasis-room {
+  background: #fffdfbf2; padding: clamp(12px, 2vw, 24px);
+  border-radius: 26px; border: 1px solid white; box-shadow: 0 10px 38px #33205324;
+}
+.oasis-surface:has([data-oasis-stats]) { max-width: 500px; margin-inline: auto; }
+.oasis-heading { font-size: 1.25rem; font-weight: 800; margin-bottom: 12px; }
+[data-oasis] [data-metrics] { grid-template-columns: repeat(2, minmax(0,1fr)); }
+[data-oasis] [data-metric] { background: #f6f2fd; }
+[data-oasis] [data-metric] [data-value] { color: #7142dd; }
+.oasis-character { width: min(94%, 540px); margin: 12px 0 94px; }
+.oasis-room { width: min(94%, 700px); }
+.oasis-room:has(.oasis-room-clock) { background: transparent; border: none; box-shadow: none; }
+.oasis-room-clock { margin-bottom: max(42svh, 300px); }
+[data-oasis] .oasis-room + #tasks { position: static; margin-top: 18px; }
+.oasis-link { display: flex; align-items: center; gap: 14px; font-weight: 700; width: 100%; padding: 14px 10px; border-bottom: 1px solid var(--line); }
+.oasis-link:hover { background: var(--soft); border-radius: 15px; }
+.oasis-link svg, .oasis-link b { color: var(--accent); }
+.oasis-link b { margin-inline-start: auto; }
+.oasis-menu .header-actions { justify-content: space-evenly; padding-bottom: 10px; }
+.oasis-menu [role=menu] { max-height: min(54svh, 420px); overflow: auto; }
+.oasis-menu .header-actions [data-tutorial-id=fp] { color: var(--accent); }
+.oasis-options {
+  --focus-panel: #f8f5ff; --focus-card: #f6f2fd; --focus-bg: #fff;
+  --focus-text: #30294e; --focus-secondary: #635b7b; --focus-muted: #706986;
+  --focus-border: #ded6f0; --focus-gold: #7142dd; --focus-highlight: #7142dd;
+}
+.oasis-options .focus-stats { flex-direction: row; width: 100%; margin-top: 10px; justify-content: space-evenly; }
+.oasis-options .focus-options { flex-wrap: wrap; }
+.oasis-options .focus-options > div { min-width: 140px; }
+.oasis-options .focus-tools { justify-content: flex-end; }
+.oasis-options .focus-presets { flex-wrap: wrap; }
+.oasis-options .focus-presets button { padding: 5px; }
+.oasis-options .focus-switch[aria-checked=true] { background: var(--accent); }
+[data-oasis] .welcome { width: 100%; margin: 0 auto 18px; --surface: #fffdfb; --surface-elevated: #f3edff; --border-subtle: #e3dcf1; --accent-primary: #7142dd; --background: white; }
+[data-oasis] [data-host]:not(.oasis-study-focus), [data-oasis-drawer] { color: #30294e; color-scheme: light; }
+:is([data-oasis] [data-host]:not(.oasis-study-focus), [data-oasis-drawer]) .text-foreground { color: #30294e; }
+:is([data-oasis] [data-host]:not(.oasis-study-focus), [data-oasis-drawer]) :is(.text-text-muted, .text-text-secondary) { color: #685f7e; }
+:is([data-oasis] [data-host]:not(.oasis-study-focus), [data-oasis-drawer]) .text-accent-primary { color: #7142dd; }
+:is([data-oasis] [data-host]:not(.oasis-study-focus), [data-oasis-drawer]) .text-accent-positive { color: #087963; }
+:is([data-oasis] [data-host]:not(.oasis-study-focus), [data-oasis-drawer]) .text-danger { color: #b53f5b; }
+:is([data-oasis] [data-host]:not(.oasis-study-focus), [data-oasis-drawer]) .bg-surface, [data-oasis-drawer] { background-color: #fffdfc; }
+:is([data-oasis] [data-host]:not(.oasis-study-focus), [data-oasis-drawer]) :is(.bg-background, .bg-surface-elevated, .bg-track) { background-color: #f6f2fd; }
+:is([data-oasis] [data-host]:not(.oasis-study-focus), [data-oasis-drawer]) .border-border-subtle { border-color: #e3dcf1; }
+:is([data-oasis] [data-host]:not(.oasis-study-focus), [data-oasis-drawer]) .border-accent-primary { border-color: #8653df; }
+:is([data-oasis] [data-host]:not(.oasis-study-focus), [data-oasis-drawer]) .bg-accent-primary { background-color: #7142dd; }
+:is([data-oasis] [data-host]:not(.oasis-study-focus), [data-oasis-drawer]) .text-background { color: #fff; }
+:is([data-oasis] [data-host]:not(.oasis-study-focus), [data-oasis-drawer]) .bg-accent-positive { background-color: #087963; }
+@media (max-width: 760px) {
+  [data-oasis] > header { padding-inline: max(4vw, env(safe-area-inset-left)) max(4vw, env(safe-area-inset-right)); }
+  [data-oasis] #tasks[data-running=true] { top: calc(var(--H) * .8); }
+  [data-oasis] .oasis-arena .actor { max-width: 38vw; }
+  .task-views [role=group] button { padding-inline: 6px; font-size: 12px; }
+  .oasis-page { margin-top: 6px; }
+  [data-oasis]:has(.oasis-banner) #tasks { position: static; margin-top: 22svh; }
+  [data-oasis] .oasis-room-clock { margin-bottom: max(34svh, 240px); }
+  [dir=ltr] [data-oasis] nav.glass button { font-size: clamp(10px, 3vw, 13px); }
+}
+@media (max-width: 375px) {
+  [data-oasis] .cardhead h2 { gap: 4px; }
+  [data-oasis] .cardhead .count { font-size: 11px; padding-inline: 7px; }
+}
+@media (prefers-reduced-motion: reduce) { [data-oasis] .sky { transition: none; } }
+[data-oasis] .oasis-character { backdrop-filter: none; -webkit-backdrop-filter: none; }
+body:has([data-oasis-drawer]) [data-oasis] { isolation: auto; }
+[data-oasis-drawer] .truncate { white-space: normal; overflow-wrap: anywhere; }
+[data-oasis] :is(.oasis-banner, .oasis-character [class*="bg-background/"], .oasis-room [class*="bg-background/"]) { background-color: #fffdfbed; }
+[data-oasis] :is([data-tutorial-id=name] h1, [data-oasis-stats] h2) {
+  background-color: #3a3354; padding: 4px 12px; border-radius: 14px;
+}
+[data-oasis] [data-host] [data-metric] [data-value] { color: #7142dd; }
+[data-oasis] .oasis-surface [class*="bg-background/"]:not(.fixed),
+[data-oasis] .oasis-surface [class*="bg-surface/"]:not(.fixed) { background-color: #f6f2fd; }
+[data-oasis] .oasis-surface .bg-linear-to-l:has(.text-amber-300) { background: linear-gradient(110deg,#f3edff,#fff5de); }
+[data-oasis] .oasis-surface .text-amber-300 { color: #835000; }
+[data-oasis] .oasis-tasks :is(.text-rose-300,.text-rose-200) { color: #ac294b; }
+[data-oasis] .oasis-tasks :is(.text-emerald-300,.text-emerald-200) { color: #087963; }
+[data-oasis] .oasis-tasks :is(.text-sky-300,.text-sky-200) { color: #22578c; }
+[data-oasis] .oasis-tasks :is(.text-amber-300,.text-amber-200) { color: #835000; }
+[data-oasis] .oasis-tasks .text-slate-300 { color: #605874; }
+[data-oasis] .oasis-tasks .task-progress, [data-oasis] .oasis-surface .bg-border-subtle { background-color: #e6dff4; }
+[data-oasis] .oasis-surface .bg-linear-to-l:has(.text-amber-300) .text-text-muted { color: #7142dd; }
+[data-oasis] .oasis-room .oasis-arena #arena { width: 100%; height: 100%; }
+[data-oasis] .oasis-room .actor { display: none; }
+[data-oasis] #tasks:has(.welcome) { padding-top: 14px; }
+[data-oasis] .welcome button[aria-pressed=true], [data-oasis] .welcome button:not([type=button]) { color: white; }
+[data-oasis] .welcome button { margin: 1px; }
+[data-oasis] .oasis-options .focus-presets { gap: 4px; }
+[data-oasis] .oasis-options .focus-presets button { min-width: 0; }
+[data-oasis] .oasis-options .focus-presets button:last-child { padding-inline: 6px; }
+[data-oasis] .oasis-options .focus-stats .bg-border-subtle { background-color: #d8cbea; }
+
+/* Visible from the first layout until the arena paints its selected actor. */
+[data-oasis] .oasis-loading-actor {
+  position: absolute;
+  left: 81.3%;
+  top: 73.8%;
+  width: 30%;
+  height: min(calc(var(--H) * .233), 16.8vw);
+  transform: translate(-50%, -100%);
+  background: center bottom / contain no-repeat;
+  pointer-events: none;
+}
+[data-oasis] #arena[data-painted] + .oasis-loading-actor { display: none; }
+@media (max-width: 760px) {
+  [data-oasis] .oasis-loading-actor {
+    left: 80.5%;
+    top: 58.1%;
+    height: min(calc(var(--H) * .166), 29.3vw);
+  }
+}

@@ -1,6 +1,5 @@
-const { PGlite } = require("@electric-sql/pglite");
-const fs = require("node:fs"),
-  assert = require("node:assert/strict");
+const fs = process.getBuiltinModule("node:fs"),
+  assert = process.getBuiltinModule("node:assert/strict");
 const sql = fs.readFileSync(
   "supabase/migrations/20270101000000_journey_accounts.sql",
   "utf8",
@@ -12,6 +11,7 @@ const erase = fs.readFileSync(
 const a = "00000000-0000-4000-8000-000000000001",
   b = "00000000-0000-4000-8000-000000000002";
 async function run(upgrade) {
+  const { PGlite } = await import("@electric-sql/pglite");
   const db = new PGlite();
   try {
     await db.exec(`create role anon;create role authenticated;create role service_role;

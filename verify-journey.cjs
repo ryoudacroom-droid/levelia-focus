@@ -1,32 +1,54 @@
-const assert = require("node:assert/strict"),
-  fs = require("node:fs"),
-  ts = require("typescript");
-require.extensions[".ts"] = (mod, file) =>
-  mod._compile(
-    ts.transpileModule(fs.readFileSync(file, "utf8"), {
-      compilerOptions: {
-        target: ts.ScriptTarget.ES2022,
-        module: ts.ModuleKind.CommonJS,
-      },
-    }).outputText,
-    file,
-  );
+const assert = process.getBuiltinModule("node:assert/strict"),
+  fs = process.getBuiltinModule("node:fs");
+async function verify() {
+const { default: ts } = await import("typescript");
+const { registerHooks } = process.getBuiltinModule("node:module");
+const { fileURLToPath } = process.getBuiltinModule("node:url");
+// Compile local TS modules under Node 24 without writing test output to the tree.
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier.startsWith(".") && !specifier.endsWith(".ts") && context.parentURL?.endsWith(".ts")) {
+      const url = new URL(specifier + ".ts", context.parentURL);
+      if (fs.existsSync(url)) return { url: url.href, shortCircuit: true };
+    }
+    return next(specifier, context);
+  },
+  load(url, context, next) {
+    if (!url.startsWith("file:") || !url.endsWith(".ts")) return next(url, context);
+    const source = ts.transpileModule(fs.readFileSync(fileURLToPath(url), "utf8"), {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+    }).outputText;
+    return { format: "module", source, shortCircuit: true };
+  },
+});
 const {
   createInitialGameState,
   formatDateKey,
   completePomodoroSession,
-} = require("./src/lib/rpg-engine.ts");
+} = await import("./src/lib/rpg-engine.ts");
 const {
   initialJourney,
   guideTask,
   finishDemo,
   finishStudy,
-} = require("./src/lib/journey.ts");
+} = await import("./src/lib/journey.ts");
 const {
   SAMPLE_MCQ_PACK,
   SAMPLE_STUDY_MATERIAL_PACK,
-} = require("./src/lib/study-samples.ts");
-const { AVATAR_CATALOG, isFreeAvatar } = require("./src/lib/avatars.ts");
+} = await import("./src/lib/study-samples.ts");
+const { AVATAR_CATALOG, isFreeAvatar, visibleAvatar, isAvatarUnlocked } = await import("./src/lib/avatars.ts");
+const claimed = { selectedId: "formal_girl", ownedIds: ["formal_girl", "kaito"] };
+const verified = { uid: "alice", items: ["formal_girl"] };
+for (const [uid, access] of [[null, null], ["bob", verified], ["alice", null], ["alice", {uid:"alice",items:[]}]]) {
+  const view = visibleAvatar(claimed, uid, access);
+  assert.equal(view.selectedId, "arcane_mage");
+  assert.equal(isAvatarUnlocked(view, "formal_girl"), false);
+  assert.equal(isAvatarUnlocked(view, "female_sage"), true);
+}
+const recovered = visibleAvatar(claimed, "alice", verified);
+assert.equal(recovered.selectedId, "formal_girl");
+assert.equal(isAvatarUnlocked(recovered, "kaito"), false);
+assert.deepEqual(claimed.ownedIds, ["formal_girl", "kaito"]);
 const {
   chapters,
   steps,
@@ -35,7 +57,7 @@ const {
   previous,
   jump,
   tourControls,
-} = require("./src/lib/tour-chapters.ts");
+} = await import("./src/lib/tour-chapters.ts");
 for (const step of [
   "open",
   "field",
@@ -156,7 +178,7 @@ const {
   eligible,
   studyLibrary,
   feedbackFor,
-} = require("./src/lib/study-tour.ts");
+} = await import("./src/lib/study-tour.ts");
 assert.deepEqual(
   studyChapters.map((ch) => ch.beats.length),
   [4, 3, 7, 4],
@@ -273,3 +295,8 @@ assert(
 console.log(
   "PASS chapters, back, resume, restart, replay, migration, task resume, duplicate demo, first real session, study claims, catalog and packs",
 );
+}
+verify().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

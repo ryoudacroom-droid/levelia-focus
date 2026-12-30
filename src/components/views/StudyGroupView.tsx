@@ -1,5 +1,8 @@
 "use client";
+import { avatarPoster } from "@/lib/avatars";
+import { AppearanceGroups } from "../oasis/AppearanceGroups";
 
+import { Battle } from "../oasis/Battle";
 import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
@@ -15,7 +18,6 @@ import {
   Minus,
   Play,
   Plus,
-  RefreshCw,
   Share2,
   Shield,
   SlidersHorizontal,
@@ -66,6 +68,7 @@ import { useLanguage } from "@/store/useLanguageStore";
 let subscriptionId = 0;
 
 interface StudyGroupViewProps {
+  visible?: boolean;
   onJoined?:(joined:boolean)=>void;
   embedded?: boolean;
   pendingJoinCode?: string | null;
@@ -89,14 +92,14 @@ function formatClock(ms: number): string {
 }
 
 export function StudyGroupView({
-  embedded = false,
+  embedded = false, visible = true,
   pendingJoinCode = null,
   onPendingJoinConsumed,
   onJoined,onSessionRunningChange,
 }: StudyGroupViewProps = {}) {
   const isOnline = useOnlineStatus();
   const { user, mode: authMode, authUsername, accountBadges, openAuthModal } = useAuth();
-  const { state, todayTasks, completePomodoro, selectAvatar, pushToast } = useGameStore();
+  const { state, displayAvatar, todayTasks, completePomodoro, selectAvatar, pushToast } = useGameStore();
   const { isAr, dir, t } = useLanguage();
 
   const isAuthenticated = authMode === "authenticated" && Boolean(user);
@@ -105,7 +108,7 @@ export function StudyGroupView({
   const currentUserId = user?.id ?? "";
   const currentUsername =
     state.profile.username?.trim() || authUsername || "Wanderer";
-  const currentEquippedAvatarId = getAvatarById(state.avatar?.selectedId).id;
+  const currentEquippedAvatarId = getAvatarById(displayAvatar.selectedId).id;
 
   const incompleteTasks = useMemo(
     () => todayTasks.filter((tk) => !tk.completed),
@@ -158,9 +161,9 @@ export function StudyGroupView({
 
   const ownedAvatars = useMemo<AvatarCatalogItem[]>(() => {
     return AVATAR_CATALOG.filter((item) =>
-      isAvatarUnlocked(state.avatar, item.id, { isAdminOrOwner })
+      isAvatarUnlocked(displayAvatar, item.id, { isAdminOrOwner })
     );
-  }, [state.avatar, isAdminOrOwner]);
+  }, [displayAvatar, isAdminOrOwner]);
 
   const group = snapshot?.group ?? null;
   const members = useMemo(() => snapshot?.members ?? [], [snapshot?.members]);
@@ -570,8 +573,8 @@ export function StudyGroupView({
 
   const handleSwapAvatar = async (avatarId: string) => {
     if (!group || !isStudyGroupReadyRoom(group.status) || !currentUserId) return;
+    if (!selectAvatar(avatarId).ok) return;
     setUpdatingAvatarId(avatarId);
-    selectAvatar(avatarId);
     const res = await updateStudyGroupAvatar({
       groupId: group.id,
       userId: currentUserId,
@@ -919,8 +922,9 @@ export function StudyGroupView({
           </button>
         </header>
 
+        {visible && <Battle group={group} />}
         {/* Synced Timer Card */}
-        <section className="rounded-2xl border border-border-subtle bg-surface px-6 py-10 text-center">
+        <section className="oasis-room-clock rounded-2xl border border-border-subtle bg-surface px-6 py-10 text-center">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent-primary">
             {isAr ? "المؤقت الجماعي المتزامن" : "Synced Group Timer"}
           </p>
@@ -963,7 +967,7 @@ export function StudyGroupView({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={`/thumbnails/${meta.id}.webp`}
+                  src={avatarPoster(meta.id)}
                   alt={m.username}
                   loading="lazy"
                   className="h-14 w-14 rounded-xl bg-background object-contain p-1"
@@ -1202,7 +1206,7 @@ export function StudyGroupView({
 
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={`/thumbnails/${meta.id}.webp`}
+                src={avatarPoster(meta.id)}
                 alt={isAr ? meta.nameAr : meta.nameEn}
                 loading="lazy"
                 className="mt-5 h-20 w-20 rounded-xl bg-background object-contain p-1.5"
@@ -1457,7 +1461,7 @@ export function StudyGroupView({
                 </button>
               </div>
               <div className="grid grid-cols-3 gap-2.5 overflow-y-auto p-4">
-                {ownedAvatars.map((item) => {
+                <AppearanceGroups items={ownedAvatars}>{(item) => {
                   const mine = members.find((m) => m.user_id === currentUserId);
                   const selected = mine?.avatar_id === item.id;
                   const savingThis = updatingAvatarId === item.id;
@@ -1475,7 +1479,7 @@ export function StudyGroupView({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={`/thumbnails/${item.id}.webp`}
+                        src={avatarPoster(item.id)}
                         alt={isAr ? item.nameAr : item.nameEn}
                         className="h-14 w-14 object-contain"
                       />
@@ -1488,7 +1492,7 @@ export function StudyGroupView({
                       </span>
                     </button>
                   );
-                })}
+                }}</AppearanceGroups>
               </div>
             </div>
           </div>,

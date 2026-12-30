@@ -1,7 +1,7 @@
 // Execute the edge handler against disposable, in-memory Auth and Storage adapters.
-const vm = require("node:vm"),
-  assert = require("node:assert/strict"),
-  fs = require("node:fs");
+const vm = process.getBuiltinModule("node:vm"),
+  assert = process.getBuiltinModule("node:assert/strict"),
+  fs = process.getBuiltinModule("node:fs");
 const events = [];
 let handler,
   partial = true,

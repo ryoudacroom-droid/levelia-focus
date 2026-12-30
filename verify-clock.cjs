@@ -54,10 +54,12 @@ test("background ticks cannot preempt Deep Focus return, normal sleep completes"
 
 test("duplicate completion cannot discard auto-started rest", () => {
   const finished = session(false), sessionRef = { current: finished };
+  const wisdomEvents = [];
   let awards = 0;
   const noop = () => {};
   const complete = callback("completeActiveSession", "//", {
     sessionRef, useCallback: fn => fn, completedGuardRef: { current: new Set() },
+    setWisdomFinish(id) { wisdomEvents.push(id); },
     hasSessionCompleted: () => false, markSessionCompleted: noop, clearPersistedTimerSession: noop,
     setHasActiveFocusSession: noop, clearGraceTimeout: noop, setIsRunning: noop,
     soundEnabledRef: { current: false }, clampFocusMinutes: r.clampFocusMinutes,
@@ -66,6 +68,7 @@ test("duplicate completion cannot discard auto-started rest", () => {
   });
   complete(finished);
   complete(finished);
+  assert.deepEqual(wisdomEvents, [finished.sessionId]);
   assert.equal(awards, 1);
   assert.equal(sessionRef.current?.mode, "rest");
 });

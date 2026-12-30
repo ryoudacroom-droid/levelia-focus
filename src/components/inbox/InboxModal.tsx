@@ -1,5 +1,7 @@
 "use client";
 
+import { avatarPoster } from "@/lib/avatars";
+import { RewardDot } from "../oasis/Rewards";
 import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -197,7 +199,7 @@ export function InboxModal() {
           label: isAr ? meta.nameAr : meta.nameEn,
           cls: "border-accent-primary/45 bg-surface text-foreground",
           Icon: Award,
-          avatarThumb: `/thumbnails/${meta.id}.webp`,
+          avatarThumb: avatarPoster(meta.id),
         });
       });
     }
@@ -409,7 +411,7 @@ export function InboxModal() {
                         {isClaimingThis && (
                           <Loader2 className="h-3 w-3 animate-spin" />
                         )}
-                        {isClaimingThis ? ti.claiming : ti.claimBtn}
+                        {isClaimingThis ? ti.claiming : ti.claimBtn}<RewardDot />
                       </button>
                     )}
                   </div>

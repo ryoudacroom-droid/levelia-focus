@@ -1,5 +1,6 @@
 "use client";
 
+import { characterBoostEnabled } from "@/lib/base-characters";
 import { useMemo, useState } from "react";
 import {
   CalendarDays,
@@ -134,9 +135,10 @@ export function HistoryFlexCard() {
     : 1;
 
   const currentPomoStreak = state.streaks.pomodoro.current;
-  const effectiveAuraTier = getEffectiveBoostAuraTier(state);
+  const effectiveAuraTier = characterBoostEnabled ? getEffectiveBoostAuraTier(state) : 0;
   const effectiveAuraMeta = getBoostAuraMeta(effectiveAuraTier);
-  const exportDateStr = todayKey || formatDateKey(Date.now());
+  const [initialDate] = useState(() => formatDateKey(Date.now()));
+  const exportDateStr = todayKey || initialDate;
 
   const handleDownloadCard = async () => {
     if (exporting) return;
@@ -194,7 +196,7 @@ export function HistoryFlexCard() {
   return (
     <div className="mx-auto w-full max-w-md space-y-4">
       {/* Shareable Portrait Flex Card (Matte Carbon & Warm Amber) */}
-      <article className="relative overflow-hidden rounded-3xl border border-border-subtle bg-surface p-5 shadow-2xl">
+      <article data-oasis-stats="" className="relative overflow-hidden rounded-3xl border border-border-subtle bg-surface p-5 shadow-2xl">
         {/* Subtle top warm amber hairline */}
         <div
           className="absolute inset-x-10 top-0 h-[3px] rounded-b-full bg-accent-primary"
@@ -289,15 +291,15 @@ export function HistoryFlexCard() {
         </div>
 
         {/* C. Core Achievement Stats (2×2 Grid) */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-2xl border border-border-subtle bg-background p-3.5 text-center">
+        <div data-metrics="" className="grid grid-cols-2 gap-2.5">
+          <div data-metric="" className="rounded-2xl border border-border-subtle bg-background p-3.5 text-center">
             <p className="flex items-center justify-center gap-1 text-xs font-bold uppercase tracking-wider text-text-secondary">
               <Sparkles className="h-3 w-3 text-accent-primary" />
               {h.allTimeExp}
             </p>
             <p
               dir="ltr"
-              className="mt-1 font-mono text-2xl font-extrabold text-accent-primary"
+              data-value="" className="mt-1 font-mono text-2xl font-extrabold text-accent-primary"
             >
               {state.general.allTimeExp.toLocaleString()}
             </p>
@@ -308,14 +310,14 @@ export function HistoryFlexCard() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-border-subtle bg-background p-3.5 text-center">
+          <div data-metric="" className="rounded-2xl border border-border-subtle bg-background p-3.5 text-center">
             <p className="flex items-center justify-center gap-1 text-xs font-bold uppercase tracking-wider text-text-secondary">
               <Clock className="h-3 w-3 text-foreground" />
               {h.focusedTime}
             </p>
             <p
               dir="ltr"
-              className="mt-1 font-mono text-2xl font-extrabold text-foreground"
+              data-value="" className="mt-1 font-mono text-2xl font-extrabold text-foreground"
             >
               {formatDuration(totals.totalMinutes)}
             </p>
@@ -324,14 +326,14 @@ export function HistoryFlexCard() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-border-subtle bg-background p-3.5 text-center">
+          <div data-metric="" className="rounded-2xl border border-border-subtle bg-background p-3.5 text-center">
             <p className="flex items-center justify-center gap-1 text-xs font-bold uppercase tracking-wider text-text-secondary">
               <CalendarDays className="h-3 w-3 text-accent-positive" />
               {h.activeDays}
             </p>
             <p
               dir="ltr"
-              className="mt-1 font-mono text-2xl font-extrabold text-accent-positive"
+              data-value="" className="mt-1 font-mono text-2xl font-extrabold text-accent-positive"
             >
               {totals.activeDays}
             </p>
@@ -340,14 +342,14 @@ export function HistoryFlexCard() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-border-subtle bg-background p-3.5 text-center">
+          <div data-metric="" className="rounded-2xl border border-border-subtle bg-background p-3.5 text-center">
             <p className="flex items-center justify-center gap-1 text-xs font-bold uppercase tracking-wider text-text-secondary">
               <Star className="h-3 w-3 fill-accent-primary text-accent-primary" />
               {h.totalStars}
             </p>
             <p
               dir="ltr"
-              className="mt-1 font-mono text-2xl font-extrabold text-accent-primary"
+              data-value="" className="mt-1 font-mono text-2xl font-extrabold text-accent-primary"
             >
               {totals.totalStars}
             </p>
@@ -402,7 +404,7 @@ export function HistoryFlexCard() {
       </article>
 
       {/* External Actions (NOT included in exported PNG) */}
-      <div className="space-y-2.5">
+      <div data-tools="" className="space-y-2.5">
         <button
           type="button"
           disabled={exporting}

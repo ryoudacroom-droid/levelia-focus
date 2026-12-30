@@ -33,6 +33,13 @@ const { getMcqAccuracyPct } = require("./src/lib/study-library.ts");
 const { practiceFiles } = require("./src/lib/study-tour.ts");
 const { McqViewer } = require("./src/components/study/McqViewer.tsx");
 const { StudyMaterialViewer } = require("./src/components/study/StudyMaterialViewer.tsx");
+// Expand the keyed session under the existing hook mocks, just as React
+// does before its DOM and event handlers can be inspected.
+function renderSession(Component, props) {
+  const session = Component(props);
+  assert.equal(typeof session.type, "function");
+  return session.type(session.props);
+}
 const parse = pack => validation.parseAndValidateStudyJson(JSON.stringify(pack));
 const { quiz, notes } = practiceFiles({ stepId: "feedback", answer: 0 });
 const stem = "ضغط الدم < 120 & x > 0 ± ٥ <b>literal</b>";
@@ -61,7 +68,7 @@ test("legacy and current packs, formatting, RTL, real tour anchors and page turn
   assert.equal(data.pages[0].blocks[1].content, "ECG");
   let position;
   hub.updateStudyReaderPosition = (_, i) => position = i;
-  const reader = StudyMaterialViewer({ file: { ...notes, pages: [...data.pages, ...notes.pages] } });
+  const reader = renderSession(StudyMaterialViewer, { file: { ...notes, pages: [...data.pages, ...notes.pages] } });
   const html = renderToStaticMarkup(reader);
   assert.match(html, /<table/);
   assert.match(html, /dir="auto"/);
@@ -69,7 +76,7 @@ test("legacy and current packs, formatting, RTL, real tour anchors and page turn
   for (const id of ["heading", "index", "bookmark", "progress", "turn", "mark", "readerBack", "settingsOpen"]) {
     assert.ok(find(reader, "hub-" + id), id);
   }
-  const settings = StudyMaterialViewer({ file: notes, guide: { step: "settingsClose" } });
+  const settings = renderSession(StudyMaterialViewer, { file: notes, guide: { step: "settingsClose" } });
   for (const id of ["settingsClose", "aids", "font"]) assert.ok(find(settings, "hub-" + id), id);
   global.window = { scrollTo() {} };
   find(reader, "hub-turn").onClick();
@@ -204,7 +211,7 @@ test("real store stages insert-only writes and publishes only after both commits
 });
 
 test("invalid inline bodies stay out of both viewers", () => {
-  const reader = StudyMaterialViewer({ file: { ...notes, pages: [page, {}] } });
+  const reader = renderSession(StudyMaterialViewer, { file: { ...notes, pages: [page, {}] } });
   assert.equal(find(reader, "hub-heading"), undefined);
   const mcq = McqViewer({ file: { ...quiz, questions: [question, {}] } });
   assert.equal(find(mcq, "hub-stem"), undefined);
@@ -231,14 +238,14 @@ test("batch retry with identical filenames only saves the failed entry again", a
   let closed = false;
   function render() {
     cursor = 0;
-    return ImportPromptModal({ open: true, initialStep: "import", onClose: () => { closed = true; } });
+    return renderSession(ImportPromptModal, { open: true, initialStep: "import", onClose: () => { closed = true; } });
   }
   function control(node, match) {
     if (Array.isArray(node)) return node.map(n => control(n, match)).find(Boolean);
     if (!node?.props) return;
     return match(node.props) ? node.props : control(node.props.children, match);
   }
-  const guide = ImportPromptModal({ open: true, guide: { step: "promptText" } });
+  const guide = renderSession(ImportPromptModal, { open: true, guide: { step: "promptText" } });
   for (const id of ["mode", "preview", "copyPrompt", "promptText", "json", "dismiss"]) {
     assert.ok(find(guide, "hub-" + id), id);
   }

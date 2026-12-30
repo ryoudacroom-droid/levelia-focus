@@ -1,0 +1,1 @@
+export { bases, roster } from "./host-adapter.mjs";

@@ -1,12 +1,13 @@
 "use client";
 
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { User } from "lucide-react";
 import { toRoman } from "@/lib/rarity";
 import { getCosmeticEvolutionTier } from "@/lib/rpg-engine";
 import type { CatalogItem, EvolutionTier } from "@/types/game";
 
 interface AvatarFrameProps {
+  children?: ReactNode;
   item?: CatalogItem;
   count?: number;
   tierOverride?: EvolutionTier;
@@ -90,6 +91,7 @@ export const AvatarFrame = memo(function AvatarFrame({
   boostTitle,
   avatarGlowClass = "",
   className = "",
+  children,
 }: AvatarFrameProps) {
   const isExclusive = Boolean(item?.exclusive);
   const tier: EvolutionTier = item && !isExclusive
@@ -133,7 +135,7 @@ export const AvatarFrame = memo(function AvatarFrame({
       <div
         className={`flex items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 transition-all duration-300 ${boxSizeClass} ${frameClass} ${avatarGlowClass}`}
       >
-        <User className={`relative z-10 text-slate-100 ${iconSizeClass}`} />
+        {children ?? <User className={`relative z-10 text-slate-100 ${iconSizeClass}`} />}
       </div>
 
       {emblem && item && (

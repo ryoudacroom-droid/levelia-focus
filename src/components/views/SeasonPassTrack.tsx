@@ -1,5 +1,6 @@
 "use client";
 
+import { RewardDot } from "../oasis/Rewards";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -281,6 +282,7 @@ export const SeasonPassTrack = memo(function SeasonPassTrack({
                       </span>
                     )}
 
+                    {isReady && <RewardDot />}
                     {/* Top-end Status Icon */}
                     {isClaimed && (
                       <span

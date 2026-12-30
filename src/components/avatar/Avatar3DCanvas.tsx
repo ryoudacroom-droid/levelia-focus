@@ -4,8 +4,8 @@ import {Portrait} from "./Portrait";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { getAvatarById, type AvatarCatalogItem } from "@/lib/avatars";
-import { fetchGlbBuffer, hasCachedGlbInMemory } from "@/lib/glb-cache";
+import { getAvatarById } from "@/lib/avatars";
+import { fetchGlbBuffer } from "@/lib/glb-cache";
 
 function disposeObject3D(obj: THREE.Object3D) {
   // GLB cache holds bytes only. Parsed resources can be shared within a model.
@@ -49,12 +49,14 @@ interface PersistentSceneState {
   camera: THREE.PerspectiveCamera;
   rootGroup: THREE.Group;
   characterAnchor: THREE.Group;
+  // One detached preview per live renderer. No cross-context GPU resources.
+  spare?: { key: string; mesh: THREE.Object3D };
+  activeKey?: string;
   auraAnchor: THREE.Group;
   rimLight: THREE.DirectionalLight;
   coolFill: THREE.DirectionalLight;
   pedestalTopTrim: THREE.Mesh;
   loader: GLTFLoader;
-  activeFloatingProps: THREE.Object3D[];
   spinners: AuraBuildResult["spinners"];
   particles: AuraBuildResult["particles"];
   waveRings: AuraBuildResult["waveRings"];
@@ -71,7 +73,6 @@ interface PersistentSceneState {
   rafId: number | null;
   lastFrameTime: number;
   lastSimTime: number;
-  clock: THREE.Clock;
   renderFrame: () => void;
   syncAnimationLoop: () => void;
 }
@@ -147,226 +148,6 @@ function buildLowPolyBook(
   return book;
 }
 
-function buildCharacterMesh(item: AvatarCatalogItem): {
-  characterGroup: THREE.Group;
-  floatingProps: THREE.Object3D[];
-} {
-  const { palette, gender, archetype } = item;
-  const characterGroup = new THREE.Group();
-  const floatingProps: THREE.Object3D[] = [];
-
-  const cloakMat = makeMat(palette.cloak, { roughness: 0.72, metalness: 0.08 });
-  const innerMat = makeMat(palette.cloakInner, { roughness: 0.8 });
-  const trimMat = makeMat(palette.trim, {
-    roughness: 0.35,
-    metalness: 0.55,
-    emissive: palette.trim,
-    emissiveIntensity: 0.22,
-  });
-  const accentMat = makeMat(palette.accent, {
-    roughness: 0.4,
-    metalness: 0.4,
-    emissive: palette.accent,
-    emissiveIntensity: 0.35,
-  });
-  // Completely smooth, faceted faceless head (NO eyes, NO eyebrows, NO nose, NO mouth)
-  const headMat = makeMat(palette.head, { roughness: 0.55, metalness: 0.05 });
-
-  const isFemale = gender === "female";
-
-  // 1. Body Silhouette (strictly loose A-line flowing robe/abaya for female — zero body contours)
-  const robeTopR = isFemale ? 0.24 : 0.26;
-  const robeBotR = isFemale ? 0.58 : 0.5;
-  const robeH = isFemale ? 1.2 : 1.16;
-  const robe = new THREE.Mesh(
-    new THREE.CylinderGeometry(robeTopR, robeBotR, robeH, 8, 1),
-    cloakMat
-  );
-  robe.position.y = robeH / 2 + 0.02;
-  robe.rotation.y = Math.PI / 8;
-  characterGroup.add(robe);
-
-  // Subtle geometric hem trim band near the floor
-  const hem = new THREE.Mesh(
-    new THREE.CylinderGeometry(robeBotR * 0.96, robeBotR * 1.01, 0.06, 8),
-    trimMat
-  );
-  hem.position.y = 0.05;
-  hem.rotation.y = Math.PI / 8;
-  characterGroup.add(hem);
-
-  // Clean wide vertical front stole/panel (flat & non-contoured)
-  const panel = new THREE.Mesh(
-    new THREE.BoxGeometry(isFemale ? 0.14 : 0.13, robeH - 0.14, 0.05),
-    innerMat
-  );
-  panel.position.set(0, robeH / 2 + 0.04, isFemale ? 0.32 : 0.31);
-  panel.rotation.x = -0.22;
-  characterGroup.add(panel);
-
-  const panelTrim = new THREE.Mesh(
-    new THREE.BoxGeometry(0.035, robeH - 0.18, 0.06),
-    trimMat
-  );
-  panelTrim.position.set(0, robeH / 2 + 0.04, isFemale ? 0.325 : 0.315);
-  panelTrim.rotation.x = -0.22;
-  characterGroup.add(panelTrim);
-
-  // Wide loose shoulder cape / mantle (hides torso completely)
-  const cape = new THREE.Mesh(
-    new THREE.CylinderGeometry(
-      isFemale ? 0.2 : 0.22,
-      isFemale ? 0.44 : 0.41,
-      isFemale ? 0.48 : 0.42,
-      8
-    ),
-    archetype === "guardian" ? trimMat : innerMat
-  );
-  cape.position.y = isFemale ? 1.0 : 0.99;
-  cape.rotation.y = Math.PI / 8;
-  characterGroup.add(cape);
-
-  // Draped back cloak panel for depth & Monument Valley silhouette
-  const backCloak = new THREE.Mesh(
-    new THREE.BoxGeometry(0.46, 0.98, 0.08),
-    cloakMat
-  );
-  backCloak.position.set(0, 0.68, -0.29);
-  backCloak.rotation.x = 0.2;
-  characterGroup.add(backCloak);
-
-  // 2. Faceless Head (ZERO facial features)
-  const headY = isFemale ? 1.44 : 1.42;
-  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.21, 1), headMat);
-  head.position.set(0, headY, 0.02);
-  head.scale.set(0.94, 1.06, 0.94);
-  characterGroup.add(head);
-
-  if (isFemale) {
-    // Full modest hijab: dome wrap covering all hair + flared neck/shoulder drape
-    const hijabMat = makeMat(palette.hijab ?? palette.cloakInner, {
-      roughness: 0.72,
-      metalness: 0.06,
-    });
-    const hijabWrap = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.255, 1),
-      hijabMat
-    );
-    hijabWrap.position.set(0, headY + 0.02, -0.055);
-    hijabWrap.scale.set(1.06, 1.12, 1.08);
-    characterGroup.add(hijabWrap);
-
-    const hijabDrape = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.21, 0.37, 0.44, 8),
-      hijabMat
-    );
-    hijabDrape.position.set(0, headY - 0.24, -0.01);
-    hijabDrape.rotation.y = Math.PI / 8;
-    characterGroup.add(hijabDrape);
-
-    // Subtle geometric trim ribbon around hijab edge
-    const hijabEdge = new THREE.Mesh(
-      new THREE.TorusGeometry(0.205, 0.016, 5, 10),
-      trimMat
-    );
-    hijabEdge.position.set(0, headY, 0.075);
-    hijabEdge.rotation.y = 0;
-    characterGroup.add(hijabEdge);
-  } else if (archetype === "scholar") {
-    // Male Scholar: hood draped softly behind the neck
-    const hoodBack = new THREE.Mesh(
-      new THREE.ConeGeometry(0.28, 0.38, 7),
-      cloakMat
-    );
-    hoodBack.position.set(0, headY - 0.14, -0.2);
-    hoodBack.rotation.x = -2.25;
-    characterGroup.add(hoodBack);
-
-    const collar = new THREE.Mesh(
-      new THREE.TorusGeometry(0.22, 0.032, 5, 8),
-      trimMat
-    );
-    collar.position.set(0, 1.21, 0);
-    collar.rotation.x = Math.PI / 2;
-    characterGroup.add(collar);
-  } else if (archetype === "sage") {
-    // Male Sage: high-collar scholarly mantle
-    const highCollar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24, 0.29, 0.22, 8, 1, true),
-      trimMat
-    );
-    highCollar.position.set(0, 1.28, -0.03);
-    characterGroup.add(highCollar);
-  } else {
-    // Male Guardian: crisp neck armor collar
-    const neckRing = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.23, 0.27, 0.13, 8),
-      trimMat
-    );
-    neckRing.position.set(0, 1.22, 0);
-    neckRing.rotation.y = Math.PI / 8;
-    characterGroup.add(neckRing);
-  }
-
-  // 3. Archetype-specific geometric accents & props
-  if (archetype === "guardian") {
-    const pauldronGeo = new THREE.BoxGeometry(0.22, 0.13, 0.24);
-    const leftPauldron = new THREE.Mesh(pauldronGeo, trimMat);
-    leftPauldron.position.set(-0.34, 1.12, 0.01);
-    leftPauldron.rotation.z = 0.38;
-    const rightPauldron = new THREE.Mesh(pauldronGeo, trimMat);
-    rightPauldron.position.set(0.34, 1.12, 0.01);
-    rightPauldron.rotation.z = -0.38;
-    characterGroup.add(leftPauldron, rightPauldron);
-
-    const emblem = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.065, 0),
-      accentMat
-    );
-    emblem.position.set(0, 1.03, isFemale ? 0.35 : 0.33);
-    emblem.scale.set(0.85, 1.2, 0.5);
-    characterGroup.add(emblem);
-  }
-
-  if (archetype === "scholar") {
-    // Rolled low-poly scroll held loosely at the side
-    const scrollGroup = new THREE.Group();
-    const scrollPaper = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.048, 0.048, 0.34, 7),
-      makeMat(palette.prop, {
-        roughness: 0.6,
-        emissive: isFemale ? palette.glow : undefined,
-        emissiveIntensity: isFemale ? 0.45 : 0,
-      })
-    );
-    scrollPaper.rotation.z = 0.32;
-    scrollPaper.rotation.x = 0.45;
-    const bandA = new THREE.Mesh(
-      new THREE.TorusGeometry(0.052, 0.01, 5, 8),
-      trimMat
-    );
-    bandA.position.set(-0.02, 0.05, 0.02);
-    bandA.rotation.x = Math.PI / 2 + 0.45;
-    bandA.rotation.y = -0.32;
-    scrollGroup.add(scrollPaper, bandA);
-    scrollGroup.position.set(0.42, 0.78, 0.24);
-    characterGroup.add(scrollGroup);
-    floatingProps.push(scrollGroup);
-  }
-
-  if (archetype === "sage") {
-    // Small floating low-poly open book beside the character
-    const book = buildLowPolyBook(palette.cloakInner, palette.trim, true);
-    book.position.set(0.56, 1.12, 0.2);
-    book.rotation.set(0.2, -0.5, 0.08);
-    book.scale.setScalar(0.95);
-    characterGroup.add(book);
-    floatingProps.push(book);
-  }
-
-  return { characterGroup, floatingProps };
-}
-
 const TARGET_CHAR_HEIGHT = 1.8;
 
 function normalizeCharacterToPedestal(obj: THREE.Object3D) {
@@ -384,7 +165,7 @@ function normalizeCharacterToPedestal(obj: THREE.Object3D) {
   ) {
     return;
   }
-  const scale = TARGET_CHAR_HEIGHT / rawSize.y;
+  const scale = Math.min(TARGET_CHAR_HEIGHT / rawSize.y, 1.95 / Math.hypot(rawSize.x, rawSize.z));
   if (!Number.isFinite(scale) || scale <= 0) return;
   obj.scale.setScalar(scale);
   obj.updateMatrixWorld(true);
@@ -739,19 +520,41 @@ export default function Avatar3DCanvas({
   const initialPausedRef = useRef(paused);
 
   const [webglFailed, setWebglFailed] = useState(false);
+  const [lost, setLost] = useState(false);
+  const retries = useRef(0);
   const [loadedGlbKey, setLoadedGlbKey] = useState<string | null>(null);
   const [failedGlbKey, setFailedGlbKey] = useState<string | null>(null);
 
   const item = getAvatarById(avatarId);
   const glbKey = item.glbUrl ? item.glbUrl : null;
   const glbLoadFailed = Boolean(glbKey && failedGlbKey === glbKey);
-  const portraitOnly = webglFailed || glbLoadFailed;
+  const portraitOnly = webglFailed || lost || glbLoadFailed;
+
+  // Recreate a lost renderer after cleanup, with a bounded backoff. A network
+  // reconnect also retries the selected file without switching characters.
+  useEffect(() => {
+    if (!portraitOnly) return;
+    const retry = () => {
+      setFailedGlbKey(null);
+      setLost(false);
+      setWebglFailed(false);
+    };
+    const timeout = lost && retries.current < 2
+      ? window.setTimeout(() => {
+          retries.current++;
+          retry();
+        }, 1200) : undefined;
+    window.addEventListener("online", retry);
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener("online", retry);
+    };
+  }, [lost, portraitOnly]);
   const isGlbLoading = Boolean(
     item.glbUrl &&
       glbKey &&
       loadedGlbKey !== glbKey &&
-      failedGlbKey !== glbKey &&
-      !hasCachedGlbInMemory(item.glbUrl)
+      failedGlbKey !== glbKey
   );
 
   // Effect 1: Initialize persistent WebGLRenderer, Scene, Camera, Lights & Pedestal ONCE per mounted canvas
@@ -795,10 +598,10 @@ export default function Avatar3DCanvas({
     );
     frameCameraToShowcase(camera, width, height, initialTier);
 
-    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 1.0);
+    const hemi = new THREE.HemisphereLight(0xfff8f0, 0xadb8d3, 1.55);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.38);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.85);
     keyLight.position.set(2.8, 4.4, 3.8);
     scene.add(keyLight);
 
@@ -860,7 +663,6 @@ export default function Avatar3DCanvas({
       coolFill,
       pedestalTopTrim,
       loader: new GLTFLoader(),
-      activeFloatingProps: [],
       spinners: [],
       particles: [],
       waveRings: [],
@@ -878,7 +680,6 @@ export default function Avatar3DCanvas({
       rafId: null,
       lastFrameTime: 0,
       lastSimTime: 0,
-      clock: new THREE.Clock(),
       renderFrame: () => {
         if (isDisposed) return;
         st.rootGroup.rotation.y = st.isRotationLocked ? 0 : st.userYaw;
@@ -927,20 +728,15 @@ export default function Avatar3DCanvas({
       st.lastFrameTime = now;
       st.lastSimTime = now;
 
-      const t = st.clock.getElapsedTime();
+      const t = now / 1000;
       if (!st.isRotationLocked && !st.isDragging) {
         st.userYaw += dt * 0.27;
       }
       st.rootGroup.rotation.y = st.isRotationLocked ? 0 : st.userYaw;
 
-      // Subtle breathing/floating motion
-      st.characterAnchor.position.y = Math.sin(t * 1.8) * 0.028;
+      // Keep the feet on the pedestal during rotation.
 
       const stepScale = dt * 60;
-      st.activeFloatingProps.forEach((prop, idx) => {
-        prop.position.y += Math.sin(t * 2.4 + idx) * 0.0009 * stepScale;
-        prop.rotation.y += 0.008 * stepScale;
-      });
 
       for (const s of st.spinners) {
         const delta = s.speed * 0.014 * stepScale;
@@ -1010,7 +806,15 @@ export default function Avatar3DCanvas({
       }
     };
 
-    renderer.domElement.style.touchAction = "pan-y";
+    const onZoom = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      camera.zoom = THREE.MathUtils.clamp(camera.zoom - event.deltaY * 0.002, 1, 2);
+      camera.updateProjectionMatrix();
+      st.renderFrame();
+    };
+    renderer.domElement.addEventListener("wheel", onZoom, { passive: false });
+    renderer.domElement.style.touchAction = "pan-y pinch-zoom";
     renderer.domElement.style.cursor = "grab";
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     renderer.domElement.addEventListener("pointermove", onPointerMove);
@@ -1030,7 +834,8 @@ export default function Avatar3DCanvas({
       loadTokenRef.current += 1;
       if (st.rafId !== null) cancelAnimationFrame(st.rafId);
       st.rafId = null;
-      setWebglFailed(true);
+      setLoadedGlbKey(null);
+      setLost(true);
     };
     renderer.domElement.addEventListener("webglcontextlost", onContextLost);
 
@@ -1076,11 +881,14 @@ export default function Avatar3DCanvas({
       resizeObserver.disconnect();
       intersectionObserver?.disconnect();
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      renderer.domElement.removeEventListener("wheel", onZoom);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
       renderer.domElement.removeEventListener("pointercancel", onPointerUp);
 
+      if (st.spare) disposeObject3D(st.spare.mesh);
+      st.spare = undefined;
       disposeObject3D(scene);
       renderer.dispose();
       try {
@@ -1176,16 +984,19 @@ export default function Avatar3DCanvas({
     st.renderer.domElement.style.cursor = locked ? "default" : "grab";
 
     const replaceCharacterMesh = (
-      newObj: THREE.Object3D,
-      floatingProps: THREE.Object3D[]
+      newObj: THREE.Object3D
     ) => {
-      while (st.characterAnchor.children.length > 0) {
-        const child = st.characterAnchor.children[0];
-        st.characterAnchor.remove(child);
-        disposeObject3D(child);
+      const previous = st.characterAnchor.children[0];
+      const expired = st.spare;
+      st.spare = undefined;
+      if (previous) {
+        st.characterAnchor.remove(previous);
+        if (st.activeKey) st.spare = { key: st.activeKey, mesh: previous };
+        else disposeObject3D(previous);
       }
+      st.activeKey = item.glbUrl ?? undefined;
       st.characterAnchor.add(newObj);
-      st.activeFloatingProps = floatingProps;
+      st.characterAnchor.visible = true;
       frameCameraToShowcase(
         st.camera,
         container.clientWidth || 220,
@@ -1193,27 +1004,40 @@ export default function Avatar3DCanvas({
         st.tier
       );
       st.renderFrame();
+      if (expired && expired.mesh !== newObj) disposeObject3D(expired.mesh);
     };
 
-    const showProceduralFallback = () => {
-      const { characterGroup, floatingProps } = buildCharacterMesh(item);
-      normalizeCharacterToPedestal(characterGroup);
-      replaceCharacterMesh(characterGroup, floatingProps);
-    };
-
-    if (!item.glbUrl) {
-      showProceduralFallback();
-      return;
-    }
-
+    if (!item.glbUrl) return;
+    st.userYaw = 0;
+    delete st.renderer.domElement.dataset.avatar;
+    st.camera.zoom = 1;
+    st.characterAnchor.visible = false;
+    st.renderFrame();
     const urlToLoad = item.glbUrl;
     const keyToRecord = glbKey;
 
-    fetchGlbBuffer(urlToLoad)
+    const cached = st.activeKey === urlToLoad ? st.characterAnchor.children[0]
+      : st.spare?.key === urlToLoad ? st.spare.mesh : undefined;
+    if (cached) {
+      if (cached.parent !== st.characterAnchor) replaceCharacterMesh(cached);
+      else {
+        st.characterAnchor.visible = true;
+        st.camera.updateProjectionMatrix();
+        st.renderFrame();
+      }
+      st.renderer.domElement.dataset.avatar = item.id;
+      queueMicrotask(() => {
+        if (loadTokenRef.current === myToken) setLoadedGlbKey(urlToLoad);
+      });
+      return () => { loadTokenRef.current++; };
+    }
+
+    const controller = new AbortController();
+    fetchGlbBuffer(urlToLoad, controller.signal)
       .then((buffer) => {
         if (loadTokenRef.current !== myToken || !sceneRef.current) return;
         st.loader.parse(
-          buffer.slice(0),
+          buffer,
           "",
           (gltf) => {
             if (loadTokenRef.current !== myToken || !sceneRef.current) {
@@ -1240,25 +1064,29 @@ export default function Avatar3DCanvas({
               }
             });
 
-            replaceCharacterMesh(gltf.scene, []);
+            replaceCharacterMesh(gltf.scene);
+            st.renderer.domElement.dataset.avatar = item.id;
             if (keyToRecord) setLoadedGlbKey(keyToRecord);
           },
           (err) => {
             console.error("[Avatar3DCanvas] Failed to parse GLB:", urlToLoad, err);
             if (loadTokenRef.current === myToken && sceneRef.current) {
-              showProceduralFallback();
               if (keyToRecord) setFailedGlbKey(keyToRecord);
             }
           }
         );
       })
       .catch((err) => {
+        if (controller.signal.aborted) return;
         console.error("[Avatar3DCanvas] Failed to load GLB:", urlToLoad, err);
         if (loadTokenRef.current === myToken && sceneRef.current) {
-          showProceduralFallback();
           if (keyToRecord) setFailedGlbKey(keyToRecord);
         }
       });
+    return () => {
+      loadTokenRef.current++;
+      controller.abort();
+    };
   }, [item, glbKey, portraitOnly]);
 
   // Effect 4: Pause / LowPower sync without recreating renderer
@@ -1275,7 +1103,7 @@ export default function Avatar3DCanvas({
 
   if (portraitOnly) {
     return (
-      <div className={className}>
+      <div className={`h-full w-full overflow-hidden p-2 ${className}`}>
         <Portrait id={item.id}/>
       </div>
     );

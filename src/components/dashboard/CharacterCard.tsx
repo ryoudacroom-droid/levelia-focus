@@ -1,6 +1,8 @@
 "use client";
 
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { characterBoostEnabled } from "@/lib/base-characters";
+import { BoostComingSoon, BoostLabel } from "@/components/avatar/BoostComingSoon";
+import { memo, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Check,
@@ -36,7 +38,6 @@ import {
   getMaxUnlockedBoostAuraTier,
   type AuraSelection,
 } from "@/lib/avatars";
-import { prefetchGlbUrls } from "@/lib/glb-cache";
 import { resolveCatalogItem } from "@/lib/items-catalog";
 import { toRoman } from "@/lib/rarity";
 import {
@@ -64,6 +65,7 @@ export const CharacterCard = memo(function CharacterCard({
 }: CharacterCardProps) {
   const {
     state,
+    displayAvatar,
     todayLog,
     todayTasks,
     setUsername,
@@ -74,6 +76,7 @@ export const CharacterCard = memo(function CharacterCard({
 
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState("");
+  const [soon, setSoon] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerMode, setDrawerMode] = useState<DrawerMode>("characters");
   const [previewId, setPreviewId] = useState<string | null>(null);
@@ -81,7 +84,7 @@ export const CharacterCard = memo(function CharacterCard({
     useState<AuraSelection>(null);
   const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
 
-  const selectedAvatar = getAvatarById(state.avatar?.selectedId);
+  const selectedAvatar = getAvatarById(displayAvatar.selectedId);
   const activePreviewId = previewId ?? selectedAvatar.id;
   const previewAvatar = getAvatarById(activePreviewId);
   const lowPowerMode = Boolean(state.avatar?.lowPowerMode);
@@ -89,7 +92,7 @@ export const CharacterCard = memo(function CharacterCard({
 
   const maxUnlockedAura = getMaxUnlockedBoostAuraTier(state.general.boost);
   const equippedAuraSelection = getEquippedAuraSelection(state);
-  const effectiveAuraTier = getEffectiveBoostAuraTier(state);
+  const effectiveAuraTier = characterBoostEnabled ? getEffectiveBoostAuraTier(state) : 0;
   const effectiveAuraMeta = getBoostAuraMeta(effectiveAuraTier);
   const previewAuraTier =
     previewAuraSelection === null ? maxUnlockedAura : previewAuraSelection;
@@ -97,9 +100,6 @@ export const CharacterCard = memo(function CharacterCard({
     isDrawerOpen && drawerMode === "auras" ? previewAuraTier : effectiveAuraTier;
   const stageAuraMeta = getBoostAuraMeta(stageAuraTier);
 
-  useEffect(() => {
-    prefetchGlbUrls([selectedAvatar.glbUrl], 1);
-  }, [selectedAvatar.glbUrl]);
 
   const bankedHalfStar: 0 | 0.5 = state.bankedHalfStar === 0.5 ? 0.5 : 0;
   const starStatus = useMemo(
@@ -181,7 +181,8 @@ export const CharacterCard = memo(function CharacterCard({
   };
 
   const handleAuraClick = () => {
-    openDrawer("auras");
+    if (characterBoostEnabled) openDrawer("auras");
+    else setSoon(true);
   };
 
   const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -367,7 +368,7 @@ export const CharacterCard = memo(function CharacterCard({
           typeof document !== "undefined" &&
           createPortal(
             <div
-              className="fixed inset-0 z-[85] bg-background/90"
+              className="fixed inset-0 z-[85] bg-slate-950/75"
               onClick={closeDrawer}
               aria-hidden="true"
             />,
@@ -375,6 +376,7 @@ export const CharacterCard = memo(function CharacterCard({
           )}
 
         <div
+          data-oasis-preview={isDrawerOpen ? "" : undefined}
           onPointerDown={handleStagePointerDown}
           onPointerUp={handleStagePointerUp}
           className={
@@ -471,9 +473,10 @@ export const CharacterCard = memo(function CharacterCard({
               {/* Subtle Aura pill (1-tap entry to Aura Tiers & Equip view) */}
               <button
                 type="button"
-                data-tutorial-id="aura" onClick={handleAuraClick}
+                data-tutorial-id="aura" aria-haspopup="dialog" onClick={handleAuraClick}
                 className="absolute start-3 top-3 inline-flex max-w-[68%] items-center gap-1.5 rounded-full border border-border-subtle bg-background/90 px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:border-accent-primary/60"
               >
+                {!characterBoostEnabled ? <BoostLabel /> : <>
                 {effectiveAuraMeta ? (
                   <span
                     className="h-2 w-2 shrink-0 rounded-full"
@@ -497,6 +500,7 @@ export const CharacterCard = memo(function CharacterCard({
                 {maxUnlockedAura <= 0 && (
                   <Lock className="h-3 w-3 shrink-0 text-text-muted" />
                 )}
+                </>}
               </button>
 
               {/* Subtle 3D Pause / Resume button */}
@@ -645,11 +649,12 @@ export const CharacterCard = memo(function CharacterCard({
       </div>
 
       {/* New Matte Character & Aura Drawer (Bottom Sheet) */}
+      {soon && <BoostComingSoon onClose={() => setSoon(false)} />}
       <CharacterDrawer
         open={isDrawerOpen}
         onClose={closeDrawer}
         mode={drawerMode}
-        onModeChange={setDrawerMode}
+        onModeChange={next => next === "auras" ? handleAuraClick() : setDrawerMode(next)}
         previewId={activePreviewId}
         onSelectPreview={setPreviewId}
         previewAuraSelection={previewAuraSelection}
