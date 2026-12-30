@@ -9,6 +9,7 @@ import {
   needsVerificationSync,
 } from "@/lib/email-verification";
 import { journeyCopy } from "@/lib/i18n";
+import { APP_VERSION } from "@/lib/app-version";
 import { clearPendingPasswordRecoveryUid, supabase } from "@/lib/supabase";
 import { useAuth } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
@@ -500,6 +501,7 @@ export function AccountSettings({
           )}
         </section>
       )}
+      <p dir="ltr" className="text-center text-xs text-text-muted">Levelia Focus v{APP_VERSION} · Oasis Combat</p>
     </Sheet>
   );
 }

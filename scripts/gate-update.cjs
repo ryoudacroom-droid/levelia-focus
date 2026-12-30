@@ -1,6 +1,6 @@
 // Older APKs ignore artifactAvailable. Keep the public export on the prior version
 // until the signed asset has been checked and the source manifest is enabled.
-const fs = require("node:fs");
+const fs = process.getBuiltinModule("node:fs");
 const path = "out/app-version.json";
 const manifest = JSON.parse(fs.readFileSync(path, "utf8"));
 if (manifest.artifactAvailable === false) {

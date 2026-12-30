@@ -1,10 +1,13 @@
 "use client";
 
+import { Oasis } from "./oasis/Oasis";
+import { usePendingAchievements, RewardDot } from "./oasis/Rewards";
 import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import {
   Bell,
+  ChartNoAxesColumn,
   BookOpen,
   Cloud,
   CloudOff,
@@ -37,6 +40,7 @@ import { InboxModal } from "@/components/inbox/InboxModal";
 import { ToastStack } from "@/components/ToastStack";
 import { UpdatePromptModal } from "@/components/UpdatePromptModal";
 import { ViewBoundary } from "./ViewBoundary";
+import { useWisdomScope } from "@/hooks/useWisdom";
 import { DashboardView } from "@/components/views/DashboardView";
 import { LeaderboardView } from "@/components/views/LeaderboardView";
 import { OwnerPanelView } from "@/components/views/OwnerPanelView";
@@ -79,6 +83,12 @@ export function AppShell() {
   const isInStudyFocus = activeView === "study-hub" && studyFocusMode;
   const [replay, setReplay] = useState(false);
   const [settings, setSettings] = useState(false);
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator) ||
+        location.hostname !== "levelia-focus.pages.dev") return;
+    void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })
+      .catch(() => { /* Browsing still works when offline storage is unavailable. */ });
+  }, []);
   const [sessionBusy, setSessionBusy] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -145,7 +155,6 @@ export function AppShell() {
     };
   }, [isProfileMenuOpen]);
 
-  // Exact 5 primary tabs in required left-to-right order (Home centered)
   const primaryNavItems: Array<{
     id: NavView;
     label: string;
@@ -198,6 +207,7 @@ export function AppShell() {
     isHubHydrated &&
     mode !== "loading" &&
     getActiveStorageOwner() === (user?.id ?? "guest");
+  useWisdomScope(ready ? user?.id ?? "guest" : "", sessionBusy);
   const recovery =
     mode !== "loading" &&
     typeof window !== "undefined" &&
@@ -241,6 +251,7 @@ export function AppShell() {
     Icon: typeof Home;
   }> = [
     ...primaryNavItems,
+    { id: "streak-history", label: lang === "ar" ? "الإحصائيات" : "Statistics", shortLabel: t.nav.streakHistoryShort, Icon: ChartNoAxesColumn },
     ...(isOwner
       ? [
           {
@@ -253,6 +264,7 @@ export function AppShell() {
       : []),
   ];
 
+  const achievements = usePendingAchievements();
   const crateCount = state.unopenedCrates.length;
   const focusPoints = Math.max(0, Math.floor(state.focusPoints ?? 0));
   const activeNavMeta = sidebarNavItems.find((item) => item.id === activeView);
@@ -305,32 +317,6 @@ export function AppShell() {
 
   const SyncIcon = syncMeta.Icon;
 
-  const renderBrand = (showWordmark = true) => (
-    <button
-      type="button"
-      onClick={() => setActiveView("dashboard")}
-      className="flex items-center gap-2.5 text-start transition-opacity hover:opacity-90"
-      aria-label="Levelia Focus Home"
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/levelia-focus.svg"
-        alt="Levelia Focus"
-        className="h-8 w-auto shrink-0 sm:h-9"
-      />
-      {showWordmark && (
-        <span className="brand-wordmark flex flex-col leading-none">
-          <span className="text-[15px] font-extrabold tracking-tight text-foreground leading-tight sm:text-base">
-            Levelia
-          </span>
-          <span className="text-xs font-bold uppercase tracking-[0.18em] text-accent-primary sm:text-xs">
-            FOCUS
-          </span>
-        </span>
-      )}
-    </button>
-  );
-
   const renderHeaderControls = () => (
     <div className="header-actions flex items-center gap-2">
       {canGuide && activeView==="dashboard" && !tour.active && tour.step!=="intro" && <button type="button" aria-label={tour.copy("chapters")} onClick={tour.open} className="size-9 rounded-full border border-border-subtle text-accent-primary">?</button>}
@@ -339,11 +325,11 @@ export function AppShell() {
       <button
         type="button"
         data-tutorial-id="fp" onClick={() => setIsPointsModalOpen(true)}
-        aria-label={`Focus Points: ${focusPoints.toLocaleString()}`}
+        aria-label={`Focus Points: ${focusPoints.toLocaleString(lang === "ar" ? "ar-EG" : "en-US")}`}
         className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 font-mono text-xs font-bold text-foreground transition-colors hover:bg-surface-elevated"
       >
         <FocusPointsIcon className="h-3.5 w-3.5 text-accent-primary" />
-        <span dir="ltr">{focusPoints.toLocaleString()}</span>
+        <span dir="ltr">{focusPoints.toLocaleString(lang === "ar" ? "ar-EG" : "en-US")}</span>
       </button>
 
       {/* Inbox / Rewards Notification Bell */}
@@ -355,14 +341,18 @@ export function AppShell() {
         className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border-subtle bg-surface text-text-secondary transition-colors hover:bg-surface-elevated hover:text-foreground"
       >
         <Bell className="h-4 w-4" />
-        {unclaimedCount > 0 && (
-          <span
-            className="absolute end-1.5 top-1.5 h-2 w-2 rounded-full bg-accent-primary"
-            aria-hidden="true"
-          />
-        )}
+        {unclaimedCount > 0 && <RewardDot />}
       </button>
+    </div>
+  );
 
+  const account = (
+    <div data-host="" className="oasis-account">
+      {mode !== "authenticated" && (
+        <button type="button" className="oasis-link" onClick={() => openAuthModal("signin")}>
+          <LogIn size={20}/>{t.auth.signIn}
+        </button>
+      )}
       {/* Compact Profile / Menu Dropdown */}
       <div className="relative" ref={profileMenuRef}>
         <button
@@ -370,18 +360,16 @@ export function AppShell() {
           onClick={() => setIsProfileMenuOpen((v) => !v)}
           aria-expanded={isProfileMenuOpen}
           aria-haspopup="menu"
-          data-tutorial-id="account" aria-label={c.settings}
-          className={`flex h-9 w-9 items-center justify-center rounded-full border bg-surface text-foreground transition-colors hover:bg-surface-elevated ${
-            isProfileMenuOpen ? "border-accent-primary" : "border-border-subtle"
-          }`}
+          data-tutorial-id="account"
+          className="oasis-link"
         >
-          <User className="h-4 w-4 text-text-secondary" />
+          <User size={20} />{lang === "ar" ? "الحساب واللغة" : "Account & language"}
         </button>
 
         {isProfileMenuOpen && (
           <div
             role="menu"
-            className="absolute end-0 top-11 z-50 w-60 rounded-2xl border border-border-subtle bg-surface p-2 shadow-xl"
+            className="w-full rounded-2xl border border-border-subtle bg-surface p-2 shadow-xl"
           >
             {/* Account Header */}
             <div className="border-b border-border-subtle px-2.5 pb-2.5 pt-1">
@@ -434,35 +422,32 @@ export function AppShell() {
               </div>
             </div>
 
-            {/* Cloud Sync Status */}
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setIsProfileMenuOpen(false);
-                if (mode === "authenticated") {
+            {mode === "authenticated" && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsProfileMenuOpen(false);
                   triggerManualSync();
-                } else {
-                  openAuthModal("signin");
-                }
-              }}
-              title={syncError ?? t.nav.clickToSync}
-              className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-elevated"
-            >
-              <span className="flex items-center gap-2">
-                <SyncIcon
-                  className={`h-3.5 w-3.5 ${
-                    syncMeta.spin ? "animate-spin" : ""
-                  }`}
-                />
-                {mode === "authenticated" ? t.nav.clickToSync : t.nav.localMode}
-              </span>
-              <span
-                className={`rounded-full border px-2 py-0.5 font-mono text-xs font-bold ${syncMeta.cls}`}
+                }}
+                title={syncError ?? t.nav.clickToSync}
+                className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-elevated"
               >
-                {syncMeta.short}
-              </span>
-            </button>
+                <span className="flex items-center gap-2">
+                  <SyncIcon
+                    className={`h-3.5 w-3.5 ${
+                      syncMeta.spin ? "animate-spin" : ""
+                    }`}
+                  />
+                  {t.nav.clickToSync}
+                </span>
+                <span
+                  className={`rounded-full border px-2 py-0.5 font-mono text-xs font-bold ${syncMeta.cls}`}
+                >
+                  {syncMeta.short}
+                </span>
+              </button>
+            )}
 
             <button
               className="p-2 text-sm"
@@ -518,7 +503,7 @@ export function AppShell() {
             <div className="my-1 border-t border-border-subtle" />
 
             {/* Auth Action */}
-            {mode === "authenticated" ? (
+            {mode === "authenticated" && (
               <button
                 type="button"
                 role="menuitem"
@@ -531,19 +516,6 @@ export function AppShell() {
                 <LogOut className="h-3.5 w-3.5 rtl:rotate-180" />
                 {t.nav.signOut}
               </button>
-            ) : (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setIsProfileMenuOpen(false);
-                  openAuthModal("signin");
-                }}
-                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-accent-primary transition-colors hover:bg-surface-elevated"
-              >
-                <LogIn className="h-3.5 w-3.5 rtl:rotate-180" />
-                {t.nav.signInSync}
-              </button>
             )}
           </div>
         )}
@@ -552,50 +524,23 @@ export function AppShell() {
   );
 
   return (
-    <TourContext.Provider value={tour}><div className="min-h-screen bg-background text-foreground lg:flex">
-      {/* Desktop Sidebar (Matte Carbon & Warm Amber) */}
-      {!isInStudyFocus && (
-        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-e lg:border-border-subtle lg:bg-background">
-          <div className="flex h-16 items-center border-b border-border-subtle px-5">
-            {renderBrand(true)}
-          </div>
-
-          <nav className="flex-1 space-y-1 p-3" aria-label={t.nav.dashboard}>
-            {sidebarNavItems.map(({ id, label, Icon }) => {
-              const active = activeView === id;
-              const showCrateBadge = id === "season-crates" && crateCount > 0;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setActiveView(id)}
-                  data-tutorial-id={id} aria-current={active ? "page" : undefined}
-                  className={`group flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-base font-bold transition-colors ${
-                    active
-                      ? "border border-accent-primary/35 bg-surface-elevated text-accent-primary"
-                      : "border border-transparent text-text-secondary hover:bg-surface hover:text-foreground"
-                  }`}
-                >
-                  <span className="flex items-center gap-3">
-                    <Icon
-                      className={`h-4 w-4 transition-colors ${
-                        active
-                          ? "text-accent-primary"
-                          : "text-text-muted group-hover:text-foreground"
-                      }`}
-                    />
-                    {label}
-                  </span>
-                  {showCrateBadge && (
-                    <span className="rounded-full bg-accent-primary px-2 py-0.5 font-mono text-xs font-extrabold text-background">
-                      {crateCount}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-
+    <TourContext.Provider value={tour}>
+      <Oasis home={activeView === "dashboard"} ranks={activeView === "leaderboard"}
+        account={account} achievements={achievements} hasRewards={unclaimedCount > 0 || crateCount > 0 || achievements.length > 0}
+        goRanks={() => setActiveView("leaderboard")}
+        immersive={isInStudyFocus} studyBalance={study.active && study.target === "fp"}
+        goHome={() => setActiveView("dashboard")}
+        goStats={() => setActiveView("streak-history")}
+        menu={<>
+          {renderHeaderControls()}
+          {sidebarNavItems.filter(item => item.id !== "dashboard" && item.id !== "leaderboard").map(({id, label, Icon}) => (
+            <button key={id} className="oasis-link" data-tutorial-id={id === "streak-history" ? "history" : id}
+              aria-current={activeView === id ? "page" : undefined}
+              onClick={() => { setActiveView(id); window.scrollTo(0, 0); }}>
+              <Icon size={20}/>{label}
+              {id === "season-crates" && crateCount > 0 && <b>{crateCount}<RewardDot /></b>}
+            </button>
+          ))}
           {/* Compact Status Footer */}
           <div className="border-t border-border-subtle p-4">
             <div className="rounded-xl border border-border-subtle bg-surface p-3">
@@ -633,29 +578,11 @@ export function AppShell() {
               </div>
             </div>
           </div>
-        </aside>
-      )}
-
-      {/* Main Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Minimal Top Header Bar (Mobile & Desktop) */}
-        {!isInStudyFocus && (
-          <header className="app-header sticky top-0 z-30 flex items-center justify-between border-b border-border-subtle bg-background px-4 pb-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] lg:h-16 lg:px-8 lg:py-0">
-            <div className="flex items-center gap-3">
-              <div className="lg:hidden">{renderBrand(true)}</div>
-              <p className="hidden text-xl font-extrabold tracking-tight text-foreground lg:block">
-                {activeView === "streak-history"
-                  ? t.nav.streakHistory
-                  : (activeNavMeta?.label ?? t.nav.dashboard)}
-              </p>
-            </div>
-            {renderHeaderControls()}
-          </header>
-        )}
-
+        </>}>
         {/* Subtle Offline Mode Pill (safe-area aware so it never overlaps Android status bar) */}
         {!isOnline && (
           <div
+            data-offline-banner=""
             className={`flex justify-center border-b border-border-subtle bg-background px-4 pb-1.5 ${
               isInStudyFocus
                 ? "pt-[max(0.5rem,env(safe-area-inset-top))]"
@@ -681,14 +608,8 @@ export function AppShell() {
         )}
 
         {/* Main Content Area */}
-        <main
-          className={
-            isInStudyFocus
-              ? "min-w-0 flex-1"
-              : "min-w-0 flex-1 px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6"
-          }
-        >
-          <div className={isInStudyFocus ? "w-full" : "mx-auto max-w-5xl"}>
+        <div className={activeView === "dashboard" || isInStudyFocus ? "" : "oasis-page"}>
+          <div className={activeView === "dashboard" || isInStudyFocus ? "" : "mx-auto max-w-5xl"}>
             {!ready && (syncStatus === "error" || syncStatus === "offline") ? (
               <div className="space-y-3 p-4">
                 <p>{c.failed}</p>
@@ -711,16 +632,23 @@ export function AppShell() {
                 </div>
               </div>
             ) : (
-              <ViewBoundary key={activeView} lang={lang}>
-                {activeView === "dashboard" && (
+              <>
+                {(activeView === "dashboard" || sessionBusy) && (
+                  <div hidden={activeView !== "dashboard"}>
+                    <ViewBoundary lang={lang}>
                   <DashboardView
                     onBusy={setSessionBusy}
-                    onHistory={() => setActiveView("streak-history")}
+                    visible={activeView === "dashboard"}
                     onOpenSeasons={navigateToSeasons}
                     onOpenStore={navigateToStore}
                     onOpenOwnerPanel={() => setActiveView("owner-panel")}
                   />
+                    </ViewBoundary>
+                  </div>
                 )}
+                {activeView !== "dashboard" && <div data-host="" className={isInStudyFocus ? "oasis-study-focus bg-background text-foreground" : "oasis-surface"}>
+                  {!isInStudyFocus && activeView !== "leaderboard" && <h1 className={activeView === "streak-history" || activeView === "season-crates" ? "oasis-heading" : "oasis-heading hidden lg:block"}>{activeNavMeta?.label}</h1>}
+                  <ViewBoundary key={activeView} lang={lang}>
                 {activeView === "study-hub" && (
                   <StudyHubView study={study}
                     onNavigate={setActiveView}
@@ -743,50 +671,13 @@ export function AppShell() {
                 )}
                 {activeView === "streak-history" && <StreakHistoryView />}
                 {activeView === "owner-panel" && isOwner && <OwnerPanelView />}
-              </ViewBoundary>
+                  </ViewBoundary>
+                </div>}
+              </>
             )}
           </div>
-        </main>
-      </div>
-
-      {/* Mobile 5-Tab Bottom Navigation Bar (Exact Order: Store, Study, Home, Seasons, Ranks) */}
-      {!isInStudyFocus && (
-        <nav
-          aria-label={t.nav.dashboard}
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border-subtle bg-background px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
-        >
-          {primaryNavItems.map(({ id, shortLabel, Icon }) => {
-            const active = activeView === id;
-            const isCenter = id === "dashboard";
-            const showCrateBadge = id === "season-crates" && crateCount > 0;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setActiveView(id)}
-                data-tutorial-id={id} aria-current={active ? "page" : undefined}
-                className={`relative flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-bold transition-colors ${
-                  active
-                    ? "text-accent-primary"
-                    : "text-text-muted hover:text-text-secondary"
-                }`}
-              >
-                <span className="relative">
-                  <Icon
-                    className={isCenter ? "h-[22px] w-[22px]" : "h-5 w-5"}
-                  />
-                  {showCrateBadge && (
-                    <span className="absolute -end-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-primary px-1 font-mono text-[11px] leading-none font-extrabold text-background">
-                      {crateCount > 9 ? "9+" : crateCount}
-                    </span>
-                  )}
-                </span>
-                <span>{shortLabel}</span>
-              </button>
-            );
-          })}
-        </nav>
-      )}
+        </div>
+      </Oasis>
 
       {/* Global Modals & Toasts */}
       {recovery ? (
@@ -824,6 +715,6 @@ export function AppShell() {
       {canGuide && !guide && !prompt && !tour.step && <UpdatePromptModal />}
 <Coach study={study.active?study:undefined}/>
       <ToastStack />
-    </div></TourContext.Provider>
+    </TourContext.Provider>
   );
 }
