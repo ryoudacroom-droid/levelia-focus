@@ -1,13 +1,7 @@
-name: Build Android Debug APK
+name: Publish signed Android APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - "public/app-version.json"
-      - "RELEASE-*.md"
 
 permissions:
   contents: write
@@ -18,6 +12,7 @@ concurrency:
 
 jobs:
   build-apk:
+    if: github.ref == 'refs/heads/main'
     name: Build & Publish Levelia-Focus.apk
     runs-on: ubuntu-latest
     timeout-minutes: 25

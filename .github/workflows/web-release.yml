@@ -1,0 +1,46 @@
+name: Verify web release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run build:cf
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      - name: Check Pages export
+        run: |
+          test -s out/index.html
+          test -s out/sw.js
+          test -s out/_headers
+          node --check out/sw.js
+          node --test verify-oasis.cjs
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const heroes = require('./out/characters/v2/roster.json');
+          assert.equal(heroes.length, 6);
+          for (const hero of heroes) {
+            const model = fs.readFileSync('out/characters/v2/' + hero.file);
+            assert.equal(model.length, hero.bytes);
+            assert.equal(model.toString('ascii', 0, 4), 'glTF');
+            assert.ok(fs.statSync('out/characters/v2/' + hero.poster).size);
+          }
+          NODE
