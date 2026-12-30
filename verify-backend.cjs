@@ -1,6 +1,5 @@
-﻿const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const { PGlite } = require("@electric-sql/pglite");
+const assert = process.getBuiltinModule("node:assert/strict");
+const fs = process.getBuiltinModule("node:fs");
 const dir = "supabase/migrations/";
 const read = (prefix) => {
   const matches = fs.readdirSync(dir).filter(f => f.startsWith(prefix));
@@ -13,6 +12,7 @@ const g = "00000000-0000-4000-8000-000000000003";
 const c = "00000000-0000-4000-8000-000000000004";
 const fields = "id username display_name general_level general_exp boost_count season_level season_exp season_id season_leaderboard_exp monthly_general_exp monthly_period_id yearly_general_exp yearly_period_id equipped_title equipped_frame equipped_name_color role is_promoter is_first_trial top3_finishes updated_at".split(" ");
 async function run() {
+  const { PGlite } = await import("@electric-sql/pglite");
   const db = new PGlite("memory://");
   const exec = async sql => {
     const body = sql.replace(/^begin;\s*/im,"").replace(/commit;\s*$/i,"");
@@ -97,6 +97,192 @@ async function run() {
       assert.equal(dto.entries.find(r=>r.id===b).display_name,"B");
       assert.equal(dto.entries[0].equipped_frame,null);
     }
+    // Compare the previous RPC with the upgraded one inside the same database.
+    await db.exec("savepoint portrait_test; reset role");
+    await exec(read("20261229_").split("-- 2.")[0]);
+    await exec(read("20261231_owen").slice(read("20261231_owen").indexOf("create or replace function")));
+    await exec(`update user_saves set game_state =
+      '{"focusPoints":123,"avatar":{"ownedIds":["cyber_runner","formal_girl"]}}'
+      where user_id='${a}';
+      update profiles set role='user', season_id=to_char(now() at time zone 'UTC','IYYY-"W"IW'),
+        season_leaderboard_exp=case when id='${a}' then 90 else 80 end;
+      update profiles set updated_at=now()-interval '1 minute' where id='${a}';`);
+    const board = () => value("get_leaderboard('weekly_season')");
+    const equip = id => value(`equip_avatar('${id}')`);
+    const portrait = async () => (await board()).entries.find(row => row.id===a);
+    await asUser(b);
+    const old = await board();
+    assert.equal(old.entries.length,2);
+    assert.equal(old.entries[0].id,a);
+    await exec("reset role");
+    const upgrade = read("20270103000000_");
+    await exec(upgrade);
+    await exec(upgrade);
+    const verified = read("20270104000000_");
+    const issue = id => exec(`select owner_send_direct_gift('${a}','test','test','test','test',p_avatar_id=>'${id}')`);
+    await exec(`reset role; update profiles set role='owner' where id='${b}'`);
+    await asUser(b);
+    await issue("cyber_runner");
+    await exec(`reset role; update user_inbox set claimed=true,claimed_at=now() where user_id='${a}' and source_type='gift'`);
+    await exec(verified);
+    await exec(verified);
+    const access = read("20270105000000_");
+    await exec(access);
+    await exec(access);
+    assert.equal(await value("(select count(*)::int from levelia_private.avatar_review)"),1);
+    await asUser(a);
+    assert.equal((await equip('formal_girl')).reason,'LOCKED');
+    assert.equal((await equip('cyber_runner')).ok,true);
+    await exec(`update user_saves set game_state='{"focusPoints":999999,"avatar":{"ownedIds":["kaito"],"selectedId":"kaito"}}'`);
+    assert.equal((await equip("kaito")).reason,"LOCKED");
+    assert.deepEqual(await value("my_avatar_access()"),{ uid:a, items:["cyber_runner"] });
+    assert.equal((await portrait()).avatar_id,"cyber_runner");
+    for (const sql of [
+      "insert into levelia_private.avatar_rights(uid,item,evidence) values(auth.uid(),'kaito','fake')",
+      "update levelia_private.avatar_equipped set item='kaito'",
+      "update user_inbox set claimed=true", "update topup_orders set status='approved'",
+      "update store_settings set pricing_config='{}'",
+      "select owner_send_direct_gift(auth.uid(),'x','x','x','x',p_avatar_id=>'kaito')"
+    ]) await fails(sql,/permission denied|Owner access/);
+    await asUser(b);
+    assert.deepEqual(await rows("select * from my_avatar_rights()"),[]);
+    await fails(`insert into levelia_private.avatar_rights values('${a}','kaito','fake')`,/permission denied/);
+    await issue("formal_girl");
+    await exec(`reset role;
+      update user_inbox set claimed=true,claimed_at=now() where user_id='${a}' and source_type='gift';
+      update user_inbox set claimed=true where user_id='${a}' and source_type='gift';
+      update profiles set role='user' where id='${b}';
+      update user_saves set game_state=jsonb_set(game_state,'{focusPoints}','123') where user_id='${a}'`);
+    assert.equal(await value("(select count(*)::int from levelia_private.avatar_rights)"),2);
+    await asUser(a);
+    assert.equal((await rows("select * from my_avatar_rights()")).length,2);
+    assert((await Promise.all([equip("formal_girl"),equip("formal_girl")])).every(x=>x.ok));
+    await asUser(b);
+    assert.equal((await portrait()).avatar_id,"formal_girl");
+    await exec("reset role; update levelia_private.avatar_policy set starters_only=true");
+    await asUser(a);
+    assert.equal((await equip('formal_girl')).reason,'LOCKED');
+    assert.deepEqual(await value("my_avatar_access()"),{ uid:a, items:[] });
+    assert.equal((await portrait()).avatar_id,"arcane_mage");
+    await exec("reset role; update levelia_private.avatar_policy set starters_only=false");
+    await asUser(b);
+    assert.equal((await portrait()).avatar_id,"formal_girl");
+    await exec("reset role; update levelia_private.avatar_rights set revoked_at=now() where item='formal_girl'");
+    await exec(verified);
+    await asUser(b);
+    assert.equal((await portrait()).avatar_id,"arcane_mage");
+    await asUser(a);
+    assert.equal((await equip("formal_girl")).reason,"LOCKED");
+    await exec("reset role; update levelia_private.avatar_rights set revoked_at=null; set role anon");
+    for (const sql of ["select my_avatar_access()","select my_avatar_rights()","select equip_avatar('formal_girl')","select get_leaderboard('weekly_season')"])
+      await fails(sql,/permission denied/);
+    await exec("reset role");
+    console.log("PASS private grants, idempotent replay, spoofed save, restricted mode, rollback, revocation, guest");
+
+    await exec("set role anon");
+    await fails("select get_leaderboard('weekly_season')",/permission denied/);
+    await asUser(b);
+    const upgraded = await board();
+    assert.equal(upgraded.entries[0].avatar_id,"formal_girl");
+    for (const entry of upgraded.entries) delete entry.avatar_id;
+    assert.deepEqual(upgraded,old);
+    assert.deepEqual(await rows("select * from user_saves"),[]);
+    await asUser(a);
+    assert.equal((await equip("cyber_runner")).ok,true);
+    assert.equal((await equip("kaito")).reason,"LOCKED");
+    await asUser(b);
+    assert.equal((await portrait()).avatar_id,"cyber_runner");
+    assert.equal((await portrait()).rank,1);
+    await asUser(a);
+    assert.equal((await portrait()).avatar_id,"cyber_runner");
+    assert.equal((await equip("formal_girl")).ok,true);
+    await asUser(b);
+    assert.equal((await portrait()).avatar_id,"formal_girl");
+    await exec(`reset role;
+      insert into auth.users(id,email,raw_user_meta_data)
+        select md5(i::text)::uuid,i||'@example.invalid','{}' from generate_series(1,105) i;
+      insert into profiles(id,username,season_id,season_leaderboard_exp,updated_at)
+        select md5(i::text)::uuid,'player_'||i,to_char(now() at time zone 'UTC','IYYY-"W"IW'),
+          case when i <= 3 then 100 else 0 end,now()+i*interval '1 second' from generate_series(1,105) i;`);
+    await asUser(b);
+    const large = await board();
+    assert.equal(large.total_players,107);
+    assert.equal(large.entries.length,100);
+    assert.deepEqual(large.entries.slice(0,4).map(e=>e.rank),[1,1,1,4]);
+    assert.equal(large.entries[3].avatar_id,"formal_girl");
+    for (const type of ["weekly_season","monthly_general","yearly_general"]) {
+      const dto = await value(`get_leaderboard('${type}')`);
+      assert.deepEqual(Object.keys(dto.entries[0]).sort(),[...fields,"rank","score","avatar_id"].sort());
+    }
+    await asUser(a);
+    assert.equal((await equip("male_scholar")).ok,true);
+    assert.equal((await equip("female_guardian")).reason,"COOLDOWN");
+    assert.equal((await portrait()).avatar_id,"arcane_mage");
+    for (const id of ["","not_in_catalog","kaito"]) {
+      await exec(`update user_saves set game_state=jsonb_set(game_state,'{avatar,selectedId}','"${id}"')`);
+      assert.equal((await portrait()).avatar_id,"arcane_mage");
+    }
+    assert.equal(await value("(select game_state->>'focusPoints' from user_saves)"),"123");
+    await exec(`insert into study_groups(id,code,host_id) values('${g}','TEST04',auth.uid());
+      insert into study_group_members(group_id,user_id,username,avatar_id) values('${g}',auth.uid(),'alice','arcane_mage');`);
+    await asUser(b);
+    await exec(`insert into study_group_members(group_id,user_id,username,avatar_id) values('${g}',auth.uid(),'bob','female_sage');`);
+    await exec("update study_group_members set avatar_id='kaito' where user_id=auth.uid()");
+    assert.equal(await value("(select avatar_id from study_group_members where user_id=auth.uid())"),"arcane_mage");
+    await asUser(a);
+    await exec("update study_group_members set avatar_id='formal_girl' where user_id=auth.uid()");
+    assert.equal(await value("(select avatar_id from study_group_members where user_id=auth.uid())"),"formal_girl");
+    // Simulate the historical package constraint and review in the disposable DB only.
+    await exec("reset role");
+    await exec(phase4.slice(phase4.indexOf("-- 2. Expand"), phase4.indexOf("-- 3.")));
+    await exec(`insert into topup_orders(user_id,package_id,currency,amount,instapay_ref,receipt_path)
+      values('${a}','avatar_formal_girl','EGP',10,'qa-legacy','${a}/qa-legacy')`);
+    const proofs = () => value("(select count(*)::int from levelia_private.avatar_rights where item='formal_girl' and revoked_at is null)");
+    assert.equal(await proofs(), 1);
+    await exec("update topup_orders set status='approved' where instapay_ref='qa-legacy'");
+    assert.equal(await proofs(), 1);
+    await exec(`update topup_orders set status='approved', reviewed_by='${b}', reviewed_at=now() where instapay_ref='qa-legacy';
+      update topup_orders set status='approved' where instapay_ref='qa-legacy'`);
+    assert.equal(await proofs(), 2);
+    const groupAvatar = () => value(`(select avatar_id from study_group_members where user_id='${a}')`);
+    await exec("update topup_orders set status='rejected' where instapay_ref='qa-legacy'");
+    assert.equal(await proofs(), 1);
+    assert.equal(await groupAvatar(), "formal_girl");
+    for (const change of [
+      "delete from levelia_private.avatar_rights where item='formal_girl' and revoked_at is null",
+      `update levelia_private.avatar_rights set uid='${b}' where item='formal_girl' and revoked_at is null`,
+      "update levelia_private.avatar_rights set item='kaito' where item='formal_girl' and revoked_at is null",
+      "update levelia_private.avatar_policy set starters_only=true",
+      `update store_settings set pricing_config='{"avatar_formal_girl":{"adminOnly":true}}' where id=1`,
+    ]) {
+      await db.exec("savepoint rights_change");
+      await exec(change);
+      assert.equal(await groupAvatar(), "arcane_mage", change);
+      await db.exec("rollback to rights_change; release rights_change");
+    }
+    await db.exec("savepoint old_portrait");
+    await exec(`drop trigger check_group_avatar on study_group_members;
+      update study_group_members set avatar_id='kaito' where user_id='${a}'`);
+    await exec(access);
+    assert.equal(await groupAvatar(), "arcane_mage");
+    await exec(`update profiles set role='admin' where id='${a}';
+      update study_group_members set avatar_id='character_01' where user_id='${a}'`);
+    assert.equal(await groupAvatar(), "character_01");
+    await exec(`update profiles set role='user' where id='${a}'`);
+    assert.equal(await groupAvatar(), "arcane_mage");
+    await db.exec("rollback to old_portrait; release old_portrait");
+    console.log("PASS order reversal, proof deletion and transfer, old portraits, store, role and policy changes");
+    await exec("update levelia_private.avatar_rights set revoked_at=now() where item='formal_girl'");
+    assert.equal(await proofs(), 0);
+    await asUser(b);
+    assert.equal(await groupAvatar(), "arcane_mage");
+    await asUser(a);
+    assert.equal((await equip("formal_girl")).reason, "LOCKED");
+    assert.deepEqual(await value("my_avatar_access()"), {uid:a, items:["cyber_runner"]});
+    assert.equal(await value("(select game_state->>'focusPoints' from user_saves)"), "123");
+    console.log("PASS pending, incomplete review, duplicate approval, partial and final lobby revocation");
+    await db.exec("rollback to portrait_test; release portrait_test");
+    console.log("PASS leaderboard appearance, two identities, legacy DTO, ACL, retries, ties and limit");
     // A failure after the receipt insert must undo the receipt and account flag.
     await exec(`reset role; update levelia_private.accounts set erasing=true where uid='${a}'; set role authenticated`);
     await fails("select claim_journey('email.v1')",/account removal in progress/);
