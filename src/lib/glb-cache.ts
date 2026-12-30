@@ -1,142 +1,85 @@
-const GLB_CACHE_NAME = "levelia-avatars-v2";
+const cacheName = "levelia-avatars-v2";
+const memory = new Map<string, ArrayBuffer>();
+type Pending = { controller: AbortController; readers: number; result: Promise<ArrayBuffer> };
+const pending = new Map<string, Pending>();
+let cleaned = false;
 
-const memoryCache = new Map<string, ArrayBuffer>();
-const inFlightRequests = new Map<string, Promise<ArrayBuffer>>();
-
-function resolveCacheUrl(url: string): string {
-  if (typeof window !== "undefined") {
-    try {
-      return new URL(url, window.location.origin).href;
-    } catch {
-      return url;
-    }
-  }
-  return url;
-}
-
-async function openGlbCache(): Promise<Cache | null> {
-  if (typeof window === "undefined" || !("caches" in window)) {
-    return null;
-  }
+async function diskCache() {
   try {
-    return await window.caches.open(GLB_CACHE_NAME);
+    const cache = await window.caches.open(cacheName);
+    if (!cleaned) {
+      cleaned = true;
+      const old = /^\/models\/(arcane_mage|azure_sentinel|hooded_mage|female_guardian|female_sage|female_scholar)\.glb$/;
+      void cache.keys().then(keys => Promise.all(keys
+        .filter(request => old.test(new URL(request.url).pathname))
+        .map(request => cache.delete(request)))).catch(() => {});
+    }
+    return cache;
   } catch {
     return null;
   }
 }
 
-export function hasCachedGlbInMemory(url: string): boolean {
-  return memoryCache.has(resolveCacheUrl(url));
+async function load(url: string, signal: AbortSignal, fresh = false): Promise<ArrayBuffer> {
+  // Capacitor already serves immutable local files from the APK. A second
+  // disk cache copies multi-megabyte buffers and can retain an older build.
+  const native = typeof window !== "undefined" &&
+    (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } })
+      .Capacitor?.isNativePlatform?.();
+  const cache = native ? null : await diskCache();
+  signal.throwIfAborted();
+  const cached = fresh ? undefined : await cache?.match(url).catch(() => undefined);
+  const response = cached?.ok ? cached : await fetch(url, { signal, cache: "force-cache" });
+  if (!response.ok) throw Error("Model unavailable");
+  const bytes = await response.arrayBuffer();
+  signal.throwIfAborted();
+  const header = new DataView(bytes);
+  if (bytes.byteLength < 20 || header.getUint32(0, true) !== 0x46546c67 ||
+      header.getUint32(8, true) !== bytes.byteLength) {
+    if (cached) await cache?.delete(url).catch(() => false);
+    if (cached) return load(url, signal, true);
+    throw Error("Invalid model");
+  }
+  if (!cached) void cache?.put(url, new Response(bytes)).catch(() => {});
+  if (memory.size >= 2) memory.delete(memory.keys().next().value!);
+  memory.set(url, bytes);
+  return bytes;
 }
 
-export async function fetchGlbBuffer(url: string): Promise<ArrayBuffer> {
-  const key = resolveCacheUrl(url);
-
-  // Layer 1: In-memory RAM cache
-  const memHit = memoryCache.get(key);
-  if (memHit) {
-    return memHit;
+// Each consumer may leave independently. Cancel the transfer at the last release.
+export async function fetchGlbBuffer(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
+  signal.throwIfAborted();
+  const key = new URL(url, location.origin).href;
+  const hit = memory.get(key);
+  if (hit) {
+    memory.delete(key);
+    memory.set(key, hit);
+    return hit;
   }
-
-  // Deduplicate concurrent requests for the same URL
-  const existing = inFlightRequests.get(key);
-  if (existing) {
-    return existing;
+  let entry = pending.get(key);
+  if (!entry) {
+    const controller = new AbortController();
+    const result = load(key, controller.signal).finally(() => {
+      if (pending.get(key)?.controller === controller) pending.delete(key);
+    });
+    entry = { controller, readers: 0, result };
+    pending.set(key, entry);
   }
-
-  const requestPromise = (async (): Promise<ArrayBuffer> => {
-    // Layer 2: Persistent CacheStorage (disk cache across reloads/sessions)
-    const cache = await openGlbCache();
-    if (cache) {
-      try {
-        const cachedResponse = await cache.match(key);
-        if (cachedResponse && cachedResponse.ok) {
-          const buf = await cachedResponse.arrayBuffer();
-          if (buf.byteLength > 0) {
-            memoryCache.set(key, buf);
-            return buf;
-          }
-        }
-      } catch {
-        // Ignore CacheStorage read errors and fall back to network
-      }
-    }
-
-    const res = await fetch(key, { cache: "force-cache" });
-    if (!res.ok) {
-      throw new Error(`Failed to fetch GLB (${res.status}): ${url}`);
-    }
-
-    const resForCache = cache ? res.clone() : null;
-    const buf = await res.arrayBuffer();
-    if (buf.byteLength === 0) {
-      throw new Error(`Empty GLB response: ${url}`);
-    }
-
-    memoryCache.set(key, buf);
-
-    if (cache && resForCache) {
-      void cache.put(key, resForCache).catch(() => {
-        // Ignore quota or CacheStorage write errors
-      });
-    }
-
-    return buf;
-  })().finally(() => {
-    inFlightRequests.delete(key);
-  });
-
-  inFlightRequests.set(key, requestPromise);
-  return requestPromise;
-}
-
-export function prefetchGlbUrls(
-  urls: (string | undefined | null)[],
-  concurrency = 2
-): void {
-  if (typeof window === "undefined") return;
-
-  const seen = new Set<string>();
-  const queue: string[] = [];
-  for (const raw of urls) {
-    if (!raw) continue;
-    const key = resolveCacheUrl(raw);
-    if (seen.has(key) || memoryCache.has(key) || inFlightRequests.has(key)) {
-      continue;
-    }
-    seen.add(key);
-    queue.push(raw);
-  }
-
-  if (queue.length === 0) return;
-
-  const runPool = () => {
-    const workerCount = Math.max(1, Math.min(concurrency, queue.length));
-    const runWorker = async () => {
-      while (queue.length > 0) {
-        const nextUrl = queue.shift();
-        if (!nextUrl) break;
-        try {
-          await fetchGlbBuffer(nextUrl);
-        } catch {
-          // Prefetch is best-effort; ignore failures silently
-        }
-      }
-    };
-    for (let i = 0; i < workerCount; i += 1) {
-      void runWorker();
+  const shared = entry;
+  shared.readers++;
+  const release = () => {
+    if (--shared.readers === 0 && pending.get(key) === shared) {
+      pending.delete(key);
+      shared.controller.abort();
     }
   };
-
-  const idleWin = window as Window & {
-    requestIdleCallback?: (
-      cb: () => void,
-      opts?: { timeout?: number }
-    ) => number;
-  };
-  if (typeof idleWin.requestIdleCallback === "function") {
-    idleWin.requestIdleCallback(runPool, { timeout: 2000 });
-  } else {
-    window.setTimeout(runPool, 250);
+  signal.addEventListener("abort", release, { once: true });
+  try {
+    const bytes = await shared.result;
+    signal.throwIfAborted();
+    return bytes;
+  } finally {
+    signal.removeEventListener("abort", release);
+    if (!signal.aborted) release();
   }
 }

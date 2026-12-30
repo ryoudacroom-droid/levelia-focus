@@ -1,0 +1,1362 @@
+@font-face {
+  font-family: LVVazir;
+  src: url(/fonts/arabic.woff2);
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: LVJakarta;
+  src: url(/fonts/plus-jakarta-sans-latin.woff2);
+  font-weight: 200 850;
+  font-display: swap;
+}
+@font-face {
+  font-family: LVInter;
+  src: url(/fonts/inter-latin.woff2);
+  font-weight: 100 900;
+  font-display: swap;
+}
+[data-oasis] {
+  --ink: #30294e;
+  --accent: #7142dd;
+  --soft: #f0eaff;
+  --line: #5144791c;
+  --H: max(730px, 100svh);
+  --head: clamp(72px, 10svh, 108px);
+  --muted: #706986;
+}
+:where([data-oasis]) *:not(:where([data-host], [data-host] *)) {
+  box-sizing: border-box;
+}
+[data-oasis] {
+  margin: 0;
+  background: #9fdcd9;
+  color: var(--ink);
+  font:
+    500 16px/1.55 LVVazir,
+    LVInter,
+    sans-serif;
+  min-height: var(--H);
+  isolation: isolate;
+}
+:where([data-oasis]) #world:not(:where([data-host], [data-host] *)) {
+  position: fixed;
+  z-index: -2;
+  top: 0;
+  width: 100%;
+  height: var(--H);
+  background: center/100% 100% url(/oasis/oasis.webp) no-repeat;
+  pointer-events: none;
+}
+:where([data-oasis]) #arena:not(:where([data-host], [data-host] *)) {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+:where([data-oasis]) button:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) input:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) select:not(:where([data-host], [data-host] *)) {
+  font: inherit;
+  color: inherit;
+}
+:where([data-oasis]) button:not(:where([data-host], [data-host] *)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  font-weight: 650;
+  transition:
+    background 0.2s,
+    transform 0.2s,
+    box-shadow 0.2s,
+    color 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+:where([data-oasis]) button:focus-visible:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) input:focus-visible:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) select:focus-visible:not(:where([data-host], [data-host] *)) {
+  outline: 3px solid #9b73ef;
+  outline-offset: 2px;
+}
+:where([data-oasis]) button:hover:not(:where([data-host], [data-host] *)) {
+  color: var(--accent);
+}
+:where([data-oasis]) button:active:not(:where([data-host], [data-host] *)) {
+  transform: scale(0.96);
+}
+:where([data-oasis]) button:disabled:not(:where([data-host], [data-host] *)) {
+  cursor: default;
+  transform: none;
+}
+:where([data-oasis]) [hidden]:not(:where([data-host], [data-host] *)) {
+  display: none !important;
+}
+:where([data-oasis]) svg:not(:where([data-host], [data-host] *)) {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  stroke-width: 1.95;
+  stroke: currentColor;
+}
+:where([data-oasis]) .glass:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .card:not(:where([data-host], [data-host] *)) {
+  border: 1px solid #ffffffbf;
+  background: #ffffff94;
+  box-shadow:
+    0 3px 12px #5140840c,
+    inset 0 1px #ffffff57;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+:where([data-oasis]) header:not(:where([data-host], [data-host] *)) {
+  height: var(--head);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 3.3vw;
+  position: relative;
+  z-index: 1;
+}
+:where([data-oasis]) .brand:not(:where([data-host], [data-host] *)) {
+  justify-self: start;
+  font: 800 23px LVJakarta;
+  letter-spacing: -1px;
+  gap: 10px;
+}
+:where([data-oasis]) .brand img:not(:where([data-host], [data-host] *)) {
+  background: linear-gradient(145deg, #8553f3, #4e2caa);
+  width: 44px;
+  height: 44px;
+  box-shadow: 0 3px 10px #7031d23b;
+  padding: 5px;
+  border-radius: 14px;
+}
+:where([data-oasis]) .brand em:not(:where([data-host], [data-host] *)) {
+  font-style: normal;
+  color: #7045cf;
+}
+:where([data-oasis]) .tools:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) nav:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) #tabs:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .actions:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .sheethead:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .row:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .cardhead:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .flex:not(:where([data-host], [data-host] *)) {
+  display: flex;
+  align-items: center;
+}
+:where([data-oasis]) nav:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) #tabs:not(:where([data-host], [data-host] *)) {
+  border-radius: 50px;
+  padding: 5px;
+  gap: 4px;
+  width: max-content;
+}
+:where([data-oasis]) nav button:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) #tabs button:not(:where([data-host], [data-host] *)) {
+  height: 40px;
+  padding: 0 19px;
+  border-radius: 32px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+:where([data-oasis]) nav button:hover:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) #tabs button:hover:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .round:hover:not(:where([data-host], [data-host] *)) {
+  background: #ffffffbc;
+}
+:where([data-oasis]) nav .current:not(:where([data-host], [data-host] *)) {
+  background: #fff;
+  color: var(--accent);
+  box-shadow: 0 2px 7px #7b5bd51c;
+}
+:where([data-oasis]) .tools:not(:where([data-host], [data-host] *)) {
+  direction: ltr;
+  gap: 10px;
+  justify-self: end;
+}
+:where([data-oasis]) .round:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .streak:not(:where([data-host], [data-host] *)) {
+  width: 43px;
+  height: 43px;
+  border-radius: 50%;
+}
+:where([data-oasis]) .streak:not(:where([data-host], [data-host] *)) {
+  width: auto;
+  min-width: 66px;
+  padding: 0 14px;
+  border-radius: 36px;
+  gap: 5px;
+  font: 750 16px LVInter;
+}
+:where([data-oasis]) .streak svg:not(:where([data-host], [data-host] *)) {
+  fill: #ff9e35;
+  color: #f9792e;
+  width: 23px;
+  height: 23px;
+}
+:where([data-oasis]) main:not(:where([data-host], [data-host] *)) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 28px;
+}
+:where([data-oasis]) #focus:not(:where([data-host], [data-host] *)) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: clamp(24px, 5.4svh, 70px);
+  text-align: center;
+}
+:where([data-oasis]) #tabs:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) #target:not(:where([data-host], [data-host] *)) {
+  background: #ffffffa8;
+}
+:where([data-oasis]) #tabs button:not(:where([data-host], [data-host] *)) {
+  font-size: 16px;
+  padding: 0 22px;
+  height: 41px;
+}
+:where([data-oasis]) #tabs .selected:not(:where([data-host], [data-host] *)) {
+  color: #fff;
+  background: linear-gradient(120deg, #9260ee, #7043d9);
+  box-shadow: 0 3px 8px #7444dc36;
+}
+:where([data-oasis]) #timer:not(:where([data-host], [data-host] *)) {
+  font: 730 clamp(94px, min(14.6svh, 11vw), 156px)/1.16 LVInter;
+  letter-spacing: -0.067em;
+  color: #30284e;
+  position: relative;
+  margin: clamp(8px, 1.7svh, 21px) 0 clamp(15px, 2.9svh, 32px);
+  text-shadow: 0 3px 2px #fff4;
+  font-variant-numeric: tabular-nums;
+}
+:where([data-oasis]) #timer span:not(:where([data-host], [data-host] *)) {
+  padding-right: 0.067em;
+}
+:where([data-oasis]) #timer svg:not(:where([data-host], [data-host] *)) {
+  width: 19px;
+  height: 19px;
+  position: absolute;
+  left: calc(100% + 10px);
+  bottom: 18%;
+  color: #766987;
+}
+:where([data-oasis]) #timer:disabled svg:not(:where([data-host], [data-host] *)) {
+  display: none;
+}
+:where([data-oasis]) #timer:not(:disabled):hover svg:not(:where([data-host], [data-host] *)) {
+  color: #7542dd;
+}
+:where([data-oasis]) .actions:not(:where([data-host], [data-host] *)) {
+  gap: 15px;
+  direction: ltr;
+}
+:where([data-oasis]) .actions .round:not(:where([data-host], [data-host] *)) {
+  height: 50px;
+  width: 50px;
+  background: #ffffffae;
+  box-shadow: 0 3px 12px #5c3f6a16;
+}
+:where([data-oasis]) .actions .round:hover:not(:where([data-host], [data-host] *)) {
+  background: white;
+}
+:where([data-oasis]) .actions .round svg:not(:where([data-host], [data-host] *)) {
+  height: 22px;
+  width: 22px;
+}
+:where([data-oasis]) .primary:not(:where([data-host], [data-host] *)) {
+  border-radius: 40px;
+  background: linear-gradient(120deg, #8e52ec, #6938d1);
+  box-shadow:
+    0 5px 0 #5d2cb6,
+    0 10px 22px #6031bb45,
+    inset 0 1px 2px #fff6;
+  color: white;
+  padding: 0 29px;
+  min-height: 48px;
+  font-weight: 750;
+}
+:where([data-oasis]) .primary:hover:not(:where([data-host], [data-host] *)) {
+  background: linear-gradient(120deg, #9f65ff, #7045df);
+  color: white;
+  transform: translateY(-1px);
+}
+:where([data-oasis]) .primary:active:not(:where([data-host], [data-host] *)) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #4e2da0;
+}
+:where([data-oasis]) #go:not(:where([data-host], [data-host] *)) {
+  height: clamp(54px, 6.6svh, 67px);
+  min-width: 218px;
+  font-size: 21px;
+  gap: 12px;
+  direction: rtl;
+}
+:where([data-oasis]) #go svg:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .play svg:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .end svg:not(:where([data-host], [data-host] *)) {
+  fill: currentColor;
+}
+:where([data-oasis]) #quote:not(:where([data-host], [data-host] *)) {
+  margin-top: clamp(22px, 3.4svh, 36px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #59456c;
+  font-size: 17px;
+  font-weight: 620;
+  text-shadow:
+    0 1px 5px #fff,
+    0 1px 8px #fff;
+  min-height: 28px;
+}
+:where([data-oasis]) #quote svg:not(:where([data-host], [data-host] *)) {
+  color: #8853bf;
+}
+:where([data-oasis]) .card:not(:where([data-host], [data-host] *)) {
+  background: linear-gradient(135deg, #fffefbf7, #fffcfff0);
+  border: 1px solid white;
+  border-radius: 26px;
+  box-shadow:
+    0 12px 38px #3c25562b,
+    inset 0 0 9px #fff9;
+}
+:where([data-oasis]) #tasks:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) #session:not(:where([data-host], [data-host] *)) {
+  width: min(590px, 48vw);
+  margin-top: clamp(23px, 4.1svh, 56px);
+}
+:where([data-oasis]) #tasks:not(:where([data-host], [data-host] *)) {
+  padding: 20px 26px 12px;
+}
+:where([data-oasis]) .cardhead:not(:where([data-host], [data-host] *)) {
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 14px;
+}
+:where([data-oasis]) h2:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) h3:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) p:not(:where([data-host], [data-host] *)) {
+  margin: 0;
+}
+:where([data-oasis]) h2:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .cardhead h2:not(:where([data-host], [data-host] *)) {
+  font-size: 21px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+:where([data-oasis]) h2 svg:not(:where([data-host], [data-host] *)) {
+  color: var(--accent);
+  width: 24px;
+  height: 24px;
+}
+:where([data-oasis]) .count:not(:where([data-host], [data-host] *)) {
+  font: 700 13px LVInter;
+  color: var(--accent);
+  background: #eee7fc;
+  border-radius: 13px;
+  padding: 5px 10px;
+  direction: ltr;
+}
+:where([data-oasis]) .secondary:not(:where([data-host], [data-host] *)) {
+  background: var(--soft);
+  color: var(--accent);
+  border-radius: 13px;
+  font-size: 15px;
+  padding: 9px 15px;
+  font-weight: 700;
+  gap: 6px;
+}
+:where([data-oasis]) .secondary:hover:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .play:hover:not(:where([data-host], [data-host] *)) {
+  background: #e5d9ff;
+}
+:where([data-oasis]) .secondary svg:not(:where([data-host], [data-host] *)) {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.4;
+}
+:where([data-oasis]) .row:not(:where([data-host], [data-host] *)) {
+  border-top: 1px solid var(--line);
+  gap: 13px;
+  min-height: clamp(57px, 7.3svh, 70px);
+  padding: 7px 0;
+}
+:where([data-oasis]) .check:not(:where([data-host], [data-host] *)) {
+  border: 2px solid #bcb6cc;
+  border-radius: 8px;
+  width: 23px;
+  height: 23px;
+  flex: none;
+}
+:where([data-oasis]) .check:hover:not(:where([data-host], [data-host] *)) {
+  border-color: var(--accent);
+}
+:where([data-oasis]) .check.done:not(:where([data-host], [data-host] *)) {
+  background: #8861de;
+  border-color: #8861de;
+  color: white;
+}
+:where([data-oasis]) .done + .taskname:not(:where([data-host], [data-host] *)) {
+  text-decoration: line-through;
+  color: #8a819b;
+}
+:where([data-oasis]) .taskname:not(:where([data-host], [data-host] *)) {
+  font-size: 16px;
+  text-align: right;
+  justify-content: start;
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+:where([data-oasis]) .duration:not(:where([data-host], [data-host] *)) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+:where([data-oasis]) .duration svg:not(:where([data-host], [data-host] *)) {
+  width: 15px;
+  height: 15px;
+}
+:where([data-oasis]) .play:not(:where([data-host], [data-host] *)) {
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  background: #efe8ff;
+  color: var(--accent);
+  flex: none;
+}
+:where([data-oasis]) .play svg:not(:where([data-host], [data-host] *)) {
+  width: 15px;
+  height: 15px;
+}
+:where([data-oasis]) .more:not(:where([data-host], [data-host] *)) {
+  color: #847799;
+  width: 24px;
+  height: 34px;
+}
+:where([data-oasis]) .empty:not(:where([data-host], [data-host] *)) {
+  color: var(--muted);
+  text-align: center;
+  padding: 18px 0;
+}
+:where([data-oasis]) #target:not(:where([data-host], [data-host] *)) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 30px;
+  height: 52px;
+  padding: 0 26px;
+  font-weight: 700;
+}
+:where([data-oasis]) #target svg:not(:where([data-host], [data-host] *)) {
+  color: var(--accent);
+}
+:where([data-oasis]) #session:not(:where([data-host], [data-host] *)) {
+  position: absolute;
+  top: calc(var(--H) * 0.835);
+  margin: 0;
+  width: min(540px, 90%);
+}
+:where([data-oasis]) #session > div:not(:where([data-host], [data-host] *)) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+  gap: 10px;
+  border-radius: 22px;
+}
+:where([data-oasis]) #activeTask:not(:where([data-host], [data-host] *)) {
+  overflow: hidden;
+  flex: 1;
+  justify-content: start;
+}
+:where([data-oasis]) #activeTask svg:not(:where([data-host], [data-host] *)) {
+  color: var(--accent);
+}
+:where([data-oasis]) #activeTask span:not(:where([data-host], [data-host] *)) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+:where([data-oasis]) .end:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .danger:not(:where([data-host], [data-host] *)) {
+  background: #ffebef;
+  color: #b53f5b;
+  border-radius: 13px;
+  padding: 10px 16px;
+  font-size: 15px;
+}
+:where([data-oasis]) .end svg:not(:where([data-host], [data-host] *)) {
+  width: 14px;
+  height: 14px;
+}
+:where([data-oasis]) .actor:not(:where([data-host], [data-host] *)) {
+  position: absolute;
+  display: none;
+  top: calc(73.8% - min(25.86%, 18.65vw) - 40px);
+  font-size: 14px;
+  background: #fff8eeea;
+  font-weight: 750;
+  padding: 5px 13px;
+  border-radius: 15px;
+  box-shadow: 0 2px 8px #712d6522;
+  transform: translateX(-50%);
+  text-align: center;
+}
+:where([data-oasis]) #foe:not(:where([data-host], [data-host] *)) {
+  left: 18.7%;
+}
+:where([data-oasis]) #foe.boss:not(:where([data-host], [data-host] *)) {
+  top: calc(73.8% - min(30.52%, 22vw) - 55px);
+  color: #9e2847;
+}
+:where([data-oasis]) #foe div:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .bar:not(:where([data-host], [data-host] *)) {
+  height: 6px;
+  background: #e9dced;
+  border-radius: 12px;
+  overflow: hidden;
+}
+:where([data-oasis]) #foe i:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .bar i:not(:where([data-host], [data-host] *)) {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #fb905d, #ee4777);
+  border-radius: inherit;
+}
+:where([data-oasis]) #player:not(:where([data-host], [data-host] *)) {
+  left: 81.3%;
+}
+[data-oasis].battle .actor:not(:where([data-host], [data-host] *)) {
+  display: block;
+}
+:where([data-oasis]) #notice:not(:where([data-host], [data-host] *)) {
+  position: fixed;
+  bottom: 18px;
+  z-index: 5;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #433661;
+  color: white;
+  border-radius: 18px;
+  text-align: center;
+  padding: 12px 20px;
+  width: max-content;
+  max-width: 92%;
+}
+:where([data-oasis]) dialog.card:not(:where([data-host], [data-host] *)) {
+  width: min(500px, 94vw);
+  max-height: 88svh;
+  padding: 24px;
+  color: inherit;
+  background: #fffdfb;
+  overscroll-behavior: contain;
+}
+:where([data-oasis]) dialog:not(:where([data-host], [data-host] *))::backdrop {
+  background: #46356952;
+  backdrop-filter: blur(6px);
+}
+:where([data-oasis]) .sheethead:not(:where([data-host], [data-host] *)) {
+  justify-content: space-between;
+  margin-bottom: 17px;
+}
+:where([data-oasis]) .sheethead button:not(:where([data-host], [data-host] *)) {
+  background: #f3eff9;
+  width: 35px;
+  height: 35px;
+}
+:where([data-oasis]) form:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .stack:not(:where([data-host], [data-host] *)) {
+  display: grid;
+  gap: 17px;
+}
+:where([data-oasis]) label:not(:where([data-host], [data-host] *)) {
+  display: grid;
+  gap: 7px;
+  font-weight: 650;
+}
+:where([data-oasis]) input:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) select:not(:where([data-host], [data-host] *)) {
+  background: #f9f7fc;
+  border: 1px solid #ded9ec;
+  border-radius: 14px;
+  width: 100%;
+  padding: 11px 14px;
+}
+:where([data-oasis]) input[type='checkbox']:not(:where([data-host], [data-host] *)) {
+  width: 21px;
+  height: 21px;
+  accent-color: var(--accent);
+}
+:where([data-oasis]) .flex:not(:where([data-host], [data-host] *)) {
+  gap: 9px;
+  justify-content: space-between;
+}
+:where([data-oasis]) .flex > *:not(:where([data-host], [data-host] *)) {
+  flex: 1;
+}
+:where([data-oasis]) .flex input[type='checkbox']:not(:where([data-host], [data-host] *)) {
+  flex: none;
+}
+:where([data-oasis]) .presets:not(:where([data-host], [data-host] *)) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+:where([data-oasis]) .presets button:not(:where([data-host], [data-host] *)) {
+  flex: 1;
+  background: #f2eefc;
+  color: var(--accent);
+  padding: 10px;
+  border-radius: 14px;
+}
+:where([data-oasis]) #content p:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .hint:not(:where([data-host], [data-host] *)) {
+  color: var(--muted);
+  font-size: 15px;
+}
+:where([data-oasis]) #content .primary:not(:where([data-host], [data-host] *)) {
+  margin-bottom: 6px;
+}
+:where([data-oasis]) .grid:not(:where([data-host], [data-host] *)) {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+}
+:where([data-oasis]) .grid button:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) .metric:not(:where([data-host], [data-host] *)) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  background: #f6f2fd;
+  border-radius: 18px;
+  border: 2px solid transparent;
+  font-size: 14px;
+  text-align: center;
+  padding: 10px 2px;
+}
+:where([data-oasis]) .grid button.picked:not(:where([data-host], [data-host] *)) {
+  border-color: #8b61e1;
+  background: #eee6ff;
+  color: var(--accent);
+}
+:where([data-oasis]) .grid canvas:not(:where([data-host], [data-host] *)) {
+  width: 100%;
+  height: 122px;
+  object-fit: contain;
+}
+:where([data-oasis]) .metric:not(:where([data-host], [data-host] *)) {
+  padding: 15px 0;
+}
+:where([data-oasis]) .metric b:not(:where([data-host], [data-host] *)) {
+  font-size: 26px;
+  color: var(--accent);
+}
+:where([data-oasis]) .bar:not(:where([data-host], [data-host] *)) {
+  height: 9px;
+}
+:where([data-oasis]) .bar i:not(:where([data-host], [data-host] *)) {
+  background: linear-gradient(90deg, #ad82ff, #743add);
+}
+:where([data-oasis]) #content .row:not(:where([data-host], [data-host] *)) {
+  gap: 8px;
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  :where([data-oasis]) .brand:not(:where([data-host], [data-host] *)) {
+    font-size: 18px;
+    gap: 5px;
+  }
+  :where([data-oasis]) .brand img:not(:where([data-host], [data-host] *)) {
+    width: 36px;
+    height: 36px;
+  }
+  :where([data-oasis]) header:not(:where([data-host], [data-host] *)) {
+    padding: 0 2vw;
+  }
+  :where([data-oasis]) nav button:not(:where([data-host], [data-host] *)) {
+    padding: 0 10px;
+    font-size: 14px;
+    gap: 5px;
+  }
+  :where([data-oasis]) .tools:not(:where([data-host], [data-host] *)) {
+    gap: 6px;
+  }
+  :where([data-oasis]) .tools button:not(:where([data-host], [data-host] *)) {
+    height: 37px;
+    min-width: 37px;
+    width: auto;
+    padding: 0 7px;
+  }
+  :where([data-oasis]) #tasks:not(:where([data-host], [data-host] *)) {
+    width: 53vw;
+    padding: 14px 17px;
+  }
+  :where([data-oasis]) .row:not(:where([data-host], [data-host] *)) {
+    gap: 8px;
+  }
+}
+@media (max-width: 760px) {
+  [data-oasis] {
+    --H: max(740px, 100svh);
+    --head: 64px;
+  }
+  :where([data-oasis]) #world:not(:where([data-host], [data-host] *)) {
+    background-image: url(/oasis/mobile.webp);
+  }
+  :where([data-oasis]) header:not(:where([data-host], [data-host] *)) {
+    padding: 0 4vw;
+    display: flex;
+    justify-content: space-between;
+  }
+  :where([data-oasis]) .brand:not(:where([data-host], [data-host] *)) {
+    font-size: 19px;
+    gap: 7px;
+  }
+  :where([data-oasis]) .brand img:not(:where([data-host], [data-host] *)) {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+  }
+  :where([data-oasis]) .tools:not(:where([data-host], [data-host] *)) {
+    gap: 6px;
+  }
+  :where([data-oasis]) .tools button:not(:where([data-host], [data-host] *)) {
+    height: 36px;
+    width: 36px;
+  }
+  :where([data-oasis]) .tools svg:not(:where([data-host], [data-host] *)) {
+    width: 18px;
+    height: 18px;
+  }
+  :where([data-oasis]) .tools .streak:not(:where([data-host], [data-host] *)) {
+    min-width: 49px;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+  :where([data-oasis]) .streak svg:not(:where([data-host], [data-host] *)) {
+    width: 19px;
+    height: 19px;
+  }
+  :where([data-oasis]) nav:not(:where([data-host], [data-host] *)) {
+    position: fixed;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(94%, 480px);
+    justify-content: space-evenly;
+  }
+  :where([data-oasis]) nav.glass:not(:where([data-host], [data-host] *)) {
+    background: #fffcfafa;
+    box-shadow: 0 5px 27px #39255635;
+  }
+  :where([data-oasis]) nav button:not(:where([data-host], [data-host] *)) {
+    height: 43px;
+    gap: 5px;
+    font-size: 14px;
+    padding: 0 9px;
+    flex: 1;
+  }
+  :where([data-oasis]) nav button svg:not(:where([data-host], [data-host] *)) {
+    width: 18px;
+    height: 18px;
+  }
+  :where([data-oasis]) nav .current:not(:where([data-host], [data-host] *)) {
+    background: var(--soft);
+  }
+  :where([data-oasis]) #focus:not(:where([data-host], [data-host] *)) {
+    margin-top: clamp(12px, 2.7svh, 40px);
+  }
+  :where([data-oasis]) #tabs:not(:where([data-host], [data-host] *)),
+  :where([data-oasis]) #target:not(:where([data-host], [data-host] *)) {
+    padding: 4px;
+    height: 45px;
+  }
+  :where([data-oasis]) #tabs button:not(:where([data-host], [data-host] *)) {
+    height: 35px;
+    font-size: 14px;
+    padding: 0 17px;
+    gap: 5px;
+  }
+  :where([data-oasis]) #target:not(:where([data-host], [data-host] *)) {
+    padding: 0 16px;
+    font-size: 15px;
+  }
+  :where([data-oasis]) #timer:not(:where([data-host], [data-host] *)) {
+    font-size: clamp(64px, min(11svh, 21vw), 104px);
+    margin: 1.25svh 0 1.95svh;
+  }
+  :where([data-oasis]) #timer.long:not(:where([data-host], [data-host] *)) {
+    font-size: min(16vw, 10svh);
+  }
+  :where([data-oasis]) #timer svg:not(:where([data-host], [data-host] *)) {
+    width: 16px;
+    height: 16px;
+    left: calc(100% + 5px);
+  }
+  :where([data-oasis]) #go:not(:where([data-host], [data-host] *)) {
+    font-size: 18px;
+    min-width: 169px;
+    height: 48px;
+    padding: 0 20px;
+  }
+  :where([data-oasis]) .actions .round:not(:where([data-host], [data-host] *)) {
+    width: 42px;
+    height: 42px;
+  }
+  :where([data-oasis]) .actions .round svg:not(:where([data-host], [data-host] *)) {
+    width: 19px;
+    height: 19px;
+  }
+  :where([data-oasis]) .actions:not(:where([data-host], [data-host] *)) {
+    gap: 11px;
+  }
+  :where([data-oasis]) #quote:not(:where([data-host], [data-host] *)) {
+    font-size: 15px;
+    margin-top: 19px;
+  }
+  :where([data-oasis]) #tasks:not(:where([data-host], [data-host] *)),
+  :where([data-oasis]) #session:not(:where([data-host], [data-host] *)) {
+    margin-top: 0;
+    position: absolute;
+    top: calc(var(--H) * 0.615);
+    width: min(93%, 510px);
+    margin-bottom: 95px;
+  }
+  :where([data-oasis]) #tasks:not(:where([data-host], [data-host] *)) {
+    padding: 14px 17px 5px;
+    border-radius: 22px;
+  }
+  :where([data-oasis]) .cardhead:not(:where([data-host], [data-host] *)) {
+    padding-bottom: 11px;
+  }
+  :where([data-oasis]) .cardhead h2:not(:where([data-host], [data-host] *)) {
+    font-size: 18px;
+    gap: 7px;
+  }
+  :where([data-oasis]) h2 svg:not(:where([data-host], [data-host] *)) {
+    width: 21px;
+    height: 21px;
+  }
+  :where([data-oasis]) .secondary:not(:where([data-host], [data-host] *)) {
+    font-size: 14px;
+    padding: 7px 10px;
+  }
+  :where([data-oasis]) .row:not(:where([data-host], [data-host] *)) {
+    gap: 9px;
+    min-height: 51px;
+  }
+  :where([data-oasis]) .check:not(:where([data-host], [data-host] *)) {
+    width: 21px;
+    height: 21px;
+    border-radius: 7px;
+  }
+  :where([data-oasis]) .taskname:not(:where([data-host], [data-host] *)) {
+    font-size: 15px;
+  }
+  :where([data-oasis]) .duration:not(:where([data-host], [data-host] *)) {
+    font-size: 13px;
+    gap: 4px;
+  }
+  :where([data-oasis]) .duration svg:not(:where([data-host], [data-host] *)) {
+    width: 13px;
+    height: 13px;
+  }
+  :where([data-oasis]) .play:not(:where([data-host], [data-host] *)) {
+    width: 31px;
+    height: 31px;
+  }
+  :where([data-oasis]) #notice:not(:where([data-host], [data-host] *)) {
+    bottom: 84px;
+  }
+  :where([data-oasis]) #player:not(:where([data-host], [data-host] *)) {
+    left: 80.5%;
+  }
+  :where([data-oasis]) #foe:not(:where([data-host], [data-host] *)) {
+    left: 19.5%;
+  }
+  :where([data-oasis]) .actor:not(:where([data-host], [data-host] *)),
+  :where([data-oasis]) #foe.boss:not(:where([data-host], [data-host] *)) {
+    top: 59%;
+    font-size: 12px;
+    padding: 4px 8px;
+    white-space: nowrap;
+  }
+  :where([data-oasis]) #session:not(:where([data-host], [data-host] *)) {
+    top: calc(var(--H) * 0.68);
+  }
+  :where([data-oasis]) dialog.card:not(:where([data-host], [data-host] *)) {
+    padding: 18px;
+  }
+  :where([data-oasis]) .grid button:not(:where([data-host], [data-host] *)) {
+    font-size: 13px;
+  }
+  :where([data-oasis]) .grid canvas:not(:where([data-host], [data-host] *)) {
+    height: 100px;
+  }
+}
+@media (max-width: 375px) {
+  :where([data-oasis]) nav button:not(:where([data-host], [data-host] *)) {
+    padding: 0 4px;
+    font-size: 13px;
+  }
+  :where([data-oasis]) .tools:not(:where([data-host], [data-host] *)) {
+    gap: 4px;
+  }
+  :where([data-oasis]) .brand:not(:where([data-host], [data-host] *)) {
+    font-size: 16px;
+  }
+  :where([data-oasis]) .brand img:not(:where([data-host], [data-host] *)) {
+    width: 31px;
+    height: 31px;
+  }
+  :where([data-oasis]) #tabs button:not(:where([data-host], [data-host] *)) {
+    padding: 0 11px;
+  }
+  :where([data-oasis]) .row:not(:where([data-host], [data-host] *)) {
+    gap: 6px;
+  }
+  :where([data-oasis]) .duration svg:not(:where([data-host], [data-host] *)) {
+    display: none;
+  }
+  :where([data-oasis]) .cardhead h2:not(:where([data-host], [data-host] *)) {
+    font-size: 16px;
+  }
+  :where([data-oasis]) .secondary:not(:where([data-host], [data-host] *)) {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where([data-oasis]) *:not(:where([data-host], [data-host] *)) {
+    transition: none !important;
+  }
+}
+[data-oasis].wide header:not(:where([data-host], [data-host] *)) {
+  visibility: hidden;
+}
+[data-oasis].wide #tasks:not(:where([data-host], [data-host] *)) {
+  visibility: hidden;
+}
+:where([data-oasis]) #timer:not(:where([data-host], [data-host] *)) {
+  letter-spacing: -0.039em;
+}
+:where([data-oasis]) #timer span:not(:where([data-host], [data-host] *)) {
+  padding-right: 0.039em;
+}
+:where([data-oasis]) #timer.long:not(:where([data-host], [data-host] *)) {
+  font-size: clamp(76px, min(13.7svh, 10.5vw), 142px);
+}
+:where([data-oasis]) #timer span:not(:where([data-host], [data-host] *)) {
+  font-weight: 690;
+}
+:where([data-oasis]) .brand b:not(:where([data-host], [data-host] *)) {
+  word-spacing: 2px;
+}
+@media (max-width: 760px) {
+  :where([data-oasis]) #timer.long:not(:where([data-host], [data-host] *)) {
+    font-size: min(17.5vw, 10svh);
+  }
+  :where([data-oasis]) #tasks:not(:where([data-host], [data-host] *)) {
+    padding-bottom: 7px;
+  }
+  :where([data-oasis]) .actor:not(:where([data-host], [data-host] *)) {
+    font-size: clamp(11px, 3vw, 13px);
+  }
+}
+@media (max-width: 760px) and (max-height: 810px) {
+  :where([data-oasis]) #tasks:not(:where([data-host], [data-host] *)) {
+    top: calc(var(--H) * 0.608);
+    padding: 11px 15px 4px;
+  }
+  :where([data-oasis]) #tasks .row:not(:where([data-host], [data-host] *)) {
+    min-height: 46px;
+    padding: 4px 0;
+  }
+  :where([data-oasis]) .cardhead:not(:where([data-host], [data-host] *)) {
+    padding-bottom: 9px;
+  }
+}
+@media (min-width: 761px) and (max-height: 760px) {
+  :where([data-oasis]) #focus:not(:where([data-host], [data-host] *)) {
+    margin-top: 23px;
+  }
+  :where([data-oasis]) #tasks:not(:where([data-host], [data-host] *)) {
+    margin-top: 20px;
+  }
+}
+@media (max-width: 760px) and (max-height: 780px) {
+  :where([data-oasis]) #focus:not(:where([data-host], [data-host] *)) {
+    margin-top: 12px;
+  }
+  :where([data-oasis]) #quote:not(:where([data-host], [data-host] *)) {
+    margin-top: 14px;
+  }
+}
+@media (max-width: 760px) and (min-width: 500px) {
+  :where([data-oasis]) #focus:not(:where([data-host], [data-host] *)) {
+    margin-top: 12px;
+  }
+  :where([data-oasis]) #timer:not(:where([data-host], [data-host] *)) {
+    font-size: min(10svh, 95px);
+  }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  [data-oasis] {
+    --H: 700px;
+  }
+  :where([data-oasis]) #focus:not(:where([data-host], [data-host] *)) {
+    margin-top: 8px;
+  }
+  :where([data-oasis]) #quote:not(:where([data-host], [data-host] *)) {
+    font-size: 14px;
+  }
+  :where([data-oasis]) #tasks:not(:where([data-host], [data-host] *)) {
+    margin-bottom: 105px;
+  }
+}
+@media (min-width: 761px) and (max-height: 680px) {
+  [data-oasis] {
+    --H: 660px;
+    --head: 63px;
+  }
+  :where([data-oasis]) #focus:not(:where([data-host], [data-host] *)) {
+    margin-top: 14px;
+  }
+  :where([data-oasis]) #timer:not(:where([data-host], [data-host] *)) {
+    font-size: 86px;
+  }
+  :where([data-oasis]) #quote:not(:where([data-host], [data-host] *)) {
+    margin-top: 19px;
+  }
+  :where([data-oasis]) #tasks:not(:where([data-host], [data-host] *)) {
+    padding-top: 11px;
+  }
+  :where([data-oasis]) .cardhead:not(:where([data-host], [data-host] *)) {
+    padding-bottom: 8px;
+  }
+  :where([data-oasis]) #tasks .row:not(:where([data-host], [data-host] *)) {
+    min-height: 49px;
+  }
+}
+
+:where([data-oasis]) #world:not(:where([data-host], [data-host] *)) {
+  background-image: none;
+  background-color: #cfdafe;
+}
+:where([data-oasis]) .sky:not(:where([data-host], [data-host] *)) {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  opacity: 0;
+  z-index: -1;
+  transition: opacity 1.2s ease;
+}
+[data-oasis]:not([data-light]) .sky.dawn:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='dawn'] .sky.dawn:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='day'] .sky.day:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='dusk'] .sky.dusk:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='night'] .sky.night:not(:where([data-host], [data-host] *)) {
+  opacity: 1;
+}
+:where([data-oasis]) .dawn:not(:where([data-host], [data-host] *)) {
+  background-image: url(/oasis/oasis.webp);
+}
+:where([data-oasis]) .day:not(:where([data-host], [data-host] *)) {
+  background-image:
+    linear-gradient(180deg, #7bcbffbf, #9adffb70 29%, #ffeabe00 60%),
+    url(/oasis/oasis.webp);
+  background-blend-mode: normal;
+  filter: saturate(1.13) brightness(1.035);
+}
+:where([data-oasis]) .dusk:not(:where([data-host], [data-host] *)) {
+  background-image: url(/oasis/dusk.webp);
+}
+:where([data-oasis]) .night:not(:where([data-host], [data-host] *)) {
+  background-image: url(/oasis/night.webp);
+}
+[data-oasis][data-light='night'] #world:not(:where([data-host], [data-host] *)) {
+  background-color: #2b307c;
+}
+[data-oasis][data-light='dusk'] #world:not(:where([data-host], [data-host] *)) {
+  background-color: #eaa49a;
+}
+[data-oasis][data-light='night'] #timer:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='night'] #timer svg:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='night'] #quote:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='night'] #quote svg:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='night'] .brand:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='dusk'] .brand:not(:where([data-host], [data-host] *)) {
+  color: white;
+  text-shadow: 0 2px 9px #27195180;
+}
+[data-oasis][data-light='night'] .brand em:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='dusk'] .brand em:not(:where([data-host], [data-host] *)) {
+  color: #ffe2a0;
+}
+[data-oasis][data-light='night'] #quote:not(:where([data-host], [data-host] *)) {
+  background: #322b79ad;
+  border-radius: 24px;
+  padding: 0 15px;
+}
+[data-oasis][data-light='night'] #timer svg:not(:where([data-host], [data-host] *)) {
+  filter: drop-shadow(0 1px 2px #231b60);
+}
+[data-oasis][data-light='night'] .tools button:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='night'] nav:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='night'] #tabs:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='night'] #target:not(:where([data-host], [data-host] *)) {
+  background: #f3f2ffdc;
+}
+[data-oasis][data-light='night'] #go:not(:where([data-host], [data-host] *)) {
+  background: linear-gradient(140deg, #995dfe, #713dde);
+  box-shadow:
+    0 4px 0 #522bb4,
+    0 9px 26px #39208260,
+    inset 0 1px 1px #fff8;
+}
+[data-oasis][data-light='dusk'] #quote:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='dusk'] #quote svg:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='dusk'] #timer svg:not(:where([data-host], [data-host] *)) {
+  color: #482341;
+}
+[data-oasis][data-light='dusk'] #quote:not(:where([data-host], [data-host] *)) {
+  text-shadow: 0 1px 5px #ffdcc0;
+}
+[data-oasis][data-light='dusk'] #tabs:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='dusk'] nav:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='dusk'] .tools button:not(:where([data-host], [data-host] *)) {
+  background: #fff6f4d9;
+}
+[data-oasis][data-light='dusk'] .current:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='dusk'] .round:hover:not(:where([data-host], [data-host] *)),
+[data-oasis][data-light='night'] .round:hover:not(:where([data-host], [data-host] *)) {
+  background: white;
+}
+:where([data-oasis]) #preferences:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) #sections:not(:where([data-host], [data-host] *)) {
+  width: min(92vw, 475px);
+  background: #fffefa;
+}
+:where([data-oasis]) #preferences h3:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) #sections h3:not(:where([data-host], [data-host] *)) {
+  font-size: 17px;
+}
+:where([data-oasis]) #preferences small:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) #sections small:not(:where([data-host], [data-host] *)) {
+  font-size: 14px;
+  color: #746985;
+  font-weight: 500;
+  display: block;
+  line-height: 1.6;
+}
+:where([data-oasis]) #preferences .option:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) #sections .option:not(:where([data-host], [data-host] *)) {
+  display: flex;
+  align-items: center;
+  text-align: start;
+  gap: 12px;
+  width: 100%;
+  justify-content: start;
+  padding: 13px;
+  background: #f6f2fc;
+  border-radius: 17px;
+  font-weight: 700;
+}
+:where([data-oasis]) .option svg:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) #sections li svg:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) #preferences h2 svg:not(:where([data-host], [data-host] *)),
+:where([data-oasis]) #sections h2 svg:not(:where([data-host], [data-host] *)) {
+  color: var(--accent);
+}
+:where([data-oasis]) .option > span:not(:where([data-host], [data-host] *)) {
+  flex: 1;
+}
+:where([data-oasis]) .option b:not(:where([data-host], [data-host] *)) {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+:where([data-oasis]) #preferences .option[aria-pressed='true']:not(:where([data-host], [data-host] *)) {
+  background: #f0e7ff;
+  box-shadow: inset 0 0 0 2px #8757de;
+}
+:where([data-oasis]) #preferences .option[aria-pressed='false'] .mark:not(:where([data-host], [data-host] *)) {
+  visibility: hidden;
+}
+:where([data-oasis]) #preferences .mark:not(:where([data-host], [data-host] *)) {
+  height: 18px;
+  width: 18px;
+}
+:where([data-oasis]) #preferences .choice-label:not(:where([data-host], [data-host] *)) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 20px 0 10px;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+:where([data-oasis]) #preferences #mode-summary:not(:where([data-host], [data-host] *)) {
+  color: #6935ca;
+  font-size: 14px;
+}
+:where([data-oasis]) .sky-options:not(:where([data-host], [data-host] *)) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin: 12px 0 10px;
+}
+:where([data-oasis]) .sky-options button:not(:where([data-host], [data-host] *)) {
+  display: grid;
+  padding: 3px 3px 5px;
+  grid-template-columns: 1fr;
+  gap: 4px;
+  font-size: 14px;
+  border: 2px solid transparent;
+  border-radius: 15px;
+}
+:where([data-oasis]) .sky-options button[aria-pressed='true']:not(:where([data-host], [data-host] *)) {
+  border-color: var(--accent);
+  background: #f0e7ff;
+  color: #5d25c1;
+}
+:where([data-oasis]) .sky-options span:not(:where([data-host], [data-host] *)) {
+  display: block;
+  aspect-ratio: 1.18;
+  border-radius: 10px;
+  background-position: 19% center;
+  background-size: cover;
+}
+:where([data-oasis]) #preferences .details:not(:where([data-host], [data-host] *)) {
+  margin: 0 0 20px;
+}
+:where([data-oasis]) #preferences .details summary:not(:where([data-host], [data-host] *)) {
+  cursor: pointer;
+  color: #6a568b;
+  font-size: 14px;
+}
+:where([data-oasis]) #preferences .details p:not(:where([data-host], [data-host] *)) {
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+:where([data-oasis]) #preferences .primary:not(:where([data-host], [data-host] *)) {
+  width: 100%;
+  margin: 18px auto 5px;
+  min-height: 42px;
+}
+:where([data-oasis]) #sections ul:not(:where([data-host], [data-host] *)) {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 15px;
+}
+:where([data-oasis]) #sections h3:not(:where([data-host], [data-host] *)) {
+  margin-top: 18px;
+}
+:where([data-oasis]) #sections li:not(:where([data-host], [data-host] *)) {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 9px 4px;
+  line-height: 1.4;
+}
+:where([data-oasis]) #sections li + li:not(:where([data-host], [data-host] *)) {
+  border-top: 1px solid var(--line);
+}
+:where([data-oasis]) #sections li strong:not(:where([data-host], [data-host] *)) {
+  font-size: 15px;
+}
+:where([data-oasis]) #sections a:not(:where([data-host], [data-host] *)) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  margin: 12px 0 6px;
+  font-weight: 700;
+}
+:where([data-oasis]) #unavailable:not(:where([data-host], [data-host] *)) {
+  font-size: 14px;
+  color: #9a4e31;
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  :where([data-oasis]) nav button:not(:where([data-host], [data-host] *)) {
+    padding: 0 8px;
+  }
+  :where([data-oasis]) #more:not(:where([data-host], [data-host] *)) {
+    font-size: 0;
+    gap: 0;
+    padding: 0 10px;
+  }
+}
+@media (max-width: 760px) {
+  :where([data-oasis]) .sky.dawn:not(:where([data-host], [data-host] *)) {
+    background-image: url(/oasis/mobile.webp);
+  }
+  :where([data-oasis]) .sky.night:not(:where([data-host], [data-host] *)) {
+    background-image: url(/oasis/night-mobile.webp);
+  }
+  :where([data-oasis]) .sky.dusk:not(:where([data-host], [data-host] *)) {
+    background-image: url(/oasis/dusk-mobile.webp);
+  }
+  :where([data-oasis]) .sky.day:not(:where([data-host], [data-host] *)) {
+    background-image:
+      linear-gradient(#88cbffbd, #8ddefc66 32%, #ffffff00 52%),
+      url(/oasis/mobile.webp);
+  }
+  :where([data-oasis]) nav.glass:not(:where([data-host], [data-host] *)) {
+    border-radius: 26px;
+    gap: 1px;
+    padding: 4px 6px;
+  }
+  :where([data-oasis]) nav button:not(:where([data-host], [data-host] *)) {
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 4px;
+    height: 48px;
+    font-size: 13px;
+    border-radius: 20px;
+  }
+  :where([data-oasis]) nav button:nth-child(2):not(:where([data-host], [data-host] *)) {
+    flex: 1.5;
+  }
+  [data-oasis][data-light='night'] #quote:not(:where([data-host], [data-host] *)) {
+    background-color: #302669dd;
+  }
+  [data-oasis][data-light='dusk'] #timer:not(:where([data-host], [data-host] *)),
+  [data-oasis][data-light='dusk'] #timer svg:not(:where([data-host], [data-host] *)) {
+    color: #32204f;
+  }
+}
+@media (max-width: 355px) {
+  :where([data-oasis]) nav button:not(:where([data-host], [data-host] *)) {
+    padding: 0 2px;
+    font-size: 12px;
+  }
+  :where([data-oasis]) .sky-options:not(:where([data-host], [data-host] *)) {
+    gap: 2px;
+  }
+  :where([data-oasis]) .sky-options button:not(:where([data-host], [data-host] *)) {
+    font-size: 13px;
+  }
+}

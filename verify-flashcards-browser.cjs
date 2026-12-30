@@ -30,17 +30,41 @@ async function runFixture(browser, dir, page, timeout=120000, width=360) {
       const tabs = await fetch("http://127.0.0.1:" + port + "/json/list").then(r => r.json());
       const tab = tabs.find(t => t.url === address);
       if (!tab) continue;
-      await delay(500);
       socket = new WebSocket(tab.webSocketDebuggerUrl);
       return await new Promise((resolve,reject) => {
-        const timer = setTimeout(() => reject(Error("Browser timeout")),timeout);
-        socket.onopen = () => { socket.send(JSON.stringify({id:2,method:"Emulation.setDeviceMetricsOverride",params:{width,height:width>800?900:740,deviceScaleFactor:1,mobile:false}})); socket.send(JSON.stringify({ id:1, method:"Runtime.evaluate",
-          params:{ expression:"new Promise(resolve=>{const id=setInterval(()=>{if(window.fixture){clearInterval(id);resolve(window.fixture)}},20);setTimeout(()=>resolve(document.body.innerText),10000)})", awaitPromise:true, returnByValue:true } })); };
+        let retry;
+        const timer = setTimeout(() => {
+          clearTimeout(retry);
+          reject(Error("Browser timeout"));
+        }, timeout);
+        const send = (id, method, params) => socket.send(JSON.stringify({ id, method, params }));
+        // The tab can advertise its URL while the initial blank document is still active.
+        const probe = () => send(3, "Runtime.evaluate", {
+          expression: `location.href === ${JSON.stringify(address)} && document.readyState === "complete"`,
+          returnByValue: true,
+        });
+        socket.onopen = () => send(2, "Emulation.setDeviceMetricsOverride", {
+          width, height: width > 800 ? 900 : 740, deviceScaleFactor: 1, mobile: false,
+        });
         socket.onmessage = event => {
           const data = JSON.parse(event.data);
-          if (data.id !== 1) return;
+          if (data.id === 2 && !data.error) return probe();
+          if (data.id === 3 && (data.result?.result?.value === false ||
+              /context was destroyed|Cannot find context/i.test(data.error?.message ?? ""))) {
+            retry = setTimeout(probe, 80);
+            return;
+          }
+          if (data.id === 3 && data.result?.result?.value === true) {
+            send(1, "Runtime.evaluate", {
+              expression: "new Promise(resolve=>{const id=setInterval(()=>{if(window.fixture){clearInterval(id);resolve(window.fixture)}},20);setTimeout(()=>resolve(document.body.innerText),10000)})",
+              awaitPromise: true, returnByValue: true,
+            });
+            return;
+          }
+          if (!data.id) return;
           clearTimeout(timer);
-          resolve(data.result?.result?.value ?? JSON.stringify(data));
+          if (data.id !== 1 || data.error) reject(Error(JSON.stringify(data)));
+          else resolve(data.result?.result?.value ?? JSON.stringify(data));
         };
       });
     }

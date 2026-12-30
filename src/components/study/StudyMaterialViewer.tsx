@@ -1,7 +1,7 @@
 "use client";
 
 import { FocusPointsIcon } from "@/components/FocusPointsIcon";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -76,7 +76,11 @@ function saveReaderPrefs(prefs: ReaderPrefs) {
   }
 }
 
-export function StudyMaterialViewer({guide,
+export function StudyMaterialViewer(props: StudyMaterialViewerProps) {
+  return <Reader key={props.file.id} {...props} />;
+}
+
+function Reader({guide,
   file,
   isInToday,
   onBack,
@@ -92,20 +96,19 @@ export function StudyMaterialViewer({guide,
   const { isAr } = useLanguage();
   const isOnline = useOnlineStatus();
 
-  const [rawPages, setPages] = useState<StudyPage[]>(() => file.pages ?? []);
+  const [storedPages, setPages] = useState<StudyPage[] | null>(null);
+  const rawPages = file.pages.length ? file.pages : storedPages ?? file.pages;
   const pages = useMemo(
     () => normalizeStudyBody(file.id, "study", { pages: rawPages }, 0)?.pages ?? [],
     [file.id, rawPages]
   );
-  const [loadingBody, setLoadingBody] = useState(file.pages.length === 0);
+  const loadingBody = !file.pages.length && storedPages === null;
   const [retryCount, setRetryCount] = useState(0);
-  const [activeIndex, setActiveIndex] = useState(() =>
+  const [requestedIndex, setActiveIndex] = useState(() =>
     Math.max(0, file.lastPageIndex ?? 0)
   );
-  const [prefs, setPrefs] = useState<ReaderPrefs>(() => ({
-    fontSize: DEFAULT_FONT_PX,
-    showMnemonics: true,
-  }));
+  const activeIndex = pages.length ? Math.min(requestedIndex, pages.length - 1) : requestedIndex;
+  const [prefs, setPrefs] = useState<ReaderPrefs>(loadReaderPrefs);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [navigatorOpen, setNavigatorOpen] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
@@ -113,37 +116,19 @@ export function StudyMaterialViewer({guide,
   const [earnedEffortFp, setEarnedEffortFp] = useState(0);
   const [incompleteNotice, setIncompleteNotice] = useState(false);
 
-  // Hydrate reading preferences once on client
+  const markOpened = useEffectEvent(markMaterialOpened);
+  const loadBody = useEffectEvent(loadMaterialBody);
+  useEffect(() => { markOpened(file.id); }, [file.id]);
   useEffect(() => {
-    setPrefs(loadReaderPrefs());
-  }, []);
-
-  // Load material body asynchronously if stored in IndexedDB
-  useEffect(() => {
+    if (file.pages.length) return;
     let active = true;
-    markMaterialOpened(file.id);
-    if (file.pages.length > 0) {
-      setPages(file.pages);
-      setLoadingBody(false);
-      return;
-    }
-    setLoadingBody(true);
-    void loadMaterialBody(file.id).then((body) => {
-      if (!active) return;
-      setPages(body?.pages ?? []);
-      setLoadingBody(false);
+    void loadBody(file.id).then(body => {
+      if (active) setPages(body?.pages ?? []);
+    }).catch(() => {
+      if (active) setPages([]);
     });
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file.id, retryCount]);
-
-  // Clamp activeIndex once pages arrive
-  useEffect(() => {
-    if (pages.length === 0) return;
-    setActiveIndex((prev) => Math.max(0, Math.min(pages.length - 1, prev)));
-  }, [pages.length]);
+    return () => { active = false; };
+  }, [file.id, file.pages.length, retryCount]);
 
   const updatePrefs = (next: ReaderPrefs) => {
     setPrefs(next);
@@ -705,7 +690,7 @@ export function StudyMaterialViewer({guide,
             {isOnline && (
               <button
                 type="button"
-                onClick={() => setRetryCount((c) => c + 1)}
+                onClick={() => { setPages(null); setRetryCount(c => c + 1); }}
                 className="inline-flex h-9 items-center justify-center rounded-xl bg-accent-primary px-4 text-xs font-extrabold text-background transition-opacity hover:opacity-90"
               >
                 {isAr ? "إعادة المحاولة" : "Retry"}

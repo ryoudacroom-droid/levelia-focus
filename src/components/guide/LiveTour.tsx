@@ -12,7 +12,7 @@ import { useGameStore } from "@/store/useGameStore";
 import { useAuth } from "@/store/useAuthStore";
 import { useLanguage } from "@/store/useLanguageStore";
 import { journeyCopy, liveCopy } from "@/lib/i18n";
-import { AVATAR_CATALOG, isFreeAvatar, selectAvatarState } from "@/lib/avatars";
+import { AVATAR_CATALOG, getAvatarById, isFreeAvatar, selectAvatarState } from "@/lib/avatars";
 import { localStorageAdapter, getActiveStorageOwner } from "@/lib/storage";
 import { finishDemo, guideTask, type Journey } from "@/lib/journey";
 import { stampGameChange } from "@/lib/sync-merge";
@@ -97,9 +97,6 @@ export function useLiveTour(
               : "name";
   const [beat, show] = useState(true);
   const i = steps.indexOf(step);
-  useEffect(() => {
-    if (!replay) set({ tour: "name" });
-  }, [replay]);
   useLayoutEffect(() => {
     if (!beat && step === "name" && innerWidth < 1024)
       find("name")?.scrollIntoView({ block: "center", behavior: "instant" });
@@ -350,9 +347,12 @@ export function Goal() {
   const { step, j, save, c, copy } = useTour(),
     { todayLog } = useGameStore();
   const [goal, set] = useState(j.goal ?? 4);
-  useEffect(() => {
+  const source = String(j.goal) + "/" + (step === "goal");
+  const [previousSource, remember] = useState(source);
+  if (previousSource !== source) {
+    remember(source);
     set(j.goal ?? 4);
-  }, [j.goal, step === "goal"]);
+  }
   return (
     <form
       data-tutorial-id="goalInfo"
@@ -461,20 +461,25 @@ export function Coach({ study }: { study?: StudyTour }) {
   const { isAr } = useLanguage();
   const box = useRef<HTMLDivElement>(null),
     arrow = useRef<HTMLSpanElement>(null);
-  const [missing, miss] = useState(false),
+  const [missingStep, miss] = useState<string | null>(null),
     [attempt, retry] = useState(0);
-  const [avatar, pick] = useState(state.avatar?.selectedId ?? "arcane_mage");
+  const [avatar, pick] = useState(() => {
+    const item = getAvatarById(state.avatar?.selectedId);
+    return isFreeAvatar(item) ? item.id : getAvatarById(null).id;
+  });
   const spot = useRef<HTMLDivElement>(null);
   const saved =
     !!j.taskId && ["field", "priority", "estimate", "add"].includes(step);
   const { cue, showBack, showNext } =
     study?.controls ?? tourControls(step, saved);
-  const shown = active && (!!study || beat);
+  const isStudy = Boolean(study);
+  const studyTarget = study?.target;
+  const shown = active && (isStudy || beat);
+  const missing = missingStep === step;
   const backFromKeyboard = useEffectEvent(previousStep);
   useLayoutEffect(() => {
     // The guest welcome form is inline. Only a guided step owns page input.
     if (!active) return;
-    if (missing) miss(false);
     let target: HTMLElement | undefined,
       id = 0,
       tries = 0,
@@ -554,22 +559,22 @@ export function Coach({ study }: { study?: StudyTour }) {
     window.addEventListener("tour-back", back);
     const update = () => {
       if (!shown || !box.current) return;
-      const el = find(study?.target ?? step),
+      const el = find(studyTarget ?? step),
         b = box.current;
       if (!el) {
-        if (++tries < (study ? 120 : 12)) {
+        if (++tries < (isStudy ? 120 : 12)) {
           id = requestAnimationFrame(update);
           return;
         }
         target?.removeAttribute("data-pointed");
         target = undefined;
-        miss(true);
+        miss(step);
         b.style.visibility = "visible";
         b.style.top = "15px";
         b.style.left = "12px";
         return;
       }
-      if (!target && tries >= 12) miss(false);
+      if (!target) miss(null);
       const vv = window.visualViewport,
         H = vv?.height ?? innerHeight,
         W = vv?.width ?? innerWidth,
@@ -715,7 +720,7 @@ export function Coach({ study }: { study?: StudyTour }) {
     document.fonts.addEventListener("loadingdone", schedule);
     update();
     // The app shell collapses its sidebar after a viewer mounts. That can move a target without resizing it.
-    const settle = study ? window.setTimeout(schedule, 350) : undefined;
+    const settle = isStudy ? window.setTimeout(schedule, 350) : undefined;
     return () => {
       window.clearTimeout(settle);
       cancelAnimationFrame(id);
@@ -733,7 +738,7 @@ export function Coach({ study }: { study?: StudyTour }) {
       document.removeEventListener("keydown", keys, true);
       window.removeEventListener("tour-back", back);
     };
-  }, [active, step, shown, attempt, cue, isAr, study?.target]);
+  }, [active, step, shown, attempt, cue, isAr, isStudy, studyTarget, canGoBack]);
   if (!shown) return null;
   const choice = step === "avatars";
   const chapterIndex = groups.findIndex((ch) => ch.steps.includes(step)),
@@ -803,7 +808,7 @@ export function Coach({ study }: { study?: StudyTour }) {
           <>
             <button
               onClick={() => {
-                miss(false);
+                miss(null);
                 retry(attempt + 1);
               }}
             >

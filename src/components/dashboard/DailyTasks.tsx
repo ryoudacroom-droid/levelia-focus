@@ -4,10 +4,9 @@ import {useTour} from "../guide/LiveTour";
 import { memo, useEffect, useMemo, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import {
-  Archive,
+  Archive, Clock, Ellipsis, ListChecks,
   Check,
   CheckCircle2,
-  ClipboardList,
   History,
   Info,
   LayoutGrid,
@@ -17,7 +16,6 @@ import {
   Play,
   Plus,
   SlidersHorizontal,
-  Sparkles,
   Star,
   Trash2,
   X,
@@ -189,7 +187,8 @@ function TaskItemRow({
   onDelete,
   compact = false,
 }: TaskItemRowProps) {
-  const { t } = useLanguage();
+  const { t, isAr } = useLanguage();
+  const [expanded, setExpanded] = useState(false);
   const tour=useTour(); const pointed=task.id===tour.j.taskId;
   const est = task.estimatedSessions ?? 1;
   const done = task.completedSessions ?? 0;
@@ -199,6 +198,29 @@ function TaskItemRow({
   const style = PRIORITY_STYLES[priority];
   const copy = t.tasks.quadrants[priority];
   const nextCopy = t.tasks.quadrants[NEXT_TASK_PRIORITY[priority]];
+
+  if (!compact) return (
+    <>
+      <div className="row">
+        <button className={task.completed ? "check done" : "check"} aria-pressed={task.completed}
+          data-tutorial-id={pointed ? "check" : undefined} aria-label={task.title} onClick={onToggle}>
+          {task.completed && <Check/>}
+        </button>
+        <button className="taskname" onClick={onToggle}>{task.title}</button>
+        <span className="duration" title={t.tasks.sessionCount(done, est, isOvertime)}><Clock/><bdi dir="ltr">{done} / {est}</bdi></span>
+        {!task.completed && <button className="play" aria-pressed={isLinked}
+          aria-label={isLinked ? t.tasks.linkedTitle : t.tasks.linkTitle}
+          data-tutorial-id={pointed ? "link" : undefined} onClick={onLinkToggle}><Play/></button>}
+        <button className="more" aria-label={isAr ? "خيارات المهمة" : "Task options"} aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}><Ellipsis/></button>
+      </div>
+      {expanded && <div className="task-details">
+        <button className="secondary" onClick={onCyclePriority} title={t.tasks.switchPriorityTitle(nextCopy.label,nextCopy.hashtag)}>{copy.label} · {copy.hashtag}</button>
+        <span>{task.completed ? badge.label + " · " + t.tasks.doneIn(done,est) : t.tasks.sessionCount(done,est,isOvertime)}</span>
+        <button className="danger" onClick={onDelete} aria-label={t.common.delete}><Trash2/></button>
+      </div>}
+    </>
+  );
 
   return (
     <div
@@ -360,6 +382,7 @@ export const DailyTasks = memo(function DailyTasks({
   );
   const [quickAddInput, setQuickAddInput] = useState("");
   const [quickAddSessions, setQuickAddSessions] = useState(1);
+  const [adding, setAdding] = useState(false);
   const [showAddOptions, setShowAddOptions] = useState(false);
   const [showInfoModal, setShowInfoModal] = useState(false);
 
@@ -446,6 +469,7 @@ export const DailyTasks = memo(function DailyTasks({
     if (!input.trim()) return;
     if(tour.active){if(tour.step==="field")tour.next();else tour.create();return}
     addTask(input, estimatedSessions, selectedPriority);
+    setAdding(false);
     setInput("");
     setEstimatedSessions(1);
   };
@@ -472,23 +496,21 @@ export const DailyTasks = memo(function DailyTasks({
   };
 
   return (
-    <section className="flex h-full flex-col rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
-      {/* Compact Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-extrabold text-foreground sm:text-base">
-            {isAr ? "المهام اليومية" : "Daily Tasks"}
-          </h2>
-          <span
-            dir="ltr"
-            className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-xs font-bold ${
-              todayLog.tasksStreakDone
-                ? "border border-accent-positive/40 bg-accent-positive/10 text-accent-positive"
-                : "border border-border-subtle bg-background text-text-secondary"
-            }`}
-          >
-            {completedCount}/{totalCount}
-          </span>
+    <section className="oasis-tasks">
+      <div className="cardhead">
+        <h2><button data-tutorial-id="open" onClick={() => {
+          if (tour.step === "open") tour.next();
+          else document.getElementById("task-views")?.scrollIntoView({block:"center"});
+        }}><ListChecks/>{isAr ? "مهام اليوم" : "Today’s tasks"}</button>
+        <span className="count">{completedCount} / {totalCount}</span></h2>
+        <button className="secondary" onClick={() => {
+          setShowArchive(false);
+          setAdding(!adding || showArchive);
+          if (!adding || showArchive) requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-tutorial-id="field"]')?.focus());
+        }}>{adding && !showArchive ? <X/> : <Plus/>}{adding && !showArchive ? t.common.close : isAr ? "إضافة مهمة" : "Add task"}</button>
+      </div>
+      <div data-host="" id="task-views" className="task-views">
+        <div>
           <button
             type="button"
             onClick={() => setShowInfoModal(true)}
@@ -549,7 +571,7 @@ export const DailyTasks = memo(function DailyTasks({
       </div>
 
       {/* Compact Thin Progress Bar */}
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-border-subtle">
+      <div data-host="" className="task-progress mt-3 h-1.5 overflow-hidden rounded-full bg-border-subtle">
         <div
           className={`h-full rounded-full transition-all duration-300 ${
             todayLog.tasksStreakDone ? "bg-accent-positive" : "bg-accent-primary"
@@ -560,7 +582,7 @@ export const DailyTasks = memo(function DailyTasks({
 
       {/* Read-Only Archive View OR Today's Tasks */}
       {showArchive ? (
-        <div className="mt-4 flex-1 space-y-3 overflow-y-auto pe-1">
+        <div data-host="" className="mt-4 flex-1 space-y-3 overflow-y-auto pe-1">
           {archivedDays.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border-subtle bg-background px-4 py-10 text-center">
               <Archive className="h-8 w-8 text-text-muted" />
@@ -673,7 +695,7 @@ export const DailyTasks = memo(function DailyTasks({
             )}
 
           {/* Add Task Form (Clean default input + progressive disclosure options) */}
-      <form onSubmit={handleSubmit} className="mt-3.5 space-y-2">
+      <form data-host="" hidden={!adding && !tour.taskTab} onSubmit={handleSubmit} className="mt-3.5 space-y-2">
         <div className="flex gap-2">
           <input
             type="text"
@@ -783,9 +805,9 @@ export const DailyTasks = memo(function DailyTasks({
 
       {/* Content Area: List View or Eisenhower Matrix View */}
       {todoView === "list" ? (
-        <div className="mt-3.5 flex-1 space-y-2 overflow-y-auto pe-1">
+        <div className="oasis-list">
           {todayTasks.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border-subtle bg-background px-4 py-7 text-center">
+            <div data-host="" className="empty-tasks">
               <p className="text-sm font-semibold text-text-secondary">
                 {isAr ? "لا توجد مهام مخططة بعد." : "Nothing planned yet."}
               </p>
@@ -817,7 +839,7 @@ export const DailyTasks = memo(function DailyTasks({
           )}
         </div>
       ) : (
-        <div className="mt-4 grid flex-1 grid-cols-1 gap-3.5 md:grid-cols-2">
+        <div data-host="" className="mt-4 grid flex-1 grid-cols-1 gap-3.5 md:grid-cols-2">
           {PRIORITY_ORDER.map((key) => {
             const style = PRIORITY_STYLES[key];
             const copy = t.tasks.quadrants[key];

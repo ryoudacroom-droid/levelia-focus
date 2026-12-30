@@ -1,4 +1,9 @@
 "use client";
+import { Portrait } from "./Portrait";
+import { needsStarterChoice } from "@/lib/avatars";
+import { characterBoostEnabled } from "@/lib/base-characters";
+import { BoostComingSoon, BoostLabel } from "@/components/avatar/BoostComingSoon";
+import { AppearanceGroups } from "../oasis/AppearanceGroups";
 
 import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useEffect, useState } from "react";
@@ -27,7 +32,6 @@ import {
   ACHIEVEMENTS_CATALOG,
   getAchievementCounters,
 } from "@/lib/focus-points";
-import { prefetchGlbUrls } from "@/lib/glb-cache";
 import { fetchStoreSettings } from "@/lib/storage";
 import { DEFAULT_STORE_PRICING, getPackagePrice } from "@/lib/topup-catalog";
 import { useAuth } from "@/store/useAuthStore";
@@ -51,6 +55,7 @@ export function AvatarPickerModal({
   const { accountBadges } = useAuth();
   const {
     state,
+    displayAvatar,
     effectiveNow,
     selectAvatar,
     purchaseAvatarWithPoints,
@@ -62,10 +67,12 @@ export function AvatarPickerModal({
 
   const isAdminOrOwner =
     accountBadges.role === "owner" || accountBadges.role === "admin";
-  const avatarState = state.avatar;
+  const avatarState = displayAvatar;
   const currentId = getAvatarById(avatarState?.selectedId).id;
 
-  const [activeTab, setActiveTab] = useState<AvatarModalTab>(initialTab);
+  const [tabChoice, setActiveTab] = useState<AvatarModalTab>(initialTab);
+  const activeTab = !characterBoostEnabled && tabChoice === "auras" ? "avatars" : tabChoice;
+  const [soon, setSoon] = useState(false);
   const [previewId, setPreviewId] = useState<string>(currentId);
   const [previewBoost, setPreviewBoost] = useState<number>(state.general.boost);
   const [filter, setFilter] = useState<"all" | AvatarGender>("all");
@@ -86,15 +93,6 @@ export function AvatarPickerModal({
       active = false;
     };
   }, [open]);
-
-  // Gently warm the cache for the first 4 visible avatars when modal opens
-  useEffect(() => {
-    if (!open) return;
-    const urls = AVATAR_CATALOG.filter((item) => item.id !== previewId && item.glbUrl)
-      .slice(0, 4)
-      .map((item) => item.glbUrl);
-    prefetchGlbUrls(urls, 2);
-  }, [open, previewId]);
 
   // Body scroll lock + Escape key close while modal is open
   useEffect(() => {
@@ -136,7 +134,7 @@ export function AvatarPickerModal({
     effectiveNow || undefined
   );
   const isCurrentEquipped =
-    Boolean(avatarState?.hasPickedInitial) && previewId === currentId;
+    Boolean(avatarState?.hasPickedInitial) && !needsStarterChoice(avatarState) && previewId === currentId;
   const unlocked = isAvatarUnlocked(avatarState, previewId, {
     isAdminOrOwner,
     pricing,
@@ -253,6 +251,7 @@ export function AvatarPickerModal({
         if (e.target === e.currentTarget) handleClose();
       }}
     >
+      {soon && <BoostComingSoon onClose={() => setSoon(false)} />}
       <div className="relative flex h-[min(90dvh,740px)] max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0b1020] shadow-[0_24px_80px_rgba(0,0,0,0.75)]">
         {/* Zone 1: Fixed Header (shrink-0) */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-800/80 px-4 py-3 sm:px-5 sm:py-3.5">
@@ -287,7 +286,7 @@ export function AvatarPickerModal({
             <div className="flex shrink-0 items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/10 px-2.5 py-0.5 font-semibold text-sky-200">
                 <Sparkles className="h-3 w-3" />
-                {activeAuraMeta
+                {!characterBoostEnabled ? <BoostLabel /> : activeAuraMeta
                   ? `Boost ${displayBoost} · ${isAr ? activeAuraMeta.nameAr : activeAuraMeta.nameEn}`
                   : av.auraTierLabel(displayBoost)}
               </span>
@@ -406,14 +405,14 @@ export function AvatarPickerModal({
                   <button
                     key={tab.key}
                     type="button"
-                    onClick={() => setActiveTab(tab.key)}
+                    onClick={() => tab.key === "auras" && !characterBoostEnabled ? setSoon(true) : setActiveTab(tab.key)}
                     className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                       activeTab === tab.key
                         ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50"
                         : "text-slate-400 hover:text-slate-200"
                     }`}
                   >
-                    {tab.label}
+                    {tab.key === "auras" && !characterBoostEnabled ? <BoostLabel /> : tab.label}
                   </button>
                 ))}
               </div>
@@ -448,10 +447,10 @@ export function AvatarPickerModal({
             <div className="space-y-3 pe-1 pb-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
               {activeTab === "avatars" && (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {visibleAvatars.map((item) => {
+                  <AppearanceGroups items={visibleAvatars}>{(item) => {
                     const isSelected = previewId === item.id;
                     const isEquipped =
-                      Boolean(avatarState?.hasPickedInitial) &&
+                      Boolean(avatarState?.hasPickedInitial) && !needsStarterChoice(avatarState) &&
                       currentId === item.id;
                     const itemAdminOnly = isAvatarAdminOnly(item, pricing);
                     const itemUnlocked = isAvatarUnlocked(avatarState, item.id, {
@@ -479,10 +478,7 @@ export function AvatarPickerModal({
                             borderColor: item.palette.trim,
                           }}
                         >
-                          <span
-                            className="h-4 w-4 rounded-full"
-                            style={{ backgroundColor: item.palette.head }}
-                          />
+                          <Portrait id={item.id} />
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center justify-between gap-1">
@@ -515,7 +511,7 @@ export function AvatarPickerModal({
                         </div>
                       </button>
                     );
-                  })}
+                  }}</AppearanceGroups>
                 </div>
               )}
 

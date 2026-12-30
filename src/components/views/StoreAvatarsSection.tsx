@@ -1,4 +1,6 @@
 "use client";
+import { avatarPoster, needsStarterChoice } from "@/lib/avatars";
+import { AppearanceGroups } from "../oasis/AppearanceGroups";
 
 import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import { useEffect, useMemo, useState } from "react";
@@ -35,6 +37,7 @@ export function StoreAvatarsSection({
   const { accountBadges } = useAuth();
   const {
     state,
+    displayAvatar,
     effectiveNow,
     selectAvatar,
     purchaseAvatarWithPoints,
@@ -51,7 +54,7 @@ export function StoreAvatarsSection({
 
   const isAdminOrOwner =
     accountBadges.role === "owner" || accountBadges.role === "admin";
-  const avatarState = state.avatar;
+  const avatarState = displayAvatar;
   const currentEquippedId = getAvatarById(avatarState?.selectedId).id;
   const focusPoints = Math.max(0, Math.floor(state.focusPoints ?? 0));
 
@@ -246,13 +249,13 @@ export function StoreAvatarsSection({
 
       {/* Collectible Avatar Grid (Static WebP ONLY — ZERO WebGL canvases in grid) */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-        {visibleAvatars.map((item) => {
+        <AppearanceGroups items={visibleAvatars}>{(item) => {
           const isOwned = isAvatarUnlocked(avatarState, item.id, {
             isAdminOrOwner,
             pricing,
           });
           const isEquipped =
-            Boolean(avatarState?.hasPickedInitial) &&
+            Boolean(avatarState?.hasPickedInitial) && !needsStarterChoice(avatarState) &&
             currentEquippedId === item.id;
           const isAdminOnly = isAvatarAdminOnly(item, pricing);
           const isStarter = item.tier === "starter";
@@ -280,7 +283,7 @@ export function StoreAvatarsSection({
                 {!thumbFailed ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={`/thumbnails/${item.id}.webp`}
+                    src={avatarPoster(item.id)}
                     alt={name}
                     loading="lazy"
                     decoding="async"
@@ -362,7 +365,7 @@ export function StoreAvatarsSection({
               </div>
             </button>
           );
-        })}
+        }}</AppearanceGroups>
       </div>
 
       {/* Live 3D Preview & Unlock Sheet (Single lazy Avatar3DViewer while open ONLY) */}
@@ -379,12 +382,12 @@ export function StoreAvatarsSection({
               pricing,
             });
             const isEquipped =
-              Boolean(avatarState?.hasPickedInitial) &&
+              Boolean(avatarState?.hasPickedInitial) && !needsStarterChoice(avatarState) &&
               currentEquippedId === selectedItem.id;
             const equipElig = getAvatarEquipEligibility(
               avatarState,
               selectedItem.id,
-              effectiveNow || Date.now(),
+              effectiveNow,
               { isAdminOrOwner, pricing }
             );
             const lockedItem = equipElig.lockedFreeAvatarId

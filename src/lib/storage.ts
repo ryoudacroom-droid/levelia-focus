@@ -961,6 +961,9 @@ export async function updateProfileDisplayName(
 }
 
 export interface RankedCloudProfileRow extends Omit<CloudProfileRow, "reset_nonce"> {
+  /** Absent on older leaderboard RPCs. Never write a display fallback to a save. */
+  avatar_id?: string | null;
+  equipped_avatar?: string | null;
   rank: number;
   score: number;
 }
@@ -1606,6 +1609,18 @@ export async function rpcOwnerSendDirectGift(input: {
  * cooldown vs. immediate Focus Points avatar switching on Supabase.
  * Gracefully degrades if offline or if the migration hasn't been executed yet.
  */
+export async function fetchMyAvatarRights(uid: string): Promise<string[] | null> {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase.rpc("my_avatar_access");
+    if (error || data?.uid !== uid || !Array.isArray(data.items) ||
+        !data.items.every((id: unknown) => typeof id === "string")) return null;
+    return data.items;
+  } catch {
+    return null;
+  }
+}
+
 export async function equipAvatarOnServer(avatarId: string): Promise<{
   ok: boolean;
   reason?: string;

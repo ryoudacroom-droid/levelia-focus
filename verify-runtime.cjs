@@ -172,7 +172,12 @@ test("context loss stops frames, releases shared resources once and selects port
     requestAnimationFrame: () => ++frames, cancelAnimationFrame: () => frames-- });
   const props = { boost: 0 };
   Avatar(props).props.children[0].props.ref.current = { appendChild() {} };
-  const cleanup = effects[0]();
+  function mount() {
+    const cleanups = effects.map(run => run()).filter(fn => typeof fn === "function");
+    return () => { for (const fn of cleanups) fn(); };
+  }
+  const cleanup = mount();
+  assert.ok(scene, "renderer mounted");
   const geometry = new THREE.BoxGeometry();
   const material = new THREE.MeshStandardMaterial({ map: new THREE.Texture() });
   scene.add(new THREE.Mesh(geometry, material), new THREE.Mesh(geometry, material));
@@ -186,7 +191,7 @@ test("context loss stops frames, releases shared resources once and selects port
   failed = false;
   effects.length = 0;
   Avatar({ ...props, lowPowerMode: true }).props.children[0].props.ref.current = { appendChild() {} };
-  const stop = effects[0]();
+  const stop = mount();
   assert.equal(frames, 0);
   stop();
   canvas.dispatchEvent(new Event("webglcontextlost"));

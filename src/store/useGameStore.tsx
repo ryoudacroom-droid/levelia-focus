@@ -1,4 +1,5 @@
 "use client";
+import { characterBoostEnabled } from "@/lib/base-characters";
 import {initialJourney} from "@/lib/journey";
 
 import {
@@ -12,8 +13,8 @@ import {
   type ReactNode,
 } from "react";
 import {
+  visibleAvatar, getAvatarById, isFreeAvatar, type AvatarAccess,
   equipBoostAuraState,
-  purchaseAvatarWithPointsState,
   selectAvatarState,
   toggleAvatarLowPowerState,
   type AuraSelection,
@@ -51,6 +52,7 @@ import { toRoman } from "@/lib/rarity";
 import {
   ensureStorageSchemaVersion,
   equipAvatarOnServer,
+  fetchMyAvatarRights,
   getActiveStorageOwner, getGameStorageKey, STORAGE_KEY, GUEST_MODE_KEY,
   setActiveStorageOwner,
   localStorageAdapter,
@@ -80,6 +82,7 @@ import type {
 
 interface GameContextValue {
   state: GameState;
+  displayAvatar: ReturnType<typeof visibleAvatar>;
   isHydrated: boolean;
   effectiveNow: number;
   todayKey: string;
@@ -180,7 +183,7 @@ const GameContext = createContext<GameContextValue | null>(null);
 
 export function GameProvider({ children }: { children: ReactNode }) {
   const { user, mode, accountBadges, registerOnSignOutReset } = useAuth();
-  const { t } = useLanguage();
+  const { t, isAr } = useLanguage();
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
@@ -813,6 +816,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const equipBoostAura = useCallback(
     (tier: AuraSelection) => {
+      if (!characterBoostEnabled) return { ok: false, reason: "LOCKED" as const, effectiveTier: 0 };
       const now = Date.now();
       const preview = equipBoostAuraState(stateRef.current, tier, now);
       if (!preview.ok) {
@@ -837,11 +841,45 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const isAdminOrOwner =
     accountBadges.role === "owner" || accountBadges.role === "admin";
 
+  const uid = isHydrated && mode === "authenticated" ? user?.id ?? null : null;
+  const [access, setAccess] = useState<AvatarAccess | null>(null);
+  const [rightsRevision, refreshRights] = useState(0);
+  const displayAvatar = useMemo(() => visibleAvatar(state.avatar, uid, access), [state.avatar, uid, access]);
+
+  useEffect(() => {
+    let active = true;
+    let sequence = 0;
+    async function recover() {
+      const request = ++sequence;
+      const items = uid ? await fetchMyAvatarRights(uid) : null;
+      if (!active || sequence !== request || currentUidRef.current !== uid) return;
+      if (uid && items) setAccess({ uid, items });
+      else setAccess(prev => prev?.uid === uid ? prev : null);
+    }
+    void recover();
+    window.addEventListener("online", recover);
+    window.addEventListener("focus", recover);
+    return () => {
+      active = false;
+      window.removeEventListener("online", recover);
+      window.removeEventListener("focus", recover);
+    };
+  }, [uid, rightsRevision]);
+
+  const equipRequest = useRef(0);
   const selectAvatar = useCallback(
     (avatarId: string, pricing?: StorePricingConfig) => {
       const now = Date.now();
+      const item = getAvatarById(avatarId);
+      if (!isFreeAvatar(item) && (!uid || currentUidRef.current !== uid ||
+          access?.uid !== uid || !access.items.includes(item.id))) {
+        return { ok: false, reason: "LOCKED" };
+      }
       const opts = { isAdminOrOwner, pricing };
-      const preview = selectAvatarState(stateRef.current, avatarId, now, opts);
+      const choose = (base: GameState) => selectAvatarState({
+        ...base, avatar: visibleAvatar(base.avatar, uid, access),
+      }, avatarId, now, opts);
+      const preview = choose(stateRef.current);
       if (!preview.ok) {
         return {
           ok: false,
@@ -851,17 +889,32 @@ export function GameProvider({ children }: { children: ReactNode }) {
         };
       }
       commit((prev) => {
-        const res = selectAvatarState(prev, avatarId, now, opts);
-        return res.ok ? res.state : prev;
+        const res = choose(prev);
+        if (!res.ok || !res.state.avatar) return prev;
+        // Selection must never grant or erase a legacy claim.
+        return { ...res.state, avatar: { ...res.state.avatar, ownedIds: prev.avatar?.ownedIds ?? [] } };
       });
+      const sequence = ++equipRequest.current;
       // Fire-and-reconcile server-validated RPC when authenticated & online only (guarded by capturedUid)
       const isOnlineNow =
         typeof navigator === "undefined" || navigator.onLine !== false;
       if (mode === "authenticated" && currentUidRef.current && isOnlineNow) {
         const capturedUid = currentUidRef.current;
         void equipAvatarOnServer(avatarId).then((serverRes) => {
-          if (currentUidRef.current !== capturedUid) return;
-          if (serverRes.unavailable) return;
+          if (currentUidRef.current !== capturedUid || sequence !== equipRequest.current) return;
+          if (serverRes.reason === "LOCKED") {
+            setAccess(prev => prev?.uid === capturedUid
+              ? { ...prev, items: prev.items.filter(id => id !== item.id) } : prev);
+            refreshRights(n => n + 1);
+          }
+          if (serverRes.unavailable || serverRes.reason === "LOCKED") {
+            pushToast({
+              title: isAr ? "المظهر محلي فقط" : "Local appearance only",
+              description: isAr ? "لم يتأكد التغيير في التصنيف." : "The leaderboard change was not verified.",
+              tone: "info",
+            });
+            return;
+          }
           if (serverRes.ok) {
             commit((prev) => ({
               ...prev,
@@ -896,7 +949,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       }
       return { ok: true };
     },
-    [commit, isAdminOrOwner, mode]
+    [commit, isAdminOrOwner, mode, isAr, pushToast, uid, access]
   );
 
   const updateDeepFocusConfig = useCallback(
@@ -916,31 +969,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [commit]
   );
 
-  const purchaseAvatarWithPoints = useCallback(
-    (avatarId: string, pointsCost: number, pricing?: StorePricingConfig) => {
-      const opts = { pricing };
-      const preview = purchaseAvatarWithPointsState(
-        stateRef.current,
-        avatarId,
-        pointsCost,
-        opts
-      );
-      if (!preview.ok) {
-        return { ok: false, reason: preview.reason };
-      }
-      commit((prev) => {
-        const res = purchaseAvatarWithPointsState(
-          prev,
-          avatarId,
-          pointsCost,
-          opts
-        );
-        return res.ok ? res.state : prev;
-      });
-      return { ok: true };
-    },
-    [commit]
-  );
+  // A local FP total cannot authorize a debit. Never charge for a pending claim.
+  const purchaseAvatarWithPoints = useCallback(() => {
+    pushToast({
+      title: isAr ? "شراء المظاهر متوقف مؤقتًا" : "Avatar purchases are paused",
+      description: isAr ? "لم تُخصم نقاطك. المظاهر السابقة محفوظة للمراجعة." :
+        "No points were spent. Existing claims are kept for review.",
+      tone: "warning",
+    });
+    return { ok: false, reason: "UNVERIFIED_BALANCE" };
+  }, [isAr, pushToast]);
 
   const toggleAvatarLowPower = useCallback(() => {
     commit((prev) => toggleAvatarLowPowerState(prev));
@@ -1070,6 +1108,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const now = Date.now();
     const base = stateRef.current;
     const res = applyInboxRewardPayload(base, payload, now);
+    if (res.avatarsUnlocked.length) refreshRights(n => n + 1);
     const stamped = stampGameChange(base, res.state, now);
     stateRef.current = stamped;
     setState(stamped);
@@ -1090,6 +1129,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const value = useMemo<GameContextValue>(
     () => ({
       state,
+      displayAvatar,
       isHydrated,
       effectiveNow,
       todayKey,
@@ -1128,6 +1168,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }),
     [
       state,
+      displayAvatar,
       isHydrated,
       effectiveNow,
       todayKey,

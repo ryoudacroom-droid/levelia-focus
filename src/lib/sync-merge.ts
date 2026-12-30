@@ -1028,6 +1028,8 @@ export function mergeGameStates(
 
     mergedAvatar = {
       selectedId: normalizeAvatarId(selectedId),
+      ...([la, ra].some(a => a?.starterRoster === 2 && a.selectedId === selectedId &&
+        a.lastChangedAt === lastChangedAt) ? { starterRoster: 2 as const } : {}),
       hasPickedInitial,
       lastChangedAt,
       ...(freeAvatarCooldownUntil !== undefined

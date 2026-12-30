@@ -3,9 +3,9 @@
  * zero-dependency semver update evaluation.
  *
  * Keep APP_VERSION mirrored with `versionName` in `android/app/build.gradle`
- * and `public/app-version.json`.
+ * and update the public announcement after publishing the signed APK.
  */
-export const APP_VERSION = "1.3.6";
+export const APP_VERSION = "1.4.0";
 export const REMOTE_VERSION_MANIFEST_URL =
   "https://levelia-focus.pages.dev/app-version.json";
 export const DEFAULT_APK_DOWNLOAD_URL =

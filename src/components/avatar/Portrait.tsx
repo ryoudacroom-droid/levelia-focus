@@ -1,4 +1,6 @@
 "use client";
+import Image from "next/image";
+import { avatarPoster } from "@/lib/avatars";
 import { useState } from "react";
 import { getAvatarById } from "@/lib/avatars";
 import { useLanguage } from "@/store/useLanguageStore";
@@ -16,10 +18,10 @@ export function Portrait({ id }: { id?: string | null }) {
       Levelia
     </span>
   ) : (
-    <img
+    <Image unoptimized width={320} height={320}
       className="h-full w-full object-contain"
       alt={name}
-      src={"/thumbnails/" + item.id + ".webp"}
+      src={avatarPoster(item.id)}
       onError={() => setFailed(item.id)}
     />
   );

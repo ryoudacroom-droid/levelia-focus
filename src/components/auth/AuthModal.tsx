@@ -22,6 +22,7 @@ import { supabase } from "@/lib/supabase";
 import { journeyCopy, translateAuthError } from "@/lib/i18n";
 import { useAuth } from "@/store/useAuthStore";
 import { useLanguage } from "@/store/useLanguageStore";
+import "./auth.css";
 
 export function AuthModal() {
   const { lang, dir, t } = useLanguage();
@@ -41,13 +42,6 @@ export function AuthModal() {
   const [tab, setTab] = useState<"signin" | "signup">(authModalTab);
   const [prevModalKey, setPrevModalKey] = useState<string>("");
   const currentModalKey = `${isAuthModalOpen}-${authModalTab}`;
-  if (currentModalKey !== prevModalKey) {
-    setPrevModalKey(currentModalKey);
-    if (isAuthModalOpen) {
-      setTab(authModalTab);
-    }
-  }
-
   const { state } = useGameStore(),
     { hubState } = useStudyHub();
   const c = journeyCopy[lang];
@@ -78,11 +72,18 @@ export function AuthModal() {
     setConfirmNotice("");
   };
 
-  useEffect(() => {
-    if (!isAuthModalOpen) {
+  if (currentModalKey !== prevModalKey) {
+    setPrevModalKey(currentModalKey);
+    if (isAuthModalOpen) {
+      setTab(authModalTab);
+    } else {
       resetPendingSignup();
-      return;
+      setPassword("");
     }
+  }
+
+  useEffect(() => {
+    if (!isAuthModalOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -201,15 +202,15 @@ export function AuthModal() {
 
   return createPortal(
     <div
-      className="safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] w-screen items-center justify-center bg-background/90 sm:p-4"
+      className="oasis-auth safe-modal-pad fixed inset-0 z-[100] flex h-[100dvh] items-center justify-center"
       role="dialog"
       aria-modal="true"
-      aria-label={c.settings}
+      aria-label={tab === "signin" ? t.auth.signIn : t.auth.signUp}
       dir={dir}
     >
-      <div className="animate-float-in relative flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-2xl">
+      <div className="auth-card animate-float-in relative flex max-h-full w-full max-w-md flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex items-start justify-between px-6 pb-4 pt-6">
+        <div className="auth-heading flex shrink-0 items-start justify-between gap-2">
           <div className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -218,11 +219,8 @@ export function AuthModal() {
               className="h-9 w-auto shrink-0"
             />
             <div>
-              <h2 className="text-base font-extrabold tracking-tight text-foreground">
-                Levelia{" "}
-                <span className="text-xs font-bold uppercase tracking-[0.16em] text-accent-primary">
-                  FOCUS
-                </span>
+              <h2 dir="ltr" className="text-xl font-extrabold tracking-tight">
+                Levelia <span className="text-accent-primary">Focus</span>
               </h2>
               <p className="mt-0.5 flex items-center gap-1 text-xs text-text-secondary">
                 <Cloud className="h-3.5 w-3.5 text-accent-primary" />
@@ -235,16 +233,17 @@ export function AuthModal() {
             type="button"
             onClick={closeAuthModal}
             aria-label={t.auth.closeAria}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary transition-colors hover:text-foreground"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-background text-text-secondary transition-colors hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Mode Tabs */}
-        <div className="mx-6 grid grid-cols-2 gap-1 rounded-xl border border-border-subtle bg-background p-1">
+        <div className="auth-modes grid shrink-0 grid-cols-2 gap-1 rounded-full bg-background p-1">
           <button
             type="button"
+            aria-pressed={tab === "signin"}
             onClick={() => {
               setTab("signin");
               setError(null);
@@ -261,6 +260,7 @@ export function AuthModal() {
           </button>
           <button
             type="button"
+            aria-pressed={tab === "signup"}
             onClick={() => {
               setTab("signup");
               setError(null);
@@ -278,7 +278,7 @@ export function AuthModal() {
         </div>
 
         {/* Form Body */}
-        <div className="flex-1 overflow-y-auto px-6 pb-6 pt-5">
+        <div className="auth-body min-h-0 overflow-y-auto overscroll-contain">
           {!isSupabaseConfigured ? (
             <div className="rounded-xl border border-accent-primary/40 bg-accent-primary/10 p-4 text-xs text-accent-primary">
               <p className="font-bold">{t.auth.envMissingTitle}</p>
@@ -432,41 +432,40 @@ export function AuthModal() {
                 </p>
               </div>
 
-              <div>
-                {tab === "signup" && (
-                  <label>
-                    {c.email}
-                    <input
-                      type="email"
-                      dir="ltr"
-                      className="block w-full rounded-xl bg-background p-3"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                    />
-                    <small>{c.bonus}</small>
-                  </label>
-                )}
-                {tab === "signin" && (
-                  <button
-                    type="button"
-                    className="mb-3 text-sm text-accent-primary"
-                    onClick={() => {
-                      setError(c.neutral);
-                      void supabase?.functions.invoke("account", {
-                        body: { action: "reset", identifier: username },
-                      });
-                    }}
-                  >
-                    {c.forgot}
-                  </button>
-                )}
-                <label
-                  htmlFor="auth-password"
-                  className="mb-1.5 block text-xs font-semibold text-foreground"
-                >
-                  {t.auth.password}
+              {tab === "signup" && (
+                <label className="block text-xs font-semibold">
+                  {c.email}
+                  <input
+                    type="email"
+                    dir="ltr"
+                    className="mt-1.5 block w-full rounded-xl border border-border-subtle bg-background p-3"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                  <small className="mt-1 block text-text-secondary">{c.bonus}</small>
                 </label>
+              )}
+              <div>
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2">
+                  <label htmlFor="auth-password" className="text-xs font-semibold">
+                    {t.auth.password}
+                  </label>
+                  {tab === "signin" && (
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-accent-primary hover:underline"
+                      onClick={() => {
+                        setError(c.neutral);
+                        void supabase?.functions.invoke("account", {
+                          body: { action: "reset", identifier: username },
+                        });
+                      }}
+                    >
+                      {c.forgot}
+                    </button>
+                  )}
+                </div>
                 <div className="relative">
                   <Lock className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
                   <input

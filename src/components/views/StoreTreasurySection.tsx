@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import {
   Check,
@@ -82,9 +83,11 @@ export function StoreTreasurySection({
   const { isAr, t } = useLanguage();
   const tp = t.topUp;
 
+  const [openedAt] = useState(Date.now);
+  const currentTime = nowMs && nowMs > 0 ? nowMs : openedAt;
   const resolvedSub = resolveActiveSubscription(
     subscription,
-    nowMs && nowMs > 0 ? nowMs : Date.now()
+    currentTime
   );
   const pausedPasses = resolvedSub.pausedPasses ?? [];
 
@@ -262,7 +265,7 @@ export function StoreTreasurySection({
               packageId: pkg.id,
               pricingConfig: settings.pricing_config,
               currency,
-              nowMs: nowMs && nowMs > 0 ? nowMs : Date.now(),
+              nowMs: currentTime,
             });
             const yearlySavingsPct =
               billing === "yearly" && evalRes.status === "buy"

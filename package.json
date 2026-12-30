@@ -1,10 +1,10 @@
 {
   "name": "levelia-focus",
-  "version": "0.1.0",
+  "version": "1.4.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/gate-update.cjs",
+    "build": "next build && node scripts/gate-update.cjs && node scripts/build-offline.mjs",
     "build:cf": "npm run build",
     "deploy:cf": "npx wrangler pages deploy out --project-name levelia-focus",
     "preview": "npx serve out",

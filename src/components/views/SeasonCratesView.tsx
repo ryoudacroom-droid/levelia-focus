@@ -1,5 +1,8 @@
 "use client";
 
+import { characterBoostEnabled } from "@/lib/base-characters";
+import { BoostComingSoon, BoostLabel } from "@/components/avatar/BoostComingSoon";
+import { RewardDot } from "../oasis/Rewards";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -473,18 +476,8 @@ export function SeasonCratesView({
     };
   }, [allTitles, allFrames, allColors, state.inventory, accountBadges]);
 
-  const [seenMap, setSeenMap] = useState<LockerSeenMap | null>(null);
-
-  useEffect(() => {
-    const stored = loadSeenMap();
-    if (stored) {
-      setSeenMap(stored);
-    } else {
-      setSeenMap(ownedIdsByCategory);
-      saveSeenMap(ownedIdsByCategory);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const [seenMap, setSeenMap] = useState<LockerSeenMap>(() => loadSeenMap() ?? ownedIdsByCategory);
+  useEffect(() => { saveSeenMap(seenMap); }, [seenMap]);
 
   const markCategorySeen = useCallback(
     (category: LockerCategory) => {
@@ -499,7 +492,6 @@ export function SeasonCratesView({
           new Set([...base[category], ...ownedIdsByCategory[category]])
         );
         const next: LockerSeenMap = { ...base, [category]: merged };
-        saveSeenMap(next);
         return next;
       });
     },
@@ -542,8 +534,12 @@ export function SeasonCratesView({
   // Smart deep-link from Home
   useEffect(() => {
     if (!initialTarget) return;
-    if(initialTarget.section==="odds")setShowDropRates(true); else handleOpenLocker(initialTarget.section);
-    onConsumeTarget?.();
+    const frame = requestAnimationFrame(() => {
+      if (initialTarget.section === "odds") setShowDropRates(true);
+      else handleOpenLocker(initialTarget.section);
+      onConsumeTarget?.();
+    });
+    return () => cancelAnimationFrame(frame);
   }, [initialTarget, handleOpenLocker, onConsumeTarget]);
 
   // Escape key & scroll lock for modals
@@ -904,7 +900,7 @@ export function SeasonCratesView({
                   className="inline-flex h-8 items-center gap-1.5 rounded-full bg-accent-primary px-3 text-xs font-extrabold text-background transition-opacity hover:opacity-90"
                 >
                   <Gift className="h-3.5 w-3.5" />
-                  <span>{sc.openCratesCount(state.unopenedCrates.length)}</span>
+                  <span>{sc.openCratesCount(state.unopenedCrates.length)}</span><RewardDot />
                 </button>
 
                 {showCrateMenu && state.unopenedCrates.length > 1 && (
@@ -1122,6 +1118,12 @@ export function SeasonCratesView({
 
           {/* Dedicated Boost Auras Wardrobe Card */}
           {(() => {
+            if (!characterBoostEnabled) return (
+              <button type="button" aria-haspopup="dialog" onClick={() => setShowAurasModal(true)}
+                className="col-span-2 flex items-center gap-2 rounded-2xl border border-border-subtle bg-surface p-4 text-sm font-bold">
+                <Sparkles size={18} /><BoostLabel />
+              </button>
+            );
             const maxUnlockedAuras = getMaxUnlockedBoostAuraTier(
               state.general.boost
             );
@@ -1852,10 +1854,10 @@ export function SeasonCratesView({
       })()}
 
       {/* Dedicated Boost Auras Showcase & Equip Modal */}
-      <AuraShowcaseModal
+      {characterBoostEnabled ? <AuraShowcaseModal
         open={showAurasModal}
         onClose={() => setShowAurasModal(false)}
-      />
+      /> : showAurasModal && <BoostComingSoon onClose={() => setShowAurasModal(false)} />}
     </div>
   );
 }

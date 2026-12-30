@@ -1,3 +1,4 @@
+import { characterFiles, getBaseCharacter, type BaseCharacterId } from "./base-characters";
 import type {
   AvatarState,
   GameState,
@@ -30,7 +31,8 @@ export interface AvatarCatalogItem {
   roleAr: string;
   tier: AvatarTier;
   palette: AvatarPalette;
-  /** Optional future cartoon/event .glb URL (procedural low-poly used when omitted). */
+  posterUrl?: string;
+  baseId?: BaseCharacterId;
   glbUrl?: string;
   /** Optional store package ID for shop avatars purchasable with EGP/USD/Points. */
   packageId?: TopUpPackageId;
@@ -53,7 +55,7 @@ export const LEGACY_AVATAR_ID_MAP: Readonly<Record<string, string>> = {
 
 export function normalizeAvatarId(id: string | null | undefined): string | null {
   if (!id) return null;
-  return LEGACY_AVATAR_ID_MAP[id] ?? id;
+  return Object.hasOwn(LEGACY_AVATAR_ID_MAP, id) ? LEGACY_AVATAR_ID_MAP[id] : id;
 }
 
 export const AVATAR_SWITCH_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000;
@@ -211,18 +213,20 @@ export function equipBoostAuraState(
   };
 }
 
+function starter(id: string, baseId: BaseCharacterId, archetype: AvatarArchetype) {
+  const hero = getBaseCharacter(baseId)!;
+  const files = characterFiles(hero);
+  return {
+    id, baseId, archetype, gender: hero.gender, tier: "starter" as const,
+    nameAr: hero.ar, nameEn: hero.en,
+    roleAr: "شخصية أساسية", roleEn: "Base character",
+    glbUrl: files.model, posterUrl: files.poster,
+  };
+}
+
 export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
-  // Male Starters (unlocked by default — upgraded 3D models replacing legacy male_scholar/guardian/sage)
   {
-    id: "arcane_mage",
-    gender: "male",
-    archetype: "sage",
-    nameEn: "Arcane Mage",
-    nameAr: "ساحر الأركان",
-    roleEn: "Mystic violet robes · Arcane focus",
-    roleAr: "رداء أرجواني غامض · طاقة الأركان",
-    tier: "starter",
-    glbUrl: "/models/arcane_mage.glb",
+    ...starter("arcane_mage", "mage-male", "sage"),
     palette: {
       cloak: "#3b2e5e",
       cloakInner: "#1e1633",
@@ -234,15 +238,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
     },
   },
   {
-    id: "azure_sentinel",
-    gender: "male",
-    archetype: "guardian",
-    nameEn: "Azure Sentinel",
-    nameAr: "الحارس اللازوردي",
-    roleEn: "Cobalt armor & silver trim · Steadfast guard",
-    roleAr: "درع أزرق لازوردي بحواف فضية",
-    tier: "starter",
-    glbUrl: "/models/azure_sentinel.glb",
+    ...starter("azure_sentinel", "knight-male", "guardian"),
     palette: {
       cloak: "#1d4ed8",
       cloakInner: "#172554",
@@ -254,15 +250,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
     },
   },
   {
-    id: "hooded_mage",
-    gender: "female",
-    archetype: "scholar",
-    nameEn: "Hooded Mage",
-    nameAr: "الساحر المقنّع",
-    roleEn: "Hooded dark mantle · Quiet concentration",
-    roleAr: "عباءة داكنة بغطاء رأس · تركيز هادئ",
-    tier: "starter",
-    glbUrl: "/models/hooded_mage.glb",
+    ...starter("hooded_mage", "hunter-male", "scholar"),
     palette: {
       cloak: "#334155",
       cloakInner: "#0f172a",
@@ -273,17 +261,8 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
       glow: "#14b8a6",
     },
   },
-  // Female Starters (unlocked by default — full modest hijab + wide A-line abaya/cloak, zero contours)
   {
-    id: "female_scholar",
-    gender: "female",
-    archetype: "scholar",
-    nameEn: "The Scholar",
-    nameAr: "الباحثة",
-    roleEn: "Modest indigo hijab & flowing abaya · Gold trim",
-    roleAr: "حجاب نيلي ساتر وعباءة واسعة · حواف ذهبية",
-    tier: "starter",
-    glbUrl: "/models/female_scholar.glb",
+    ...starter("female_scholar", "hunter-female", "scholar"),
     palette: {
       cloak: "#45476e",
       cloakInner: "#363a5c",
@@ -296,15 +275,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
     },
   },
   {
-    id: "female_guardian",
-    gender: "female",
-    archetype: "guardian",
-    nameEn: "Focus Guardian",
-    nameAr: "حارسة التركيز",
-    roleEn: "Modest deep-teal hijab & draped abaya · Silver-cyan trim",
-    roleAr: "حجاب فيروزي داكن وعباءة متدرجة · حواف فضية",
-    tier: "starter",
-    glbUrl: "/models/female_guardian.glb",
+    ...starter("female_guardian", "knight-female", "guardian"),
     palette: {
       cloak: "#2f4f5e",
       cloakInner: "#253c4a",
@@ -317,15 +288,7 @@ export const AVATAR_CATALOG: readonly AvatarCatalogItem[] = [
     },
   },
   {
-    id: "female_sage",
-    gender: "female",
-    archetype: "sage",
-    nameEn: "Knowledge Sage",
-    nameAr: "حارسة المعرفة",
-    roleEn: "Modest plum-mauve hijab & gold abaya · Flowing cape",
-    roleAr: "حجاب بنفسجي هادئ وعباءة ذهبية · رداء واسع",
-    tier: "starter",
-    glbUrl: "/models/female_sage.glb",
+    ...starter("female_sage", "mage-female", "sage"),
     palette: {
       cloak: "#4d4066",
       cloakInner: "#3b3252",
@@ -712,6 +675,18 @@ const AVATAR_MAP = new Map<string, AvatarCatalogItem>(
   AVATAR_CATALOG.map((item) => [item.id, item])
 );
 
+export function avatarPoster(id: string | null | undefined) {
+  const item = getAvatarById(id);
+  return item.posterUrl ?? "/thumbnails/" + item.id + ".webp";
+}
+
+// The old catalog classified hooded_mage as female despite its historical
+// male_sage alias. Never silently assign the new male hunter to that save.
+export function needsStarterChoice(avatar?: AvatarState): boolean {
+  const id = normalizeAvatarId(avatar?.selectedId);
+  return Boolean(id && (!AVATAR_MAP.has(id) || (id === "hooded_mage" && avatar?.starterRoster !== 2)));
+}
+
 export function createDefaultAvatarState(): AvatarState {
   return {
     selectedId: null,
@@ -791,6 +766,20 @@ export function isAvatarAdminOnly(
   return Boolean(item.adminOnly || item.tier === "admin");
 }
 
+// Never persist this projection. Save/import data may contain historical
+// claims, but only a response for the active account authorizes paid items.
+export type AvatarAccess = { uid: string; items: readonly string[] };
+export function visibleAvatar(avatar: AvatarState | undefined, uid: string | null, access: AvatarAccess | null): AvatarState {
+  const raw = avatar ?? createDefaultAvatarState();
+  const ownedIds = uid && access?.uid === uid ? [...access.items] : [];
+  const selected = getAvatarById(raw.selectedId);
+  return {
+    ...raw, ownedIds,
+    selectedId: isFreeAvatar(selected) || ownedIds.includes(selected.id)
+      ? raw.selectedId : DEFAULT_AVATAR_ID,
+  };
+}
+
 export function isAvatarUnlocked(
   avatar: AvatarState | undefined,
   id: string,
@@ -816,7 +805,7 @@ export function getAvatarSwitchCooldownStatus(
   nextAllowedAt: number | null;
   lockedFreeAvatarId: string | null;
 } {
-  if (!avatar || !avatar.hasPickedInitial) {
+  if (!avatar || !avatar.hasPickedInitial || needsStarterChoice(avatar)) {
     return {
       canSwitch: true,
       isFirstPick: true,
@@ -900,6 +889,11 @@ export function getAvatarEquipEligibility(
       nextAllowedAt: activeUntil,
       lockedFreeAvatarId,
     };
+  }
+
+  if (free && needsStarterChoice(avatar)) {
+    return { canEquip: true, isFreeAvatar: true, startsCooldown: true,
+      remainingMs: 0, nextAllowedAt: null, lockedFreeAvatarId: null };
   }
 
   const currentSelected = normalizeAvatarId(avatar?.selectedId);
@@ -1039,6 +1033,7 @@ export function selectAvatarState(
         avatar: {
           ...current,
           selectedId: avatarId,
+          starterRoster: 2,
           hasPickedInitial: true,
           lockedFreeAvatarId: avatarId,
           freeAvatarCooldownUntil: now + AVATAR_SWITCH_COOLDOWN_MS,
@@ -1056,6 +1051,7 @@ export function selectAvatarState(
       avatar: {
         ...current,
         selectedId: avatarId,
+        starterRoster: 2,
         hasPickedInitial: true,
         lockedFreeAvatarId: lockedFreeAvatarId,
         freeAvatarCooldownUntil: cooldownUntil,

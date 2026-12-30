@@ -791,9 +791,9 @@ const {
   const shopAvatars = AVATAR_CATALOG.filter((a) => a.tier === "shop");
   const adminAvatars = AVATAR_CATALOG.filter((a) => a.tier === "admin");
   assert.equal(AVATAR_CATALOG.length, 27, "Total roster must be 27 avatars");
-  assert.equal(starters.length, 6, "Must have 6 starter avatars (2 male + 4 female after Hooded Mage reclassification)");
-  assert.equal(starters.filter((a) => a.gender === "male").length, 2);
-  assert.equal(starters.filter((a) => a.gender === "female").length, 4);
+  assert.equal(starters.length, 6, "Must have 6 starter avatars (3 male + 3 female)");
+  assert.equal(starters.filter((a) => a.gender === "male").length, 3);
+  assert.equal(starters.filter((a) => a.gender === "female").length, 3);
   assert.ok(starters.some((a) => a.id === "arcane_mage"));
   assert.ok(starters.some((a) => a.id === "azure_sentinel"));
   assert.ok(starters.some((a) => a.id === "hooded_mage"));
@@ -816,6 +816,27 @@ const {
     "Only Yor Forger should have lockRotation: true"
   );
 
+  const old = { ...createInitialGameState(t0), focusPoints: 167 };
+  for (const selectedId of ["hooded_mage", "unmatched_old_key"]) {
+    const state = { ...old, avatar: { ...old.avatar, ownedIds: ["formal_girl"],
+      selectedId, hasPickedInitial: true, equippedAuraTier: 3, lastChangedAt: t0,
+      lockedFreeAvatarId: selectedId, freeAvatarCooldownUntil: t0 + 90000 } };
+    const before = structuredClone(state);
+    const { needsStarterChoice } = require(path.join(outDir, "lib", "avatars.js"));
+    assert.ok(needsStarterChoice(state.avatar));
+    assert.equal(selectAvatarState(state, "cyber_runner", t0 + 10).ok, false);
+    for (const item of starters) {
+      const result = selectAvatarState(state, item.id, t0 + 10);
+      assert.ok(result.ok);
+      assert.equal(result.state.focusPoints, state.focusPoints);
+      assert.deepEqual(result.state.avatar.ownedIds, state.avatar.ownedIds);
+      assert.equal(result.state.avatar.equippedAuraTier, 3);
+      assert.equal(needsStarterChoice(result.state.avatar), false);
+      assert.equal(selectAvatarState(result.state, item.id, t0 + 20).reason, "SAME_AVATAR");
+      assert.equal(selectAvatarState(result.state, starters.find(a => a.id !== item.id).id, t0 + 20).reason, "COOLDOWN");
+      assert.deepEqual(state, before);
+    }
+  }
   // Points purchase guard: insufficient vs sufficient
   const baseForShop = { ...createInitialGameState(t0), focusPoints: 1000 };
   const tooExpensive = purchaseAvatarWithPointsState(baseForShop, "sung_jinwoo", 4500);

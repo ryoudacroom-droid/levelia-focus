@@ -4,7 +4,6 @@ import { FocusPointsIcon } from "@/components/FocusPointsIcon";
 import {
   useCallback,
   useEffect,
-  useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
@@ -111,7 +110,11 @@ export function TopUpView({
     text: string;
   } | null>(null);
 
-  const consumedNonceRef = useRef<number | null>(null);
+  const [consumedNonce, setConsumedNonce] = useState<number | null>(null);
+  if (initialTarget && consumedNonce !== initialTarget.nonce) {
+    setConsumedNonce(initialTarget.nonce);
+    if (initialTarget.section === "treasury") setStoreTab("treasury");
+  }
 
   const loadStore = useCallback(async () => {
     setNowMs(Date.now());
@@ -149,25 +152,22 @@ export function TopUpView({
 
   // Consume deep-link target ONCE per nonce so manual tab switching never snaps back
   useEffect(() => {
-    if (!initialTarget || consumedNonceRef.current === initialTarget.nonce) {
-      return;
-    }
-    consumedNonceRef.current = initialTarget.nonce;
-    if (initialTarget.section === "treasury") {
-      setStoreTab("treasury");
+    if (initialTarget?.section === "treasury") {
       const targetId =
         initialTarget.focus === "passes"
           ? "store-passes"
           : initialTarget.focus === "points"
           ? "store-focus-points"
           : "store-treasury-top";
-      window.requestAnimationFrame(() => {
-        window.setTimeout(() => {
+      let timer: number | undefined;
+      const frame = window.requestAnimationFrame(() => {
+        timer = window.setTimeout(() => {
           document
             .getElementById(targetId)
             ?.scrollIntoView({ behavior: "smooth", block: "start" });
         }, 40);
       });
+      return () => { cancelAnimationFrame(frame); window.clearTimeout(timer); };
     }
   }, [initialTarget]);
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { characterBoostEnabled } from "@/lib/base-characters";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Ban, Check, Lock, Sparkles, Wand2, X } from "lucide-react";
@@ -431,8 +432,12 @@ interface AuraShowcaseModalProps {
   onClose: () => void;
 }
 
-export function AuraShowcaseModal({ open, onClose }: AuraShowcaseModalProps) {
-  const { state, equipBoostAura, pushToast } = useGameStore();
+export function AuraShowcaseModal(props: AuraShowcaseModalProps) {
+  return characterBoostEnabled ? <EnabledAuraModal {...props} /> : null;
+}
+
+function EnabledAuraModal({ open, onClose }: AuraShowcaseModalProps) {
+  const { state, displayAvatar, equipBoostAura, pushToast } = useGameStore();
   const { isAr, dir, t } = useLanguage();
   const av = t.avatar;
 
@@ -464,7 +469,7 @@ export function AuraShowcaseModal({ open, onClose }: AuraShowcaseModalProps) {
 
   if (!open || typeof document === "undefined") return null;
 
-  const selectedAvatar = getAvatarById(state.avatar?.selectedId);
+  const selectedAvatar = getAvatarById(displayAvatar.selectedId);
   const maxUnlocked = getMaxUnlockedBoostAuraTier(state.general.boost);
   const previewBoostTier =
     previewSelection === null ? maxUnlocked : previewSelection;

@@ -1,7 +1,6 @@
-const assert = require("node:assert/strict");
-const ts = require("typescript"),
-  fs = require("node:fs"),
-  vm = require("node:vm");
+const assert = process.getBuiltinModule("node:assert/strict");
+const fs = process.getBuiltinModule("node:fs"),
+  vm = process.getBuiltinModule("node:vm");
 const map = new Map(),
   storage = {
     getItem: (key) => map.get(key) ?? null,
@@ -43,6 +42,8 @@ const mocks = {
   "./sync-merge": { stableStringify: JSON.stringify },
 };
 const api = {};
+(async () => {
+const { default: ts } = await import("typescript");
 const code = ts.transpileModule(
   fs.readFileSync("src/lib/guest-import.ts", "utf8"),
   {
@@ -58,7 +59,6 @@ vm.runInNewContext(code, {
   require: (name) => mocks[name],
   exports: api,
 });
-(async () => {
   const ticket = await api.snapshotGuest(),
     key = "levelia_import_" + ticket;
   assert.equal(await api.snapshotGuest(), ticket);

@@ -1,0 +1,74 @@
+[
+  {
+    "id": "knight-male",
+    "role": "knight",
+    "gender": "male",
+    "ar": "فارس",
+    "en": "Knight",
+    "file": "Levelia-Male-Lion-Knight.glb",
+    "bytes": 2392148,
+    "triangles": 15978,
+    "primitives": 5,
+    "poster": "Levelia-Male-Lion-Knight.webp"
+  },
+  {
+    "id": "knight-female",
+    "role": "knight",
+    "gender": "female",
+    "ar": "فارسة",
+    "en": "Knight",
+    "file": "SunKnight.glb",
+    "bytes": 5048752,
+    "triangles": 52998,
+    "primitives": 44,
+    "poster": "SunKnight.webp"
+  },
+  {
+    "id": "hunter-male",
+    "role": "hunter",
+    "gender": "male",
+    "ar": "صياد",
+    "en": "Hunter",
+    "file": "Levelia-Forest-Hunter.glb",
+    "bytes": 1791932,
+    "triangles": 18866,
+    "primitives": 2,
+    "poster": "Levelia-Forest-Hunter.webp"
+  },
+  {
+    "id": "hunter-female",
+    "role": "hunter",
+    "gender": "female",
+    "ar": "صيادة",
+    "en": "Hunter",
+    "file": "Falconer.glb",
+    "bytes": 1429108,
+    "triangles": 26182,
+    "primitives": 47,
+    "poster": "Falconer.webp"
+  },
+  {
+    "id": "mage-male",
+    "role": "mage",
+    "gender": "male",
+    "ar": "ساحر",
+    "en": "Mage",
+    "file": "Levelia-Male-Wizard.glb",
+    "bytes": 7233880,
+    "triangles": 53864,
+    "primitives": 5,
+    "poster": "Levelia-Male-Wizard.webp"
+  },
+  {
+    "id": "mage-female",
+    "role": "mage",
+    "gender": "female",
+    "ar": "ساحرة",
+    "en": "Mage",
+    "file": "Female_Witch.glb",
+    "bytes": 4120904,
+    "triangles": 33126,
+    "primitives": 38,
+    "poster": "Female_Witch.webp"
+  }
+]

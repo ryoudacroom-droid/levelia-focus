@@ -81,7 +81,13 @@ function copyTextFallback(text: string): boolean {
   }
 }
 
-export function ImportPromptModal({guide,
+export function ImportPromptModal(props: ImportPromptModalProps) {
+  if (!props.open) return null;
+  const key = JSON.stringify([props.initialStep, props.initialType, props.contextualFolderId ?? "default"]);
+  return <ImportSession key={props.contextualFolderId === null ? key + "/root" : key} {...props} />;
+}
+
+function ImportSession({guide,
   open,
   onClose,
   initialStep = "guide",
@@ -108,7 +114,11 @@ export function ImportPromptModal({guide,
     Array<{ id: string; ok: boolean; message: string }>
   >([]);
 
-  const [destination, setDestination] = useState<string>("smart-date");
+  const [destination, setDestination] = useState<string>(() => {
+    if (contextualFolderId === null) return "root";
+    return contextualFolderId && hubState.folders.some(f => f.id === contextualFolderId)
+      ? contextualFolderId : "smart-date";
+  });
   const [addToToday, setAddToToday] = useState(true);
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
@@ -116,31 +126,7 @@ export function ImportPromptModal({guide,
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    setStep(initialStep);
-    setBusy(false);
-    setFailure(undefined);
-    setPackType(initialType);
-    setCopiedPrompt(false);
-    setPreviewExpanded(false);
-    setRawJson("");
-    setUploadedName(null);
-    setBatchFiles([]);
-    setBatchStatus([]);
-    setAddToToday(true);
-    setCreatingFolder(false);
-    setNewFolderName("");
-    if (contextualFolderId && hubState.folders.some((f) => f.id === contextualFolderId)) {
-      setDestination(contextualFolderId);
-    } else if (contextualFolderId === null) {
-      setDestination("root");
-    } else {
-      setDestination("smart-date");
-    }
-    return () => { revision.current = null; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initialStep, initialType, contextualFolderId]);
+  useEffect(() => () => { revision.current = null; }, []);
 
   useEffect(() => {
     if (!open) return;

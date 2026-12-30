@@ -89,7 +89,7 @@ export function UpdatePromptModal() {
 
   // Localhost-only dev preview via ?previewUpdate=optional | mandatory
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (process.env.NODE_ENV !== "development" || typeof window === "undefined") return;
     if (Capacitor.isNativePlatform()) return;
     const host = window.location.hostname;
     if (host !== "localhost" && host !== "127.0.0.1") return;
